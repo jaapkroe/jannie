@@ -109,6 +109,28 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   it, and `make playing` asks it for the games in progress.
 - Go module `jannie`, Go 1.27, one dependency: `github.com/coder/websocket`.
 
+## Speed, size and checks
+
+- Speed is a requirement. Every PR reports, before and after, the
+  benchmarks of what it changes (klaverjas's engine:
+  `./games/klaverjas/bot` and `./games/klaverjas/game`; the server:
+  `./platform/server`, with `TestPerfWire` for what a connection
+  receives) and the time of `make test`. There is no cost test here:
+  for klaverjas the benchmarks and `TestIdentity` are the guards, and a
+  change that must keep every decision runs `TestIdentity` before and
+  after.
+- The size fits the idea. A change that grows past about 300 lines, or
+  needs a new mechanism (a new message, work at start-up, a new kind of
+  table), goes to the owner first, with the alternative. A new mechanism
+  replaces an old one where it can.
+- The full checks (`make test-all`, `make e2e`, the browser checks of
+  what changed) run once, on the final commit. In between: `scripts/go
+  vet ./...`, the `-short` tests of the packages touched and `node --test`
+  of the files touched.
+- A new test is deterministic (a fixed seed; no margin that chance can
+  cross), states its time in its comment and keeps `make test` fast: what
+  takes long is skipped under `-short`.
+
 ## Tests and benchmarks
 
 ```sh
