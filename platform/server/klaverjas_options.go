@@ -17,10 +17,11 @@ type Options struct {
 	AI        string         `json:"ai"`
 	Tempo     string         `json:"tempo"`
 	Open      bool           `json:"open"`
-	Lesson    string         `json:"lesson"`  // training: the lesson Juf Jannie gives (klaverjas_lesson.go); "": vrij spelen
-	Tips      bool           `json:"tips"`    // training: a hint on every turn and an explanation after every trick
-	Signals   game.Signals   `json:"signals"` // the table's agreements on signals (games/klaverjas/README.md#seinen-signals)
-	Seed      int            `json:"seed"`    // 1..maxSeed: every match deals the same cards; 0: a new seed per match
+	Lesson    string         `json:"lesson"`         // training: the lesson Juf Jannie gives (klaverjas_lesson.go); "": vrij spelen
+	Tips      bool           `json:"tips"`           // training: a hint on every turn and an explanation after every trick
+	Signals   game.Signals   `json:"signals"`        // the table's agreements on signals (games/klaverjas/README.md#seinen-signals)
+	Roem      string         `json:"roem,omitempty"` // how roem is written: roemAuto (left out), roemIedereen or roemEigen (klaverjas_roem.go)
+	Seed      int            `json:"seed"`           // 1..maxSeed: every match deals the same cards; 0: a new seed per match
 }
 
 func defaultOptions() Options {
@@ -40,6 +41,7 @@ var (
 	validHands   = map[int]bool{4: true, 8: true, 12: true, 16: true, 20: true, 24: true}
 	validLevels  = map[string]bool{"makkelijk": true, "normaal": true, "sterk": true}
 	validLessons = map[string]bool{"": true, planBasis: true, planRoem: true, planSeinen: true}
+	validRoem    = map[string]bool{"automatisch": true, roemIedereen: true, roemEigen: true}
 )
 
 // optsPatch is a partial options update; nil fields are unchanged.
@@ -54,6 +56,7 @@ type optsPatch struct {
 	Lesson    *string
 	Tips      *bool
 	Signals   *game.Signals
+	Roem      *string
 	Seed      *int
 }
 
@@ -155,6 +158,16 @@ func parseOpts(raw json.RawMessage, lenient bool) (optsPatch, error) {
 				}
 				p.Seed = &seed
 			}
+		case "roem":
+			var s string
+			if json.Unmarshal(val, &s) != nil || !validRoem[s] {
+				err = fail("Onbekende keuze voor roem.")
+			} else {
+				if s == "automatisch" {
+					s = roemAuto
+				}
+				p.Roem = &s
+			}
 		case "signals":
 			// Agreements left out keep their default.
 			sig := game.DefaultSignals
@@ -199,6 +212,9 @@ func (p optsPatch) apply(o *Options) {
 	}
 	if p.Signals != nil {
 		o.Signals = *p.Signals
+	}
+	if p.Roem != nil {
+		o.Roem = *p.Roem
 	}
 	if p.Seed != nil {
 		o.Seed = *p.Seed

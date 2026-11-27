@@ -1002,7 +1002,12 @@ func (d *Deal) Constraint() string {
 }
 
 // Result returns the outcome of the hand; valid when Phase() is PhaseDone.
-func (d *Deal) Result() HandResult {
+func (d *Deal) Result() HandResult { return d.ResultRoem(d.roem) }
+
+// ResultRoem is Result with roem per side in place of the hand's roem
+// (HandRoem), pit added: with roem melden only the roem called counts
+// (games/klaverjas/README.md#roem-melden).
+func (d *Deal) ResultRoem(roem [2]int) HandResult {
 	r := HandResult{
 		Players:     int(d.n),
 		PlayingTeam: d.PlayingTeam(),
@@ -1010,7 +1015,7 @@ func (d *Deal) Result() HandResult {
 		Trump:       d.trump,
 		Dealer:      d.dealer,
 		Points:      d.points,
-		Roem:        d.roem,
+		Roem:        roem,
 		PitTeam:     -1,
 	}
 	if total := d.completed(); total > 0 {

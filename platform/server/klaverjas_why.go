@@ -39,7 +39,7 @@ func (r *room) dealOf(dc dealtCards) *game.Deal {
 
 // handReplay is finished hand h as the replay shows it
 // (games/klaverjas/README.md#the-review): the cards as dealt, sorted under
-// its trump, the tricks, and the graded decisions of rv's player in it,
+// its trump, the tricks as written, and the graded decisions of rv's player in it,
 // with every option's figures or (figures false) without.
 func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 	dc, acts, _ := r.handData(h)
@@ -55,7 +55,7 @@ func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 	for s := range r.players() {
 		out.Cards[s] = game.SortHand(dc.hands[s], trump, known)
 	}
-	out.Tricks = d.Tricks()
+	out.Tricks = r.writtenTricks(d.Tricks(), h)
 	return out
 }
 

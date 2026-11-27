@@ -115,6 +115,15 @@ type evTrick struct {
 	Last   bool            `json:"last"`
 }
 
+// evRoem is the roem of the last trick, which winner took, called by seat
+// (games/klaverjas/README.md#roem-melden).
+type evRoem struct {
+	Type   string          `json:"type"`
+	Seat   game.Seat       `json:"seat"`
+	Winner game.Seat       `json:"winner"`
+	Roem   []game.RoemItem `json:"roem"`
+}
+
 type evCollect struct {
 	Type   string    `json:"type"`
 	Winner game.Seat `json:"winner"`
@@ -127,7 +136,7 @@ type evHandEnd struct {
 
 // state is the full per-seat state `s` of an update
 // (games/klaverjas/README.md#state-s). Fields without omitempty are
-// always present; roster, legal and rule only when they apply.
+// always present; roster, legal, rule and callRoem only when they apply.
 type state struct {
 	Code        string              `json:"code"`
 	Phase       string              `json:"phase"`
@@ -159,6 +168,7 @@ type state struct {
 	Hand        []game.Card         `json:"hand"`
 	Legal       []game.Card         `json:"legal,omitempty"`
 	Rule        string              `json:"rule,omitempty"`
+	CallRoem    bool                `json:"callRoem,omitempty"` // you may call the roem of the last trick
 	Trick       *game.Trick         `json:"trick"`
 	LastTrick   *game.Trick         `json:"lastTrick"`
 	TricksWon   [2]int              `json:"tricksWon"`

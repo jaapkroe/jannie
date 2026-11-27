@@ -116,6 +116,8 @@ func (r *room) klaverjasMove(c *client, i game.Seat, m *inMsg) bool {
 			return true
 		}
 		r.humanAct(c, i, action{kind: actPlay, card: card})
+	case "roem":
+		r.cmdRoem(c, i)
 	case "tipRead":
 		r.cmdTipRead(m.N)
 	case "handReview":

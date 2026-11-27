@@ -89,7 +89,8 @@ func (r *room) stateFor(i game.Seat) *state {
 		s.TrumpBy = int(d.TrumpBy())
 		s.PlayingTeam = d.PlayingTeam()
 	}
-	s.TricksWon, s.HandPoints, s.HandRoem = d.TricksWon(), d.HandPoints(), d.HandRoem()
+	s.TricksWon, s.HandPoints, s.HandRoem = d.TricksWon(), d.HandPoints(), r.writtenRoem()
+	s.LastTrick = r.writtenTrick(r.lastTrick)
 	if d.Players() == 2 && r.inHand() {
 		var piles [2][8]game.Pile
 		var roem [2][]game.RoemItem
@@ -107,6 +108,7 @@ func (r *room) stateFor(i game.Seat) *state {
 	}
 	s.Hand = game.SortHand(d.Hand(i), trump, known)
 	s.Trick = r.shownTrick()
+	s.CallRoem = r.mayCall(i)
 	if r.pending == stepNone {
 		s.Turn = int(d.Turn())
 	}
@@ -140,12 +142,15 @@ func (r *room) stateFor(i game.Seat) *state {
 	return s
 }
 
-// shownTrick is the trick on the table: the complete trick until it is
-// collected, then the empty next trick led by its winner.
+// shownTrick is the trick on the table: the complete trick, as written,
+// until it is collected, then the empty next trick led by its winner.
 func (r *room) shownTrick() *game.Trick {
 	t := r.deal.Current()
-	if len(t.Cards) == r.deal.Players() && r.collected {
+	if len(t.Cards) < r.deal.Players() {
+		return &t
+	}
+	if r.collected {
 		return &game.Trick{Leader: t.Winner, Winner: game.NoSeat, Cards: []game.Played{}}
 	}
-	return &t
+	return r.writtenTrick(&t)
 }

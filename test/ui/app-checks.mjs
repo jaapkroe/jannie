@@ -1245,6 +1245,67 @@ const SUMMARY_FIT = () => {
   };
 };
 
+// Roem melden (games/klaverjas/README.md#roem-melden), alone with three AI
+// players and option Iedereen meldt: the row in Nieuw spel, the button by a
+// complete trick, the AI player who took the seed's first trick calling its
+// 70 roem (the burst and the line in the chat), and the refusal of a call
+// on a trick of ours without roem, where we lead next and so the call stays
+// open. About 40 s per viewport.
+CHECKS.roem = async browser => {
+  for (const vp of ['iphone', 'desktop']) {
+    const P = await page(browser, VP[vp], `roem-${vp}`, { hooks: true });
+    await run(P, async () => {
+      await home(P, 'Melder');
+      await press(P, '#btn-new');
+      await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
+      await sleep(300);
+      await pickOpt(P, '.m-new', 'hands', '4');
+      await pickOpt(P, '.m-new', 'tempo', 'Snel');
+      await pickOpt(P, '.m-new', 'roem', 'Iedereen meldt');
+      await type(P, '.m-new .seed-field', '69610'); // app-screens.mjs's SEED: 70 roem in the first trick, which seat 1 takes
+      await P.page.$eval('.m-new .opt-row[data-key="roem"]', e => e.scrollIntoView({ block: 'center' }));
+      await sleep(300);
+      await shot(P, 'new-game');
+      await press(P, '#btn-create');
+      await waitFor(P, () => document.body.dataset.screen === 'lobby' && document.querySelector('#btn-start:not(:disabled)'), { label: 'lobby' });
+      const chosen = await P.page.$eval('.opt-row[data-key="roem"] .seg-btn[aria-checked="true"]', e => e.textContent).catch(() => '');
+      if (chosen !== 'Iedereen meldt') throw new Error(`the lobby's roem option: ${JSON.stringify(chosen)}`);
+      await press(P, '#btn-start:not(:disabled)');
+      await waitFor(P, () => document.querySelector('.panel-trump .suit-btn:not(:disabled)'), { label: 'the trump choice' });
+      await press(P, '.suit-btn[aria-label^="harten"]');
+      await waitFor(P, () => document.querySelector('.hand.my-turn .card.legal'), { label: 'my turn' });
+      // The complete trick stays while the button is on screen.
+      await P.page.evaluate(() => { window.__kj.last().__holdAfter = 'trick'; });
+      if ((await playLegal(P, 'KH')) !== 'KH') throw new Error('the seed dealt no king of hearts to lead');
+      await waitFor(P, () => !document.querySelector('#btn-roem').hidden && document.querySelectorAll('.trick .slot .card').length === 4, { label: 'the Roem button' });
+      await sleep(400);
+      const bad = await covered(P, '#btn-roem');
+      if (bad.length) throw new Error(`the Roem button is covered at ${bad}`);
+      await shot(P, 'button');
+      await P.page.evaluate(() => window.__kj.release());
+      await waitFor(P, () => document.querySelector('.roem-burst small')?.textContent.startsWith('Gemeld door '), { label: 'the call of the AI player' });
+      await shot(P, 'called');
+      await waitFor(P, () => [...document.querySelectorAll('.msg.sys .msg-text')].some(e => e.textContent.endsWith(' meldt 70 roem (vierkaart en stuk).')),
+        { label: 'the chat line of the call' });
+      if (await P.page.$eval('.topbar .tb-chat', e => getComputedStyle(e).display !== 'none')) {
+        await press(P, '.topbar .tb-chat');
+        await waitFor(P, () => document.body.classList.contains('chat-open'), { label: 'chat drawer' });
+        await sleep(400);
+        await shot(P, 'chat');
+        await P.page.keyboard.press('Escape');
+        await sleep(300);
+      }
+      // Our trick, our lead, and the button still there: no roem in it.
+      await playUntil(P, () => !document.querySelector('#btn-roem').hidden && !!document.querySelector('.hand.my-turn') && !document.querySelector('.trick .slot .card'),
+        { label: 'a trick of ours without roem', ready: true });
+      await press(P, '#btn-roem');
+      await waitFor(P, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('In deze slag ligt geen roem.')), { label: 'the refusal' });
+      if (!(await P.page.$eval('#btn-roem', e => e.hidden))) throw new Error('the button stayed after the call');
+      await shot(P, 'refused');
+    });
+  }
+};
+
 CHECKS.summary = async browser => {
   const P = await page(browser, VP.phone, 'summary', {
     hooks: true,

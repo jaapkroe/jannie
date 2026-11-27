@@ -55,7 +55,8 @@ among the legal ones.
 
 With only a URL it plays the standard suite: tables of four, three and two,
 one to four humans, both ways of choosing trump, both rule sets, all AI
-levels, a training game with open cards, a full *boom* of 16 hands, and
+levels, roem called by everyone (three players) and by the side that took
+the trick (four), a training game with open cards, a full *boom* of 16 hands, and
 games where players drop their connection and come back while the others
 vote on an AI playing for them. Any option below plays that one
 configuration instead:
@@ -78,6 +79,7 @@ node test/e2e/sim.mjs --url ws://127.0.0.1:18200/ws --players 3 --humans 2 --rul
 | `--ai` | `makkelijk`, `normaal`, `sterk` | `normaal` |
 | `--hands` | 4, 8, 12, 16, 20, 24 | 4 |
 | `--tempo` | `rustig`, `normaal`, `snel` | `normaal` (`rustig` in training) |
+| `--roem` | `automatisch`, `iedereen`, `eigen` ([games/klaverjas/README.md, "Roem melden"](../../games/klaverjas/README.md#roem-melden)); the players call roem at half the tricks they may, roem or not | `automatisch` (always in training) |
 | `--training` | training game: one player, Juf Jannie as partner, hints and tips | off |
 | `--open` | training with open cards (`hands4`) | off |
 | `--reconnect` | players sometimes drop the connection for up to 1.5 s and rejoin with their seat token; the others answer the question whether an AI may play for them (mostly yes, now and then a no that may turn into a yes) | off |
@@ -122,6 +124,10 @@ On every update:
   when the question it answered has closed or changed by then.
 - The score sheet has one row per finished hand, numbered in order, and
   `total` is the sum of the rows.
+- With roem called, the event `trick` carries no roem, `callRoem` is true
+  only in phase `play` while the last trick lies complete without roem
+  shown (with `eigen` only for the side that took it), and an event `roem`
+  carries roem; roem written automatically never has `callRoem`.
 
 In training, after each trick: a trick's tip says what the hint advised
 when the player played another card ("♣9 aangeraden"), and the first trick's
@@ -133,7 +139,8 @@ At each hand end: the card points add up to 162; nat exactly when the playing
 team does not get more than half of points plus roem, with 0 for them and
 162 + all roem for the others; otherwise each team scores points + roem; pit
 only with all eight tricks; the eight tricks hold the 32 different cards and
-their points match the result; the last score row is this hand; `nextAt` is
+their points match the result, as does their roem (plus pit) but with two
+players; the last score row is this hand; `nextAt` is
 set (0 in training, where the summary waits for *ready*). At a table of
 four each simulated player then asks to look back at the hand
 (`handReview`): the answer, and every one the server sends again as a grade
@@ -157,8 +164,9 @@ update at game over may: its review has it;
 that line.
 
 Any `error` message from the server fails the game too (except the answer to
-a vote that crossed the end of its question, see above, and the refusal of
-`handReview` at a table of three or two), as does a closed connection or 30 seconds without any message (a
+a vote that crossed the end of its question, see above, the refusal of
+`handReview` at a table of three or two, and the refusal of a roem call
+without roem or overtaken by the next card), as does a closed connection or 30 seconds without any message (a
 stall). With `--reconnect` the result line counts the reconnects, the
 questions, the votes (and those too late) and the takeovers.
 

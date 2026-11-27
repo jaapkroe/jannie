@@ -63,6 +63,8 @@ type review struct {
 	roem, roemTimes int // roem given to the opponents
 	roemAt          int // what the player's card gives if the opponents take the current trick
 
+	uncalled, uncalledN int // roem melden: roem in the team's tricks that nobody called, and in how many tricks
+
 	risky          []int // hands with a bid to play at more than riskyNat chance of nat
 	missed, strong []moment
 
@@ -141,21 +143,22 @@ type choiceJSON struct {
 // reviewState is the review for the player of a state
 // (games/klaverjas/README.md#the-review).
 type reviewState struct {
-	ID      string   `json:"id"` // the match, for the history kept on the device
-	Pending bool     `json:"pending"`
-	Pct     int      `json:"pct"`
-	Hands   int      `json:"hands"`
-	Choices int      `json:"choices"`
-	Luck    int      `json:"luck"` // points per hand against an average hand
-	Lost    int      `json:"lost"`
-	LostN   int      `json:"lostN"`
-	StrongN int      `json:"strongN"`
-	Leads   [2]int   `json:"leads"`  // best, of
-	Trumps  [2]int   `json:"trumps"` // best, of
-	Roem    [2]int   `json:"roem"`   // points, times
-	Risky   [2]int   `json:"risky"`  // bids, of which nat
-	Strong  []moment `json:"strong"`
-	Missed  []moment `json:"missed"`
+	ID       string   `json:"id"` // the match, for the history kept on the device
+	Pending  bool     `json:"pending"`
+	Pct      int      `json:"pct"`
+	Hands    int      `json:"hands"`
+	Choices  int      `json:"choices"`
+	Luck     int      `json:"luck"` // points per hand against an average hand
+	Lost     int      `json:"lost"`
+	LostN    int      `json:"lostN"`
+	StrongN  int      `json:"strongN"`
+	Leads    [2]int   `json:"leads"`    // best, of
+	Trumps   [2]int   `json:"trumps"`   // best, of
+	Roem     [2]int   `json:"roem"`     // points, times
+	Uncalled [2]int   `json:"uncalled"` // points, times: Roem niet gemeld (klaverjas_roem.go)
+	Risky    [2]int   `json:"risky"`    // bids, of which nat
+	Strong   []moment `json:"strong"`
+	Missed   []moment `json:"missed"`
 
 	// The decisions of LostN by kind, fout or verbeterpunt: [points, times],
 	// the points summed over their moments.
@@ -530,6 +533,7 @@ func (r *room) reviewFor(i game.Seat) *reviewState {
 	out.Leads = [2]int{rv.leadsBest, rv.leads}
 	out.Trumps = [2]int{rv.trumpsBest, rv.trumps}
 	out.Roem = [2]int{rv.roem, rv.roemTimes}
+	out.Uncalled = [2]int{rv.uncalled, rv.uncalledN}
 	for _, h := range rv.risky {
 		out.Risky[0]++
 		for _, row := range r.scores {

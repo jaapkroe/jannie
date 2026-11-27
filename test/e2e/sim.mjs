@@ -15,7 +15,7 @@ import { wsURL, SEED_LINE } from './lib.mjs';
 
 const USAGE = `usage: sim.mjs [URL] [--url ws://HOST:PORT/ws] [--players 2-4] [--humans 1-players] [--trump utrechts|gedraaid]
        [--rules amsterdams|rotterdams] [--ai makkelijk|normaal|sterk] [--hands 4|8|...|24]
-       [--tempo rustig|normaal|snel] [--training] [--open] [--reconnect] [--games N] [--parallel] [--verbose]
+       [--tempo rustig|normaal|snel] [--roem automatisch|iedereen|eigen] [--training] [--open] [--reconnect] [--games N] [--parallel] [--verbose]
 --players: the seats at the table (default 4); --humans: how many of them simulated people take (default all).
 --reconnect: players now and then drop the connection and come back with their seat token;
 the others answer the question whether an AI may play for them meanwhile.
@@ -34,6 +34,11 @@ const LATE_VOTE = 'Die vraag staat niet (meer) open.';
 // The server's answer to a hand asked to look back at, at a table of three
 // or two (games/klaverjas/README.md#client--server).
 const ALONE_FOUR = "Terugkijken kan alleen met z'n vieren.";
+// The server's answers to a roem call (games/klaverjas/README.md#roem-melden):
+// a trick without roem, and a call the next card overtook.
+const NO_ROEM = 'In deze slag ligt geen roem.';
+const NOT_NOW = 'Dat kan nu niet.';
+const roemTotal = roem => roem.reduce((n, r) => n + r.points, 0);
 
 let args;
 try {
@@ -48,6 +53,7 @@ try {
       ai: { type: 'string' },
       hands: { type: 'string' },
       tempo: { type: 'string' },
+      roem: { type: 'string' },
       training: { type: 'boolean' },
       open: { type: 'boolean' },
       reconnect: { type: 'boolean' },
@@ -79,7 +85,7 @@ function oneOf(name, value, allowed, dflt) {
   return v;
 }
 
-const explicit = ['players', 'humans', 'trump', 'rules', 'ai', 'hands', 'tempo', 'training', 'open', 'reconnect'].some(k => opt[k] !== undefined);
+const explicit = ['players', 'humans', 'trump', 'rules', 'ai', 'hands', 'tempo', 'roem', 'training', 'open', 'reconnect'].some(k => opt[k] !== undefined);
 const games = Number(opt.games ?? 1);
 if (!Number.isInteger(games) || games < 1) {
   console.error('--games must be a positive integer');
@@ -97,6 +103,7 @@ function config(o) {
     ai: oneOf('ai', o.ai, ['makkelijk', 'normaal', 'sterk'], 'normaal'),
     hands: Number(oneOf('hands', o.hands, ['4', '8', '12', '16', '20', '24'], '4')),
     tempo: oneOf('tempo', o.tempo, ['rustig', 'normaal', 'snel'], training ? 'rustig' : 'normaal'),
+    roem: training ? 'automatisch' : oneOf('roem', o.roem, ['automatisch', 'iedereen', 'eigen'], 'automatisch'),
     training,
     open: !!o.open,
     reconnect: !!o.reconnect,
@@ -105,11 +112,11 @@ function config(o) {
 
 const SUITE = [
   { humans: '1', trump: 'utrechts', rules: 'amsterdams', ai: 'makkelijk', hands: '4' },
-  { players: '3', humans: '2', rules: 'rotterdams', ai: 'normaal', hands: '4', tempo: 'snel' },
+  { players: '3', humans: '2', rules: 'rotterdams', ai: 'normaal', hands: '4', tempo: 'snel', roem: 'iedereen' },
   { players: '3', humans: '1', rules: 'amsterdams', ai: 'sterk', hands: '8', reconnect: true },
   { players: '2', humans: '2', trump: 'gedraaid', ai: 'normaal', hands: '4' },
   { players: '2', humans: '1', trump: 'utrechts', ai: 'sterk', hands: '4', tempo: 'snel' },
-  { humans: '2', trump: 'gedraaid', rules: 'rotterdams', ai: 'normaal', hands: '4', tempo: 'snel' },
+  { humans: '2', trump: 'gedraaid', rules: 'rotterdams', ai: 'normaal', hands: '4', tempo: 'snel', roem: 'eigen' },
   { humans: '3', trump: 'utrechts', rules: 'rotterdams', ai: 'sterk', hands: '4' },
   { humans: '4', trump: 'gedraaid', rules: 'amsterdams', ai: 'normaal', hands: '4', tempo: 'rustig' },
   { training: true, trump: 'gedraaid', rules: 'amsterdams', ai: 'normaal', hands: '4', open: true },
@@ -118,7 +125,7 @@ const SUITE = [
 ];
 
 const label = c => `${c.training ? 'training' : `${c.humans} human${c.humans > 1 ? 's' : ''} of ${c.players}`}, ` +
-  `${c.trumpMode}/${c.rules}, ai ${c.ai}, ${c.hands} hands, tempo ${c.tempo}${c.open ? ', open' : ''}` +
+  `${c.trumpMode}/${c.rules}, ai ${c.ai}, ${c.hands} hands, tempo ${c.tempo}${c.roem !== 'automatisch' ? `, roem ${c.roem}` : ''}${c.open ? ', open' : ''}` +
   `${c.reconnect ? ', reconnects' : ''}`;
 
 class Violation extends Error {}
@@ -177,6 +184,8 @@ class Player {
     this.reviewsAsked = new Set(); // hands asked to look back at (handReview)
     this.handReviews = new Map(); // hand → its last handReview: {pending, choices}
     this.refusalDue = false; // a handReview asked at a table of three or two
+    this.roemCalls = 0; // roem calls sent that may still be refused
+    this.roemAsked = ''; // the trick (hand and number) whose roem was called
     this.over = false;
     this.overState = null; // the state at game over, until the seed is named
     this.raws = []; // every message as it came, for the seed
@@ -298,6 +307,11 @@ class Player {
           this.refusalDue = false;
           break;
         }
+        // A roem call on a trick without roem, or overtaken by the next card.
+        if (m.code === 'ongeldig' && (m.msg === NO_ROEM || m.msg === NOT_NOW) && this.roemCalls > 0) {
+          this.roemCalls--;
+          break;
+        }
         this.fail(`server error ${m.code}: ${m.msg}`);
         break;
       case 'handReview':
@@ -328,6 +342,7 @@ class Player {
 
     this.checkState(s, prev);
     if (ev?.type === 'handEnd') this.checkHandEnd(s, ev);
+    this.checkRoem(s, ev);
     this.checkConsent(s, prev, ev, m.seq);
     this.resync = false;
     // After a reconnect the game may already be over: the resync shows it.
@@ -407,7 +422,7 @@ class Player {
     for (const p of s.players) {
       if (p?.bot) this.check(/ \(AI\)$/.test(p.name) && p.botId, `bot without (AI) or id: ${p.name}`);
     }
-    this.check(s.opts.trumpMode === cfg.trumpMode && s.opts.rules === cfg.rules, `opts ${JSON.stringify(s.opts)}`);
+    this.check(s.opts.trumpMode === cfg.trumpMode && s.opts.rules === cfg.rules && (s.opts.roem ?? 'automatisch') === cfg.roem, `opts ${JSON.stringify(s.opts)}`);
     this.check(s.training === cfg.training, 'training flag');
     if (s.phase === 'lobby') return;
     this.check(s.hands === cfg.hands, `hands ${s.hands}, want ${cfg.hands}`);
@@ -515,6 +530,24 @@ class Player {
     this.check(total.every((t, k) => t === s.total[k]), `total ${s.total} but the rows add up to ${total}`);
   }
 
+  // checkRoem: with roem melden (games/klaverjas/README.md#roem-melden) a
+  // trick shows no roem until it is called, the call is open only once a
+  // trick is complete, with eigen only to the side that took it, and a call
+  // comes from whoever may make it; roem written automatically has none.
+  checkRoem(s, ev) {
+    const n = this.game.cfg.players;
+    const melden = this.game.cfg.roem !== 'automatisch';
+    if (ev?.type === 'trick') this.check(!melden || ev.roem.length === 0, `trick event with roem ${JSON.stringify(ev.roem)} before a call`);
+    if (!s.callRoem) {
+      this.check(ev?.type !== 'roem' || ev.roem.length > 0, `roem event without roem ${JSON.stringify(ev)}`);
+      return;
+    }
+    const t = s.lastTrick;
+    this.check(melden && s.phase === 'play' && t?.cards.length === n && t.roem.length === 0, `callRoem in phase ${s.phase}, last trick ${JSON.stringify(t)}`);
+    const side = seat => sideOf(n, seat, s.soloist);
+    if (this.game.cfg.roem === 'eigen') this.check(side(s.you) === side(t.winner), `callRoem with eigen for a trick of the other side, ${t.winner}`);
+  }
+
   // A finished hand as the replay shows it: the 32 cards dealt, all played
   // by whoever held them, and this player's graded decisions in it by trick
   // (0 before the first card), each card one they played in that trick.
@@ -577,6 +610,14 @@ class Player {
     for (const t of s.prevHand.tricks) pts[side(t.winner)] += t.points;
     if (n === 3) for (const c of r.discards) pts[0] += cardPoints(c, r.trump);
     this.check(pts[0] === r.points[0] && pts[1] === r.points[1], `trick points ${pts} vs result ${r.points}`);
+    // The roem of the tricks as written adds up to the result's (two
+    // players also count the roem of the open cards).
+    if (n !== 2) {
+      const roemBy = [0, 0];
+      for (const t of s.prevHand.tricks) roemBy[side(t.winner)] += roemTotal(t.roem);
+      if (r.pit) roemBy[r.pitTeam] += 100;
+      this.check(roemBy[0] === r.roem[0] && roemBy[1] === r.roem[1], `trick roem ${roemBy} vs result ${r.roem}`);
+    }
     // The summary counts down to the next hand, except alone at the table
     // (training, or one person with bots): there it waits for ready.
     const people = s.players.filter(p => p && !p.bot && !p.left).length;
@@ -633,6 +674,13 @@ class Player {
   // react makes this player's decision, if any, after a short random delay.
   react(s) {
     if (s.takeover && !this.voteTimer) this.voteTimer = setTimeout(() => this.vote(), rand(300));
+    // Roem melden: call now and then, as a person might, roem or not.
+    const trick = `${s.handNo}-${s.tricksWon[0] + s.tricksWon[1]}`;
+    if (s.callRoem && this.roemAsked !== trick && Math.random() < 0.5) {
+      this.roemAsked = trick;
+      this.roemCalls++;
+      setTimeout(() => this.send({ t: 'roem' }), rand(20));
+    }
     if (IN_HAND.has(s.phase) && s.turn === s.you && this.seq > this.acted) {
       this.acted = this.seq;
       setTimeout(() => this.decide(s), rand(15));
@@ -763,7 +811,7 @@ class Game {
     const start = cfg.training || cfg.humans === 1;
     host.send({
       t: 'create', name: host.name, training: cfg.training, start,
-      opts: { players: cfg.players, hands: cfg.hands, trumpMode: cfg.trumpMode, rules: cfg.rules, ai: cfg.ai, tempo: cfg.tempo, open: cfg.open },
+      opts: { players: cfg.players, hands: cfg.hands, trumpMode: cfg.trumpMode, rules: cfg.rules, roem: cfg.roem, ai: cfg.ai, tempo: cfg.tempo, open: cfg.open },
     });
     const j = await host.joined;
     for (const g of guests) {

@@ -46,6 +46,7 @@ let lessonAt = 0;
 let spotEl = null;        // the part of the screen the lesson step is about
 let drag = null;
 let stageKey = '';
+let roemTried = '';       // roem melden: the trick (hand and number) whose roem we called
 
 const PLAYING = new Set(['auction', 'discard', 'trump', 'bid', 'play']);
 // The bids of the three-player auction
@@ -78,7 +79,9 @@ export function init() {
   // auction is over.
   E.talon = h('div', { class: 'talon', hidden: true, title: 'De twee dichte kaarten op tafel: wie alleen speelt, pakt ze' },
     createBack(), createBack());
-  E.center.append(E.trick, E.talon);
+  // Roem melden: the button by the trick while we may call its roem.
+  E.roem = h('button', { class: 'roem-call', type: 'button', id: 'btn-roem', hidden: true, onclick: callRoem }, 'Roem');
+  E.center.append(E.trick, E.talon, E.roem);
   E.stage = h('div', { class: 'stage' });
   E.fx = h('div', { class: 'fx', 'aria-live': 'polite' });
   // Says the takeover question aloud when it opens: on a touch screen the
@@ -162,6 +165,7 @@ export function render(s, o = {}) {
   for (let seat = 0; seat < n; seat++) renderSeat(s, seat, o);
   renderTrick(s);
   renderTalon(s, o);
+  E.roem.hidden = !s.callRoem || roemTried === trickKey(s);
   renderStage(s);
   renderPrompt(s);
   renderHand(s, o);
@@ -397,6 +401,19 @@ function renderTrick(s) {
     cur.classList.toggle('winner', w.win);
   }
   E.trick.classList.toggle('done', done);
+}
+
+// The last complete trick of the hand: what a roem call is about. Once a
+// call is sent the button stays away for that trick, whatever the answer.
+const trickKey = s => `${s.handNo}-${(s.tricksWon?.[0] || 0) + (s.tricksWon?.[1] || 0)}`;
+
+function callRoem() {
+  const s = app.view;
+  if (!s) return;
+  roemTried = trickKey(s);
+  E.roem.hidden = true;
+  sound.play('click');
+  app.send({ t: 'roem' });
 }
 
 // Three players: the talon lies closed in the middle until the auction is
@@ -1216,6 +1233,7 @@ export async function animate(ev, prev, next) {
     case 'trump': return animTrump(ev, next);
     case 'play': return animPlay(ev, prev, next);
     case 'trick': return animTrick(ev, next);
+    case 'roem': return animRoem(ev, next);
     case 'collect': return animCollect(ev, next);
     case 'handEnd': return animHandEnd(ev, next);
     case 'gameOver': sound.play(next.winner === -1 ? 'click' : next.winner === myScorer(next) ? 'win' : 'lose'); return;
@@ -1474,6 +1492,14 @@ async function animTrick(ev, next) {
   }
   if (ev.last) await wait(300);
   await wait(roem ? 900 : 550);
+}
+
+// Roem melden: someone called the last trick's roem.
+async function animRoem(ev, next) {
+  render(next);
+  sound.play('roem');
+  roemBurst(ev.roem, roemTotal(ev.roem), isWij(next, ev.winner), `Gemeld door ${nameOf(next, ev.seat, false)}`);
+  await wait(900);
 }
 
 function roemBurst(items, total, wij, who = '') {
@@ -2019,10 +2045,16 @@ function openTrumpInfo() {
   parts.push(h('div', { class: 'ti-variant' },
     h('h3', { text: `Variant: ${variantText(o)}` }),
     ...variant,
+    ROEM_CALL[o.roem] ? h('p', { text: ROEM_CALL[o.roem] }) : null,
     h('p', { class: 'muted', text: `${s.hands || o.hands || 16} potjes · AI ${o.ai || 'normaal'} · tempo ${o.tempo || 'normaal'}` })));
   openModal({ id: 'trumpinfo', title: 'Troef en variant', cls: 'm-info', body: parts });
 }
 
+// What the trump info says of option roem when roem must be called.
+const ROEM_CALL = {
+  iedereen: 'Roem melden: tik op Roem voordat de volgende kaart valt. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.',
+  eigen: 'Eigen roem melden: wie de slag haalt, of diens maat, tikt op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.',
+};
 
 // ---------- manual ----------
 
@@ -2387,7 +2419,10 @@ function openReview() {
         r.trumps[1] ? row('Troefkeuze', `${r.trumps[0]} van ${r.trumps[1]} keer de beste keuze`) : null,
         row('Roem weggegeven', r.roem[1] ? `${r.roem[0]} (${r.roem[1]} keer)` : '0', infoBtn('Roem weggegeven', [
           'Roem die jouw kaart toevoegde aan de kaarten die al op tafel lagen, terwijl je een kaart had die minder roem gaf, in slagen die de tegenstanders haalden.',
-        ])))),
+        ])),
+        r.uncalled?.[1] ? row('Roem niet gemeld', `${r.uncalled[0]} (${r.uncalled[1]} keer)`, infoBtn('Roem niet gemeld', [
+          'Roem in slagen die jullie haalden en die niemand meldde. Die roem is niet geschreven.',
+        ])) : null)),
       r.risky[0] ? h('p', { class: 'rv-risky', text: `Gespeeld met meer dan 40% kans op nat: ${r.risky[0]} keer, ${r.risky[1]} keer nat` }) : null,
       sp ? h('section', { class: 'rv-sec' }, h('h3', {}, 'Snelheid'),
         h('table', { class: 'rv-table' }, h('tbody', {},

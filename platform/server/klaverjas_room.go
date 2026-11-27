@@ -26,7 +26,14 @@ type klaverjasRoom struct {
 	taught     map[string]int // the parts of the lesson given in this match, and how often
 
 	// The review of the humans' play (klaverjas_review.go).
-	handTricks [][]game.Trick // the tricks of every finished hand of the match
+	handTricks [][]game.Trick // the tricks of every finished hand of the match, as written
+
+	// Roem melden (klaverjas_roem.go).
+	calling    bool      // the roem of the last complete trick may be called
+	caller     game.Seat // the AI player who calls it, or NoSeat
+	called     uint16    // the tricks of the hand in play whose roem was called: bit k for trick k+1
+	unwritten  [2]int    // per side, the roem in the hand's tricks that nobody called (yet)
+	handCalled []uint16  // called of every finished hand of the match
 
 	// The deals and the game log (klaverjas_gamelog.go).
 	dealt     dealtCards   // the cards of the hand in play as dealt
@@ -75,15 +82,16 @@ func (r *room) seatTraining() {
 }
 
 // trainingOpts keeps what belongs to training to its rooms: outside it no
-// lesson, no tips and no open cards. In it the table has four players, a
-// lesson its own length, and the lesson on signals always something to
-// teach: bots that signal, and agreements.
+// lesson, no tips and no open cards. In it the table has four players,
+// roem written automatically, a lesson its own length, and the lesson on
+// signals always something to teach: bots that signal, and agreements.
 func (r *room) trainingOpts() {
 	if !r.training {
 		r.opts.Lesson, r.opts.Tips, r.opts.Open = "", false, false
 		return
 	}
 	r.opts.Players = 4 // with Juf Jannie as partner
+	r.opts.Roem = roemAuto
 	if r.lessonsOn() {
 		r.opts.Hands = lessonLength
 	}

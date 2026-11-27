@@ -71,6 +71,7 @@ export const CONTENT = {
         ['Regels', '**Amsterdams** (standaard) of **Rotterdams**: wanneer je moet troeven. De standaardvariant is dus Utrechts/Amsterdams. Met z’n tweeën heb je geen maat; dan staat deze keus er niet.'],
         ['AI-sterkte', '**Makkelijk**, **Normaal** (standaard) of **Sterk**: hoe goed de AI-spelers spelen.'],
         ['Tempo', '**Rustig**, **Normaal** (standaard) of **Snel**: hoe vlot de AI-spelers spelen en hoe lang een slag blijft liggen.'],
+        ['Roem', '**Automatisch** (standaard): de roem wordt vanzelf geschreven. **Iedereen meldt** of **Eigen roem**: je meldt de roem zelf met [Roem], zie Roem.'],
         ['Seinen', 'Met z’n vieren: welke seinen aan tafel gelden. Tik een afspraak aan of uit: **Met de aas seinen**, **Op- en afseinen** en **Kleintje boer** staan standaard aan, **Boer over boer** uit. De AI-spelers op Normaal en Sterk en de tips houden zich eraan, zie Seinen. Bij de start van een spel staan de afspraken in de chat.'],
         ['Seed', 'Leeg laten (standaard) geeft elke partij nieuwe kaarten. Met een getal krijg je bij dezelfde spelregels dezelfde kaarten, ook bij [Nog een partij]: zo speel je een partij nog eens. De seed van een partij staat pas aan het eind in de chat, en in de spelanalyse.'],
       ],
@@ -449,10 +450,21 @@ export const CONTENT = {
       ul: [
         'Roem telt per slag: alleen de vier kaarten die samen op tafel liggen, wie ze ook gespeeld heeft.',
         'De roem gaat naar het koppel dat de slag **wint**. Maak je met jouw kaart roem in een slag van de tegenstander, dan schenk je hun die punten.',
-        'In dit spel telt de computer de roem automatisch. Je ziet hem op tafel verschijnen, bijvoorbeeld “+20 Stuk!”.',
+        'Standaard telt de computer de roem automatisch. Je ziet hem op tafel verschijnen, bijvoorbeeld “+20 Stuk!”.',
       ],
     },
-    { note: 'Aan de cafétafel moet je roem zelf **melden** (“roem!”) voordat de slag wordt weggelegd. Wie het vergeet, is hem kwijt. Hier doet de computer dat voor je.' },
+    { note: 'Aan de cafétafel moet je roem zelf **melden** (“roem!”) voordat de slag wordt weggelegd. Wie het vergeet, is hem kwijt. Dat kan hier ook: kies bij **Nieuw spel** onder **Roem** voor **Iedereen meldt** of **Eigen roem**.' },
+    { h: 'Roem melden' },
+    {
+      ul: [
+        'Ligt de slag compleet op tafel, dan staat ernaast de knop [Roem]. Tik erop voordat de eerste kaart van de volgende slag valt; na de laatste slag kan het tot de uitslag.',
+        'Bij **Iedereen meldt** mag iedereen de roem melden, ook die van de tegenpartij. Bij **Eigen roem** alleen wie de slag haalt, of diens maat.',
+        'Eén melding is genoeg: de roem wordt geschreven en in de chat staat wie hem meldde. Roem die niemand meldt, telt niet. **Pit** telt altijd.',
+        'Meld je roem in een slag zonder roem, dan hoor je dat er geen roem ligt. Dat kost niets.',
+        'De knop staat er bij elke slag, ook zonder roem, en elke slag blijft even lang liggen: je moet de roem zelf zien.',
+        'De AI-spelers melden altijd de roem van hun eigen kant, na even nadenken, en nooit die van de tegenpartij. Bij **Oefenen** en in de lessen telt de roem automatisch.',
+      ],
+    },
 
     { h: 'Soorten roem' },
     { roemTable: true },
