@@ -815,14 +815,18 @@
 }
 
 /* Roem melden: the button in the free corner between the bottom and right
-   cards of the trick, while the last trick's roem may be called. */
+   cards of the trick, while the last trick's roem may be called, with the
+   ring of the time left. */
 .roem-call {
   position: absolute;
   left: calc(50% + var(--trick-w) * 0.6);
   top: calc(50% + var(--trick-w) * 0.62);
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 64px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 16px 0 8px;
   border: 0;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffdb7a, #f0b032);

@@ -14,11 +14,12 @@ import (
 
 // TestRoemMelden plays one seeded hand of four with option eigen, every
 // seat a person without a connection, through room.act: the call opens at
-// every complete trick for the side that took it and closes at the next
-// card; a call without roem is refused and leaves it open; roem nobody
-// called is not written (state, tricks, result, score sheet) and is in the
-// review of that side's people; the trick lies tempo rustig's pause. Under
-// 10 ms.
+// a complete trick with roem, for the side that took it, with its window
+// (roemWindow, nextAt) and closes when the trick is collected; a trick
+// without roem lies the tempo's pause and has no call; a call lets the
+// trick go soon, but not before the tempo's pause; roem nobody called is
+// not written (state, tricks, result, score sheet) and is in the review of
+// that side's people. Under 10 ms.
 func TestRoemMelden(t *testing.T) {
 	t.Parallel()
 	s, _, _ := newTestServer(t)
@@ -34,9 +35,6 @@ func TestRoemMelden(t *testing.T) {
 	r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(34, 1)))}
 	r.deal = r.dealOf(r.dealt)
 	r.phase = string(r.deal.Phase())
-	if r.trickPause() != pacings["rustig"].trick {
-		t.Errorf("trick pause %v with roem melden at tempo snel", r.trickPause())
-	}
 	next := func(i game.Seat, a action) {
 		t.Helper()
 		if err := r.act(i, a); err != nil {
@@ -60,10 +58,14 @@ func TestRoemMelden(t *testing.T) {
 		}
 		tr := *r.lastTrick
 		roem, team := tr.RoemTotal(), tr.Winner.Team()
+		lies := r.pendingAt.Sub(time.Now())
+		if want := r.paced(r.trickPause(tr)); lies > want || lies < want-time.Second {
+			t.Errorf("trick %d (roem %d) lies %v, want %v", r.deal.TrickCount(), roem, lies, want)
+		}
 		for k := range game.Seat(4) {
 			st := r.stateFor(k)
-			if st.CallRoem != (k.Team() == team) {
-				t.Errorf("trick %d: seat %d may call %v, the trick went to team %d", r.deal.TrickCount(), k, st.CallRoem, team)
+			if st.CallRoem != (roem > 0 && k.Team() == team) || (st.NextAt != 0) != (roem > 0) {
+				t.Errorf("trick %d (roem %d): seat %d may call %v, nextAt %d; the trick went to team %d", r.deal.TrickCount(), roem, k, st.CallRoem, st.NextAt, team)
 			}
 			if len(st.LastTrick.Roem) != 0 || len(st.Trick.Roem) != 0 || st.HandRoem != want {
 				t.Errorf("trick %d: roem shown before a call: %+v, %+v, %v", r.deal.TrickCount(), st.LastTrick.Roem, st.Trick.Roem, st.HandRoem)
@@ -74,21 +76,23 @@ func TestRoemMelden(t *testing.T) {
 		}
 		switch {
 		case roem == 0:
-			if err := r.callRoem(tr.Winner); err == nil || err.Error() != "In deze slag ligt geen roem." {
+			if err := r.callRoem(tr.Winner); err == nil || err.Error() != "Dat kan nu niet." {
 				t.Errorf("a call without roem: %v", err)
 			}
 			refused++
-			if !r.stateFor(tr.Winner).CallRoem {
-				t.Error("a refused call closed the call")
-			}
 		case called <= lost:
+			window := r.pendingAt
 			if err := r.callRoem(tr.Winner.Partner()); err != nil {
 				t.Fatalf("call: %v", err)
 			}
 			called++
 			want[team] += roem
-			if st := r.stateFor(0); st.CallRoem || !slices.Equal(st.LastTrick.Roem, tr.Roem) || st.HandRoem != want {
-				t.Errorf("after the call: %v, %+v, %v", st.CallRoem, st.LastTrick.Roem, st.HandRoem)
+			done := window.Add(-r.paced(roemLead + roemWindow))
+			if r.pendingAt.After(window) || r.pendingAt.Before(done.Add(r.paced(r.pace().trick))) {
+				t.Errorf("after the call the trick goes at %v, completed at %v, window until %v", r.pendingAt, done, window)
+			}
+			if st := r.stateFor(0); st.CallRoem || st.NextAt != 0 || !slices.Equal(st.LastTrick.Roem, tr.Roem) || st.HandRoem != want {
+				t.Errorf("after the call: %v, %d, %+v, %v", st.CallRoem, st.NextAt, st.LastTrick.Roem, st.HandRoem)
 			}
 			if err := r.callRoem(tr.Winner); err != nil {
 				t.Errorf("a second call: %v", err)
@@ -97,6 +101,9 @@ func TestRoemMelden(t *testing.T) {
 			lost++
 		}
 		r.runPending()
+		if st := r.stateFor(tr.Winner); st.CallRoem {
+			t.Errorf("trick %d: the call stays open after the collect", r.deal.TrickCount())
+		}
 	}
 	if called == 0 || lost == 0 || refused == 0 {
 		t.Fatalf("the seed gives %d called, %d lost, %d without roem: pick another", called, lost, refused)

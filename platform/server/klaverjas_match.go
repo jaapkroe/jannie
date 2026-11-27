@@ -212,6 +212,7 @@ func (r *room) resumeKlaverjas(s step) {
 		r.openTurn()
 		r.emit(nil)
 	case stepCollect:
+		r.closeCall()
 		r.collected = true
 		r.nextAt = time.Time{}
 		w := r.deal.Current().Winner
@@ -339,15 +340,11 @@ func (r *room) act(i game.Seat, a action) error {
 			r.botSay(i, ChatEvent{Kind: "pass", Mine: true}, 300*time.Millisecond)
 		}
 	case actPlay:
-		r.dueCall() // an AI player's call comes before the next card
 		if err := d.Play(i, a.card); err != nil {
 			return err
 		}
 		t := d.Current()
 		if len(t.Cards) < d.Players() {
-			if len(t.Cards) == 1 {
-				r.closeCall()
-			}
 			r.openTurn()
 			r.emit(evPlay{Type: "play", Seat: i, Card: a.card})
 			if r.rng.Float64() < 0.1 {
@@ -359,7 +356,7 @@ func (r *room) act(i game.Seat, a action) error {
 		r.lastTrick = &t
 		r.trickNo++
 		tips := r.trickTips(t)
-		r.pause(stepCollect, r.trickPause())
+		r.pause(stepCollect, r.trickPause(t))
 		lesson := r.trickLessons(t, tips)
 		switch read := readTime(tips); {
 		case lesson != nil:
@@ -585,7 +582,6 @@ func (r *room) advise(v game.View) (a Advice, ok bool) {
 // endHand scores the finished hand and shows the summary.
 func (r *room) endHand() {
 	d := r.deal
-	r.closeCall()
 	res := d.ResultRoem(r.writtenRoem())
 	gains := res.Gains[:len(r.total)]
 	r.scores = append(r.scores, scoreRow{

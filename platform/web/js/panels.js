@@ -387,11 +387,13 @@ export function countdownRing() {
       at = nextAt;
       const left = Math.max(0, Math.min(60000, nextAt - Date.now()));
       a?.cancel();
-      fg.style.strokeDashoffset = '0';
-      // In 160 steps, half a pixel each on a ring of 30 px: the stroke
-      // restyles and repaints on the main thread at every step
-      // (docs/frontend.md#motion-and-glows).
-      if (left > 0 && fg.animate) a = fg.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: C }], { duration: left, fill: 'forwards', easing: 'steps(160)' });
+      // A time already up shows an empty ring, not a full one.
+      fg.style.strokeDashoffset = nextAt && left === 0 ? String(C) : '0';
+      // About 13 steps a second, at most 160 (half a pixel each on a ring
+      // of 30 px): the stroke restyles and repaints on the main thread at
+      // every step (docs/frontend.md#motion-and-glows).
+      const steps = Math.min(160, Math.max(12, Math.round(left * 13 / 1000)));
+      if (left > 0 && fg.animate) a = fg.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: C }], { duration: left, fill: 'forwards', easing: `steps(${steps})` });
     },
   };
 }

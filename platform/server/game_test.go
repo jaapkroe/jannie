@@ -91,8 +91,9 @@ func checkUpdate(t *testing.T, c *tclient, m *msg) {
 			t.Errorf("hand outside a hand: %v", s.Hand)
 		}
 	}
-	// In play only training's last trick, kept for its tip, has a nextAt.
-	if s.Phase == phasePlay && s.NextAt != 0 && (!s.Training || me.Cards != 0 || s.Turn != -1) {
+	// In play only training's last trick, kept for its tip, and the window
+	// to call a trick's roem have a nextAt.
+	if s.Phase == phasePlay && s.NextAt != 0 && !s.Opts.meldRoem() && (!s.Training || me.Cards != 0 || s.Turn != -1) {
 		t.Errorf("nextAt %d in play (training %v, %d cards, turn %d)", s.NextAt, s.Training, me.Cards, s.Turn)
 	}
 	switch {

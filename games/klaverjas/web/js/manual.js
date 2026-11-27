@@ -457,11 +457,10 @@ export const CONTENT = {
     { h: 'Roem melden' },
     {
       ul: [
-        'Ligt de slag compleet op tafel en mag jij melden, dan staat ernaast de knop [Roem]. Tik erop voordat de eerste kaart van de volgende slag valt; na de laatste slag kan het tot de uitslag.',
-        'Bij **Iedereen meldt** mag iedereen de roem melden, ook die van de tegenpartij: de knop staat er bij elke slag. Bij **Eigen roem melden** meldt alleen de kant die de slag haalt: de knop staat er bij de slagen van jouw kant.',
-        'Eén melding is genoeg: de roem wordt geschreven en in de chat staat wie hem meldde. Roem die niemand meldt, telt niet. **Pit** telt altijd.',
-        'Meld je roem in een slag zonder roem, dan hoor je dat er geen roem ligt. Dat kost niets.',
-        'De knop staat er ook bij een slag zonder roem, en elke slag blijft even lang liggen: je moet de roem zelf zien.',
+        'Ligt er roem in de slag en mag jij melden, dan staat naast de slag de knop [Roem] met een klokje. De slag blijft dan 3 seconden liggen: tik op [Roem] voordat het klokje leeg is. Ook na de laatste slag.',
+        'Bij **Iedereen meldt** mag iedereen de roem melden, ook die van de tegenpartij. Bij **Eigen roem melden** meldt alleen de kant die de slag haalt: de knop staat er dan alleen bij de slagen van jouw kant.',
+        'Eén melding is genoeg: de roem wordt geschreven, in de chat staat wie hem meldde en de slag gaat weg. Roem die niemand meldt, telt niet. **Pit** telt altijd.',
+        'Zonder roem in de slag staat de knop er niet en gaat de slag in het gewone tempo weg.',
         'De AI-spelers melden alleen de roem van een kant zonder mensen, na even nadenken, en nooit die van hun tegenpartij. De roem van jouw kant meld je dus zelf, ook als je alleen met AI-spelers speelt; aan een tafel van vier staat wat niemand meldde na het spel in je spelanalyse onder **Roem niet gemeld**. Bij **Oefenen** en in de lessen telt de roem automatisch.',
       ],
     },

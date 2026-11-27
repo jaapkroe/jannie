@@ -10,9 +10,9 @@ import (
 
 // Roem melden (games/klaverjas/README.md#roem-melden): with option roem
 // iedereen or eigen the roem of a trick is written once someone calls it,
-// from the moment the trick is complete until the next card (after the
-// last trick, until the hand's result). The engine counts all roem as
-// before; the table keeps what was called and scores that.
+// while the complete trick lies on the table: roemWindow, or until soon
+// after the call. The engine counts all roem as before; the table keeps
+// what was called and scores that.
 
 // The values of option roem. Automatisch, "automatisch" on the wire, is ""
 // in Options: a table that writes roem by itself sends no roem in its
@@ -26,15 +26,24 @@ const (
 // meldRoem reports whether roem is written only when called.
 func (o Options) meldRoem() bool { return o.Roem == roemIedereen || o.Roem == roemEigen }
 
-// trickPause is how long a complete trick lies before it is collected:
-// when roem is called, at least tempo rustig's, with or without roem in it,
-// so that the pause gives nothing away.
-func (r *room) trickPause() time.Duration {
-	p := r.pace().trick
-	if r.opts.meldRoem() {
-		p = max(p, pacings["rustig"].trick)
+// How long a trick with roem lies for its call, at every tempo: the
+// flight of its last card on the client (roemLead), before the button
+// shows, then the time to call (roemWindow); and how long it stays after
+// a call (at least the tempo's trick pause from when it was complete).
+const (
+	roemLead   = 400 * time.Millisecond
+	roemWindow = 3 * time.Second
+	roemLinger = 800 * time.Millisecond
+)
+
+// trickPause is how long complete trick t lies before it is collected:
+// roemLead and roemWindow when its roem is to be called, else the tempo's
+// pause.
+func (r *room) trickPause(t game.Trick) time.Duration {
+	if r.opts.meldRoem() && t.RoemTotal() > 0 {
+		return roemLead + roemWindow
 	}
-	return p
+	return r.pace().trick
 }
 
 // writtenRoem is the roem per side of the hand in play that counts: all
@@ -81,28 +90,30 @@ func (r *room) writtenTricks(ts []game.Trick, h int) []game.Trick {
 }
 
 // mayCall reports whether seat i may call the roem of the last complete
-// trick now: the call is open, and with option eigen seat i's side took
-// the trick.
+// trick now: the call is open (a trick with roem, still on the table), and
+// with option eigen seat i's side took the trick.
 func (r *room) mayCall(i game.Seat) bool {
 	return r.calling && (r.opts.Roem != roemEigen || r.deal.Side(i) == r.deal.Side(r.lastTrick.Winner))
 }
 
-// openCall opens the call of trick t, just complete, with its roem not
-// written, and lets an AI player of the side that took it call roem in it
-// when no person plays for that side (botCaller).
+// openCall opens the call of trick t, just complete, when it holds roem:
+// the roem is not written, nextAt says when the window ends, and an AI
+// player of the side that took it calls when no person plays for that
+// side (botCaller).
 func (r *room) openCall(t *game.Trick) {
-	if !r.opts.meldRoem() {
+	if !r.opts.meldRoem() || t.RoemTotal() == 0 {
 		return
 	}
 	r.calling = true
+	r.nextAt = r.pendingAt
 	r.unwritten[r.deal.Side(t.Winner)] += t.RoemTotal()
-	r.botCall(*t)
+	r.botCall()
 }
 
-// closeCall ends the call of the last trick's roem at the hand's result,
-// or after the next card (act: dueCall before it). Roem nobody called is
-// lost: it is in the review of every human of the side that took the
-// trick (Roem niet gemeld).
+// closeCall ends the call of the last trick's roem when the trick is
+// collected (an AI player's call that is due comes first). Roem nobody
+// called is lost: it is in the review of every human of the side that
+// took the trick (Roem niet gemeld).
 func (r *room) closeCall() {
 	r.dueCall()
 	if !r.calling {
@@ -127,9 +138,9 @@ func (r *room) closeCall() {
 func (r *room) roemChat() {
 	switch r.opts.Roem {
 	case roemIedereen:
-		r.sysChat("Roem melden: tik op Roem voordat de volgende kaart valt. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.")
+		r.sysChat("Roem melden: ligt er roem in een slag, tik dan op Roem voordat de tijd om is. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.")
 	case roemEigen:
-		r.sysChat("Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Tik op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.")
+		r.sysChat("Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Ligt er roem in de slag, tik dan op Roem voordat de tijd om is. Roem die niemand meldt, telt niet.")
 	}
 }
 
@@ -141,9 +152,9 @@ func (r *room) cmdRoem(c *client, i game.Seat) {
 }
 
 // callRoem writes the roem of the last complete trick, called by seat i,
-// with an event roem and a line in the chat. A call after the roem was
-// called changes nothing; one without roem is refused, and the call stays
-// open.
+// with an event roem and a line in the chat, and lets the trick go soon.
+// A call after the roem was called changes nothing; one without an open
+// call (no roem, or too late) is refused.
 func (r *room) callRoem(i game.Seat) error {
 	switch {
 	case r.inHand() && r.lastCalled():
@@ -153,12 +164,17 @@ func (r *room) callRoem(i game.Seat) error {
 	}
 	t := r.lastTrick
 	roem := t.RoemTotal()
-	if roem == 0 {
-		return errors.New("In deze slag ligt geen roem.")
-	}
 	r.calling = false
 	r.called |= 1 << (r.deal.TrickCount() - 1)
 	r.unwritten[r.deal.Side(t.Winner)] -= roem
+	shorter := r.pending == stepCollect // else the trick is being collected now (dueCall)
+	if shorter {
+		done := r.pendingAt.Add(-r.paced(roemLead + roemWindow))
+		if at := latest(done.Add(r.paced(r.pace().trick)), time.Now().Add(r.paced(roemLinger))); at.Before(r.pendingAt) {
+			r.pendingAt = at
+		}
+	}
+	r.nextAt = time.Time{}
 	r.emit(evRoem{Type: "roem", Seat: i, Winner: t.Winner, Roem: t.Roem})
 	names := make([]string, len(t.Roem))
 	for k, it := range t.Roem {
@@ -166,18 +182,18 @@ func (r *room) callRoem(i game.Seat) error {
 	}
 	r.sysChat("%s meldt %d roem (%s).", r.displayName(i), roem, strings.Join(names, " en "))
 	r.chatRoem(*t)
+	if shorter {
+		r.drive()
+	}
 	return nil
 }
 
-// botCall lets an AI player call the roem of trick t after a short think,
-// before the trick is collected (botCaller says who, then); dueCall makes
-// sure of it, should the timer run late.
-func (r *room) botCall(t game.Trick) {
-	if t.RoemTotal() == 0 {
-		return
-	}
+// botCall lets an AI player call the roem of the last complete trick
+// after a short think, a quarter to a half of the window (botCaller says
+// who, then); dueCall makes sure of it, should the timer run late.
+func (r *room) botCall() {
 	no := r.trickNo
-	think := time.Duration(float64(r.trickPause()) * (0.4 + 0.3*r.rng.Float64()))
+	think := time.Duration(float64(roemWindow) * (0.25 + 0.25*r.rng.Float64()))
 	r.later(r.paced(think), func() {
 		if r.trickNo == no {
 			r.dueCall()
@@ -186,9 +202,9 @@ func (r *room) botCall(t game.Trick) {
 }
 
 // dueCall lets the AI player who calls the roem of the last complete trick
-// call it now, if the call is open and that trick holds roem.
+// call it now, if the call is open.
 func (r *room) dueCall() {
-	if !r.calling || r.lastTrick.RoemTotal() == 0 {
+	if !r.calling {
 		return
 	}
 	if i := r.botCaller(); i != game.NoSeat {

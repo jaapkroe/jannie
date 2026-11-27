@@ -82,7 +82,7 @@ const OPTS = [
     info: 'Hoe snel de AI-spelers spelen en hoe lang de pauzes tussen de slagen duren.' },
   { key: 'roem', label: 'Roem', choices: [['automatisch', 'Automatisch'], ['iedereen', 'Iedereen meldt'], ['eigen', 'Eigen roem']],
     info: ['Automatisch: de roem in een slag wordt vanzelf geschreven.',
-      'Iedereen meldt: zoals aan tafel in het café. Ligt de slag op tafel, dan tik je op Roem voordat de volgende kaart valt. Iedereen mag de roem melden, ook die van de tegenpartij.',
+      'Iedereen meldt: zoals aan tafel in het café. Ligt er roem in de slag, dan verschijnt de knop Roem met een klokje: tik erop binnen 3 seconden. Iedereen mag de roem melden, ook die van de tegenpartij.',
       'Eigen roem melden: alleen de kant die de slag haalt, mag de roem melden.',
       'Roem die niemand meldt, telt niet. Pit telt altijd. De AI-spelers melden alleen roem voor een kant zonder mensen, nooit die van hun tegenpartij: de roem van jouw kant meld je zelf, ook met alleen AI-spelers aan tafel. Bij Oefenen telt de roem altijd automatisch.'] },
   { key: 'signals', label: 'Seinen', players: [4], multi: true, value: v => signalsOf(v),

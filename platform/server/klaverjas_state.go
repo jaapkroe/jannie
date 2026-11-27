@@ -51,7 +51,7 @@ func (r *room) stateFor(i game.Seat) *state {
 	case phaseLobby:
 		s.Roster = r.roster()
 		return s
-	case phaseHandEnd, phasePlay: // play: training, the last trick kept for its tip
+	case phaseHandEnd, phasePlay: // play: training's last trick kept for its tip, or roem melden's window
 		s.NextAt = unixMilli(r.nextAt)
 	case phaseGameOver:
 		s.Winner = r.winner
