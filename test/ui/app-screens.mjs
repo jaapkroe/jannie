@@ -225,6 +225,14 @@ async function mainFlow(P) {
   await waitFor(P, () => document.querySelector('.m-replay.open .rp-moment.now'), { label: 'replay at the moment' });
   await sleep(300);
   await snap(P, '14c-replay-moment');
+  // The robot of the moment (its figures come with a handReview): every
+  // option as Juf Jannie valued it.
+  await waitFor(P, () => document.querySelector('.m-replay .rp-moment.now .rp-why'), { label: 'the robot of the moment' });
+  await pressRow(P, '.m-replay .rp-moment.now .rp-why');
+  await waitFor(P, () => document.querySelector('.m-grade.open .xp-table tbody tr'), { label: 'Analyse van de AI' });
+  await sleep(300);
+  await snap(P, '14c-replay-analysis');
+  await closeModal(P);
   await pressRow(P, '.m-replay .rp-tn:last-child');
   await waitFor(P, () => /Uitslag/.test(document.querySelector('.m-replay .rp-stand')?.textContent), { label: 'replay at the end of the hand' });
   await snap(P, '14d-replay-end');

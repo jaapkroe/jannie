@@ -69,12 +69,13 @@ func (a *fakeAI) Advise(v game.View) Advice {
 
 // Grade agrees with Advise: another option loses 10 of 20 points, and the
 // advised card on a lead is a strong move of 12 over the last legal card.
-// The outcomes add up to those points: fakeLost and fakeGain.
+// The outcomes add up to those points: fakeLost and fakeGain. Its options
+// are those of Explain, without a card's reason.
 func (a *fakeAI) Grade(v game.View, c Choice) Grade {
 	a.graded.Add(1)
 	adv := a.Advise(v)
 	a.advised.Add(-1)
-	g := Grade{Stake: 20, Text: adv.Text}
+	g := Grade{Stake: 20, Text: adv.Text, Options: fakeOptions(v, adv, false), Worlds: 1}
 	switch {
 	case c.Card != nil && *c.Card != *adv.Card,
 		c.Suit != nil && *c.Suit != *adv.Suit,
@@ -108,34 +109,41 @@ func (a *fakeAI) Explain(v game.View) Explanation {
 	c := Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
 	e := Explanation{Normaal: c, Sterk: c, Hint: c, HintText: adv.Text, Worlds: 1}
 	if v.Phase == game.PhasePlay {
-		e.SterkWhy, e.HintWhy = "waarom sterk", "waarom de tip"
+		e.SterkWhy, e.HintWhy, e.Rule = "waarom sterk", "waarom de tip", adv.Text
 	}
+	e.Options = fakeOptions(v, adv, true)
+	return e
+}
+
+// fakeOptions values every legal card, suit or bid of v at 0 but the
+// advised one at 10; with why a card below it says why.
+func fakeOptions(v game.View, adv Advice, why bool) []Option {
 	opt := func(o Choice, best bool) Option {
 		if best {
 			return Option{Choice: o, Value: 10, Outcome: Outcome{Us: 10}}
 		}
-		if o.Card != nil {
+		if o.Card != nil && why {
 			return Option{Choice: o, SE: 1, Why: "waarom de beste"}
 		}
 		return Option{Choice: o, SE: 1}
 	}
+	var out []Option
 	switch v.Phase {
 	case game.PhasePlay:
-		e.Rule = adv.Text
 		for k := range v.Legal {
-			e.Options = append(e.Options, opt(Choice{Card: &v.Legal[k]}, v.Legal[k] == *adv.Card))
+			out = append(out, opt(Choice{Card: &v.Legal[k]}, v.Legal[k] == *adv.Card))
 		}
 	case game.PhaseTrump:
 		for s := game.Suit(0); s < game.NumSuits; s++ {
 			if !(v.Forced && s == v.Turned) {
-				e.Options = append(e.Options, opt(Choice{Suit: &s}, s == *adv.Suit))
+				out = append(out, opt(Choice{Suit: &s}, s == *adv.Suit))
 			}
 		}
 	case game.PhaseBid:
 		yes, no := true, false
-		e.Options = []Option{opt(Choice{Play: &yes}, false), opt(Choice{Play: &no}, true)}
+		out = []Option{opt(Choice{Play: &yes}, false), opt(Choice{Play: &no}, true)}
 	}
-	return e
+	return out
 }
 
 func (a *fakeAI) ExplainTrick(t game.Trick, trump game.Suit, names [4]string) string {

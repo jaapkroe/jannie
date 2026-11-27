@@ -14,12 +14,11 @@ type inMsg struct {
 	Name     string          `json:"name"`
 	Opts     json.RawMessage `json:"opts"`
 	Training bool            `json:"training"`
-	Expert   bool            `json:"expert"`
 	Start    bool            `json:"start"`
 	Code     string          `json:"code"`
 	Token    string          `json:"token"`
-	Seat     *int            `json:"seat"` // also create (expert): the seat to sit at, 0–3
-	ID       string          `json:"id"`   // bot: the persona; call: the call session ("" hangs up)
+	Seat     *int            `json:"seat"`
+	ID       string          `json:"id"` // bot: the persona; call: the call session ("" hangs up)
 	Suit     string          `json:"suit"`
 	Play     *bool           `json:"play"`
 	Bid      *int            `json:"bid"`

@@ -11,7 +11,7 @@ import (
 )
 
 // Explanation is the reasoning of the engine for one decision of a player
-// (the expert's sheet Redenering van de AI): what sterk would do and why,
+// (the sheet Redenering van de AI): what sterk would do and why,
 // the value of every option, and the rule of thumb of normaal. It is about
 // the asker's own decision now, from what that player knows (its view):
 // it gives nothing of the others' hands away.

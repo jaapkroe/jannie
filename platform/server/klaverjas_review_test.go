@@ -536,15 +536,18 @@ func TestReviewPerHand(t *testing.T) {
 
 // TestGradedOrder: the decisions of a hand go by trick, and before the
 // first card a bid before a trump choice; a choice without a loss or a
-// gain has only its trick and the choice. Another hand, or a player
-// without a review, has none: [] on the wire.
+// gain has only its trick and the choice, and, asked for with them, the
+// rounded figures of its options. Another hand, or a player without a
+// review, has none: [] on the wire.
 func TestGradedOrder(t *testing.T) {
 	t.Parallel()
 	rv := &review{}
 	clubs, hearts, no := game.Clubs, game.Hearts, false
 	cards := game.MustParseCards("7S AS")
 	before, first, second := &game.View{HandNo: 2}, &game.View{HandNo: 2, Tricks: []game.Trick{}}, &game.View{HandNo: 2, Tricks: make([]game.Trick, 1)}
-	rv.keep(second, Choice{Card: &cards[0]}, Grade{Stake: 20})
+	rv.keep(second, Choice{Card: &cards[0]}, Grade{Stake: 20, Worlds: 400, Options: []Option{
+		{Choice: Choice{Card: &cards[0]}, Value: -3.04, SE: 1.26, Outcome: Outcome{NatUs: 0.12345}},
+		{Choice: Choice{Card: &cards[1]}, Value: -2.96, Outcome: Outcome{NatThem: 0.0004}}}})
 	rv.keep(before, Choice{Suit: &hearts}, Grade{Stake: 20, Lost: 10, Better: Choice{Suit: &clubs},
 		Played: fakeLost[0], Other: fakeLost[1], Text: "Kies ♣ als troef: de eerste kleur die mag."})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
@@ -554,11 +557,17 @@ func TestGradedOrder(t *testing.T) {
 		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"C"},"points":10,"us":6,"them":-4,"nat":[42,25],"natThem":[0,5],"why":"de eerste kleur die mag.","text":"Kies ♣ als troef: de eerste kleur die mag."},` +
 		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"points":12,"us":6,"them":-6,"nat":[0,0],"natThem":[10,0],"why":"de eerste kaart die mag.","text":"Speel ♠A: de eerste kaart die mag."},` +
 		`{"trick":2,"played":{"card":"7S"}}]`
-	if got := string(mustJSON(rv.choicesIn(2))); got != want {
+	if got := string(mustJSON(rv.choicesIn(2, false))); got != want {
 		t.Errorf("hand 2:\n got  %s\n want %s", got, want)
 	}
+	// With the figures, rounded: points to tenths, nat to thousandths.
+	want = strings.Replace(want, `{"trick":2,"played":{"card":"7S"}}`, `{"trick":2,"played":{"card":"7S"},`+
+		`"options":[{"card":"7S","value":-3,"se":1.3,"natUs":0.123,"natThem":0},{"card":"AS","value":-3,"se":0,"natUs":0,"natThem":0}],"worlds":400}`, 1)
+	if got := string(mustJSON(rv.choicesIn(2, true))); got != want {
+		t.Errorf("hand 2 with the figures:\n got  %s\n want %s", got, want)
+	}
 	var none *review
-	if a, b := string(mustJSON(rv.choicesIn(3))), string(mustJSON(none.choicesIn(2))); a != "[]" || b != "[]" {
+	if a, b := string(mustJSON(rv.choicesIn(3, true))), string(mustJSON(none.choicesIn(2, true))); a != "[]" || b != "[]" {
 		t.Errorf("another hand %s, no review %s", a, b)
 	}
 }
@@ -630,6 +639,74 @@ func TestHandReview(t *testing.T) {
 	}
 }
 
+// TestHandReviewFigures: a graded decision in a handReview has the figures
+// of every option at game over, and while the match runs only for a player
+// alone with bots; the review's replay in the state never has them. Two
+// matches of 4 hands with the fake AI, one alone and one of two people;
+// about 2 s.
+func TestHandReviewFigures(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServerWith(t, newGradeAI(false))
+	// The first hand once every grade of it is in: with or without figures.
+	figures := func(c *tclient) (with, without int) {
+		t.Helper()
+		c.send(map[string]any{"t": "handReview", "hand": 1})
+		var hr handReviewMsg
+		for hr.Hand == 0 || hr.Pending > 0 {
+			m := c.until(5*time.Second, "handReview", func(m *msg) bool { return m.T == "handReview" || m.T == "error" })
+			if m.T != "handReview" || json.Unmarshal(m.raw, &hr) != nil {
+				t.Fatalf("handReview: %s", m.raw)
+			}
+		}
+		for _, d := range hr.Replay.Choices {
+			if len(d.Options) > 1 && d.Worlds > 0 {
+				with++
+			} else if len(d.Options) == 0 && d.Worlds == 0 {
+				without++
+			}
+		}
+		if with+without != len(hr.Replay.Choices) || len(hr.Replay.Choices) == 0 {
+			t.Fatalf("hand 1: %s", mustJSON(hr))
+		}
+		return with, without
+	}
+	inState := func(c *tclient) {
+		t.Helper()
+		s := c.waitState("the review", func(s *state) bool { return s.Review != nil && !s.Review.Pending })
+		for _, rh := range s.Review.Replay {
+			for _, d := range rh.Choices {
+				if d.Options != nil || d.Worlds != 0 {
+					t.Errorf("hand %d of the review in the state: %s", rh.Hand, mustJSON(d))
+				}
+			}
+		}
+	}
+
+	solo := dial(t, ts)
+	solo.create("Piet", map[string]any{"hands": 4}, false, true)
+	drive(t, func() bool { return solo.phase() == phaseHandEnd }, solo)
+	if _, without := figures(solo); without != 0 {
+		t.Errorf("alone with bots, during the match: %d decisions without figures", without)
+	}
+	playGame(t, rand.New(rand.NewPCG(5, 6)), 4, solo)
+	inState(solo)
+
+	a := dial(t, ts)
+	a.create("Anna", map[string]any{"hands": 4}, false, false)
+	b := dial(t, ts)
+	b.join(a.code, "Bert", "")
+	a.send(map[string]any{"t": "start"})
+	drive(t, func() bool { return a.phase() == phaseHandEnd }, a, b)
+	if with, _ := figures(a); with != 0 {
+		t.Errorf("with another person, during the match: %d decisions with figures", with)
+	}
+	playGame(t, rand.New(rand.NewPCG(7, 8)), 4, a, b)
+	inState(a)
+	if _, without := figures(a); without != 0 {
+		t.Errorf("with another person, at game over: %d decisions without figures", without)
+	}
+}
+
 // TestHandReviewAfterReconnect: grades of the watched hand that came in
 // while the player was away reach them when they are back.
 func TestHandReviewAfterReconnect(t *testing.T) {
@@ -680,7 +757,7 @@ func TestHandReviewWithoutReview(t *testing.T) {
 	defer r.stop()
 	r.seats[0] = newHuman("A")
 	r.phase = phaseHandEnd
-	r.firstHand, r.handNo = 1, 1
+	r.handNo = 1
 	r.handDealt = []dealtCards{{dealer: 0, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}}
 	r.handActs = []string{""}
 	c := newClient(s, nil, "1.2.3.4", "test")

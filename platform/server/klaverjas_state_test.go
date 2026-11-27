@@ -13,7 +13,7 @@ import (
 
 // Keys of `s` (games/klaverjas/README.md#state-s) present in every phase.
 var baseKeys = []string{
-	"code", "phase", "opts", "training", "expert", "you", "host", "players", "handNo", "hands",
+	"code", "phase", "opts", "training", "you", "host", "players", "handNo", "hands",
 	"dealer", "voorhand", "turned", "bids", "forced", "bid", "bidder", "soloist", "talon",
 	"discards", "piles", "openRoem", "trump", "trumpBy", "playingTeam",
 	"turn", "takeover", "hand", "trick", "lastTrick", "tricksWon", "handPoints", "handRoem", "scores",
@@ -72,7 +72,7 @@ func testStateKeys(t *testing.T, players int) {
 		t.Errorf("first update ev %s, want null", lobby.Ev)
 	}
 	wantKeys(t, "lobby", lobby.S, append(slices.Clone(baseKeys), "roster"))
-	wantKeys(t, "opts", field(t, lobby.S, "opts"), []string{"players", "hands", "trumpMode", "rules", "ai", "tempo", "open", "lesson", "tips", "signals", "seed", "from"})
+	wantKeys(t, "opts", field(t, lobby.S, "opts"), []string{"players", "hands", "trumpMode", "rules", "ai", "tempo", "open", "lesson", "tips", "signals", "seed"})
 	var seats []json.RawMessage
 	json.Unmarshal(field(t, lobby.S, "players"), &seats)
 	if len(seats) != players {
@@ -88,9 +88,6 @@ func testStateKeys(t *testing.T, players int) {
 	var roster []json.RawMessage
 	json.Unmarshal(field(t, lobby.S, "roster"), &roster)
 	wantKeys(t, "roster entry", roster[0], []string{"id", "name", "emoji", "color", "bio"})
-	if v := string(field(t, lobby.S, "expert")); v != "false" {
-		t.Errorf("lobby expert = %s, want false", v)
-	}
 	for _, k := range []string{"trick", "lastTrick", "prevHand", "hint", "lesson", "hands4", "turned", "trump", "piles", "openRoem", "review", "takeover"} {
 		if v := string(field(t, lobby.S, k)); v != "null" {
 			t.Errorf("lobby %s = %s, want null", k, v)

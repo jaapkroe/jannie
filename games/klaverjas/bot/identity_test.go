@@ -88,7 +88,15 @@ func fmtChoice(c Choice) string {
 }
 
 func fmtGrade(g Grade) string {
-	return fmt.Sprintf("{%v %v %v %s %s %q %v %v %v}", g.Stake, g.Lost, g.Gain, fmtChoice(g.Better), fmtChoice(g.Obvious), g.Text, g.Nat, g.Played, g.Other)
+	var b strings.Builder
+	fmt.Fprintf(&b, "{%v %v %v %s %s %q %v %v %v}", g.Stake, g.Lost, g.Gain, fmtChoice(g.Better), fmtChoice(g.Obvious), g.Text, g.Nat, g.Played, g.Other)
+	if len(g.Options) > 0 {
+		fmt.Fprintf(&b, " worlds=%d", g.Worlds)
+		for _, o := range g.Options {
+			fmt.Fprintf(&b, " [%s %v %v %v]", fmtChoice(o.Choice), o.Value, o.SE, o.Outcome)
+		}
+	}
+	return b.String()
 }
 
 func fmtAdvice(a Advice) string {

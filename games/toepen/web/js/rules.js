@@ -190,7 +190,7 @@ export function prompt(s) {
 
 const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
-// ---------- the reasoning of the AI (expert mode) ----------
+// ---------- the reasoning of the AI ----------
 
 // Whether the round awaits a decision of yours now: your turn, or your
 // answer in the time for a vuile was.
@@ -199,9 +199,6 @@ export function yours(s) {
   if (s.phase === 'was') return !!s.nextAt && !s.answered?.[s.you];
   return s.turn === s.you;
 }
-
-// Alone with bots: nobody else at the table is a person.
-export const alone = s => s.players.filter(p => p && !p.bot).length === 1;
 
 const SUIT = { C: '♣', D: '♦', H: '♥', S: '♠' };
 const RANK = { J: 'B', Q: 'V', K: 'H', A: 'A', T: '10', 7: '7', 8: '8', 9: '9' };

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  strength, wasKind, seatAngle, onEllipse, seatStatus, prompt, roundHeadline, standings, variantText, manual, isOut, washes, yours, alone, cardLabel, whyRows,
+  strength, wasKind, seatAngle, onEllipse, seatStatus, prompt, roundHeadline, standings, variantText, manual, isOut, washes, yours, cardLabel, whyRows,
   courseView, chartSpec, aiOnlyText,
 } from '../../games/toepen/web/js/rules.js';
 
@@ -305,14 +305,12 @@ test('variant and manual follow the options', () => {
   assert.ok(home['Vuile was'].some(p => /open uit/.test(p)));
 });
 
-test('the reasoning of the AI: your decision, alone, and the sheet', () => {
+test('the reasoning of the AI: your decision and the sheet', () => {
   assert.ok(yours(table()));
   assert.ok(!yours(table({ turn: 1 })));
   assert.ok(yours(table({ phase: 'was', turn: -1, nextAt: 9 })));
   assert.ok(!yours(table({ phase: 'was', turn: -1, nextAt: 9, answered: [true, false, false, false] })));
   assert.ok(!yours(table({ status: ['gepast', 'in', 'in', 'in'] })));
-  assert.ok(alone(table()));
-  assert.ok(!alone(table({ players: [player('Jaap'), player('Kees'), bot('Sjaak'), bot('Truus')] })));
   assert.equal(cardLabel('TH'), '♥10');
   assert.equal(cardLabel('JS'), '♠B');
   const r = whyRows({ decision: 'kaart', advice: 'Speel ♥10', why: 'Omdat.', rule: 'Kom laag uit.', ruleCard: '7C', worlds: 240,

@@ -44,28 +44,39 @@ func (botAI) Grade(v game.View, c server.Choice) server.Grade {
 	g := bot.GradeChoice(v, bot.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play})
 	return server.Grade{
 		Stake: g.Stake, Lost: g.Lost, Gain: g.Gain, Text: g.Text, Nat: g.Nat,
-		Better:  server.Choice{Card: g.Better.Card, Suit: g.Better.Suit, Play: g.Better.Play},
-		Obvious: server.Choice{Card: g.Obvious.Card, Suit: g.Obvious.Suit, Play: g.Obvious.Play},
+		Better:  choice(g.Better),
+		Obvious: choice(g.Obvious),
 		Played:  server.Outcome(g.Played),
 		Other:   server.Outcome(g.Other),
+		Options: options(g.Options),
+		Worlds:  g.Worlds,
 	}
+}
+
+// choice is a choice of package bot as the server's.
+func choice(c bot.Choice) server.Choice {
+	return server.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play}
+}
+
+// options are options of package bot as the server's.
+func options(opts []bot.Option) []server.Option {
+	var out []server.Option
+	for _, o := range opts {
+		out = append(out, server.Option{
+			Choice: choice(o.Choice), Value: o.Value, SE: o.SE, Outcome: server.Outcome(o.Outcome), Parts: o.Parts, Why: o.Why,
+		})
+	}
+	return out
 }
 
 func (botAI) HandLuck(v game.View) float64 { return bot.HandLuck(v) }
 
 func (botAI) Explain(v game.View) server.Explanation {
 	e := bot.Explain(v)
-	choice := func(c bot.Choice) server.Choice { return server.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play} }
-	out := server.Explanation{
+	return server.Explanation{
 		Normaal: choice(e.Normaal), Rule: e.Rule, Sterk: choice(e.Sterk), SterkWhy: e.SterkWhy,
-		Hint: choice(e.Hint), HintText: e.HintText, HintWhy: e.HintWhy, Worlds: e.Worlds,
+		Hint: choice(e.Hint), HintText: e.HintText, HintWhy: e.HintWhy, Worlds: e.Worlds, Options: options(e.Options),
 	}
-	for _, o := range e.Options {
-		out.Options = append(out.Options, server.Option{
-			Choice: choice(o.Choice), Value: o.Value, SE: o.SE, Outcome: server.Outcome(o.Outcome), Parts: o.Parts, Why: o.Why,
-		})
-	}
-	return out
 }
 
 func (botAI) ExplainTrick(t game.Trick, trump game.Suit, names [4]string) string {

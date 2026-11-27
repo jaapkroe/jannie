@@ -142,9 +142,11 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 // Per-device preferences (kj.prefs). ruleTips: the line under the table
 // explains the rule for your card; botChat and botChatPractice: what the
 // AI players say shows, at an ordinary table and at a practice table
-// (docs/frontend.md#chat).
+// (docs/frontend.md#chat); why and whyPractice: the robot, the analysis of
+// the AI, shows there (docs/frontend.md#settings).
 export const prefs = Object.assign(
-  { fourColor: false, tap: coarse ? 'two' : 'one', reduced: false, tab: 'bediening', ruleTips: true, botChat: true, botChatPractice: false },
+  { fourColor: false, tap: coarse ? 'two' : 'one', reduced: false, tab: 'bediening', ruleTips: true, botChat: true, botChatPractice: false,
+    why: false, whyPractice: true },
   store.json('prefs', {}),
 );
 export function savePrefs() { store.setJSON('prefs', prefs); }
@@ -328,6 +330,11 @@ export function supportURL(v) {
 
 // The number of seats at the table of state s: four without a state yet.
 export const seatCount = s => s?.players?.length || 4;
+
+// Whether the player of state s is alone with bots: nobody else at the
+// table is a person, a seat its player left counting as nobody (as the
+// server counts it).
+export const aloneWithBots = s => !!s?.players?.every((p, i) => i === s.you || !p || p.bot || p.left);
 
 // Whether the player is to act in state s (the turn cues): the game's
 // myTurn when it has one, otherwise their own seat's turn in a phase of play.

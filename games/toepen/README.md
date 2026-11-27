@@ -155,8 +155,7 @@ with one player left.
 with "Kies 2 tot en met 6 spelers.", "Speel tot 10 of tot 15 strafpunten.",
 or "Ongeldige waarde voor KEY." for a switch that is not a boolean (`null`
 too); a `create` skips a bad value and keeps the default. There is no
-training and no expert mode: a `create` that asks for either plays an
-ordinary game.
+training: a `create` that asks for it plays an ordinary game.
 
 ## Server
 
@@ -210,7 +209,7 @@ toepen's bios; it does not import klaverjas's packages. Room phases:
   potjes!", then the table's line with the seed
   ([docs/server.md, "The seed"](../../docs/server.md#the-seed)).
 - Game log ([docs/server.md, "Game log"](../../docs/server.md#game-log), its own volume `toepen-games`): `match` (`game`:
-  "toepen", and `opts` the eleven of [Options](#options); no `training` or `expert`), then
+  "toepen", and `opts` the eleven of [Options](#options); no `training`), then
   per round `{"t":"round", "hand", "dealer", "cards" (per seat as dealt,
   before any vuile was; "" for a seat out), "acts", "result"}` with `acts`
   the seat and then `x` and the cards laid away (the koningsspel), `w`
@@ -271,7 +270,7 @@ Client → server, besides the table's messages of
 `discard` `{cards}` (the koningsspel: exactly `lay` cards), `toep`,
 `overtoep` (asked about a toep), `answer` `{play}` (true: go
 along), `was` `{play}` (true: claim), `check` `{play}` (true: check), `why`
-(the expert's question, [Redenering van de AI](#redenering-van-de-ai)) and
+(the robot's question, [Redenering van de AI](#redenering-van-de-ai)) and
 `aiOnly` `{choice}` (`fast` or `watch`,
 [Only AI players left](#only-ai-players-left)). Klaverjas's messages (`trump`,
 `bid`, `handReview`, `tipRead`, `feedback`, …) are unknown here ("Dat bericht
@@ -459,8 +458,8 @@ sterk decision takes about 4 ms.
   menu's *Spel verlaten* is the way there, as always. Sound is as always
   too: the shell already hurries sounds and animations when updates queue
   up.
-- Expert mode: the robot in the top bar and the sheet *Redenering van de
-  AI* ([Redenering van de AI](#redenering-van-de-ai)).
+- The robot in the top bar and the sheet *Redenering van de AI*
+  ([Redenering van de AI](#redenering-van-de-ai)).
 - **The overview of a round** (`openCourse`, from `R.courseView`): at
   game over a tap on a round in the course of the score (game over, or
   *Stand*) opens it, with ‹ › to the round before or after: *Potje 3 van
@@ -497,10 +496,12 @@ timeouts of `/ws`; the volume also holds the score sheets (`scores/`).
 
 ## Redenering van de AI
 
-Toepen's expert mode. Five taps on the word *Versie* under the home screen switch the expert mode on
-or off for this device (`kj.expert`). In it, alone with bots (nobody else
-at the table is a person, so it is help nobody else lacks), a robot in the
-top bar asks the reasoning for your own decision now: `why` (no fields).
+With *Analyse van de AI* on (Instellingen, *Weergave*; `why` in `kj.prefs`,
+off by default:
+[docs/frontend.md, "Settings"](../../docs/frontend.md#settings)) and alone
+with bots (nobody else at the table is a person, so it is help nobody
+else lacks), a robot in the top bar during a round asks the reasoning for
+your own decision now: `why` (no fields).
 The server works it out in the background (`Table.Background`; one at a
 time per table) and puts it in your state only, as `why`, while that
 decision stands; with other people at the table, out of turn, or without

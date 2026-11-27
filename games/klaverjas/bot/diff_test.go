@@ -77,9 +77,9 @@ func TestDiffWhy(t *testing.T) {
 	}
 }
 
-// TestDiffWhyGame: two decisions of an expert's game (2 November 2026, seed
-// 255714528), rebuilt as dealt, where the comment asked what the numbers
-// meant. In hand 1 the last trick is the opponents' (the last trump is
+// TestDiffWhyGame: two decisions of a game alone with bots (2 November
+// 2026, seed 255714528), rebuilt as dealt, where the comment asked what
+// the numbers meant. In hand 1 the last trick is the opponents' (the last trump is
 // theirs), so ♣10 is lost when kept; in hand 10 ♥10 led into the boer
 // gives 10-boer-vrouw roem.
 func TestDiffWhyGame(t *testing.T) {

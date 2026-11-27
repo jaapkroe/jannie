@@ -963,7 +963,7 @@ body {
   }
 }
 
-/* The reasoning of the AI (expert mode). */
+/* The reasoning of the AI (the robot). */
 .tp-why .dialog {
   width: min(520px, calc(100vw - 24px));
 }

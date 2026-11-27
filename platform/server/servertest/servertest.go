@@ -280,7 +280,7 @@ func (c *Client) WaitEvent(ev string) *Msg {
 }
 
 // Create makes a room and waits for joined, the chat log and the first
-// update; extra adds fields to the create message (training, expert).
+// update; extra adds fields to the create message (training).
 func (c *Client) Create(name string, opts map[string]any, start bool, extra ...map[string]any) {
 	c.t.Helper()
 	m := map[string]any{"t": "create", "name": name, "opts": opts, "start": start}

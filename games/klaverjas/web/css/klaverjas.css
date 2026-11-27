@@ -2747,6 +2747,19 @@
   box-shadow: inset 3px 0 0 var(--rp-bad);
 }
 
+/* The robot of a graded decision (Analyse van de AI), right of its lines;
+   a decision that lost and gained nothing has only its place beside it. */
+.rp-moment.has-why {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.rp-moment > .rp-why {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+
 .rp-choices {
   display: grid;
   gap: 6px;
@@ -2929,9 +2942,8 @@
   translate: 0 -4px;
 }
 
-/* The expert's sheet Redenering van de AI (expert.js): one of the
-   player's decisions, stepped through with ‹ ›, its reasoning and a
-   comment. */
+/* The sheet Redenering van de AI (why.js): one of the player's
+   decisions, stepped through with ‹ ›, its reasoning and a comment. */
 .m-why > .dialog {
   width: min(100%, 720px);
 }

@@ -140,8 +140,8 @@ The table drives the match after every call into the game and every
 callback; a game never schedules itself. For another game the table reads
 `players`, `ai`, `tempo` and `seed` ("Kies N tot en met M spelers.", or
 for a game of one table size "Dit spel speel je met N spelers.") and
-hands the other keys to `Set`; `training`, `expert` and `seat` of `create`
-are klaverjas's, and another game reads what it wants of `create` in
+hands the other keys to `Set`; `training` of `create` is klaverjas's, and
+another game reads what it wants of `create` in
 `Opener.Open`.
 
 ### servertest and the toy game
@@ -208,11 +208,11 @@ and toepen uses them as they are. A 52-card game brings its own `Card` and
 `klaverjas_perf_test.go` measures the server's own cost: fake humans,
 connections without a socket, play whole klaverjas matches in process with
 random legal decisions. `go test -run '^$' -bench . ./platform/server` runs
-`BenchmarkGame` (a match of 16 hands: solo, gedraaid, four humans, expert,
-three and two players; and the lesson on the basic game, 8 hands),
+`BenchmarkGame` (a match of 16 hands: solo, gedraaid, four humans, three
+and two players; and the lesson on the basic game, 8 hands),
 `BenchmarkMarshalState`
 (every update of a solo match encoded again), `BenchmarkStateGameOver` (the
-state after 24 hands) and `BenchmarkWSGame` (a solo match over a real
+state after 24 hands, solo and in training with open cards) and `BenchmarkWSGame` (a solo match over a real
 websocket, with and without permessage-deflate, with the bytes on the
 wire); `go test -run PerfWire -v ./platform/server -args -perf.wire` lists
 what one connection receives in a match, per kind of message and per key
@@ -261,8 +261,7 @@ another seat moves there. Every other room has a fixed seat for its
 creator: seat 0 after `create` with `start` (quick play), after `create`
 with a seed (the cards go with the seats, so the same seed gives the
 creator the same hand again) and in
-klaverjas's training, the seat the player chose in its expert mode, and
-the `Seat` of a game's `Opening` that names a seat other than 0, bots,
+klaverjas's training, and the `Seat` of a game's `Opening` that names a seat other than 0, bots,
 `Start` or `Locked`. The seat is drawn from the room's own generator, as the bots'
 faces are; the deals have their own stream ("The seed" below), which a
 seat does not touch.
@@ -283,7 +282,7 @@ seat does not touch.
   Opa Dirk (AI) over."), and "Anna neemt de plaats weer in." for the same
   name again (anyone with the code may type it, so the line claims no
   more).
-- A fixed table (klaverjas's training and expert mode, a game's
+- A fixed table (klaverjas's training, a game's
   `Opening.Locked`) refuses every joiner with `vol`, whose text is the
   game's; only its own player gets back in after a lost connection, by
   the seat token or by name, and not after `leave` ("Reconnect, dropping
@@ -306,8 +305,8 @@ took over from a human who left, are empty again, so a late friend can join
 and the host can change seats, bots and options before starting. Scores
 and the previous hand are cleared.
 The system line says "Wie wil, kan nu aanschuiven." only when a seat is
-free. A game may have rooms without a lobby (klaverjas's training and
-expert mode, and a game's fixed tables: "Rooms without a lobby" below);
+free. A game may have rooms without a lobby (klaverjas's training, and a
+game's fixed tables: "Rooms without a lobby" below);
 there `lobby` is refused.
 
 ## Rooms without a lobby
@@ -352,7 +351,7 @@ one strength on such a table, whatever `ai` says, keeps brains of its own
 for them and decides with those in `Play.Decision` instead of the
 table's.
 
-Klaverjas's training and expert mode are rooms of this kind, built in,
+Klaverjas's training is a room of this kind, built in,
 with their own texts
 ([games/klaverjas/README.md](../games/klaverjas/README.md)).
 
@@ -448,7 +447,7 @@ and otherwise stays silent.
 
 Every deal of a match follows from its seed alone (`dealRNG`). Whoever
 knows the seed while the match runs can start a game of their own with it,
-with open cards (klaverjas's Oefenen or expert mode), and see every hand of
+with open cards (klaverjas's Oefenen), and see every hand of
 this one. So no message to any client names a seed the server drew
 before the match is over: not the chat, not the state (`opts.seed` is the
 option, 0 then), not an event or another message. The game log
@@ -456,7 +455,7 @@ keeps it (`match`), on the server only. At game over, right after the
 event `gameOver`, the table names it in the chat for every game: "De seed
 van dit spel was 482913." Klaverjas's Spelanalyse, sent only at game over,
 has it as well. What uses the seed afterwards starts from there: the
-Spelanalyse, the expert mode, a new game with the seed typed in. A rematch
+Spelanalyse, a new game with the seed typed in. A rematch
 without a chosen seed draws a new one, named at its own end.
 
 A seed chosen in the options is the table's own choice and stays visible
@@ -526,7 +525,7 @@ Records, each with `t`, the `match` id and `at` (UTC):
   name), `opts` (`GameOptions.Wire`), and `players`: `{seat, name, ip,
   device}` for people, the browser's User-Agent cut at 300 bytes, or
   `{seat, name, bot, level}`. Klaverjas's has no `game`; it always has
-  `training`, and `expert` when set
+  `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
 - `seat`: a seat that changed hands mid-match (`hand`, `player`).
 - `end`: `total`, `winner`.

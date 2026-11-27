@@ -72,9 +72,10 @@ games, their addresses and ports are listed in
 - Its content: the option rows of the new-game sheet and the lobby,
   Snel spelen's options and subtitle, extra tiles (klaverjas: Oefenen;
   toepen: Score bijhouden), the help (klaverjas's handleiding, toepen's
-  rules sheet), the table and its overlays, the menu's items, a hidden
-  extra under the version (the expert mode), how the lobby places its seats
-  and what it calls the others (maat and tegenstander, or tegenspeler).
+  rules sheet), the table and its overlays, the menu's items, whether it
+  has the robot (the analysis of the AI, *Analyse van de AI* in
+  Instellingen), how the lobby places its seats and what it calls the
+  others (maat and tegenstander, or tegenspeler).
 - Its rules, bots, protocol messages and state, and its game log.
 
 The personas are the same café regulars on every site (identity in
@@ -123,7 +124,7 @@ games/klaverjas/
                              css/klaverjas.css (linked between app.css and cards.css; the manual's styles last)
                              js/game.js (the game module)  js/table.js (the table and its overlays)
                              js/rules.js (klaverjas's helpers without the DOM: sides, scores, the score chart's data, roem, review lines)
-                             js/manual.js (the handleiding) and js/expert.js (the sheet Redenering van de AI),
+                             js/manual.js (the handleiding) and js/why.js (the sheet Redenering van de AI),
                              each loaded only when first opened
 games/toepen/
   toepen/ toepbot/ toepenserver/   toepen's rules, bots and server side
@@ -204,9 +205,9 @@ finds the games by their folders, so a game is added in its folder alone
 - **Klaverjas on the table.** Klaverjas's server side is still built into
   the table: the `platform/server/klaverjas_*.go` files, in package
   `server`, behind an unexported seam (`games.go`) next to the exported
-  Game API that toepen uses. The API now has part of what training and
-  the expert mode need of the table: the fields of `create`, a chosen
-  seat, bots on chosen seats and a fixed table (`Opener`,
+  Game API that toepen uses. The API now has part of what training needs
+  of the table: the fields of `create`, a chosen seat, bots on chosen
+  seats and a fixed table (`Opener`,
   [server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)),
   messages to one seat (`Table.Send`) and the coach's chat lines
   (`Table.CoachChat`). Moving klaverjas onto it still needs what the API
@@ -245,9 +246,11 @@ finds the games by their folders, so a game is added in its folder alone
   - What a game with lessons uses: the coach bubble (`.coach…`), the pulse
     of a lesson's spot (`kj-spot`) and the icon of the home page's training
     button (`#btn-train .icon`).
-- **The extras.** Hints, lessons, the review after a match and the expert
-  mode are klaverjas's; toepen has a reasoning sheet of its own for the
-  expert alone with bots
+- **The extras.** Hints, lessons and the review after a match are
+  klaverjas's; the robot, the reasoning sheet for a player alone with
+  bots, is the shell's switch (*Analyse van de AI*,
+  [frontend.md, "Settings"](frontend.md#settings)) and each game's sheet:
+  toepen has one of its own
   ([games/toepen/README.md, "Redenering van de AI"](../games/toepen/README.md#redenering-van-de-ai)).
   A game that wants them brings its own; the table offers
   `Table.Background` for the analysis, `Opener` for a training table

@@ -109,19 +109,22 @@ type moment struct {
 // (games/klaverjas/README.md#the-review): the choice, and as in a moment
 // the better option or the obvious one it beat, with the points and
 // outcomes, when it lost or gained points. A decision without either has
-// only its trick and the choice.
+// only its trick and the choice. In a handReview it has every option's
+// figures too, and the deals behind them: the replay's robot.
 type gradedJSON struct {
-	Trick   int         `json:"trick"` // 1–8; 0 for a trump choice or bid
-	Played  choiceJSON  `json:"played"`
-	Better  *choiceJSON `json:"better,omitempty"`
-	Alt     *choiceJSON `json:"alt,omitempty"`
-	Points  int         `json:"points,omitempty"`
-	Us      int         `json:"us,omitempty"`
-	Them    int         `json:"them,omitempty"`
-	Nat     *[2]int     `json:"nat,omitempty"`
-	NatThem *[2]int     `json:"natThem,omitempty"`
-	Why     string      `json:"why,omitempty"`
-	Text    string      `json:"text,omitempty"`
+	Trick   int          `json:"trick"` // 1–8; 0 for a trump choice or bid
+	Played  choiceJSON   `json:"played"`
+	Better  *choiceJSON  `json:"better,omitempty"`
+	Alt     *choiceJSON  `json:"alt,omitempty"`
+	Points  int          `json:"points,omitempty"`
+	Us      int          `json:"us,omitempty"`
+	Them    int          `json:"them,omitempty"`
+	Nat     *[2]int      `json:"nat,omitempty"`
+	NatThem *[2]int      `json:"natThem,omitempty"`
+	Why     string       `json:"why,omitempty"`
+	Text    string       `json:"text,omitempty"`
+	Options []figureJSON `json:"options,omitempty"`
+	Worlds  int          `json:"worlds,omitempty"`
 }
 
 type choiceJSON struct {
@@ -441,7 +444,10 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, rated bool) {
 // choice (gedraaid: a pass, then trump once everyone passed).
 func (rv *review) keep(v *game.View, c Choice, g Grade) {
 	m, rated := momentOf(v, c, g)
-	d := gradedJSON{Trick: m.Trick, Played: m.Played}
+	d := gradedJSON{Trick: m.Trick, Played: m.Played, Worlds: g.Worlds}
+	for _, o := range g.Options {
+		d.Options = append(d.Options, figureOf(o))
+	}
 	if rated {
 		d.Better, d.Alt, d.Points, d.Us, d.Them = m.Better, m.Alt, m.Points, m.Us, m.Them
 		d.Nat, d.NatThem, d.Why, d.Text = &m.Nat, &m.NatThem, m.Why, m.Text
@@ -461,12 +467,20 @@ func (rv *review) keep(v *game.View, c Choice, g Grade) {
 }
 
 // choicesIn is the decisions of hand h kept by keep, never nil ([] on the
-// wire); none without a review.
-func (rv *review) choicesIn(h int) []gradedJSON {
+// wire), with every option's figures or (figures false) without; none
+// without a review.
+func (rv *review) choicesIn(h int, figures bool) []gradedJSON {
 	if rv == nil || rv.graded[h] == nil {
 		return []gradedJSON{}
 	}
-	return rv.graded[h]
+	if figures {
+		return rv.graded[h]
+	}
+	out := slices.Clone(rv.graded[h])
+	for k := range out {
+		out[k].Options, out[k].Worlds = nil, 0
+	}
+	return out
 }
 
 // reviewFor is the review for the player at seat i once the match is over,
@@ -546,19 +560,19 @@ func (r *room) speedOf(i game.Seat) *speedState {
 }
 
 // replay is every finished hand of the match, for the replay of the
-// review, with the graded decisions of rv's player.
+// review, with the graded decisions of rv's player; their figures come
+// with a handReview of one hand at a time.
 func (r *room) replay(rv *review) []replayHand {
 	out := make([]replayHand, len(r.handDealt))
 	for k := range out {
-		out[k] = r.handReplay(r.firstHand+k, rv)
+		out[k] = r.handReplay(k+1, rv, false)
 	}
 	return out
 }
 
 // finished reports whether hand h (its number) of the match is over.
 func (r *room) finished(h int) bool {
-	k := h - r.firstHand
-	return k >= 0 && k < len(r.handDealt)
+	return h >= 1 && h <= len(r.handDealt)
 }
 
 // cmdHandReview sends the asker a finished hand of the match as the replay
@@ -589,10 +603,12 @@ func (r *room) rewatch(c *client, i game.Seat) {
 }
 
 // sendHandReview sends c, the client of seat i, finished hand h with the
-// seat's graded decisions in it and how many are still being graded.
+// seat's graded decisions in it and how many are still being graded. The
+// figures of every option go along at game over, and while the match runs
+// to a player alone with bots, as the replay's robot shows only then.
 func (r *room) sendHandReview(c *client, i game.Seat, h int) {
 	rv := r.seats[i].review
-	msg := handReviewMsg{T: "handReview", Hand: h, Replay: r.handReplay(h, rv)}
+	msg := handReviewMsg{T: "handReview", Hand: h, Replay: r.handReplay(h, rv, r.phase == phaseGameOver || r.reasoning())}
 	if rv != nil {
 		msg.Pending = rv.gradingIn[h]
 	}
@@ -601,21 +617,21 @@ func (r *room) sendHandReview(c *client, i game.Seat, h int) {
 
 // Limits on the feedback of a player.
 const (
-	maxFeedback    = 20   // feedback lines per player and match (maxExpertFeedback with the reasoning sheet)
+	maxFeedback    = 20   // feedback lines per player and match (maxReasoningFeedback with the reasoning sheet)
 	maxFeedbackLen = 2000 // characters
 )
 
 // cmdFeedback keeps a player's free text about the game in the game log
 // (games/klaverjas/README.md#client--server), at game over with a review.
-// The expert and a player in training give it while the match runs too,
-// also about one of their own decisions (hand and trick), from the
+// A player alone with bots (room.reasoning) gives it while the match runs
+// too, also about one of their own decisions (hand and trick), from the
 // reasoning sheet.
 func (r *room) cmdFeedback(c *client, i game.Seat, m *inMsg) {
 	rv := r.seats[i].review
 	limit := maxFeedback
 	switch {
 	case r.reasoning() && r.phase != phaseLobby && rv != nil:
-		limit = maxExpertFeedback
+		limit = maxReasoningFeedback
 	case r.phase != phaseGameOver || rv == nil:
 		c.sendError(errInvalid, "Een opmerking geef je bij de spelanalyse, na het spel.")
 		return
@@ -657,7 +673,7 @@ func (r *room) listed(all []moment) []moment {
 	})
 	for k := range out {
 		m := &out[k]
-		if h := m.Hand - r.firstHand; m.Trick > 0 && h >= 0 && h < len(r.handTricks) && m.Trick-1 < len(r.handTricks[h]) {
+		if h := m.Hand - 1; m.Trick > 0 && h >= 0 && h < len(r.handTricks) && m.Trick-1 < len(r.handTricks[h]) {
 			t := r.handTricks[h][m.Trick-1]
 			m.Table = &t
 		}

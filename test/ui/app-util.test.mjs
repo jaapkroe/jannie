@@ -24,7 +24,7 @@ globalThis.Node = FakeNode;
 globalThis.document = { createElement: tag => new FakeNode(tag) };
 const {
   store, cap, playerName, keyboardOpen, textField, DEFAULT_NAME, countWord, versionText, supportURL, isMyTurn,
-  turnOpens,
+  turnOpens, aloneWithBots, prefs,
 } = await import('../../platform/web/js/util.js');
 
 test('store keeps values in memory when localStorage is blocked', () => {
@@ -181,4 +181,24 @@ test('turnOpens: a turn opens when it becomes the player\'s, or theirs again in 
   assert.equal(turnOpens(held, st(3, 'play'), lesson), false, 'held while the step shows');
   assert.equal(turnOpens(held, lesson, st(0, 'play')), true, 'opens when the step goes');
   assert.equal(turnOpens(held, st(0, 'play'), st(0, 'play')), false);
+});
+
+// Alone with bots: the robot's condition (docs/frontend.md#settings). A
+// seat its player left is nobody, an empty seat too; without a state there
+// is no table.
+test('aloneWithBots: nobody else at the table is a person', () => {
+  const me = { name: 'Jaap', bot: false };
+  const bot = { name: 'Kees (AI)', bot: true };
+  assert.ok(aloneWithBots({ you: 1, players: [bot, me, bot, bot] }));
+  assert.ok(aloneWithBots({ you: 0, players: [me, null, { name: 'Anna', bot: false, left: true }, bot] }));
+  assert.ok(!aloneWithBots({ you: 0, players: [me, bot, { name: 'Anna', bot: false }, bot] }));
+  assert.ok(!aloneWithBots({ you: 0, players: [me, bot, { name: 'Anna', bot: false, connected: false }, bot] }));
+  assert.ok(!aloneWithBots(null));
+});
+
+// Analyse van de AI: off at an ordinary table, on at a practice table, by
+// default (kj.prefs why, whyPractice).
+test('the robot is off at an ordinary table and on at a practice table by default', () => {
+  assert.equal(prefs.why, false);
+  assert.equal(prefs.whyPractice, true);
 });

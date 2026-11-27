@@ -33,6 +33,11 @@ type Grade struct {
 	// Obvious) led to, when Lost or Gain is set: Lost is Other's score
 	// difference minus Played's, Gain the other way round.
 	Played, Other Outcome
+	// Every option as the search found it, for the replay's analysis: as
+	// Explain's options without a card's parts and reason. Worlds is the
+	// number of sampled deals per option.
+	Options []Option
+	Worlds  int
 }
 
 // Outcome is what an option leads to, averaged over the sampled deals: the
@@ -99,7 +104,8 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 	for _, r := range res[1:] {
 		lo, hi = min(lo, r.mean()), max(hi, r.mean())
 	}
-	g := Grade{Stake: hi - lo}
+	opts, _ := playOptions(res)
+	g := Grade{Stake: hi - lo, Options: opts, Worlds: res[0].n}
 	if gap := res[a].mean() - res[i].mean(); gap >= max(teachTolerance, 2*pairSE(res, a, i)) {
 		g.Lost, g.Text = gap, text
 		g.Better.Card = &adv
@@ -128,7 +134,7 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 			lo, hi = min(lo, st[o].mean()), max(hi, st[o].mean())
 		}
 	}
-	g := Grade{Stake: hi - lo}
+	g := Grade{Stake: hi - lo, Options: trumpOptions(v, st, best), Worlds: st[best].n}
 	if gap := st[best].mean() - st[s].mean(); gap >= max(teachTolerance, 2*st[best].pairSE(st[s], int(s))) {
 		g.Lost, g.Text = gap, trumpText(v, best, st[best])
 		g.Better.Suit = &best
@@ -153,7 +159,7 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 	if !best {
 		gap = -gap
 	}
-	g := Grade{Stake: gap}
+	g := Grade{Stake: gap, Options: bidOptions(yes, no), Worlds: yes.n}
 	if play {
 		g.Nat = 1 - yes.madeRate()
 	}

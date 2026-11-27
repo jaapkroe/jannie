@@ -1,8 +1,9 @@
-// The sheet Redenering van de AI (games/klaverjas/README.md#expert), in the
-// expert mode and in training, loaded when first needed: for the player's
-// own decisions in the hand in play or just played, made or awaited now,
-// the engine's reasoning (why) and a comment (feedback). Looking back at a
-// hand is the review's (panels.js openReplay), as in any game.
+// The sheet Redenering van de AI
+// (games/klaverjas/README.md#redenering-van-de-ai), behind the robot in the
+// top bar, alone with bots (panels.whyOn), loaded when first needed: for
+// the player's own decisions in the hand in play or just played, made or
+// awaited now, the engine's reasoning (why) and a comment (feedback).
+// Looking back at a hand is the replay's (table.js openReplay).
 import { cardShort } from './cards.js';
 import { sound } from './sound.js';
 import { app, h, icon, suitSym, suitify, toast } from './util.js';
@@ -24,7 +25,7 @@ let deals = 0;            // deals seen (onDeal): a sheet of an earlier hand kee
 // only one card left to play).
 export function openWhy() {
   const s = app.s;
-  if (!s?.expert && !s?.training) return;
+  if (!s) return;
   const list = decisions(s);
   if (!list.length) { toast('Nog geen zet van jou in dit potje.'); return; }
   sound.play('click');
@@ -148,16 +149,16 @@ function ask(d) {
 // awaited now: in gedraaid a pass and then, once everyone passed, the trump
 // choice. kind keeps those apart, and key names a decision for the answers
 // kept: an answer about a decision awaited is not one about it made. With
-// tips on the decision awaited now comes with its hint (in training the
-// state has one on every turn); with tips off, or in the expert mode, there
-// is no hint and it is always there.
+// tips on (training) the decision awaited now comes with its hint (the
+// state has one on every turn); with tips off there is no hint and it is
+// always there.
 function decisions(s) {
   const out = [];
   const add = (trick, kind, awaited) => out.push({
     hand: s.handNo, trick, kind, awaited, key: `${s.handNo}/${trick}/${kind}/${awaited ? 'nu' : 'gedaan'}`,
   });
   const turn = s.turn === s.you && PLAYING.has(s.phase);
-  const asks = turn && (s.expert || !s.opts.tips || !!s.hint);
+  const asks = turn && (!s.opts.tips || !!s.hint);
   const bid = s.bids?.[s.you] ?? -1; // gedraaid: -1 none yet, 0 passen, 1 spelen
   if (turn && (s.phase === 'bid' || s.phase === 'trump')) {
     if (asks) add(0, s.phase === 'trump' ? 'suit' : 'bid', true);
@@ -190,18 +191,34 @@ const pct = x => `${Math.round(100 * x)}%`;
 
 // The engine's reasoning (games/klaverjas/README.md#server--client): the
 // choices of normaal (with its rule's reason), sterk and the hint, and the
-// value of every option. A card's row, tapped, says under the table why the
-// best brings more (its `why`); the card played starts picked, else
-// normaal's, when it has one. The pick stays with the answer, for the life
-// of the sheet's answers.
+// value of every option (optionsView).
 function whyView(w) {
   if (!w.options.length) return h('p', { class: 'xp-note', text: 'Voor deze beslissing heeft de AI geen redenering.' });
-  const cards = w.options.some(o => o.parts);
+  const rule = w.rule.replace(/^[^:]*: /, '');
+  return h('div', { class: 'xp-why' },
+    h('p', {}, h('b', { text: 'Normaal: ' }), suitify(what(w.normaal) + (rule ? ` · ${rule}` : ''))),
+    h('p', {}, h('b', { text: 'Sterk: ' }), suitify(what(w.sterk) + (w.sterkWhy ? ` · ${w.sterkWhy}` : ''))),
+    h('p', {}, h('b', { text: 'Tip: ' }), suitify(w.hintText + (w.hintWhy ? ` ${w.hintWhy}` : ''))),
+    ...optionsView(w, 'Redenering van de AI',
+      ['Normaal: de keuze van de AI-spelers op Normaal, met de regel die hem koos. Sterk: de keuze van de AI-spelers op Sterk, uit deze berekening. Tip: wat Juf Jannie bij Oefenen aanraadt.'],
+      [...(w.options.some(o => o.parts) ? ['Sterk speelt niet altijd de kaart met de hoogste waarde: geen vals sein voor minder dan 20 punten (kleintje boer of boer over boer: 10), tenzij de kaart van Normaal zelf al een vals sein is, en bij heel weinig verschil de kaart van Normaal. Kiest Sterk niet de kaart met de hoogste waarde, dan staat erbij waarom. De tip houdt de kaart van Normaal aan, tenzij Sterk minstens 5 punten en minstens twee keer de standaardfout beter is.'] : []),
+        'De AI-spelers op Sterk rekenen met hun eigen verdelingen en, naar karakter, met wat zin in pit: hun keuze kan een enkele keer anders zijn dan hier.']));
+}
+
+// The table of every option of decision w, for the reasoning and for a
+// graded decision of the replay: its value, ± and, for a card of the
+// reasoning, the parts of its value, and the chances of nat; the option
+// played marked, the best value in gold. A card's row with a reason (its
+// `why`), tapped, says under the table why the best brings more; the card
+// played starts picked, else normaal's. The pick stays with w. Under it
+// the number of deals and an ⓘ titled title: the paragraphs before, on
+// what the numbers mean, and after.
+function optionsView(w, title, before, after) {
+  const parts = w.options.some(o => o.parts);
   const best = Math.max(...w.options.map(o => o.value));
-  const heads = cards
-    ? ['Kaart', 'Waarde', '±', 'Punten slag', 'Punten later', 'Roem slag', 'Roem later', 'Nat', 'Pit', 'Nat wij', 'Nat zij']
-    : [w.options[0].suit ? 'Troef' : 'Keuze', 'Waarde', '±', 'Nat wij', 'Nat zij'];
-  const reasons = cards && w.options.some(o => o.why);
+  const first = w.options[0].card ? 'Kaart' : w.options[0].suit ? 'Troef' : 'Keuze';
+  const heads = [first, 'Waarde', '±', ...(parts ? ['Punten slag', 'Punten later', 'Roem slag', 'Roem later', 'Nat', 'Pit'] : []), 'Nat wij', 'Nat zij'];
+  const reasons = parts && w.options.some(o => o.why);
   w.pick ??= [w.played, w.normaal].map(c => w.options.findIndex(o => o.why && same(o, c))).find(i => i >= 0) ?? -1;
   const said = h('p', { class: 'xp-said', 'aria-live': 'polite' });
   const pick = i => {
@@ -222,28 +239,45 @@ function whyView(w) {
       same(o, w.played) ? h('small', { text: o.card ? ' gespeeld' : ' gekozen' }) : null),
     h('td', { text: num(o.value) }),
     h('td', { text: o.value === best ? '' : o.se.toFixed(1).replace('.', ',') }),
-    ...(cards ? (o.parts || []).map(p => h('td', { text: num(p) })) : []),
+    ...(parts ? (o.parts || []).map(p => h('td', { text: num(p) })) : []),
     h('td', { text: pct(o.natUs) }),
     h('td', { text: pct(o.natThem) })));
   if (reasons) pick(w.pick);
-  const rule = w.rule.replace(/^[^:]*: /, '');
-  return h('div', { class: 'xp-why' },
-    h('p', {}, h('b', { text: 'Normaal: ' }), suitify(what(w.normaal) + (rule ? ` · ${rule}` : ''))),
-    h('p', {}, h('b', { text: 'Sterk: ' }), suitify(what(w.sterk) + (w.sterkWhy ? ` · ${w.sterkWhy}` : ''))),
-    h('p', {}, h('b', { text: 'Tip: ' }), suitify(w.hintText + (w.hintWhy ? ` ${w.hintWhy}` : ''))),
+  return [
     w.worlds ? h('div', { class: 'xp-scroll' }, h('table', { class: 'xp-table' + (reasons ? ' xp-pickable' : '') },
       h('thead', {}, h('tr', {}, heads.map(t => h('th', { text: t })))),
       h('tbody', {}, rows))) : null,
     reasons ? said : null,
     h('p', { class: 'legend' }, w.worlds ? `Over ${w.worlds} verdelingen van de kaarten die jij niet kon zien. ` : 'Er mocht maar één kaart. ',
-      panels.infoBtn('Redenering van de AI', [
-        'Normaal: de keuze van de AI-spelers op Normaal, met de regel die hem koos. Sterk: de keuze van de AI-spelers op Sterk, uit deze berekening. Tip: wat Juf Jannie bij Oefenen aanraadt.',
+      panels.infoBtn(title, [
+        ...before,
         'De AI speelt elke keuze uit over honderden verdelingen van de kaarten die de speler niet kon zien, telkens met eenvoudige regels tot het eind van het potje.',
         `Waarde: hoeveel punten jij en je maat gemiddeld meer halen dan de tegenstanders aan het eind van het potje, roem, nat en pit meegeteld. ±: de standaardfout van het verschil met de beste; een verschil van minder dan twee keer ± kan toeval zijn.`,
-        ...(cards ? ['Punten slag, punten later, roem slag en roem later: hetzelfde verschil, alleen van de kaartpunten of van de roem, in deze slag en in de latere slagen, als het spelende team het potje haalt. Nat: gaat het spelende team nat, dan krijgt één team alles en telt dat hier. Pit: de pitbonus. Samen zijn ze de waarde, min wat er voor deze kaart al gehaald was.',
-          'Tik op een kaart in de tabel: onder de tabel staat dan hoeveel meer de kaart met de hoogste waarde oplevert en waar dat vooral vandaan komt, en wat er in dezelfde verdelingen anders loopt: hoe vaak een kaart van jou naar de tegenstanders gaat, wie de laatste slag haalt of wie roem maakt in deze slag. Dat laatste staat er alleen bij als het minstens 2 punten scheelt, minstens een kwart is van wat de kaart meer oplevert aan punten en roem zonder nat en pit, en meer dan toeval is.'] : []),
+        ...(parts ? ['Punten slag, punten later, roem slag en roem later: hetzelfde verschil, alleen van de kaartpunten of van de roem, in deze slag en in de latere slagen, als het spelende team het potje haalt. Nat: gaat het spelende team nat, dan krijgt één team alles en telt dat hier. Pit: de pitbonus. Samen zijn ze de waarde, min wat er voor deze kaart al gehaald was.'] : []),
+        ...(reasons ? ['Tik op een kaart in de tabel: onder de tabel staat dan hoeveel meer de kaart met de hoogste waarde oplevert en waar dat vooral vandaan komt, en wat er in dezelfde verdelingen anders loopt: hoe vaak een kaart van jou naar de tegenstanders gaat, wie de laatste slag haalt of wie roem maakt in deze slag. Dat laatste staat er alleen bij als het minstens 2 punten scheelt, minstens een kwart is van wat de kaart meer oplevert aan punten en roem zonder nat en pit, en meer dan toeval is.'] : []),
         `Nat wij: de kans dat jij en je maat spelen en nat gaan. Nat zij: de kans dat de tegenstanders spelen en nat gaan.`,
-        ...(cards ? ['Sterk speelt niet altijd de kaart met de hoogste waarde: geen vals sein voor minder dan 20 punten (kleintje boer of boer over boer: 10), tenzij de kaart van Normaal zelf al een vals sein is, en bij heel weinig verschil de kaart van Normaal. Kiest Sterk niet de kaart met de hoogste waarde, dan staat erbij waarom. De tip houdt de kaart van Normaal aan, tenzij Sterk minstens 5 punten en minstens twee keer de standaardfout beter is.'] : []),
-        'De AI-spelers op Sterk rekenen met hun eigen verdelingen en, naar karakter, met wat zin in pit: hun keuze kan een enkele keer anders zijn dan hier.',
-      ])));
+        ...after,
+      ])),
+  ].filter(Boolean);
+}
+
+// ---------- a graded decision in the replay ----------
+
+// The sheet Analyse van de AI over graded decision d of the replay
+// (table.js openReplay; games/klaverjas/README.md#terugkijken), at where
+// ("Potje 4, slag 3"): every option as the review's search valued it, the
+// grade's own figures, in the reasoning's table, without the choices of
+// normaal, sterk and the hint and without a comment.
+export function openGrade(d, where) {
+  sound.play('click');
+  const p = d.played;
+  const head = `${where} · ${p.card ? `Jij speelde ${cardShort(p.card)}` : `Jij: ${what(p)}`}`;
+  panels.openModal({
+    id: 'grade', title: 'Analyse van de AI', cls: 'm-why m-grade', body: [
+      h('div', { class: 'why-head' }, h('p', {}, h('b', {}, suitify(head)))),
+      h('div', { class: 'why-out' }, h('div', { class: 'xp-why' }, ...optionsView({ options: d.options, played: p, worlds: d.worlds }, 'Analyse van de AI',
+        ['Dit is de berekening van de spelanalyse: Juf Jannie speelde elke keuze uit die je had, met alleen wat jij op dat moment wist.',
+          'Laten liggen telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft.'], []))),
+    ],
+  });
 }

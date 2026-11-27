@@ -256,8 +256,8 @@ CHECKS.coach = async browser => {
       // The next own turn brings a hint again.
       await playLegal(P);
       await playUntil(P, () => !!document.querySelector('.hand.my-turn .card.legal') && !document.querySelector('.coach[hidden]'), { label: 'next hint', timeout: 30000 });
-      // The robot: the reasoning of the decision now, as in the expert mode.
-      await press(P, '.topbar .tb-expert');
+      // The robot (on at a practice table): the reasoning of the decision now.
+      await press(P, '.topbar .tb-why');
       await waitFor(P, () => /Jij bent aan de beurt$/.test(document.querySelector('.m-why.open .why-head p')?.textContent || ''), { label: 'the reasoning sheet' });
       await waitFor(P, () => document.querySelector('.m-why .xp-why'), { label: 'the reasoning', timeout: 60000 });
       await checkOverflow(P, 'reasoning in training');
@@ -608,7 +608,7 @@ CHECKS.lessonSheet = async browser => {
     const vrij = await P.page.evaluate(() => window.__kj.opts);
     if (vrij.lesson !== '' || vrij.hands !== 12) throw new Error(`Vrij spelen at the table ${JSON.stringify(vrij)}`);
     await playUntil(P, () => !!document.querySelector('.hand.my-turn .card.legal'), { label: 'own turn' });
-    await press(P, '.tb-expert');
+    await press(P, '.tb-why');
     await waitFor(P, () => /Jij bent aan de beurt$/.test(document.querySelector('.m-why.open .why-head p')?.textContent || ''), { label: 'the decision awaited with tips off' });
     const none = await P.page.evaluate(() => ({ hints: window.__kj.hints, marked: !!document.querySelector('.hand .card.hint') }));
     if (none.hints || none.marked) throw new Error(`help with tips off ${JSON.stringify(none)}`);
@@ -756,6 +756,7 @@ const REPLAY_VIEW = () => ({
   sum: document.querySelector('.m-replay .rp-sum')?.textContent,
   boxes: [...document.querySelectorAll('.m-replay .rp-choices > .rp-moment')].map(e => ({
     where: e.querySelector('.rv-where')?.textContent, kind: e.classList.contains('missed') ? 'missed' : e.classList.contains('strong') ? 'strong' : '',
+    robot: !!e.querySelector('.rp-why'),
   })),
   back: !!document.querySelector('.m-replay [data-key="choice"]'),
   rings: [...document.querySelectorAll('.m-replay :is(.rp-hands > .rp-hand:first-child, .rp-cross) .card:is(.rp-played, .rp-better)')].map(e => e.dataset.card),
@@ -766,15 +767,17 @@ const REPLAY_VIEW = () => ({
 // The replay of finished hand rh (a handReview) at `step` cards played:
 // the analysis boxes as games/klaverjas/README.md#terugkijken has them,
 // the player's graded choices of the trick on the table (before the first
-// card the bid and the trump choice), the player's card ringed when
-// graded there, in the hand or on the table, and a dot for every trick
-// with points left or a strong move.
-function replayAt(rh, step, v) {
+// card the bid and the trump choice) that lost or gained points, and with
+// the robot on every one with figures, each with its robot; the player's
+// card ringed when graded there, in the hand or on the table, and a dot
+// for every trick with points left or a strong move.
+function replayAt(rh, step, v, robot = false) {
   const ti = Math.ceil(step / 4);
   const pos = step === 0 ? 'Voor de eerste kaart' : `Slag ${ti} · ${step - 4 * (ti - 1)} van 4 kaarten`;
   const kind = d => (d?.better ? 'missed' : d?.points > 0 ? 'strong' : '');
-  const now = rh.choices.filter(d => (d.trick || 0) === ti);
-  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : ''), kind: kind(d) }));
+  const withRobot = d => robot && d.options?.length > 0;
+  const now = rh.choices.filter(d => (d.trick || 0) === ti && (kind(d) || withRobot(d)));
+  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : ''), kind: kind(d), robot: withRobot(d) }));
   // A card that lost and gained nothing is not ringed.
   const card = now.find(d => d.played?.card && (d.better || d.points > 0))?.played.card;
   const dots = rh.tricks.map((_, k) => kind(rh.choices.find(x => x.trick === k + 1)));
@@ -872,13 +875,14 @@ CHECKS.review = async browser => {
     if (bad.length) throw new Error(`replay of potje 1 before the first card: ${bad.join('; ')}`);
     // A trick's number shows that trick complete, with the analysis of the
     // player's card in it, not the next trick's lead; every trick with a
-    // graded card has its box.
+    // card that lost or gained points has its box. Analyse van de AI is
+    // off: no robot, and no box for a card that did neither.
     await press(P, `.m-replay [data-key="t${trick - 1}"]`);
     await sleep(300);
     const view = await P.page.evaluate(REPLAY_VIEW);
     const at = replayAt(hr.replay, 4 * trick, view);
     if (at.length) throw new Error(`replay of potje 1 at trick ${trick}: ${at.join('; ')}`);
-    for (const d of hr.replay.choices.filter(x => x.trick)) {
+    for (const d of hr.replay.choices.filter(x => x.trick && (x.better || x.points > 0))) {
       await press(P, `.m-replay [data-key="t${d.trick - 1}"]`);
       await sleep(150);
       const v = await P.page.evaluate(REPLAY_VIEW);
@@ -938,58 +942,29 @@ CHECKS.review = async browser => {
   });
 };
 
-// The expert mode: five taps on the word Versie open its sheet; seed 4242,
-// potje 3 and Plaats 3 deal that hand alone with the player at seat 2,
-// and the start line names no seed. On the player's turn the search
-// button opens the sheet Redenering van de AI on the decision awaited,
-// with the reasoning; ‹ goes to their card before, asked about and
-// commented on (hand and trick, no seat). Over the hand summary the
-// button opens the sheet again; the summary and game over have no replay
-// of their own (the summary's Dit potje terugkijken, as anyone) and no
-// lobby.
-CHECKS.expert = async browser => {
-  const P = await page(browser, VP.iphone, 'expert', { hooks: true });
+// The robot alone with bots: Snel spelen with Analyse van de AI on
+// (kj.prefs why). On the player's turn the robot opens the sheet
+// Redenering van de AI on the decision awaited, with the reasoning; ‹ goes
+// to their card before, asked about and commented on (hand and trick, no
+// seat). Over the hand summary the robot opens the sheet again. In the
+// replay of the hand every graded decision has the robot, which opens
+// Analyse van de AI with the grade's figures, asking the server nothing.
+CHECKS.why = async browser => {
+  const P = await page(browser, VP.iphone, 'why', {
+    hooks: true,
+    init: () => {
+      localStorage.setItem('kj.prefs', JSON.stringify({ why: true }));
+      localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
+    },
+  });
   await run(P, async () => {
     await home(P);
-    for (let i = 0; i < 5; i++) await press(P, '.home-egg');
-    await waitFor(P, () => document.querySelector('.m-train.open #btn-expert-go'), { label: 'expert sheet' });
-    for (const [key, v] of [['seed', '4242'], ['from', '3']]) {
-      await P.page.$eval(`.modal.open .opt-row[data-key="${key}"] input`, (e, v) => { e.value = v; e.dispatchEvent(new Event('change')); }, v);
-    }
-    if (!(await P.page.$eval('.modal.open .opt-row[data-key="hands"]', e => e.hidden))) throw new Error('the Potjes row shows with a potje');
-    const rows = await P.page.$$eval('.modal.open .opt-row', els => els.map(e => e.dataset.key));
-    if (rows[rows.indexOf('from') + 1] !== 'seat') throw new Error(`Plaats not right after Potje: ${rows}`);
-    const seats = await P.page.$$('.modal.open .opt-row[data-key="seat"] .seg-btn');
-    const labels = await Promise.all(seats.map(b => b.evaluate(e => e.textContent)));
-    if (String(labels) !== '1,2,3,4') throw new Error(`Plaats ${labels}`);
-    await seats[2].evaluate(e => e.scrollIntoView({ block: 'center' }));
-    await sleep(150);
-    await pressEl(P, seats[2]);
-    await waitFor(P, () => JSON.parse(localStorage.getItem('kj.expert') || '{}').seat === 2, { label: 'Plaats 3 kept' });
-    await shot(P, 'sheet');
-    // The seat the server gives, and the state's.
-    await P.page.evaluate(() => {
-      const K = window.__kj;
-      K.rewrite = data => {
-        const m = data.includes('"t":"joined"') || data.includes('"t":"update"') ? JSON.parse(data) : null;
-        if (m?.t === 'joined') K.seat = m.seat;
-        if (m?.t === 'update' && m.s) K.you = m.s.you;
-        return data;
-      };
-    });
-    await press(P, '#btn-expert-go');
-    await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.potje-n b')?.textContent === '3', { label: 'potje 3' });
-    const start = await P.page.$$eval('.chat-list .msg.sys', els => els.map(e => e.textContent));
-    // The seed is named at game over, a chosen one too: the start line has none.
-    if (!start.some(t => t.includes('Het spel begint: potje 3')) || start.some(t => t.includes('4242'))) throw new Error(`start line ${start}`);
-    const created = await P.page.evaluate(() => window.__kj.sent.find(m => m.t === 'create'));
-    if (!created?.expert || created.seat !== 2 || 'seat' in created.opts || created.opts.seed !== 4242 || created.opts.from !== 3) throw new Error(`create ${JSON.stringify(created)}`);
-    const at = await P.page.evaluate(() => ({ seat: window.__kj.seat, you: window.__kj.you }));
-    if (at.seat !== 2 || at.you !== 2) throw new Error(`seated at ${JSON.stringify(at)}, want 2`);
+    await quick(P);
 
     // The decision awaited, with a choice.
     await playUntil(P, () => document.querySelectorAll('.hand .card').length <= 6 && document.querySelectorAll('.hand.my-turn .card.legal').length > 1, { label: 'my turn from trick 3 on, with a choice' });
     const trick = 9 - (await P.page.$$eval('.hand .card', els => els.length));
+    const hand = await P.page.$eval('.potje-n b', e => Number(e.textContent));
     const reasoning = () => P.page.evaluate(() => ({
       head: document.querySelector('.m-why .why-head p')?.textContent,
       rows: document.querySelectorAll('.m-why .xp-table tbody tr').length,
@@ -1009,7 +984,7 @@ CHECKS.expert = async browser => {
     }));
     // Sterk on a card the search does not value most says why.
     const sterkOk = r => !r.rows || r.sterk.gold || r.sterk.why.length > 20;
-    await press(P, '.tb-expert');
+    await press(P, '.tb-why');
     await waitFor(P, t => document.querySelector('.m-why.open .why-head p')?.textContent === `Slag ${t} · Jij bent aan de beurt`, { label: 'the sheet on the decision now' }, trick);
     await waitFor(P, () => document.querySelector('.m-why .xp-why .xp-table tbody tr'), { label: 'the reasoning now', timeout: 60000 });
     const now = await reasoning();
@@ -1079,18 +1054,16 @@ CHECKS.expert = async browser => {
     const sent = await P.page.evaluate(() => window.__kj.sent.filter(m => m.t === 'feedback' || m.t === 'why' || m.t === 'mark'));
     const fb = sent.filter(m => m.t === 'feedback');
     const whys = sent.filter(m => m.t === 'why').map(m => `${m.hand}/${m.trick}${'seat' in m ? '/seat' : ''}`);
-    if (fb.length !== 1 || fb[0].hand !== 3 || fb[0].trick !== trick - 1 || 'seat' in fb[0] || String(whys) !== `3/${trick},3/${trick - 1}` || sent.some(m => m.t === 'mark')) {
+    if (fb.length !== 1 || fb[0].hand !== hand || fb[0].trick !== trick - 1 || 'seat' in fb[0] || String(whys) !== `${hand}/${trick},${hand}/${trick - 1}` || sent.some(m => m.t === 'mark')) {
       throw new Error(`sent ${JSON.stringify(sent)}`);
     }
     await P.page.keyboard.press('Escape');
     await waitFor(P, () => !document.querySelector('.m-why.open'), { label: 'the sheet closed' });
 
     await playUntil(P, () => !!document.querySelector('.m-summary.open'), { ready: false, label: 'the summary' });
-    const foot = await P.page.$$eval('.m-summary .sum-foot button', els => els.map(e => e.textContent.trim()));
-    if (!foot.includes('Naar de uitslag') || foot.filter(t => t.includes('terugkijken')).length !== 1 || foot.length !== 2) throw new Error(`summary buttons ${foot}`);
     // Over the summary, the sheet on the player's card before the last one
     // (the last had no choice).
-    await press(P, '.tb-expert');
+    await press(P, '.tb-why');
     await waitFor(P, () => /^Slag 7\b/.test(document.querySelector('.m-why.open .why-head p')?.textContent || ''), { label: 'the sheet over the summary' });
     const top = await P.page.evaluate(() => {
       const b = document.querySelector('.m-why.open .dialog').getBoundingClientRect();
@@ -1099,10 +1072,50 @@ CHECKS.expert = async browser => {
     if (!top?.includes('m-why')) throw new Error(`the sheet over the summary is under ${top}`);
     await P.page.keyboard.press('Escape');
     await waitFor(P, () => !document.querySelector('.m-why.open') && document.querySelector('.m-summary.open'), { label: 'back to the summary' });
-    await press(P, '.m-summary .btn-go');
-    await waitFor(P, () => document.querySelector('.m-over.open'), { label: 'game over' });
-    const over = await P.page.$$eval('.m-over .btn-col button', els => els.filter(e => !e.hidden).map(e => e.textContent.trim()));
-    if (over.some(t => t.includes('Spelers of regels') || t.includes('terugkijken'))) throw new Error(`game over buttons ${over}`);
+
+    // The hand in the replay: every graded decision has its box with the
+    // robot (the figures came with the handReview), also one that lost and
+    // gained nothing; the robot opens Analyse van de AI with every option.
+    await P.page.evaluate(() => {
+      const K = window.__kj;
+      K.rewrite = data => {
+        if (data.includes('"t":"handReview"')) K.handReview = JSON.parse(data);
+        return data;
+      };
+    });
+    await press(P, '.m-summary.open .last-replay');
+    await waitFor(P, () => window.__kj.handReview?.pending === 0 && document.querySelector('.m-replay.open .rp-sum'), { label: 'the hand in the replay, graded', timeout: 90000 });
+    const hr = (await P.page.evaluate(() => window.__kj.handReview)).replay;
+    if (!hr.choices.length || !hr.choices.every(d => d.options?.length > 1 && d.worlds > 0)) throw new Error(`the figures in the handReview: ${JSON.stringify(hr.choices)}`);
+    const d = hr.choices.find(x => x.trick) || hr.choices[0];
+    if (d.trick) await press(P, `.m-replay [data-key="t${d.trick - 1}"]`);
+    await sleep(300);
+    const bad = replayAt(hr, 4 * d.trick, await P.page.evaluate(REPLAY_VIEW), true);
+    if (bad.length) throw new Error(`replay with the robot at trick ${d.trick}: ${bad.join('; ')}`);
+    await shot(P, 'replay-robot');
+    const questions = () => P.page.evaluate(() => window.__kj.sent.filter(m => m.t === 'handReview' || m.t === 'why').length);
+    const asked = await questions();
+    await press(P, '.m-replay .rp-moment .rp-why');
+    await waitFor(P, () => document.querySelector('.m-grade.open .xp-table tbody tr'), { label: 'Analyse van de AI' });
+    const grade = await P.page.evaluate(() => ({
+      head: document.querySelector('.m-grade .why-head p')?.textContent,
+      rows: document.querySelectorAll('.m-grade .xp-table tbody tr').length,
+      heads: [...document.querySelectorAll('.m-grade .xp-table thead th')].map(e => e.textContent),
+      played: [...document.querySelectorAll('.m-grade .xp-table tbody small')].map(e => e.textContent.trim()),
+      gold: document.querySelectorAll('.m-grade .xp-table tr.xp-best').length,
+      lines: document.querySelectorAll('.m-grade .xp-why > p b').length,
+      legend: document.querySelector('.m-grade .legend')?.textContent,
+    }));
+    const where = `Potje ${hr.hand}` + (d.trick ? `, slag ${d.trick}` : '');
+    if (!grade.head?.startsWith(`${where} · Jij`) || grade.rows !== d.options.length || String(grade.heads.slice(1)) !== 'Waarde,±,Nat wij,Nat zij' ||
+      grade.played.length !== 1 || !grade.gold || grade.lines || !grade.legend?.startsWith(`Over ${d.worlds} verdelingen`)) {
+      throw new Error(`Analyse van de AI ${JSON.stringify(grade)} for ${JSON.stringify(d)}`);
+    }
+    await checkOverflow(P, 'Analyse van de AI');
+    await shot(P, 'replay-analysis');
+    await P.page.keyboard.press('Escape');
+    await waitFor(P, () => !document.querySelector('.m-grade.open') && document.querySelector('.m-replay.open'), { label: 'back to the replay' });
+    if (await questions() !== asked) throw new Error('the robot of the replay asked the server');
   });
 };
 
@@ -1283,13 +1296,14 @@ CHECKS.summary = async browser => {
   });
 };
 
-// Instellingen's two switches for a calmer table (docs/frontend.md#settings,
+// Instellingen's switches for a calmer table (docs/frontend.md#settings,
 // #chat). Chat van AI-spelers: on at an ordinary table, where switching it
 // off takes the AI players' lines out of the chat and keeps a new one out,
 // and on again brings them back; at a training table it is another
 // switch, off until switched on, and Juf Jannie's coach lines show all
-// the same. Uitleg van de regels: off, the line under the table says only
-// that it is your turn.
+// the same. Analyse van de AI: the robot off at an ordinary table until
+// switched on, on at a training table until switched off. Uitleg van de
+// regels: off, the line under the table says only that it is your turn.
 CHECKS.prefs = async browser => {
   const P = await page(browser, VP.desktop, 'prefs');
   await run(P, async () => {
@@ -1327,6 +1341,15 @@ CHECKS.prefs = async browser => {
     const on = await lines();
     if (on.bot < before.bot + 1) throw new Error(`lines of AI players with their chat on again: ${on.bot}, want ${before.bot + 1} or more`);
 
+    // Analyse van de AI: off at an ordinary table, and with it the robot;
+    // switched on, the robot shows (alone with bots), and off again it goes.
+    const robot = () => P.page.evaluate(() => !!document.querySelector('.topbar .tb-why:not([hidden])'));
+    if (await robot()) throw new Error('the robot at an ordinary table by default');
+    if (await flip('Analyse van de AI')) throw new Error('Analyse van de AI was on at an ordinary table');
+    if (!(await robot())) throw new Error('no robot with Analyse van de AI on');
+    await flip('Analyse van de AI');
+    if (await robot()) throw new Error('the robot with Analyse van de AI off again');
+
     // The rule's explanation under the table, on our turn.
     await playUntil(P, () => !!document.querySelector('.hand.my-turn .card.legal'), { label: 'my turn' });
     const rule = () => P.page.evaluate(async () => ({ line: document.querySelector('.rule').textContent, rule: (await import('/js/util.js')).app.s.rule || '' }));
@@ -1352,8 +1375,13 @@ CHECKS.prefs = async browser => {
     if (await flip('Chat van AI-spelers')) throw new Error('Chat van AI-spelers was on at a training table');
     const shown = await lines();
     if (!shown.bot) throw new Error(`no line of an AI player at a training table with their chat on: ${JSON.stringify(shown)}`);
+    // Its own Analyse van de AI, on: the robot shows.
+    if (!(await robot())) throw new Error('no robot at a training table');
+    if (!(await flip('Analyse van de AI'))) throw new Error('Analyse van de AI was off at a training table');
+    if (await robot()) throw new Error('the robot at a training table with Analyse van de AI off');
+    await flip('Analyse van de AI');
     const kept = await P.page.evaluate(() => JSON.parse(localStorage.getItem('kj.prefs')));
-    if (kept.botChat !== true || kept.botChatPractice !== true || kept.ruleTips !== true) throw new Error(`kj.prefs ${JSON.stringify(kept)}`);
+    if (kept.botChat !== true || kept.botChatPractice !== true || kept.ruleTips !== true || kept.why !== false || kept.whyPractice !== true) throw new Error(`kj.prefs ${JSON.stringify(kept)}`);
   });
 };
 
@@ -1422,8 +1450,8 @@ CHECKS.hometiles = async browser => {
 // payment link (SUPPORT_URL, which the build puts in the meta support): a
 // server from source has none, and no line. With one, as the build fills it
 // in before the page reads it, its tap opens a short sheet with the link in
-// a new tab, and is no tap on the version (the expert mode). The commit in
-// the version line links to the source, in a new tab.
+// a new tab. The commit in the version line links to the source, in a new
+// tab.
 const SUPPORT_LINK = 'https://pay.example/r/AbC123?a=1&b=2';
 CHECKS.support = async browser => {
   const P0 = await page(browser, VP.phone, 'support-none');
@@ -1435,16 +1463,15 @@ CHECKS.support = async browser => {
     });
     if (st.btn || !st.ver?.startsWith('Versie ')) throw new Error(`without a payment link: ${JSON.stringify(st)}`);
     if (st.src !== 'https://github.com/jaapkroe/jannie' || st.tab !== '_blank') throw new Error(`the source link: ${JSON.stringify(st)}`);
-    // The word and the link each take the taps up to their facing edges.
+    // The link takes the taps from its left edge to a little past its right.
     const areas = await P0.page.evaluate(() => {
       document.querySelector('.home-ver').scrollIntoView({ block: 'center' });
-      const egg = document.querySelector('.home-egg').getBoundingClientRect();
       const src = document.querySelector('.home-src').getBoundingClientRect();
-      const y = egg.top + egg.height / 2;
+      const y = src.top + src.height / 2;
       const at = x => document.elementFromPoint(x, y)?.className;
-      return { egg: at(egg.right - 1), src: at(src.left + 1), eggLeft: at(egg.left - 2), srcRight: at(src.right + 2) };
+      return { src: at(src.left + 1), srcRight: at(src.right + 2) };
     });
-    if (areas.egg !== 'home-egg' || areas.src !== 'home-src' || areas.eggLeft !== 'home-egg' || areas.srcRight !== 'home-src') throw new Error(`the tap areas of the version line: ${JSON.stringify(areas)}`);
+    if (areas.src !== 'home-src' || areas.srcRight !== 'home-src') throw new Error(`the tap area of the version's link: ${JSON.stringify(areas)}`);
     await shot(P0, 'home');
   });
   for (const vp of ['phone', 'oldSE']) {

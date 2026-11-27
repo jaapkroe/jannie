@@ -10,34 +10,20 @@ import (
 	"jannie/games/klaverjas/game"
 )
 
-// The expert mode (games/klaverjas/README.md#expert-mode-on-the-server),
-// reached by an easter egg on the home screen: alone against three bots,
-// at a seat of choice, with the cards of a seed, the whole match or one
-// hand of it (option from). While the match runs and after it, the expert
-// asks the engine's reasoning for their own decisions (why) and comments
-// on them (feedback), which goes to the game log. Looking back at a hand
-// is the review's (handReview).
+// The reasoning of the AI (games/klaverjas/README.md#the-reasoning-on-the-server):
+// a player alone with bots at a table of four asks the engine's reasoning
+// for their own decisions (why) and comments on them (feedback), which
+// goes to the game log, while the match runs and after it. Looking back at
+// a hand is the review's (handReview).
 
-// maxExpertFeedback limits the feedback lines in a match of a player who
-// comments from the reasoning sheet (the expert, training).
-const maxExpertFeedback = 200
-
-// expertOpts keeps option from to expert rooms, in a match long enough to
-// number its hand.
-func (r *room) expertOpts() {
-	if !r.expert {
-		r.opts.From = 0
-		return
-	}
-	for r.opts.Hands < r.opts.From {
-		r.opts.Hands += 4
-	}
-}
+// maxReasoningFeedback limits the feedback lines in a match of a player who
+// comments from the reasoning sheet.
+const maxReasoningFeedback = 200
 
 // handData is hand h (its number) of the match as dealt and its decisions
 // so far, as tokens (actToken): a finished hand or the one in play.
 func (r *room) handData(h int) (dealtCards, []string, bool) {
-	if k := h - r.firstHand; k >= 0 && k < len(r.handDealt) {
+	if k := h - 1; k >= 0 && k < len(r.handDealt) {
 		return r.handDealt[k], strings.Fields(r.handActs[k]), true
 	}
 	if h == r.handNo && r.deal != nil && r.inHand() {
@@ -53,11 +39,12 @@ func (r *room) dealOf(dc dealtCards) *game.Deal {
 
 // handReplay is finished hand h as the replay shows it
 // (games/klaverjas/README.md#the-review): the cards as dealt, sorted under
-// its trump, the tricks, and the graded decisions of rv's player in it.
-func (r *room) handReplay(h int, rv *review) replayHand {
+// its trump, the tricks, and the graded decisions of rv's player in it,
+// with every option's figures or (figures false) without.
+func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 	dc, acts, _ := r.handData(h)
 	d := r.dealOf(dc)
-	out := replayHand{Hand: h, Choices: rv.choicesIn(h)}
+	out := replayHand{Hand: h, Choices: rv.choicesIn(h, figures)}
 	for _, tok := range acts {
 		seat, a, err := parseAct(tok)
 		if err != nil || applyAct(d, seat, a) != nil {
@@ -122,10 +109,11 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 	return d, nil, now
 }
 
-// reasoning reports whether players here may ask the engine's reasoning
-// for their decisions (why) and comment on them while the match runs: in
-// the expert mode and in training.
-func (r *room) reasoning() bool { return r.expert || r.training }
+// reasoning reports whether the player here may ask the engine's reasoning
+// for their decisions (why) and comment on them while the match runs:
+// alone with bots, at a table of four (the engine reasons for four). With
+// other people at the table it would be help nobody else has.
+func (r *room) reasoning() bool { return r.players() == 4 && r.humanCount() == 1 }
 
 // matchView is what seat knew in deal d, a moment of hand h, with the
 // match fields filled in as viewFor does, and the signals the table plays
@@ -160,14 +148,14 @@ func decisionArgs(m *inMsg) (h, t int, ok bool) {
 // runs in the background, one at a time per room and over all rooms (the
 // search takes every core), and the answer goes to the asker.
 func (r *room) cmdWhy(c *client, i game.Seat, m *inMsg) {
-	if !r.reasoning() || r.phase == phaseLobby {
-		c.sendError(errInvalid, "De redenering van de AI vraag je op bij Oefenen.")
+	if !r.reasoning() {
+		c.sendError(errInvalid, "De redenering van de AI vraag je op aan een tafel van vier, zonder andere mensen.")
 		return
 	}
 	h, t, ok := decisionArgs(m)
 	var d *game.Deal
 	var done *action
-	if ok {
+	if ok && r.phase != phaseLobby {
 		d, done, ok = r.decision(h, t, i)
 	}
 	if !ok {
@@ -210,17 +198,22 @@ func (r *room) explain(v game.View) (e Explanation) {
 	return r.srv.ai.Explain(v)
 }
 
-// fill puts explanation e in msg, rounded: points to tenths, shares of
-// deals to thousandths.
+// tenths rounds points to tenths, share a share of deals to thousandths.
+func tenths(x float64) float64 { return math.Round(10*x) / 10 }
+func share(x float64) float64  { return math.Round(1000*x) / 1000 }
+
+// figureOf is option o as the replay and the reasoning show it, rounded.
+func figureOf(o Option) figureJSON {
+	return figureJSON{choiceJSON: choiceJSON(o.Choice), Value: tenths(o.Value), SE: tenths(o.SE), NatUs: share(o.NatUs), NatThem: share(o.NatThem)}
+}
+
+// fill puts explanation e in msg, rounded as figureOf.
 func (msg *whyMsg) fill(e Explanation) {
-	tenths := func(x float64) float64 { return math.Round(10*x) / 10 }
-	share := func(x float64) float64 { return math.Round(1000*x) / 1000 }
 	msg.Normaal, msg.Rule, msg.Sterk = choiceJSON(e.Normaal), e.Rule, choiceJSON(e.Sterk)
 	msg.SterkWhy, msg.HintWhy = e.SterkWhy, e.HintWhy
 	msg.Hint, msg.HintText, msg.Worlds = choiceJSON(e.Hint), e.HintText, e.Worlds
 	for _, o := range e.Options {
-		oj := optionJSON{choiceJSON: choiceJSON(o.Choice), Value: tenths(o.Value), SE: tenths(o.SE),
-			Us: tenths(o.Us), Them: tenths(o.Them), NatUs: share(o.NatUs), NatThem: share(o.NatThem), Why: o.Why}
+		oj := optionJSON{figureJSON: figureOf(o), Us: tenths(o.Us), Them: tenths(o.Them), Why: o.Why}
 		for _, p := range o.Parts {
 			oj.Parts = append(oj.Parts, tenths(p))
 		}

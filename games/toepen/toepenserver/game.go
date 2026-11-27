@@ -30,8 +30,8 @@ type Brain interface {
 }
 
 // Explainer is an AI that gives the reasoning for a player's decision
-// (the expert's sheet Redenering van de AI; cmd/toepen's does). seed makes
-// it repeatable.
+// (the sheet Redenering van de AI; cmd/toepen's does). seed makes it
+// repeatable.
 type Explainer interface {
 	Explain(v toepen.View, seed uint64) Explanation
 }

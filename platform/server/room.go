@@ -552,24 +552,21 @@ func (r *room) sysChat(format string, args ...any) {
 // ---- joining and leaving ----
 
 func (r *room) handleCreate(c *client, m *inMsg) {
-	var o Opening // klaverjas's training and expert are its own; another game may open a room of its own kind
+	var o Opening // klaverjas's training is its own; another game may open a room of its own kind
 	if r.x != nil {
 		o = r.x.create(m)
 	} else {
 		r.createKlaverjas(m)
 	}
-	i := o.Seat // seat 0, or where the game opens the room; the expert's choice and a lobby's random seat follow
+	i := o.Seat // seat 0, or where the game opens the room; a lobby's random seat follows
 	if !i.ValidFor(r.players()) {
 		r.log.Error("opening on a seat off the table", "seat", int(i))
 		i = 0
 	}
-	if r.expert && m.Seat != nil && *m.Seat >= 0 && *m.Seat < 4 {
-		i = cards.Seat(*m.Seat)
-	}
 	// An ordinary room that waits in its lobby seats its creator at random
 	// (docs/server.md#seats-and-the-lobby), but not with a chosen seed: who
 	// makes the game again with that seed gets the same cards, at seat 0.
-	if !m.Start && !r.training && !r.expert && o.ordinary() && r.opts.Seed == 0 {
+	if !m.Start && !r.training && o.ordinary() && r.opts.Seed == 0 {
 		i = r.randomSeat(func(st *seat) bool { return st.kind == seatEmpty })
 	}
 	r.seats[i] = newHuman(cleanName(m.Name))
@@ -580,16 +577,16 @@ func (r *room) handleCreate(c *client, m *inMsg) {
 	}
 	r.openBots(o.Bots)
 	r.locked = o.Locked
-	// One line for every game (training and expert are klaverjas's); a
-	// game's fixed table (Opening.Locked) adds locked.
-	logArgs := []any{"training", r.training, "expert", r.expert, "players", r.opts.Players, "start", m.Start || o.Start}
+	// One line for every game (training is klaverjas's); a game's fixed
+	// table (Opening.Locked) adds locked.
+	logArgs := []any{"training", r.training, "players", r.opts.Players, "start", m.Start || o.Start}
 	if r.locked != "" {
 		logArgs = append(logArgs, "locked", true)
 	}
 	r.log.Info("room created", logArgs...)
 	r.welcome(c, i)
 	r.emitTo(evLobby{Type: "lobby"}, c)
-	if m.Start || r.expert || o.Start { // an expert game has no lobby
+	if m.Start || o.Start {
 		r.startMatch()
 	}
 }
@@ -653,10 +650,6 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 	}
 	if r.training {
 		fail(errFull, "Dit is een oefenspel; daar kun je niet aan meedoen.")
-		return
-	}
-	if r.expert {
-		fail(errFull, "Dit is een expertspel; daar kun je niet aan meedoen.")
 		return
 	}
 	if r.locked != "" {
@@ -1203,7 +1196,6 @@ func (r *room) cmdOpts(c *client, i cards.Seat, m *inMsg) {
 	}
 	patch.apply(&r.opts)
 	r.trainingOpts()
-	r.expertOpts()
 	r.emit(evLobby{Type: "lobby"})
 }
 
@@ -1285,9 +1277,6 @@ func (r *room) cmdLobby(c *client, i cards.Seat) {
 		return
 	case r.training:
 		c.sendError(errInvalid, "In de oefenmodus ligt de tafel vast.")
-		return
-	case r.expert:
-		c.sendError(errInvalid, "In de expertmodus ligt de tafel vast.")
 		return
 	case r.locked != "":
 		c.sendError(errInvalid, msgLocked)

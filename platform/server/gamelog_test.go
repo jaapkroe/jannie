@@ -24,9 +24,9 @@ import (
 // feedback, and reads the log back: the match with its seed and who
 // played, every hand with its cards and moves, the end, both reviews and
 // the feedback (docs/server.md#game-log,
-// games/klaverjas/README.md#game-log-records). Outside the expert mode a
-// player asks no reasoning and gives no feedback about one decision; mark
-// is an unknown message.
+// games/klaverjas/README.md#game-log-records). With another person at
+// the table a player asks no reasoning and gives no feedback about one
+// decision; mark is an unknown message.
 func TestGameLog(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -47,8 +47,8 @@ func TestGameLog(t *testing.T) {
 		t.Errorf("no start line in %+v", guest.chats)
 	}
 	guest.waitChat("De seed van dit spel was 4242.")
-	if s.Review.Seed != 4242 || s.Expert {
-		t.Errorf("review seed %d, want 4242; expert %v", s.Review.Seed, s.Expert)
+	if s.Review.Seed != 4242 {
+		t.Errorf("review seed %d, want 4242", s.Review.Seed)
 	}
 	played := s.Review.Replay[0].Tricks[0].Cards[0]
 	host.send(map[string]any{"t": "mark", "hand": 1, "trick": 1, "seat": int(played.Seat), "card": played.Card.String()})
@@ -77,7 +77,7 @@ func TestGameLog(t *testing.T) {
 		case "match":
 			var m logMatch
 			remarshal(t, r, &m)
-			if m.Seed != 4242 || m.Room != host.code || m.Opts.Seed != 4242 || len(m.Players) != 4 || m.Expert || m.Version != "dev" {
+			if m.Seed != 4242 || m.Room != host.code || m.Opts.Seed != 4242 || len(m.Players) != 4 || m.Version != "dev" {
 				t.Errorf("match record %+v", m)
 			}
 			for _, p := range m.Players {

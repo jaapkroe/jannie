@@ -11,7 +11,7 @@ import {
 import {
   POS, posOf, isWij, teamCls, teamName, mySide, scorerOrder, scorerName, myScorer, handNow, handNowTitle, roemTotal, ROEM_NAMES, roemText,
   variantText, handHeadline, pointsText, rowMarks, playedBy, chartSpec,
-  reviewVerdict, luckText, momentWhere, strongLine, missedLine, fineLine, outcomeLine, handSum, timeText, reviewHistory,
+  reviewVerdict, luckText, momentWhere, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
   MANUAL_SECTIONS,
 } from './rules.js';
 import * as panels from './panels.js';
@@ -127,8 +127,8 @@ function buildTopbar(bar) {
   // The call buttons (call.js), before the tools.
   E.callDock = h('div', { class: 'call-dock', role: 'group', 'aria-label': 'Bellen', hidden: true });
   bar.append(E.pill, E.potje, E.badge, h('span', { class: 'spacer' }), E.callDock,
-    ...panels.toolButtons(['expert', 'last', 'chat', 'help', 'settings', 'menu']));
-  E.expert = bar.querySelector('.tb-expert');
+    ...panels.toolButtons(['why', 'last', 'chat', 'help', 'settings', 'menu']));
+  E.why = bar.querySelector('.tb-why');
 }
 
 function buildSeat(pos) {
@@ -229,7 +229,7 @@ function renderTop(s) {
   const title = handNowTitle(s);
   if (E.pill.title !== title) E.pill.title = title;
   E.pill.classList.toggle('three', order.length === 3);
-  E.expert.hidden = !s.expert && !s.training; // the reasoning: expert mode and training
+  E.why.hidden = !panels.whyOn(s) || seatCount(s) !== 4; // the reasoning: alone with bots, at a table of four
   E.potjeN.textContent = s.handNo || 1;
   E.potjeT.textContent = s.hands || s.opts?.hands || 16;
 
@@ -2090,7 +2090,7 @@ export function sync(s, ev) {
   }
   if (ev?.type === 'deal') {
     byId('why')?.close(true);
-    expertJs?.onDeal();
+    whyJs?.onDeal();
   }
   const rp = byId('replay');
   if (s.phase === 'gameOver') {
@@ -2099,8 +2099,10 @@ export function sync(s, ev) {
   } else {
     byId('over')?.close(true);
     byId('review')?.close(true);
-    if (rp?.owner === 'review' || s.phase === 'lobby' || (ev?.type === 'deal' && !s.scores?.length)) rp?.close(true);
-    else rp?.refresh(s);
+    if (rp && (rp.owner === 'review' || s.phase === 'lobby' || (ev?.type === 'deal' && !s.scores?.length))) {
+      rp.close(true);
+      byId('grade')?.close(true); // the analysis of one of its decisions
+    } else rp?.refresh(s);
   }
   if (s.phase === 'lobby') { byId('score')?.close(true); byId('last')?.close(true); byId('trick')?.close(true); }
   byId('score')?.refresh?.();
@@ -2129,7 +2131,7 @@ function showSummary(s, ev) {
     const ready = h('div', { class: 'ready-list' });
     const ring = countdownRing();
     const go = h('button', { class: 'btn btn-go btn-big', type: 'button', onclick: () => { sound.play('click'); app.send({ t: 'ready' }); go.disabled = true; go.lastChild.textContent = 'Wachten op de rest'; } },
-      ring.el, h('span', { text: s.handNo >= (s.opts.from || s.hands) ? 'Naar de uitslag' : 'Volgend potje' }));
+      ring.el, h('span', { text: s.handNo >= s.hands ? 'Naar de uitslag' : 'Volgend potje' }));
     m = openModal({
       id: 'summary', cls: 'm-summary passive', closable: false, label: 'Uitslag van het potje', body: [
         h('div', { class: 'sum-head ' + T.cls },
@@ -2257,7 +2259,7 @@ function showGameOver(s, ev) {
   const host = s.host === s.you;
   // A rematch is a whole new partij of potjes; sent once, until it is refused.
   // "lobby" takes the table back to Klaarzetten (same code) to change seats
-  // or rules; training and the expert mode have no lobby.
+  // or rules; training has no lobby.
   let sent = false;
   const label = hst => (sent ? 'Even wachten…' : hst ? 'Nog een partij' : 'Wachten op de host');
   const send = t => {
@@ -2268,7 +2270,7 @@ function showGameOver(s, ev) {
     m.refresh(app.s);
   };
   const again = h('button', { class: 'btn btn-go btn-big', type: 'button', disabled: !host, onclick: () => send('rematch') }, label(host));
-  const setup = h('button', { class: 'btn btn-ghost btn-block btn-setup', type: 'button', hidden: !host || s.training || s.expert, onclick: () => send('lobby') },
+  const setup = h('button', { class: 'btn btn-ghost btn-block btn-setup', type: 'button', hidden: !host || s.training, onclick: () => send('lobby') },
     icon('users'), 'Spelers of regels wijzigen');
   const rv = h('button', { class: 'review-line', type: 'button', onclick: () => openReview() });
   reviewLine(rv, s.review);
@@ -2296,7 +2298,7 @@ function showGameOver(s, ev) {
     const hst = st.host === st.you;
     again.disabled = !hst || sent;
     again.textContent = label(hst);
-    setup.hidden = !hst || st.training || st.expert;
+    setup.hidden = !hst || st.training;
     setup.disabled = sent;
     reviewLine(rv, st.review);
     m.root.classList.toggle('with-review', !!st.review);
@@ -2416,11 +2418,16 @@ function openReview() {
 // 'review'). It starts at the first hand's deal, or at a moment {hand,
 // trick}: with the player's card of that trick just played (the deal for
 // a trump choice or bid, trick 0). A step is the number of cards played:
-// at 4 × n trick n lies complete.
+// at 4 × n trick n lies complete. A graded decision has the robot, the
+// figures of every option, from a handReview: always at game over (the
+// review's hands come without them, so each hand shown is asked for), and
+// during a match alone with bots with Analyse van de AI on.
 function openReplay(s, { hands, moment = null, owner = 'review' }) {
   if (!hands?.length) return null;
   sound.play('click');
   const seats = [0, 1, 2, 3].map(k => (s.you + k) % 4);
+  const got = new Map(); // hand number → the hand as a handReview sent it, with the figures
+  const asked = new Set(); // hands asked for (owner 'review')
   const cardsOf = rh => rh.tricks.flatMap(t => t.cards);
   const indexOf = n => Math.max(0, hands.findIndex(x => x.hand === n));
   // The step with the player's card in trick d.trick of hand rh just
@@ -2466,10 +2473,16 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
     hand = indexOf(shown);
     redraw();
   };
-  // A fresh handReview of a hand shown: its grades so far.
+  // A fresh handReview of a hand in the replay: its grades so far, with
+  // the figures of every option when the server sent them.
   m.update = rh => {
     if (!hands.some(x => x.hand === rh.hand)) return;
-    hands = hands.map(x => (x.hand === rh.hand ? rh : x));
+    got.set(rh.hand, rh);
+    redraw();
+  };
+  // The connection is back: a hand asked for over the old one is asked again.
+  m.reconnect = () => {
+    asked.clear();
     redraw();
   };
   // The steps stay in view below the scrolling body.
@@ -2491,7 +2504,11 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
   });
 
   function render() {
-    const rh = hands[hand];
+    const rh = got.get(hands[hand].hand) ?? hands[hand];
+    if (owner === 'review' && !got.has(rh.hand) && !asked.has(rh.hand)) {
+      asked.add(rh.hand);
+      app.send({ t: 'handReview', hand: rh.hand });
+    }
     const row = s.scores?.find(x => x.hand === rh.hand);
     const played = cardsOf(rh);
     const n = played.length;
@@ -2537,14 +2554,23 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         roemTotal(trick.roem) ? h('span', { class: 'gold', text: ` · roem: ${roemText(trick.roem)}` }) : null)
       : next >= 0 ? h('p', { class: 'last-sum rp-what' }, next === s.you ? 'Jij bent aan de beurt' : `${nameOf(s, next)} is aan de beurt`) : null;
 
-    // A graded decision as in the review: points left, a strong move, or
-    // neither.
+    // A graded decision as in the review: points left or a strong move,
+    // with the robot where it shows; one that did neither says nothing,
+    // and without the robot has no box.
     const rated = d => d.better || d.points > 0;
-    const choice = d => h('div', { class: 'rp-moment now' + (d.better ? ' missed' : d.points > 0 ? ' strong' : '') },
-      h('span', { class: 'rv-where', text: momentWhere({ hand: rh.hand, trick: d.trick }) }),
-      h('span', { class: 'rv-text' }, suitify(d.better ? missedLine(d) : d.points > 0 ? Object.values(strongLine(d)).join('') : fineLine(d))),
-      rated(d) ? h('span', { class: 'rv-sum' }, suitify(outcomeLine(d))) : null);
-    const box = now.map(choice);
+    const robot = d => (owner === 'review' || s.phase === 'gameOver' || panels.whyOn(s)) && d.options?.length > 0;
+    const choice = d => {
+      const where = momentWhere({ hand: rh.hand, trick: d.trick });
+      return h('div', { class: 'rp-moment now' + (d.better ? ' missed' : d.points > 0 ? ' strong' : '') + (robot(d) ? ' has-why' : '') },
+        h('span', { class: 'rv-where', text: where }),
+        rated(d) ? h('span', { class: 'rv-text' }, suitify(d.better ? missedLine(d) : Object.values(strongLine(d)).join(''))) : null,
+        rated(d) ? h('span', { class: 'rv-sum' }, suitify(outcomeLine(d))) : null,
+        robot(d) ? h('button', {
+          class: 'icon-btn rp-why', type: 'button', 'aria-label': `Analyse van de AI: ${where}`, title: 'Analyse van de AI: de waarde van elke keuze',
+          onclick: () => openGrade(d, where),
+        }, icon('bot')) : null);
+    };
+    const box = now.filter(d => rated(d) || robot(d)).map(choice);
     const sum = handSum(choices, rh.pending);
     const hand4 = seat => h('div', { class: 'rp-hand ' + teamCls(s, seat) + (seat === next && !complete ? ' turn' : '') },
       playerName(nameOf(s, seat), { cls: 'rp-name', title: true }),
@@ -2610,21 +2636,21 @@ export function onHandReview(msg) {
       return;
     }
   }
-  const rp = byId('replay');
-  if (rp?.owner === 'hand') rp.update(rh);
+  byId('replay')?.update(rh);
 }
 
-// The sheet Redenering van de AI (expert.js, loaded when first needed; the
-// expert mode and training); sync tells it about every new deal,
-// onReconnect about a new connection, whyError about a refusal.
-let expertJs = null;
-export function openWhy() {
-  import('./expert.js').then(x => { expertJs = x; x.openWhy(); })
-    .catch(() => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' }));
-}
+// The sheet Redenering van de AI (why.js, loaded when first needed: the
+// robot, alone with bots); sync tells it about every new deal, onReconnect
+// about a new connection, whyError about a refusal. openGrade opens its
+// table for a graded decision of the replay.
+let whyJs = null;
+const withWhy = f => import('./why.js').then(x => { whyJs = x; f(x); })
+  .catch(() => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' }));
+export const openWhy = () => withWhy(x => x.openWhy());
+const openGrade = (d, where) => withWhy(x => x.openGrade(d, where));
 
 // The server refused something: a question to the AI still out is given up.
-export function whyError() { expertJs?.onError(); }
+export function whyError() { whyJs?.onError(); }
 
 // The server refused something: a rematch in flight can be tried again,
 // and so can a hand to look back at (the shell's panels.onError frees
@@ -2637,9 +2663,11 @@ export function overlayError() {
 
 // The connection is back (see the shell's panels.onReconnect): a hand asked
 // over the old connection is asked again, while the view with its button is
-// open (a second answer only refreshes the replay). The expert's question likewise.
+// open (a second answer only refreshes the replay), and so is a hand the
+// review's replay asked for. A question to the AI likewise.
 export function overlayReconnect() {
-  expertJs?.onReconnect();
+  whyJs?.onReconnect();
+  byId('replay')?.reconnect();
   const w = handWait;
   if (!w) return;
   if (!w.sent) {
