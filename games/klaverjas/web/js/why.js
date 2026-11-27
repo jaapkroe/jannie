@@ -276,7 +276,8 @@ export function openGrade(d, where) {
     id: 'grade', title: 'Analyse van de AI', cls: 'm-why m-grade', body: [
       h('div', { class: 'why-head' }, h('p', {}, h('b', {}, suitify(head)))),
       h('div', { class: 'why-out' }, h('div', { class: 'xp-why' }, ...optionsView({ options: d.options, played: p, worlds: d.worlds }, 'Analyse van de AI',
-        ['Dit is de berekening van de spelanalyse: Juf Jannie speelde elke keuze uit die je had, met alleen wat jij op dat moment wist.'], []))),
+        ['Dit is de berekening van de spelanalyse: Juf Jannie speelde elke keuze uit die je had, met alleen wat jij op dat moment wist.',
+          'Laten liggen telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft.'], []))),
     ],
   });
 }

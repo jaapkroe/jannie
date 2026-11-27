@@ -2558,7 +2558,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
     // with the robot where it shows; one that did neither says nothing,
     // and without the robot has no box.
     const rated = d => d.better || d.points > 0;
-    const robot = d => (owner === 'review' || panels.whyOn(s)) && d.options?.length > 0;
+    const robot = d => (owner === 'review' || s.phase === 'gameOver' || panels.whyOn(s)) && d.options?.length > 0;
     const choice = d => {
       const where = momentWhere({ hand: rh.hand, trick: d.trick });
       return h('div', { class: 'rp-moment now' + (d.better ? ' missed' : d.points > 0 ? ' strong' : '') + (robot(d) ? ' has-why' : '') },
@@ -2566,7 +2566,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         rated(d) ? h('span', { class: 'rv-text' }, suitify(d.better ? missedLine(d) : Object.values(strongLine(d)).join(''))) : null,
         rated(d) ? h('span', { class: 'rv-sum' }, suitify(outcomeLine(d))) : null,
         robot(d) ? h('button', {
-          class: 'icon-btn rp-why', type: 'button', 'aria-label': `Analyse van de AI: ${where}`, title: 'Analyse van de AI: elke keuze met haar waarde',
+          class: 'icon-btn rp-why', type: 'button', 'aria-label': `Analyse van de AI: ${where}`, title: 'Analyse van de AI: de waarde van elke keuze',
           onclick: () => openGrade(d, where),
         }, icon('bot')) : null);
     };

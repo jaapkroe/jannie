@@ -1279,9 +1279,10 @@ trick shown has none. A choice that lost points reads as in the
 Spelanalyse (*Potje 5, slag 3*, *♠10 gespeeld, ♠A 18 punten beter: …*,
 its split), so does a strong move; one that did neither has no text.
 Every graded decision has the robot on the right of its box (*Analyse
-van de AI*), where it shows: always in the 'review' replay at game over,
-and in the 'hand' replay while the match runs only alone with bots and
-with *Analyse van de AI* on for that kind of table
+van de AI*), where it shows: always at game over, in the 'review' replay
+and in a 'hand' replay from the score sheet, and in the 'hand' replay
+while the match runs only alone with bots and with *Analyse van de AI* on
+for that kind of table
 ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)). A
 decision that did neither has a box only with the robot: its place and
 the robot. The robot needs the figures of every option, which come with a
@@ -1295,7 +1296,9 @@ troef*), then the table of *Redenering van de AI* with the grade's own
 figures, no new search: per option *Waarde*, *±*, *Nat wij*, *Nat zij*,
 the option played marked *gespeeld* or *gekozen*, the best value in gold,
 and *Over 400 verdelingen van de kaarten die jij niet kon zien.* with an
-ⓘ; without the lines of Normaal, Sterk and the tip, a card's parts and
+ⓘ, which also says why the best value need not be the card the review
+names (*Laten liggen*'s 5 points and 2 × ±, within which the rule's card
+stays); without the lines of Normaal, Sterk and the tip, a card's parts and
 reasons, and the comment. Below, the hands left, the player's first. For a card choice of the trick shown
 that lost or gained points, the card played and the better (or obvious)
 one are marked, with a key: the card played in the hand until it is

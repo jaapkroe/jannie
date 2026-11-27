@@ -47,7 +47,8 @@ func TestParseAct(t *testing.T) {
 // trick 1 and for their decision now; a seat in the question is ignored,
 // so a bot's decision cannot be asked about. They comment on their own
 // card; the game log has the comment, about the player's own seat. Open
-// cards stay a thing of training. A match of 4 hands with the fake AI.
+// cards stay a thing of training. A match of 4 hands with the fake AI;
+// about 1 s.
 func TestWhyAlone(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -132,7 +133,7 @@ func TestWhyAlone(t *testing.T) {
 // TestWhyRefused: with another person at the table, and at a table of
 // three alone with bots, the reasoning is refused and so is a comment
 // while the match runs; the engine is never asked. Two short matches with
-// the fake AI.
+// the fake AI; under 0.1 s.
 func TestWhyRefused(t *testing.T) {
 	t.Parallel()
 	_, ts, ai := newTestServer(t)

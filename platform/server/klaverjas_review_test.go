@@ -642,7 +642,8 @@ func TestHandReview(t *testing.T) {
 // TestHandReviewFigures: a graded decision in a handReview has the figures
 // of every option at game over, and while the match runs only for a player
 // alone with bots; the review's replay in the state never has them. Two
-// matches of 4 hands with the fake AI, one alone and one of two people.
+// matches of 4 hands with the fake AI, one alone and one of two people;
+// about 2 s.
 func TestHandReviewFigures(t *testing.T) {
 	t.Parallel()
 	_, ts := newTestServerWith(t, newGradeAI(false))
