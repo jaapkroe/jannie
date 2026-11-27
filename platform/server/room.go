@@ -121,7 +121,7 @@ type room struct {
 	bot       botTurn     // the bot decision of the current turn
 	total     []int       // per scorer (game.Scorers)
 	winner    int
-	nextAt    time.Time // when the summary moves on (zero: it waits for ready); training: when the last trick, kept for its tip, goes
+	nextAt    time.Time // when the summary moves on (zero: it waits for ready); training: when the last trick, kept for its tip, goes; roem melden: when a trick's call ends
 	trickNo   int       // tricks completed in this room, for bot chat limits
 
 	// The deals and the game log (matchlog.go).

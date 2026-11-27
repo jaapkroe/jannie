@@ -26,19 +26,22 @@ const (
 // meldRoem reports whether roem is written only when called.
 func (o Options) meldRoem() bool { return o.Roem == roemIedereen || o.Roem == roemEigen }
 
-// How long a trick with roem lies for its call, at every tempo, and how
-// long it stays after a call (at least the tempo's trick pause from when
-// it was complete).
+// How long a trick with roem lies for its call, at every tempo: the
+// flight of its last card on the client (roemLead), before the button
+// shows, then the time to call (roemWindow); and how long it stays after
+// a call (at least the tempo's trick pause from when it was complete).
 const (
+	roemLead   = 400 * time.Millisecond
 	roemWindow = 3 * time.Second
 	roemLinger = 800 * time.Millisecond
 )
 
 // trickPause is how long complete trick t lies before it is collected:
-// roemWindow when its roem is to be called, else the tempo's pause.
+// roemLead and roemWindow when its roem is to be called, else the tempo's
+// pause.
 func (r *room) trickPause(t game.Trick) time.Duration {
 	if r.opts.meldRoem() && t.RoemTotal() > 0 {
-		return roemWindow
+		return roemLead + roemWindow
 	}
 	return r.pace().trick
 }
@@ -166,12 +169,12 @@ func (r *room) callRoem(i game.Seat) error {
 	r.unwritten[r.deal.Side(t.Winner)] -= roem
 	shorter := r.pending == stepCollect // else the trick is being collected now (dueCall)
 	if shorter {
-		done := r.pendingAt.Add(-r.paced(roemWindow))
+		done := r.pendingAt.Add(-r.paced(roemLead + roemWindow))
 		if at := latest(done.Add(r.paced(r.pace().trick)), time.Now().Add(r.paced(roemLinger))); at.Before(r.pendingAt) {
 			r.pendingAt = at
 		}
-		r.nextAt = time.Time{}
 	}
+	r.nextAt = time.Time{}
 	r.emit(evRoem{Type: "roem", Seat: i, Winner: t.Winner, Roem: t.Roem})
 	names := make([]string, len(t.Roem))
 	for k, it := range t.Roem {

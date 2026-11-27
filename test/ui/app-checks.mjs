@@ -1249,9 +1249,9 @@ const SUMMARY_FIT = () => {
 // players and option Iedereen meldt: the row in Nieuw spel; at the seed's
 // first trick (70 roem, which seat 1 takes) the button with its running
 // ring, then the AI player of that side without people calling it (the
-// burst and the line in the chat). From then on our page taps Roem the
-// moment a trick offers it, so our call comes inside the window (150 ms at
-// -fast): until we called once, saw a trick without roem and finished the
+// burst and the line in the chat). From then on our page calls through
+// the button's handler the moment a trick offers it, before the button is
+// drawn, so our call comes inside the window (170 ms at -fast): until we called once, saw a trick without roem and finished the
 // hand, every trick offers the call exactly when its cards hold roem, and
 // no call of ours is refused. About 30 s per viewport.
 CHECKS.roem = async browser => {

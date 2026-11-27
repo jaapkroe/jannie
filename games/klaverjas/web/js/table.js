@@ -82,7 +82,7 @@ export function init() {
   // Roem melden: the button by a trick with roem while we may call it,
   // with a ring that runs out with the time to call (nextAt).
   E.roem = h('button', { class: 'roem-call', type: 'button', id: 'btn-roem', hidden: true, onclick: callRoem },
-    (E.roemRing = panels.countdownRing()).el, h('span', { text: 'Roem' }));
+    (E.roemRing = countdownRing()).el, h('span', { text: 'Roem' }));
   E.center.append(E.trick, E.talon, E.roem);
   E.stage = h('div', { class: 'stage' });
   E.fx = h('div', { class: 'fx', 'aria-live': 'polite' });

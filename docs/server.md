@@ -551,9 +551,10 @@ have pauses of its own (toepen:
 | completed trick on table before collect | 2200 | 1500 | 800 |
 | hand summary before auto-continue (unless all humans `ready`) | 15000 | 12000 | 8000 |
 
-Klaverjas with roem melden lets a completed trick with roem lie 3 s for
-its call, at every tempo (`-fast` cuts it too), or until 800 ms after a
-call, but at least the tempo's trick pause
+Klaverjas with roem melden lets a completed trick with roem lie 3.4 s,
+0.4 s for its last card's flight and 3 s for its call, at every tempo
+(`-fast` cuts it too), or until 800 ms after a call, but at least the
+tempo's trick pause
 ([games/klaverjas/README.md, "Roem melden"](../games/klaverjas/README.md#roem-melden)).
 
 The hand summary also ends as soon as every human still connected is

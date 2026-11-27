@@ -112,8 +112,10 @@ rules have it ("Roem dient men te melden voordat de slag waarin deze is
 gevallen gedekt is. Ook de tegenpartij is bevoegd roem te melden."): the
 roem of a trick is written only once someone calls it (`roem`,
 [Client → server](#client--server)) while the complete trick lies on the
-table. A trick with roem lies 3 s for the call (`roemWindow`, at every
-tempo; `-fast` cuts it as every pause), the last trick too before the
+table. A trick with roem lies 3.4 s: 0.4 s for its last card's flight
+on the client, before the button shows (`roemLead`), then 3 s for the
+call (`roemWindow`), at every tempo (`-fast` cuts it as every pause),
+the last trick too before the
 hand's result; `nextAt` says when the window ends, and the state's
 `callRoem` is true for whoever may call: anyone at the table with
 `iedereen`, the other side's roem too, and with `eigen` only the side that
@@ -594,7 +596,8 @@ bidding in gedraaid, `collect` gives the lead to the winner, `deal` or
 opens the turn (utrechts and the auction after the deal; the soloist's
 discards after the contract; voorhand's first lead after trump).
 With [Roem melden](#roem-melden) the pause after a `trick` with roem is
-the call's window of 3 s (`trickPause`, `nextAt` set in phase `play`), at
+the call's window of 3.4 s (`trickPause`: the last card's flight and 3 s
+to call; `nextAt` set in phase `play`), at
 every tempo; a call (event `roem`) ends it 800 ms later, but not before
 the tempo's pause from the trick. A trick without roem keeps the tempo's
 pause.

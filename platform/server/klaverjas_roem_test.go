@@ -87,7 +87,7 @@ func TestRoemMelden(t *testing.T) {
 			}
 			called++
 			want[team] += roem
-			done := window.Add(-r.paced(roemWindow))
+			done := window.Add(-r.paced(roemLead + roemWindow))
 			if r.pendingAt.After(window) || r.pendingAt.Before(done.Add(r.paced(r.pace().trick))) {
 				t.Errorf("after the call the trick goes at %v, completed at %v, window until %v", r.pendingAt, done, window)
 			}
