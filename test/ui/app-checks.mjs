@@ -756,6 +756,7 @@ const REPLAY_VIEW = () => ({
   sum: document.querySelector('.m-replay .rp-sum')?.textContent,
   boxes: [...document.querySelectorAll('.m-replay .rp-choices > .rp-moment')].map(e => ({
     where: e.querySelector('.rv-where')?.textContent, kind: e.classList.contains('missed') ? 'missed' : e.classList.contains('strong') ? 'strong' : '',
+    robot: !!e.querySelector('.rp-why'),
   })),
   back: !!document.querySelector('.m-replay [data-key="choice"]'),
   rings: [...document.querySelectorAll('.m-replay :is(.rp-hands > .rp-hand:first-child, .rp-cross) .card:is(.rp-played, .rp-better)')].map(e => e.dataset.card),
@@ -766,15 +767,17 @@ const REPLAY_VIEW = () => ({
 // The replay of finished hand rh (a handReview) at `step` cards played:
 // the analysis boxes as games/klaverjas/README.md#terugkijken has them,
 // the player's graded choices of the trick on the table (before the first
-// card the bid and the trump choice), the player's card ringed when
-// graded there, in the hand or on the table, and a dot for every trick
-// with points left or a strong move.
-function replayAt(rh, step, v) {
+// card the bid and the trump choice) that lost or gained points, and with
+// the robot on every one with figures, each with its robot; the player's
+// card ringed when graded there, in the hand or on the table, and a dot
+// for every trick with points left or a strong move.
+function replayAt(rh, step, v, robot = false) {
   const ti = Math.ceil(step / 4);
   const pos = step === 0 ? 'Voor de eerste kaart' : `Slag ${ti} · ${step - 4 * (ti - 1)} van 4 kaarten`;
   const kind = d => (d?.better ? 'missed' : d?.points > 0 ? 'strong' : '');
-  const now = rh.choices.filter(d => (d.trick || 0) === ti);
-  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : ''), kind: kind(d) }));
+  const withRobot = d => robot && d.options?.length > 0;
+  const now = rh.choices.filter(d => (d.trick || 0) === ti && (kind(d) || withRobot(d)));
+  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : ''), kind: kind(d), robot: withRobot(d) }));
   // A card that lost and gained nothing is not ringed.
   const card = now.find(d => d.played?.card && (d.better || d.points > 0))?.played.card;
   const dots = rh.tricks.map((_, k) => kind(rh.choices.find(x => x.trick === k + 1)));
@@ -872,13 +875,14 @@ CHECKS.review = async browser => {
     if (bad.length) throw new Error(`replay of potje 1 before the first card: ${bad.join('; ')}`);
     // A trick's number shows that trick complete, with the analysis of the
     // player's card in it, not the next trick's lead; every trick with a
-    // graded card has its box.
+    // card that lost or gained points has its box. Analyse van de AI is
+    // off: no robot, and no box for a card that did neither.
     await press(P, `.m-replay [data-key="t${trick - 1}"]`);
     await sleep(300);
     const view = await P.page.evaluate(REPLAY_VIEW);
     const at = replayAt(hr.replay, 4 * trick, view);
     if (at.length) throw new Error(`replay of potje 1 at trick ${trick}: ${at.join('; ')}`);
-    for (const d of hr.replay.choices.filter(x => x.trick)) {
+    for (const d of hr.replay.choices.filter(x => x.trick && (x.better || x.points > 0))) {
       await press(P, `.m-replay [data-key="t${d.trick - 1}"]`);
       await sleep(150);
       const v = await P.page.evaluate(REPLAY_VIEW);
@@ -942,7 +946,9 @@ CHECKS.review = async browser => {
 // (kj.prefs why). On the player's turn the robot opens the sheet
 // Redenering van de AI on the decision awaited, with the reasoning; ‹ goes
 // to their card before, asked about and commented on (hand and trick, no
-// seat). Over the hand summary the robot opens the sheet again.
+// seat). Over the hand summary the robot opens the sheet again. In the
+// replay of the hand every graded decision has the robot, which opens
+// Analyse van de AI with the grade's figures, asking the server nothing.
 CHECKS.why = async browser => {
   const P = await page(browser, VP.iphone, 'why', {
     hooks: true,
@@ -1066,6 +1072,50 @@ CHECKS.why = async browser => {
     if (!top?.includes('m-why')) throw new Error(`the sheet over the summary is under ${top}`);
     await P.page.keyboard.press('Escape');
     await waitFor(P, () => !document.querySelector('.m-why.open') && document.querySelector('.m-summary.open'), { label: 'back to the summary' });
+
+    // The hand in the replay: every graded decision has its box with the
+    // robot (the figures came with the handReview), also one that lost and
+    // gained nothing; the robot opens Analyse van de AI with every option.
+    await P.page.evaluate(() => {
+      const K = window.__kj;
+      K.rewrite = data => {
+        if (data.includes('"t":"handReview"')) K.handReview = JSON.parse(data);
+        return data;
+      };
+    });
+    await press(P, '.m-summary.open .last-replay');
+    await waitFor(P, () => window.__kj.handReview?.pending === 0 && document.querySelector('.m-replay.open .rp-sum'), { label: 'the hand in the replay, graded', timeout: 90000 });
+    const hr = (await P.page.evaluate(() => window.__kj.handReview)).replay;
+    if (!hr.choices.length || !hr.choices.every(d => d.options?.length > 1 && d.worlds > 0)) throw new Error(`the figures in the handReview: ${JSON.stringify(hr.choices)}`);
+    const d = hr.choices.find(x => x.trick) || hr.choices[0];
+    if (d.trick) await press(P, `.m-replay [data-key="t${d.trick - 1}"]`);
+    await sleep(300);
+    const bad = replayAt(hr, 4 * d.trick, await P.page.evaluate(REPLAY_VIEW), true);
+    if (bad.length) throw new Error(`replay with the robot at trick ${d.trick}: ${bad.join('; ')}`);
+    await shot(P, 'replay-robot');
+    const questions = () => P.page.evaluate(() => window.__kj.sent.filter(m => m.t === 'handReview' || m.t === 'why').length);
+    const asked = await questions();
+    await press(P, '.m-replay .rp-moment .rp-why');
+    await waitFor(P, () => document.querySelector('.m-grade.open .xp-table tbody tr'), { label: 'Analyse van de AI' });
+    const grade = await P.page.evaluate(() => ({
+      head: document.querySelector('.m-grade .why-head p')?.textContent,
+      rows: document.querySelectorAll('.m-grade .xp-table tbody tr').length,
+      heads: [...document.querySelectorAll('.m-grade .xp-table thead th')].map(e => e.textContent),
+      played: [...document.querySelectorAll('.m-grade .xp-table tbody small')].map(e => e.textContent.trim()),
+      gold: document.querySelectorAll('.m-grade .xp-table tr.xp-best').length,
+      lines: document.querySelectorAll('.m-grade .xp-why > p b').length,
+      legend: document.querySelector('.m-grade .legend')?.textContent,
+    }));
+    const where = `Potje ${hr.hand}` + (d.trick ? `, slag ${d.trick}` : '');
+    if (!grade.head?.startsWith(`${where} · Jij`) || grade.rows !== d.options.length || String(grade.heads.slice(1)) !== 'Waarde,±,Nat wij,Nat zij' ||
+      grade.played.length !== 1 || !grade.gold || grade.lines || !grade.legend?.startsWith(`Over ${d.worlds} verdelingen`)) {
+      throw new Error(`Analyse van de AI ${JSON.stringify(grade)} for ${JSON.stringify(d)}`);
+    }
+    await checkOverflow(P, 'Analyse van de AI');
+    await shot(P, 'replay-analysis');
+    await P.page.keyboard.press('Escape');
+    await waitFor(P, () => !document.querySelector('.m-grade.open') && document.querySelector('.m-replay.open'), { label: 'back to the replay' });
+    if (await questions() !== asked) throw new Error('the robot of the replay asked the server');
   });
 };
 

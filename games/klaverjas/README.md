@@ -433,7 +433,14 @@ before. Each hand also counts its grades still out. A player asks for a
 finished hand of the match (not the hand in play) with `handReview`, in
 any phase but the lobby, and alone gets that hand as the replay shows
 it, with their own graded decisions and the number of that hand's grades
-still out (`pending`). The review remembers the hand asked last: every
+still out (`pending`). Each graded decision keeps what the grade's search
+found every option worth (`AI.Grade`'s `Options`: no search of its own);
+a `handReview` carries those figures at game over, and while the match
+runs only to a player alone with bots at the table
+([The reasoning on the server](#the-reasoning-on-the-server)), as the
+replay's robot shows only then ([Terugkijken](#terugkijken)). The
+review's `replay` in the state never carries them: they go with one hand
+at a time, the one looked back at. The review remembers the hand asked last: every
 grade of that hand that comes in later, kept or not, sends that player a
 fresh `handReview` while they are connected, so an open replay fills in
 as the grades arrive, and coming back after a dropped connection sends
@@ -670,7 +677,7 @@ coach bubble shows, a lesson step or a trick's tip, not a speech bubble.
 |---|---|
 | `tip` | `text` (training with option `tips`: explanation after a trick, Dutch, also a `coach` chat line; not while the trick waits for it as a lesson step ([Lessons](#lessons)); when you played another card than the hint, it ends with the advised card and why: "Juf Jannie had ♣9 aangeraden: …"; the first trick's tip of a hand also says so of a trump choice or bid against the hint, before any card: "Juf Jannie had ♥ als troef aangeraden: …", "Juf Jannie had aangeraden om te passen: …") |
 | `saved` | `what`: `"feedback"`: kept in the game log |
-| `handReview` | `hand`, `pending` (that hand's grades still out), `replay`: the hand as in `review.replay` (below), with your graded decisions in `choices`; to you alone (client `handReview` above) |
+| `handReview` | `hand`, `pending` (that hand's grades still out), `replay`: the hand as in `review.replay` (below), with your graded decisions in `choices`, each with its `options` and `worlds` at game over and, while the match runs, alone with bots ([Spelanalyse on the server](#spelanalyse-on-the-server)); to you alone (client `handReview` above) |
 | `why` | Alone with bots: `hand`, `trick` (as asked), `seat` (yours), `played` (the choice made, null: awaited now), `normaal`, `rule`, `sterk`, `sterkWhy`, `hint`, `hintText`, `hintWhy` (both "" but for a card, see [Redenering van de AI](#redenering-van-de-ai)), `worlds`, `options`: `[{card\|suit\|play, value, se, us, them, natUs, natThem, parts, why}]` — `Explanation` ([Package bot](#package-bot)) with points rounded to tenths and nat as shares of the deals (to thousandths); `parts` for cards only, `why` for a card below the best |
 
 ### Events
@@ -780,7 +787,12 @@ and `table`, in trick order, within trick 0 a bid before a trump choice:
 `played` are always there; a decision that lost points has `better`, one
 that gained them `alt`, both with `points`, `us`, `them`, `nat`, `natThem`,
 `why` and `text` as in a moment; a decision that did neither has only
-`trick` and `played`. Every field but those two is left out when zero or
+`trick` and `played`. In a `handReview`, where it applies, a choice also
+has `options`, what the grade's search found every option worth,
+`[{card|suit|play, value, se, natUs, natThem}]` as in `why` (points to
+tenths, nat as shares of the deals to thousandths), and `worlds`, the
+deals behind them: `"options":[{"card":"TS","value":-4.2,"se":1.9,"natUs":0.31,"natThem":0},…],"worlds":400`.
+Every field but `trick` and `played` is left out when zero or
 empty (a missing `us` or `them` is 0). `seed` is the match's seed ([Options](#options)).
 
 #### HandResult
@@ -888,8 +900,9 @@ order), favicon, manifest, one PNG icon, the shell's 6 modules, the game's
   the manual is first opened;
 - the shell's `chart.js`, imported when the *Scorebord* first shows its
   chart ([Score sheet](#score-sheet));
-- `why.js`, the sheet *Redenering van de AI*, imported when it is
-  first opened (the robot, alone with bots).
+- `why.js`, the sheet *Redenering van de AI* and its table for a graded
+  decision of the replay (*Analyse van de AI*), imported when one of them
+  is first opened (a robot: in the top bar, or in the replay).
 
 When `manual.js` or `why.js` cannot be loaded, a toast says "Laden
 lukte niet" and nothing opens.
@@ -1264,10 +1277,26 @@ every step of that trick, and before the first card the bid and the
 trump choice. A step shows no choice of another trick: no box where the
 trick shown has none. A choice that lost points reads as in the
 Spelanalyse (*Potje 5, slag 3*, *♠10 gespeeld, ♠A 18 punten beter: …*,
-its split), so does a strong move; one that did neither reads *♠8
-gespeeld: geen duidelijk betere keuze volgens Juf Jannie* (*♥ als troef:
-…*, *Gepast: …*, *Gespeeld: …*; `fineLine`), without a split. Below,
-the hands left, the player's first. For a card choice of the trick shown
+its split), so does a strong move; one that did neither has no text.
+Every graded decision has the robot on the right of its box (*Analyse
+van de AI*), where it shows: always in the 'review' replay at game over,
+and in the 'hand' replay while the match runs only alone with bots and
+with *Analyse van de AI* on for that kind of table
+([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)). A
+decision that did neither has a box only with the robot: its place and
+the robot. The robot needs the figures of every option, which come with a
+`handReview` ([Spelanalyse on the server](#spelanalyse-on-the-server)): the
+'hand' replay has them from the answer that opened it, and the 'review'
+replay asks a `handReview` for each hand it shows (again after a
+reconnect), its robots showing once the answer is in. A tap opens the
+sheet *Analyse van de AI* (`openGrade` in why.js, loaded when first
+needed): *Potje 5, slag 3 · Jij speelde ♠10* (*Potje 5 · Jij: ♥ als
+troef*), then the table of *Redenering van de AI* with the grade's own
+figures, no new search: per option *Waarde*, *±*, *Nat wij*, *Nat zij*,
+the option played marked *gespeeld* or *gekozen*, the best value in gold,
+and *Over 400 verdelingen van de kaarten die jij niet kon zien.* with an
+ⓘ; without the lines of Normaal, Sterk and the tip, a card's parts and
+reasons, and the comment. Below, the hands left, the player's first. For a card choice of the trick shown
 that lost or gained points, the card played and the better (or obvious)
 one are marked, with a key: the card played in the hand until it is
 played and then on the table, the other in the hand. The colours say
@@ -1374,7 +1403,8 @@ page. The sheet closes on a
 the game-over screen comes up; the robot opens the sheet again over
 it); otherwise it stays as it is while play goes on. Values read as
 numbers, plainly. A finished hand is looked back at in the replay
-([Review](#review), [Terugkijken](#terugkijken)).
+([Review](#review), [Terugkijken](#terugkijken)), whose robot opens the
+sheet's table for a graded decision (*Analyse van de AI*).
 
 ### Look
 

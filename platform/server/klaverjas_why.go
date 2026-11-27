@@ -39,11 +39,12 @@ func (r *room) dealOf(dc dealtCards) *game.Deal {
 
 // handReplay is finished hand h as the replay shows it
 // (games/klaverjas/README.md#the-review): the cards as dealt, sorted under
-// its trump, the tricks, and the graded decisions of rv's player in it.
-func (r *room) handReplay(h int, rv *review) replayHand {
+// its trump, the tricks, and the graded decisions of rv's player in it,
+// with every option's figures or (figures false) without.
+func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 	dc, acts, _ := r.handData(h)
 	d := r.dealOf(dc)
-	out := replayHand{Hand: h, Choices: rv.choicesIn(h)}
+	out := replayHand{Hand: h, Choices: rv.choicesIn(h, figures)}
 	for _, tok := range acts {
 		seat, a, err := parseAct(tok)
 		if err != nil || applyAct(d, seat, a) != nil {
@@ -197,17 +198,22 @@ func (r *room) explain(v game.View) (e Explanation) {
 	return r.srv.ai.Explain(v)
 }
 
-// fill puts explanation e in msg, rounded: points to tenths, shares of
-// deals to thousandths.
+// tenths rounds points to tenths, share a share of deals to thousandths.
+func tenths(x float64) float64 { return math.Round(10*x) / 10 }
+func share(x float64) float64  { return math.Round(1000*x) / 1000 }
+
+// figureOf is option o as the replay and the reasoning show it, rounded.
+func figureOf(o Option) figureJSON {
+	return figureJSON{choiceJSON: choiceJSON(o.Choice), Value: tenths(o.Value), SE: tenths(o.SE), NatUs: share(o.NatUs), NatThem: share(o.NatThem)}
+}
+
+// fill puts explanation e in msg, rounded as figureOf.
 func (msg *whyMsg) fill(e Explanation) {
-	tenths := func(x float64) float64 { return math.Round(10*x) / 10 }
-	share := func(x float64) float64 { return math.Round(1000*x) / 1000 }
 	msg.Normaal, msg.Rule, msg.Sterk = choiceJSON(e.Normaal), e.Rule, choiceJSON(e.Sterk)
 	msg.SterkWhy, msg.HintWhy = e.SterkWhy, e.HintWhy
 	msg.Hint, msg.HintText, msg.Worlds = choiceJSON(e.Hint), e.HintText, e.Worlds
 	for _, o := range e.Options {
-		oj := optionJSON{choiceJSON: choiceJSON(o.Choice), Value: tenths(o.Value), SE: tenths(o.SE),
-			Us: tenths(o.Us), Them: tenths(o.Them), NatUs: share(o.NatUs), NatThem: share(o.NatThem), Why: o.Why}
+		oj := optionJSON{figureJSON: figureOf(o), Us: tenths(o.Us), Them: tenths(o.Them), Why: o.Why}
 		for _, p := range o.Parts {
 			oj.Parts = append(oj.Parts, tenths(p))
 		}

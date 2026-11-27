@@ -29,17 +29,25 @@ type handReviewMsg struct {
 	Replay  replayHand `json:"replay"`
 }
 
-// optionJSON is one option of an explanation, rounded to tenths.
-type optionJSON struct {
+// figureJSON is one option of a decision as the search valued it: points
+// rounded to tenths, nat as shares of the deals to thousandths (figureOf).
+// A graded decision of the replay has one per option (gradedJSON).
+type figureJSON struct {
 	choiceJSON
-	Value   float64   `json:"value"`
-	SE      float64   `json:"se"`
-	Us      float64   `json:"us"`
-	Them    float64   `json:"them"`
-	NatUs   float64   `json:"natUs"`   // share of deals
-	NatThem float64   `json:"natThem"` // share of deals
-	Parts   []float64 `json:"parts,omitempty"`
-	Why     string    `json:"why,omitempty"` // a card below the best: why the best brings more
+	Value   float64 `json:"value"`
+	SE      float64 `json:"se"`
+	NatUs   float64 `json:"natUs"`   // share of deals
+	NatThem float64 `json:"natThem"` // share of deals
+}
+
+// optionJSON is one option of an explanation: its figures, and what each
+// team scores, a card's parts and why the best brings more.
+type optionJSON struct {
+	figureJSON
+	Us    float64   `json:"us"`
+	Them  float64   `json:"them"`
+	Parts []float64 `json:"parts,omitempty"`
+	Why   string    `json:"why,omitempty"` // a card below the best: why the best brings more
 }
 
 // savedMsg confirms that something the player sent was kept (feedback).

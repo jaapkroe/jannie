@@ -46,6 +46,11 @@ type Grade struct {
 	// What the choice and Better or Obvious led to on average, when Lost or
 	// Gain is set: Lost is Other's Us−Them minus Played's, Gain the reverse.
 	Played, Other Outcome
+	// Every option as the search found it (value, SE against the best,
+	// outcome; no parts or reason), and the deals sampled per option: the
+	// replay's analysis of the decision.
+	Options []Option
+	Worlds  int
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the

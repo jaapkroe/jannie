@@ -273,15 +273,6 @@ export function missedLine(m) {
   return m.text ? `${head}. ${m.text}` : head;
 }
 
-// A choice that lost no points and gained none: "♠8 gespeeld: geen
-// duidelijk betere keuze volgens Juf Jannie", "♥ als troef: …", "Gepast: …",
-// "Gespeeld: …".
-export function fineLine(m) {
-  const c = m.played || {};
-  const what = c.card ? `${cardShort(c.card)} gespeeld` : c.suit ? `${suitSym(c.suit)} als troef` : c.play ? 'Gespeeld' : 'Gepast';
-  return `${what}: geen duidelijk betere keuze volgens Juf Jannie`;
-}
-
 // The line over a hand in the replay, from its graded choices: "Volgens
 // Juf Jannie: 7 keuzes · 1 sterke zet · 18 punten laten liggen in 1 zet",
 // parts of 0 left out, and "nog 2 keuzes in berekening" while pending of

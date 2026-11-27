@@ -17,7 +17,7 @@ globalThis.localStorage = {
 siteImports();
 const {
   roemText, handHeadline, posOf, lobbyPos, WIND, sideOf, isWij, teamName, scorerOf, scorerOrder, scorerName, handNow, handNowTitle, variantText,
-  reviewVerdict, luckText, momentWhere, strongLine, missedLine, fineLine, outcomeLine, handSum, timeText, reviewHistory,
+  reviewVerdict, luckText, momentWhere, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
   MANUAL_SECTIONS, chartSpec,
 } = await import('../../games/klaverjas/web/js/rules.js');
 const { store } = await import('../../platform/web/js/util.js');
@@ -219,13 +219,6 @@ test('a review moment names the choice, the better one and the reason', () => {
   assert.deepEqual(strongLine({ played: { card: 'AS' }, why: 'de aas is hoog.' }), { what: '♠A', rest: ': de aas is hoog.' });
   assert.deepEqual(strongLine({ played: { suit: 'C' }, why: '', text: 'Kies dit.' }), { what: '♣ als troef', rest: '. Kies dit.' });
   assert.deepEqual(strongLine({ played: { play: true }, why: 'x.' }), { what: 'Gespeeld', rest: ': x.' });
-});
-
-test('a choice that lost and gained nothing says so plainly', () => {
-  assert.equal(fineLine({ trick: 3, played: { card: '8S' } }), '♠8 gespeeld: geen duidelijk betere keuze volgens Juf Jannie');
-  assert.equal(fineLine({ trick: 0, played: { suit: 'H' } }), '♥ als troef: geen duidelijk betere keuze volgens Juf Jannie');
-  assert.equal(fineLine({ trick: 0, played: { play: false } }), 'Gepast: geen duidelijk betere keuze volgens Juf Jannie');
-  assert.equal(fineLine({ trick: 0, played: { play: true } }), 'Gespeeld: geen duidelijk betere keuze volgens Juf Jannie');
 });
 
 test('the line over a hand counts its choices, strong moves and points left, and what is still being graded', () => {

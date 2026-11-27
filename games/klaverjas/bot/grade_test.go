@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,8 +16,8 @@ import (
 
 // TestGradeAgreesWithAdvise grades every option of every decision in a few
 // deals: the hint's option loses nothing, another option loses at most the
-// stake and names the hint's option and text, and a lone legal card gets
-// no grade.
+// stake and names the hint's option and text, every grade carries the value
+// of every option it was graded by, and a lone legal card gets no grade.
 func TestGradeAgreesWithAdvise(t *testing.T) {
 	deals := 6
 	if testing.Short() {
@@ -48,7 +49,7 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 			for _, c := range options {
 				g := GradeChoice(v, c)
 				if d.Phase() == game.PhasePlay && len(v.Legal) == 1 {
-					if g != (Grade{}) {
+					if !reflect.DeepEqual(g, Grade{}) {
 						t.Fatalf("a lone legal card got a grade: %+v", g)
 					}
 					continue
@@ -73,6 +74,8 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 					t.Fatalf("strong grade %+v names the obvious option %+v", g, g.Obvious)
 				case !outcomesAdd(g):
 					t.Fatalf("grade %+v: the outcomes do not add up to its points", g)
+				case !optionsAgree(g, c, options):
+					t.Fatalf("grade %s of %s: the options are not the figures it was graded by", fmtGrade(g), fmtChoice(c))
 				}
 				if g.Lost > 0 {
 					lost++
@@ -101,7 +104,7 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 		t.Error("no option ever loses points")
 	}
 	d := game.NewDeal(0, game.Shuffle(rng), game.Utrechts, game.Amsterdams, 0)
-	if g := GradeChoice(d.View(3), Choice{Suit: ptr(game.Hearts)}); g != (Grade{}) {
+	if g := GradeChoice(d.View(3), Choice{Suit: ptr(game.Hearts)}); !reflect.DeepEqual(g, Grade{}) {
 		t.Errorf("a grade when it is not your turn: %+v", g)
 	}
 	if n := fallbacks.Load(); n != 0 {
@@ -124,15 +127,39 @@ func outcomesAdd(g Grade) bool {
 	return g.Played == Outcome{} && g.Other == Outcome{}
 }
 
-func sameGrade(a, b Grade) bool {
-	same := func(x, y Choice) bool {
-		return (x.Card == nil) == (y.Card == nil) && (x.Card == nil || *x.Card == *y.Card) &&
-			(x.Suit == nil) == (y.Suit == nil) && (x.Suit == nil || *x.Suit == *y.Suit) &&
-			(x.Play == nil) == (y.Play == nil) && (x.Play == nil || *x.Play == *y.Play)
+// optionsAgree reports whether the options of grade g of choice c, of the
+// choices allowed, are the figures it was graded by: every allowed choice
+// once, with worlds, the stake between the best and the worst value, and
+// the points lost or gained the difference of two of them.
+func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
+	value := func(x Choice) (float64, bool) {
+		for _, o := range g.Options {
+			if fmtChoice(o.Choice) == fmtChoice(x) {
+				return o.Value, true
+			}
+		}
+		return 0, false
 	}
-	return a.Stake == b.Stake && a.Lost == b.Lost && a.Gain == b.Gain && a.Text == b.Text && a.Nat == b.Nat && same(a.Better, b.Better) &&
-		same(a.Obvious, b.Obvious) && a.Played == b.Played && a.Other == b.Other
+	if len(g.Options) != len(allowed) || g.Worlds == 0 {
+		return false
+	}
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, x := range allowed {
+		v, ok := value(x)
+		if !ok {
+			return false
+		}
+		lo, hi = min(lo, v), max(hi, v)
+	}
+	played, _ := value(c)
+	better, _ := value(g.Better)
+	obvious, _ := value(g.Obvious)
+	return math.Abs(hi-lo-g.Stake) < 1e-6 && (g.Lost == 0 || math.Abs(better-played-g.Lost) < 1e-6) &&
+		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6)
 }
+
+// sameGrade reports whether two grades are the same in every field.
+func sameGrade(a, b Grade) bool { return fmtGrade(a) == fmtGrade(b) }
 
 // dealFor deals hand to seat 0 (voorhand, utrechts) and the remaining cards
 // at random to the others.
