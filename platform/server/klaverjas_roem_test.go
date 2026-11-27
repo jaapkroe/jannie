@@ -200,3 +200,80 @@ func TestRoemOption(t *testing.T) {
 		t.Errorf("an old log line's options call roem: %+v", old)
 	}
 }
+
+// TestRoemBotCaller: an AI player calls a trick's roem only for a side
+// that a bot plays all of, a person away with a substitute counting as a
+// bot, the winner first; a side with a person calls its own. Under 1 ms.
+func TestRoemBotCaller(t *testing.T) {
+	t.Parallel()
+	s, _, _ := newTestServer(t)
+	r := newRoom(s, "TEST")
+	defer r.stop()
+	r.seats[0] = newHuman("Piet")
+	for i := 1; i < 4; i++ {
+		r.seats[i] = r.newBot(fakePersonas[i])
+	}
+	r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(34, 1)))}
+	r.deal = r.dealOf(r.dealt)
+	for _, tc := range []struct {
+		winner, want game.Seat
+		away         bool
+	}{{2, game.NoSeat, false}, {0, game.NoSeat, false}, {1, 1, false}, {3, 3, false}, {2, 2, true}, {0, 0, true}} {
+		r.seats[0].away = tc.away
+		r.lastTrick = &game.Trick{Winner: tc.winner}
+		if got := r.botCaller(); got != tc.want {
+			t.Errorf("trick of seat %d, person away %v: caller %d, want %d", tc.winner, tc.away, got, tc.want)
+		}
+	}
+}
+
+// TestRoemWhy: alone with bots and option eigen, the reasoning of the
+// person's card in the last trick is refused while its roem may still be
+// called, whether it holds roem or not, and answered after the next card.
+// A seeded match of 4 hands with the fake AI; about 0.3 s.
+func TestRoemWhy(t *testing.T) {
+	t.Parallel()
+	_, ts, _ := newTestServer(t)
+	c := dial(t, ts)
+	c.create("Solo", map[string]any{"hands": 4, "seed": 4242, "roem": "eigen"}, false, true)
+	// Our own trick, so our lead: the call stays open until our card.
+	lead := func() bool {
+		s := c.s
+		return s != nil && s.Phase == phasePlay && c.myTurn() && len(s.Trick.Cards) == 0 && s.TricksWon[0]+s.TricksWon[1] > 0
+	}
+	rng := rand.New(rand.NewPCG(5, 5))
+	deadline := time.Now().Add(20 * time.Second)
+	for acted, readied := 0, 0; !lead(); {
+		if time.Now().After(deadline) {
+			t.Fatalf("never our lead after our trick; phase %s", c.phase())
+		}
+		if c.poll() == nil {
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		switch {
+		case lead():
+		case c.myTurn() && acted < c.seq:
+			acted = c.seq
+			c.actRandom(rng)
+		case c.s.Phase == phaseHandEnd && readied < c.s.HandNo:
+			readied = c.s.HandNo
+			c.send(map[string]any{"t": "ready"})
+		}
+	}
+	s := c.s
+	done := s.TricksWon[0] + s.TricksWon[1]
+	if !s.CallRoem {
+		t.Fatalf("our lead after trick %d without the call open", done)
+	}
+	c.send(map[string]any{"t": "why", "hand": s.HandNo, "trick": done})
+	if m := c.waitError(errInvalid); m.errMsg() != "Vraag dit na de volgende kaart." {
+		t.Errorf("why about the open trick: %q", m.errMsg())
+	}
+	c.send(map[string]any{"t": "play", "card": s.Legal[0]})
+	c.waitState("the next card", func(s *state) bool { return len(s.Trick.Cards) > 0 })
+	c.send(map[string]any{"t": "why", "hand": s.HandNo, "trick": done})
+	if m := c.until(5*time.Second, "why", func(m *msg) bool { return m.T == "why" || m.T == "error" }); m.T != "why" {
+		t.Errorf("why after the next card: %s", m.errMsg())
+	}
+}

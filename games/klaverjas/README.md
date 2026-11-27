@@ -129,11 +129,19 @@ carries none. Until a call nothing shows whether a trick holds roem: the
 state's `callRoem` is true for whoever may call, roem or not, and every
 trick lies at least the pause of tempo rustig (2200 ms) before it is
 collected, with roem or without ([Pauses](#pauses)). Pit stays automatic,
-and with two players so does the roem of the open cards. The AI players
-call their own side's roem after 40–70% of that pause, so before it is
-collected (at the latest at the next card, should a timer run late), and
-never the other side's, also with `iedereen`: alone with
-AI players, your partner calls your team's roem too.
+and with two players so does the roem of the open cards.
+
+The AI players call roem only for a side without people: when a bot plays
+every seat of the side that took the trick (a person away with a
+substitute counts as a bot), the first of them from the winner on calls,
+after 40–70% of that pause, so before the trick is collected, and should
+a timer run late, before the next card (`dueCall`). Who calls is decided
+then, not when the trick completes, so a person who came back calls
+their own. A side with a person calls its own roem, also alone with AI
+players, and what it does not call counts in *Roem niet gemeld*. The AI
+players never call the other side's roem, also with `iedereen`. While the
+call is open, the reasoning of the AI (`why`) about a card of yours in
+that trick is refused, roem in it or not, as it would name its roem.
 
 The engine counts all roem as before: hints, the bots' search and the
 grades of the review see every trick's roem (`TestIdentity` holds). Only
@@ -551,8 +559,8 @@ Juf Jannie gives them herself in the lesson on signals and the other
 lessons play without. With [Roem melden](#roem-melden) a line says so,
 for `iedereen` "Roem melden: tik op Roem voordat de volgende kaart valt.
 Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt
-niet.", for `eigen` "Eigen roem melden: wie de slag haalt, of diens maat,
-tikt op Roem …".
+niet.", for `eigen` "Eigen roem melden: alleen de kant die de slag haalt,
+meldt de roem. Tik op Roem …" (the trump info has the same line).
 
 ### Game log records
 
@@ -727,7 +735,7 @@ carries `ExplainIllegal`'s text.
 | `roem` | | [Roem melden](#roem-melden), `callRoem` true: call the roem of the last trick. Without roem in it error `ongeldig` ("In deze slag ligt geen roem."); when you may not call (`callRoem` false) `ongeldig` ("Dat kan nu niet."); after someone called it, nothing |
 | `tipRead` | `n` (optional) | Training, a lesson step on screen (`lesson`, [Lessons](#lessons)): read, on to the next (ignored when `n` is another step's, or no step is on screen: a late tap); else, without `n`, the last trick of a hand waiting for its tip (`nextAt` set in phase `play`): on to the summary now (ignored once it is up: a late tap) |
 | `handReview` | `hand` | A table of four, any phase but the lobby: a finished hand of the match (not the hand in play) as the replay shows it, with your own graded decisions in it; answered with `handReview` to you alone, and again each time a grade of that hand comes in, until you ask for another hand or a new match starts ([Spelanalyse on the server](#spelanalyse-on-the-server)). With three or two players error `ongeldig` ("Terugkijken kan alleen met z'n vieren."); in the lobby, or a hand not finished: `ongeldig` ("Dat potje is er (nog) niet.") |
-| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig` |
+| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig`. With [Roem melden](#roem-melden), your card in the last trick while its roem may still be called (roem in it or not): `ongeldig` ("Vraag dit na de volgende kaart.") |
 | `feedback` | `text` (at most 2000 characters, cleaned per line); alone with bots also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Phase `gameOver`, with a review: free text for the game log ([Game log records](#game-log-records)), about the game; alone with bots at a table of four also while the match runs. Answered with `saved`. At most 20 per player and match, 200 alone with bots |
 
 ### Server → client

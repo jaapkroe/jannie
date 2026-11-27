@@ -29,11 +29,10 @@ type klaverjasRoom struct {
 	handTricks [][]game.Trick // the tricks of every finished hand of the match, as written
 
 	// Roem melden (klaverjas_roem.go).
-	calling    bool      // the roem of the last complete trick may be called
-	caller     game.Seat // the AI player who calls it, or NoSeat
-	called     uint16    // the tricks of the hand in play whose roem was called: bit k for trick k+1
-	unwritten  [2]int    // per side, the roem in the hand's tricks that nobody called (yet)
-	handCalled []uint16  // called of every finished hand of the match
+	calling    bool     // the roem of the last complete trick may be called
+	called     uint16   // the tricks of the hand in play whose roem was called: bit k for trick k+1
+	unwritten  [2]int   // per side, the roem in the hand's tricks that nobody called (yet)
+	handCalled []uint16 // called of every finished hand of the match
 
 	// The deals and the game log (klaverjas_gamelog.go).
 	dealt     dealtCards   // the cards of the hand in play as dealt

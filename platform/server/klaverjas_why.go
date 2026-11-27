@@ -162,6 +162,12 @@ func (r *room) cmdWhy(c *client, i game.Seat, m *inMsg) {
 		c.sendError(errInvalid, "Die beslissing is er (nog) niet.")
 		return
 	}
+	// Roem melden: the reasoning of a card in the last trick would name its
+	// roem while it may still be called.
+	if r.calling && done != nil && h == r.handNo && t == r.deal.TrickCount() {
+		c.sendError(errInvalid, "Vraag dit na de volgende kaart.")
+		return
+	}
 	if r.explaining {
 		c.sendError(errLimit, "Even geduld: de AI denkt nog na over de vorige vraag.")
 		return

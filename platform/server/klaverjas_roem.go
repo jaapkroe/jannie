@@ -63,13 +63,17 @@ func (r *room) writtenTrick(t *game.Trick) *game.Trick {
 }
 
 // writtenTricks is ts, the tricks of finished hand h, as written: the roem
-// nobody called left out.
+// nobody called left out, all of it for a hand not finished.
 func (r *room) writtenTricks(ts []game.Trick, h int) []game.Trick {
-	if !r.opts.meldRoem() || h < 1 || h > len(r.handCalled) {
+	if !r.opts.meldRoem() {
 		return ts
 	}
+	var called uint16
+	if h >= 1 && h <= len(r.handCalled) {
+		called = r.handCalled[h-1]
+	}
 	for k := range ts {
-		if r.handCalled[h-1]&(1<<k) == 0 {
+		if called&(1<<k) == 0 {
 			ts[k].Roem = nil
 		}
 	}
@@ -91,18 +95,15 @@ func (r *room) openCall(t *game.Trick) {
 	}
 	r.calling = true
 	r.unwritten[r.deal.Side(t.Winner)] += t.RoemTotal()
-	r.caller = game.NoSeat
 	r.botCall(*t)
 }
 
-// closeCall ends the call of the last trick's roem at the next card or
-// the hand's result. An AI player whose call is due calls now, should its
-// timer run late. Roem nobody called is lost: it is in the review of every
-// human of the side that took the trick (Roem niet gemeld).
+// closeCall ends the call of the last trick's roem at the hand's result,
+// or after the next card (act: dueCall before it). Roem nobody called is
+// lost: it is in the review of every human of the side that took the
+// trick (Roem niet gemeld).
 func (r *room) closeCall() {
-	if r.calling && r.caller != game.NoSeat && r.botPlays(r.caller) {
-		r.callRoem(r.caller)
-	}
+	r.dueCall()
 	if !r.calling {
 		return
 	}
@@ -127,7 +128,7 @@ func (r *room) roemChat() {
 	case roemIedereen:
 		r.sysChat("Roem melden: tik op Roem voordat de volgende kaart valt. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.")
 	case roemEigen:
-		r.sysChat("Eigen roem melden: wie de slag haalt, of diens maat, tikt op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.")
+		r.sysChat("Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Tik op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.")
 	}
 }
 
@@ -167,28 +168,50 @@ func (r *room) callRoem(i game.Seat) error {
 	return nil
 }
 
-// botCall lets an AI player of the side that took trick t call its roem
-// after a short think, the winner first, before the trick is collected
-// (or at the latest when the call closes): the AI players call their own
-// side's roem, never the other side's.
+// botCall lets an AI player call the roem of trick t after a short think,
+// before the trick is collected (botCaller says who, then); dueCall makes
+// sure of it, should the timer run late.
 func (r *room) botCall(t game.Trick) {
 	if t.RoemTotal() == 0 {
 		return
 	}
-	n := r.players()
-	for k := range n {
-		i := game.Seat((int(t.Winner) + k) % n)
-		if r.deal.Side(i) != r.deal.Side(t.Winner) || !r.botPlays(i) {
-			continue
+	no := r.trickNo
+	think := time.Duration(float64(r.trickPause()) * (0.4 + 0.3*r.rng.Float64()))
+	r.later(r.paced(think), func() {
+		if r.trickNo == no {
+			r.dueCall()
 		}
-		no := r.trickNo
-		r.caller = i
-		think := time.Duration(float64(r.trickPause()) * (0.4 + 0.3*r.rng.Float64()))
-		r.later(r.paced(think), func() {
-			if r.trickNo == no && r.calling && r.botPlays(i) {
-				r.callRoem(i)
-			}
-		})
+	})
+}
+
+// dueCall lets the AI player who calls the roem of the last complete trick
+// call it now, if the call is open and that trick holds roem.
+func (r *room) dueCall() {
+	if !r.calling || r.lastTrick.RoemTotal() == 0 {
 		return
 	}
+	if i := r.botCaller(); i != game.NoSeat {
+		r.callRoem(i)
+	}
+}
+
+// botCaller is the AI player who calls the roem of the last complete
+// trick: the first seat of the side that took it, from the winner on, when
+// a bot plays every seat of that side (also for a person who is away);
+// NoSeat when a person plays for it, who calls their own roem. The AI
+// players never call the other side's roem.
+func (r *room) botCaller() game.Seat {
+	w, n := r.lastTrick.Winner, r.players()
+	caller := game.NoSeat
+	for k := range n {
+		i := game.Seat((int(w) + k) % n)
+		switch {
+		case r.deal.Side(i) != r.deal.Side(w):
+		case !r.botPlays(i):
+			return game.NoSeat
+		case caller == game.NoSeat:
+			caller = i
+		}
+	}
+	return caller
 }

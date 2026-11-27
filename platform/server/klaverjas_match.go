@@ -339,6 +339,7 @@ func (r *room) act(i game.Seat, a action) error {
 			r.botSay(i, ChatEvent{Kind: "pass", Mine: true}, 300*time.Millisecond)
 		}
 	case actPlay:
+		r.dueCall() // an AI player's call comes before the next card
 		if err := d.Play(i, a.card); err != nil {
 			return err
 		}

@@ -1248,9 +1248,11 @@ const SUMMARY_FIT = () => {
 // Roem melden (games/klaverjas/README.md#roem-melden), alone with three AI
 // players and option Iedereen meldt: the row in Nieuw spel, the button by a
 // complete trick, the AI player who took the seed's first trick calling its
-// 70 roem (the burst and the line in the chat), and the refusal of a call
-// on a trick of ours without roem, where we lead next and so the call stays
-// open. About 40 s per viewport.
+// 70 roem for a side without people (the burst and the line in the chat),
+// and our own calls: at a trick of our side that we lead after, where the
+// call stays open until our card, a tap on Roem writes the roem ("Gemeld
+// door Melder") or is refused as a trick without roem, and the button goes.
+// Until we saw both, or for the four hands. About 40 s per viewport.
 CHECKS.roem = async browser => {
   for (const vp of ['iphone', 'desktop']) {
     const P = await page(browser, VP[vp], `roem-${vp}`, { hooks: true });
@@ -1295,13 +1297,40 @@ CHECKS.roem = async browser => {
         await P.page.keyboard.press('Escape');
         await sleep(300);
       }
-      // Our trick, our lead, and the button still there: no roem in it.
-      await playUntil(P, () => !document.querySelector('#btn-roem').hidden && !!document.querySelector('.hand.my-turn') && !document.querySelector('.trick .slot .card'),
-        { label: 'a trick of ours without roem', ready: true });
-      await press(P, '#btn-roem');
-      await waitFor(P, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('In deze slag ligt geen roem.')), { label: 'the refusal' });
-      if (!(await P.page.$eval('#btn-roem', e => e.hidden))) throw new Error('the button stayed after the call');
-      await shot(P, 'refused');
+      // Our side's roem is ours to call (no AI player calls it).
+      const seen = new Set();
+      const over = () => !!document.querySelector('.m-over.open');
+      while (seen.size < 2) {
+        await playUntil(P, () => !!document.querySelector('.m-over.open') || (!document.querySelector('#btn-roem').hidden
+          && !!document.querySelector('.hand.my-turn') && !document.querySelector('.trick .slot .card')), { label: 'our lead after a trick of ours' });
+        if (await P.page.evaluate(over)) break;
+        // The server's answer, as it comes in: our roem event, or an error.
+        await P.page.evaluate(() => {
+          const K = window.__kj;
+          K.answer = '';
+          K.rewrite = data => {
+            const m = JSON.parse(data);
+            if (m.t === 'error') K.answer = m.msg;
+            else if (m.ev?.type === 'roem' && m.ev.seat === m.s.you) K.answer = 'called';
+            return data;
+          };
+        });
+        await press(P, '#btn-roem');
+        const answer = await (await waitFor(P, () => window.__kj.answer, { label: 'the answer to our call' })).jsonValue();
+        const kind = { called: 'called', 'In deze slag ligt geen roem.': 'refused' }[answer];
+        if (!kind) throw new Error(`our call answered with ${JSON.stringify(answer)}`);
+        if (!(await P.page.$eval('#btn-roem', e => e.hidden))) throw new Error(`the button stayed after the call (${kind})`);
+        if (kind === 'called') {
+          await waitFor(P, () => document.querySelector('.roem-burst small')?.textContent === 'Gemeld door Melder', { label: 'the burst of our call' });
+          await waitFor(P, () => [...document.querySelectorAll('.msg.sys .msg-text')].some(e => e.textContent.startsWith('Melder meldt ')), { label: 'the chat line of our call' });
+        } else {
+          await waitFor(P, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('In deze slag ligt geen roem.')), { label: 'the refusal' });
+        }
+        if (!seen.has(kind)) await shot(P, kind === 'called' ? 'our-call' : 'refused');
+        seen.add(kind);
+      }
+      if (!seen.size) throw new Error('no lead of ours after a trick of ours in four hands');
+      console.log(`    our calls: ${[...seen].join(', ')}`);
     });
   }
 };

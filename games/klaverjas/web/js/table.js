@@ -1224,7 +1224,7 @@ function seatRect(pos) {
 // caller renders `next` afterwards.
 export async function animate(ev, prev, next) {
   switch (ev.type) {
-    case 'deal': return animDeal(ev, next);
+    case 'deal': roemTried = ''; return animDeal(ev, next); // also a new match's first hand
     case 'turned': return animTurned(next);
     case 'bid': return animBid(ev, next);
     case 'auction': return animAuction(ev, next);
@@ -2050,10 +2050,11 @@ function openTrumpInfo() {
   openModal({ id: 'trumpinfo', title: 'Troef en variant', cls: 'm-info', body: parts });
 }
 
-// What the trump info says of option roem when roem must be called.
+// What the trump info says of option roem when roem must be called: the
+// line in the chat at the start (roemChat in platform/server).
 const ROEM_CALL = {
   iedereen: 'Roem melden: tik op Roem voordat de volgende kaart valt. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.',
-  eigen: 'Eigen roem melden: wie de slag haalt, of diens maat, tikt op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.',
+  eigen: 'Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Tik op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.',
 };
 
 // ---------- manual ----------

@@ -29,7 +29,6 @@ func (r *room) stateFor(i game.Seat) *state {
 		Scores:      r.scores,
 		Total:       r.total,
 		PrevHand:    r.prev,
-		LastTrick:   r.lastTrick,
 		Winner:      -1,
 	}
 	if s.Scores == nil {
