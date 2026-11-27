@@ -19,17 +19,20 @@ export const ACKED = new Set(['play', 'toep', 'overtoep', 'answer', 'check', 'di
 export const TOOLS = {
   help: ['help', 'Spelregels', 'Spelregels van toepen en bediening', () => table.openRules()],
   score: ['score', 'Stand', 'Stand: de strafpunten van iedereen', () => table.openStand()],
-  // Expert mode, alone with bots: the reasoning for your own decision.
+  // The robot, alone with bots and with Analyse van de AI on (panels.whyOn):
+  // the reasoning for your own decision.
   why: ['bot', 'Redenering van de AI', 'Redenering van de AI bij jouw zet', () => table.openWhy(), { hidden: true }],
 };
+// The game has the robot: Instellingen shows Analyse van de AI.
+export const why = true;
 export const menuTitle = 'Meer: stand, spelregels, instellingen';
 export const menu = item => [
   item('score', 'Stand', table.openStand),
   item('help', 'Spelregels toepen', table.openRules),
 ];
 export const soundSub = 'Kaarten, toepen en je beurt';
-// Instellingen, Uitleg van de regels: what the switch hides here, and the
-// table drawn again once it changes.
+// Instellingen, Uitleg van de regels: what the switch hides here; the table
+// is drawn again once it or Analyse van de AI changes.
 export const ruleTips = 'Onder de tafel staat welke regel voor je kaart geldt, zoals "Je moet bekennen (♥)"';
 export const onPrefs = () => { if (app.view) table.render(app.view); };
 export const onError = () => table.onError();
@@ -161,14 +164,6 @@ export const home = {
     if (!code) return;
     history.replaceState(history.state, '', '/');
     openScore(code);
-  },
-  // Five taps on the word Versie: the expert mode on or off (on this device).
-  egg: () => {
-    const on = store.get('expert', '') !== '1';
-    if (on) store.set('expert', '1');
-    else store.del('expert');
-    toast(on ? 'Expertmodus aan: speel je zonder andere mensen, dan geeft het robotje bovenin de redenering van de AI bij je eigen zet.'
-      : 'Expertmodus uit.', { ms: 4000 });
   },
   footer: 'Toepen zoals aan de keukentafel.',
   support: 'Toepen is gratis en zonder reclame. Met een vrijwillige bijdrage help je de server en de ontwikkeling te betalen, zodat dat zo blijft.',

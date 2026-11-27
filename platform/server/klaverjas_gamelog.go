@@ -16,7 +16,6 @@ type logMatch struct {
 	Version  string      `json:"version"` // of the server: the git commit it was built from ("dev" from source)
 	Seed     uint64      `json:"seed"`
 	Training bool        `json:"training"`
-	Expert   bool        `json:"expert,omitempty"`
 	Opts     Options     `json:"opts"`
 	Players  []logPlayer `json:"players"`
 }
@@ -57,7 +56,7 @@ type logFeedback struct {
 	Device string    `json:"device"`
 	Hand   int       `json:"hand,omitempty"` // 0: about the game as a whole
 	Trick  int       `json:"trick,omitempty"`
-	By     *int      `json:"by,omitempty"` // the reasoning sheet (expert, training): the seat of the decision commented on (their own)
+	By     *int      `json:"by,omitempty"` // the reasoning sheet: the seat of the decision commented on (their own)
 	Text   string    `json:"text"`
 }
 
@@ -95,10 +94,10 @@ func cardsString(cards []game.Card) string {
 }
 
 // logMatchKlaverjas is logMatch for klaverjas: its record has no game
-// name, but the training and expert modes.
+// name, but whether it is training.
 func (r *room) logMatchKlaverjas() {
 	rec := logMatch{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version, Seed: r.seed,
-		Training: r.training, Expert: r.expert, Opts: r.opts}
+		Training: r.training, Opts: r.opts}
 	for i := range r.players() {
 		rec.Players = append(rec.Players, r.logPlayerAt(game.Seat(i)))
 	}

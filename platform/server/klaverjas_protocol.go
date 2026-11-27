@@ -2,8 +2,7 @@ package server
 
 import "jannie/games/klaverjas/game"
 
-// whyMsg is the engine's reasoning for one decision (expert): see
-// cmdWhy.
+// whyMsg is the engine's reasoning for one decision: see cmdWhy.
 type whyMsg struct {
 	T        string       `json:"t"` // "why"
 	Hand     int          `json:"hand"`
@@ -126,7 +125,6 @@ type state struct {
 	Phase       string              `json:"phase"`
 	Opts        Options             `json:"opts"`
 	Training    bool                `json:"training"`
-	Expert      bool                `json:"expert"`
 	You         int                 `json:"you"`
 	Host        int                 `json:"host"`
 	Roster      []rosterEntry       `json:"roster,omitempty"`

@@ -248,15 +248,14 @@ function send(m) {
 
 // ---------- actions ----------
 
-// name: given for a game with bots only (Snel spelen, Oefenen, Expert),
-// which needs none typed; otherwise the home screen asks for it. seat: the
-// expert's seat (0–3).
-function create({ opts = {}, training = false, expert = false, seat = 0, start = false, name = home.currentName() }) {
+// name: given for a game with bots only (Snel spelen, Oefenen), which
+// needs none typed; otherwise the home screen asks for it.
+function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
   enterRoom('');
   setStarting(start);
   startJoining();
-  net.send({ t: 'create', name, opts, training, start, ...(expert ? { expert, seat } : {}) });
+  net.send({ t: 'create', name, opts, training, start });
 }
 
 function join(code) {

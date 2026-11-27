@@ -680,7 +680,7 @@ func TestHandReviewWithoutReview(t *testing.T) {
 	defer r.stop()
 	r.seats[0] = newHuman("A")
 	r.phase = phaseHandEnd
-	r.firstHand, r.handNo = 1, 1
+	r.handNo = 1
 	r.handDealt = []dealtCards{{dealer: 0, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}}
 	r.handActs = []string{""}
 	c := newClient(s, nil, "1.2.3.4", "test")

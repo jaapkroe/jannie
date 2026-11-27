@@ -180,7 +180,7 @@ node test/e2e/toepen.mjs --url ws://127.0.0.1:18096/ws --players 5 --humans 2 --
 ```
 
 On every update it checks that the state has exactly toepen's keys (no
-`game`, `training` or `expert`) and `opts` exactly its eleven, the phase is
+`game` or `training`) and `opts` exactly its eleven, the phase is
 one of toepen's, a hand never holds more than four cards (eight in the
 koningsspel, and only with that rule) and `legal` is in it, `canRaise`
 only on a toep and `mustStay` only with anti-lijntoep, a hand played face

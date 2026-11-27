@@ -10,34 +10,20 @@ import (
 	"jannie/games/klaverjas/game"
 )
 
-// The expert mode (games/klaverjas/README.md#expert-mode-on-the-server),
-// reached by an easter egg on the home screen: alone against three bots,
-// at a seat of choice, with the cards of a seed, the whole match or one
-// hand of it (option from). While the match runs and after it, the expert
-// asks the engine's reasoning for their own decisions (why) and comments
-// on them (feedback), which goes to the game log. Looking back at a hand
-// is the review's (handReview).
+// The reasoning of the AI (games/klaverjas/README.md#the-reasoning-on-the-server):
+// a player alone with bots at a table of four asks the engine's reasoning
+// for their own decisions (why) and comments on them (feedback), which
+// goes to the game log, while the match runs and after it. Looking back at
+// a hand is the review's (handReview).
 
-// maxExpertFeedback limits the feedback lines in a match of a player who
-// comments from the reasoning sheet (the expert, training).
-const maxExpertFeedback = 200
-
-// expertOpts keeps option from to expert rooms, in a match long enough to
-// number its hand.
-func (r *room) expertOpts() {
-	if !r.expert {
-		r.opts.From = 0
-		return
-	}
-	for r.opts.Hands < r.opts.From {
-		r.opts.Hands += 4
-	}
-}
+// maxReasoningFeedback limits the feedback lines in a match of a player who
+// comments from the reasoning sheet.
+const maxReasoningFeedback = 200
 
 // handData is hand h (its number) of the match as dealt and its decisions
 // so far, as tokens (actToken): a finished hand or the one in play.
 func (r *room) handData(h int) (dealtCards, []string, bool) {
-	if k := h - r.firstHand; k >= 0 && k < len(r.handDealt) {
+	if k := h - 1; k >= 0 && k < len(r.handDealt) {
 		return r.handDealt[k], strings.Fields(r.handActs[k]), true
 	}
 	if h == r.handNo && r.deal != nil && r.inHand() {
@@ -122,10 +108,11 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 	return d, nil, now
 }
 
-// reasoning reports whether players here may ask the engine's reasoning
-// for their decisions (why) and comment on them while the match runs: in
-// the expert mode and in training.
-func (r *room) reasoning() bool { return r.expert || r.training }
+// reasoning reports whether the player here may ask the engine's reasoning
+// for their decisions (why) and comment on them while the match runs:
+// alone with bots, at a table of four (the engine reasons for four). With
+// other people at the table it would be help nobody else has.
+func (r *room) reasoning() bool { return r.players() == 4 && r.humanCount() == 1 }
 
 // matchView is what seat knew in deal d, a moment of hand h, with the
 // match fields filled in as viewFor does, and the signals the table plays
@@ -160,14 +147,14 @@ func decisionArgs(m *inMsg) (h, t int, ok bool) {
 // runs in the background, one at a time per room and over all rooms (the
 // search takes every core), and the answer goes to the asker.
 func (r *room) cmdWhy(c *client, i game.Seat, m *inMsg) {
-	if !r.reasoning() || r.phase == phaseLobby {
-		c.sendError(errInvalid, "De redenering van de AI vraag je op bij Oefenen.")
+	if !r.reasoning() {
+		c.sendError(errInvalid, "De redenering van de AI vraag je op aan een tafel van vier, zonder andere mensen.")
 		return
 	}
 	h, t, ok := decisionArgs(m)
 	var d *game.Deal
 	var done *action
-	if ok {
+	if ok && r.phase != phaseLobby {
 		d, done, ok = r.decision(h, t, i)
 	}
 	if !ok {

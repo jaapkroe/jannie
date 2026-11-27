@@ -7,7 +7,7 @@ import { app, h, icon, store, countWord, cap } from './util.js';
 import { POS, lobbyPos, WIND, isWij, teamCls, variantText } from './rules.js';
 import * as panels from './panels.js';
 import * as table from './table.js';
-import { optionsForm, numberField, soloName } from './home.js';
+import { optionsForm, soloName } from './home.js';
 
 export { table };
 export const name = 'Klaverjas';
@@ -21,9 +21,12 @@ export const ACKED = new Set(['play', 'trump', 'bid', 'auction', 'discard', 'vot
 const TOOLS = {
   last: ['history', 'Laatste slag', 'Laatste slag: bekijk wie wat speelde', () => table.openLastTrick()],
   help: ['help', 'Handleiding', 'Handleiding: bediening, spelregels, roem en tips', () => table.openManual()],
-  expert: ['bot', 'Redenering van de AI', 'Redenering van de AI bij jouw zetten, en commentaar', () => table.openWhy(), { hidden: true }],
+  // The robot, alone with bots and with Analyse van de AI on (panels.whyOn).
+  why: ['bot', 'Redenering van de AI', 'Redenering van de AI bij jouw zetten, en commentaar', () => table.openWhy(), { hidden: true }],
 };
 export { TOOLS };
+// The game has the robot: Instellingen shows Analyse van de AI.
+export const why = true;
 export const menuTitle = 'Meer: scorebord, handleiding, instellingen';
 export const menu = item => [
   item('score', 'Scorebord', table.openScoreSheet),
@@ -31,8 +34,8 @@ export const menu = item => [
   item('help', 'Handleiding', () => table.openManual()),
 ];
 export const soundSub = 'Kaarten, troef, roem en je beurt';
-// Instellingen, Uitleg van de regels: what the switch hides here, and the
-// table drawn again once it changes.
+// Instellingen, Uitleg van de regels: what the switch hides here; the table
+// is drawn again once it or Analyse van de AI changes.
 export const ruleTips = 'Onder de tafel staat welke regel voor je kaart geldt, zoals "Je moet troeven"';
 export const onPrefs = () => { if (app.view) table.render(app.view); };
 export const chatQuick = ['👍', '😂', '😱', '😭', 'Mooi!', 'Nat!', 'Goed gespeeld!'];
@@ -50,7 +53,7 @@ export const onReconnect = () => table.overlayReconnect();
 // Messages of this game: handled at once, or after the animations queued
 // before them.
 export const messages = {
-  why: m => import('./expert.js').then(x => x.onWhy(m)),
+  why: m => import('./why.js').then(x => x.onWhy(m)),
   handReview: m => table.onHandReview(m),
 };
 export const queued = { tip: m => table.setTip(m.text) };
@@ -215,50 +218,6 @@ function openTraining() {
   });
 }
 
-
-// A game alone against three bots with the cards of a seed: the whole
-// match, or one hand of it (from), at a seat of choice. The choices stay
-// on the device (kj.expert), the seed too.
-function openExpert() {
-  sound.unlock();
-  sound.play('click');
-  const opts = { ...DEFAULTS, open: false, seed: null, from: null, ...store.json('expert', {}) };
-  delete opts.players;
-  const save = () => store.setJSON('expert', opts);
-  const open = h('input', { type: 'checkbox', checked: !!opts.open, onchange: e => { opts.open = e.target.checked; save(); } });
-  const showHands = () => { form.querySelector('[data-key="hands"]').hidden = !!opts.from; };
-  const form = optionsForm(opts, (k, v) => { opts[k] = v; save(); }, ['seed', 'hands', 'trumpMode', 'rules', 'signals', 'ai', 'tempo']);
-  form.querySelector('[data-key="seed"]').after(h('div', { class: 'opt-row', dataset: { key: 'from' } },
-    h('div', { class: 'opt-lbl' }, h('span', { text: 'Potje' }), panels.infoBtn('Potje', [
-      'Leeg: het hele spel.',
-      'Met een nummer speel je alleen dat potje van de seed: dezelfde kaarten en dezelfde gever als in het hele spel.',
-      'De seed staat aan het eind van elk spel in de chat, het nummer van een potje op het scorebord.',
-    ])),
-    numberField(opts.from, v => { opts.from = v; save(); showHands(); }, { max: 24, placeholder: 'Hele spel', label: 'Potje' })));
-  form.querySelector('[data-key="from"]').after(h('div', { class: 'opt-row', dataset: { key: 'seat' } },
-    h('div', { class: 'opt-lbl' }, h('span', { text: 'Plaats' }), panels.infoBtn('Plaats', [
-      'Waar je aan tafel zit. Plaats 1 is Zuid in het tafeltje van Klaarzetten, plaats 2 West (links van 1), plaats 3 Noord (tegenover 1) en plaats 4 Oost (rechts van 1). In Snel spelen zit je op plaats 1.',
-      'Met dezelfde seed krijgt elke plaats dezelfde kaarten en dezelfde gever als in dat spel.',
-      'In het spellog heet plaats 1 seat 0, plaats 4 seat 3.',
-    ])),
-    panels.segmented([[0, '1'], [1, '2'], [2, '3'], [3, '4']], opts.seat ?? 0, v => { opts.seat = v; save(); }, 'Plaats')));
-  showHands();
-  const m = panels.openModal({
-    id: 'expert', title: 'Expert', cls: 'm-sheet m-train', body: [
-      h('p', { class: 'sheet-note', text: 'Speel een spel opnieuw met de seed, of één potje ervan, op een plaats naar keuze, tegen drie AI-spelers. Op je beurt tik je bovenin op de robot voor de redenering van de AI, en geef je commentaar. Na elk potje tik je op Dit potje terugkijken.' }),
-      h('label', { class: 'set-row' },
-        h('span', { class: 'set-txt' }, h('b', { text: 'Open kaarten' }), h('small', { text: 'Je ziet de kaarten van alle spelers' })),
-        h('span', { class: 'switch' }, open, h('i'))),
-      form,
-      h('div', { class: 'sheet-foot' }, h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-expert-go', onclick: () => {
-        m.close(true);
-        const { seat, ...rest } = opts; // the seat goes beside the options
-        app.create({ opts: { ...rest, players: 4 }, expert: true, seat: seat ?? 0, start: true, name: soloName() });
-      } }, 'Start expertspel')),
-    ],
-  });
-}
-
 // The lobby's mini table: the four places of the table (POS), partners
 // opposite. A seat keeps its place whoever looks (lobbyPos), named by its
 // wind direction; the colours and the words maat and tegenstander are the
@@ -290,7 +249,6 @@ export const home = {
     icon('school'), h('b', { text: 'Oefenen' }), h('small', { text: 'Leren met tips' }))],
   // open(quiet): quiet for the side column, which opens it without a click.
   help: { label: 'Handleiding en spelregels', open: quiet => table.openManual(undefined, quiet === true) },
-  egg: openExpert,
   footer: 'Klaverjassen zoals in het café.',
   support: 'Klaverjas is gratis en zonder reclame. Met een vrijwillige bijdrage help je de server en de ontwikkeling te betalen, zodat dat zo blijft.',
   shareText: code => `Kom je klaverjassen? Doe mee met code ${code}:`,

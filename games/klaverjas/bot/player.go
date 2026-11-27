@@ -193,7 +193,7 @@ type sterkWhy struct {
 	tol          float64
 }
 
-// sterkChoose is sterkPick, with the reason (for the expert's reasoning).
+// sterkChoose is sterkPick, with the reason (for the reasoning sheet).
 func sterkChoose(m *mover, res []playResult, pref game.Card) (int, sterkWhy) {
 	why := sterkWhy{liar: -1, honest: -1}
 	best := bestResult(res, pref, m.t.trump)

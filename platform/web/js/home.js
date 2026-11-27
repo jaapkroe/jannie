@@ -2,8 +2,8 @@
 // the lobby where seats and options are arranged: the same for every game.
 // What differs per game comes from its game.js, given to init: the option
 // rows and their defaults, Snel spelen's options and subtitle, extra tiles
-// (klaverjas: Oefenen), the help button, the texts that name the game, the
-// easter egg under the version, and how the lobby places its seats.
+// (klaverjas: Oefenen), the help button, the texts that name the game, and
+// how the lobby places its seats.
 import { sound } from './sound.js';
 import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, countWord, copyText, DEFAULT_NAME, versionText, supportURL } from './util.js';
 import * as panels from './panels.js';
@@ -42,18 +42,12 @@ export function optionsForm(opts, onChange, keys = rows().map(o => o.key), more 
 
 // The seed: digits only, at most nine; empty (null) is a new seed per match.
 function seedField(value, fn) {
-  return numberField(value, fn, { max: 999999999, placeholder: 'Willekeurig', label: 'Seed' });
-}
-
-// A whole number from 1 to max, or empty (null).
-export function numberField(value, fn, { max, placeholder, label }) {
-  const digits = String(max).length;
   const el = h('input', {
-    type: 'text', inputMode: 'numeric', class: 'field seed-field', maxLength: digits, placeholder,
-    value: value ? String(value) : '', autocomplete: 'off', enterKeyHint: 'done', 'aria-label': label,
+    type: 'text', inputMode: 'numeric', class: 'field seed-field', maxLength: 9, placeholder: 'Willekeurig',
+    value: value ? String(value) : '', autocomplete: 'off', enterKeyHint: 'done', 'aria-label': 'Seed',
   });
   el.addEventListener('change', () => {
-    const n = Math.min(max, Number(el.value.replace(/\D/g, '').slice(0, digits)) || 0);
+    const n = Number(el.value.replace(/\D/g, '').slice(0, 9)) || 0;
     el.value = n ? String(n) : '';
     fn(n || null);
   });
@@ -66,8 +60,6 @@ function showRows(form, players) {
     row.hidden = !!o?.players && !o.players.includes(players);
   }
 }
-
-
 
 // Shows the quick-play subtitle with "AI-spelers" kept whole: a narrow
 // phone would break the line after "AI-".
@@ -140,7 +132,7 @@ export function init(g) {
       h('span', { text: game.home.footer }),
       h('div', { class: 'home-meta' },
         h('small', { class: 'home-ver' },
-          h('span', { class: 'home-egg', text: 'Versie', 'aria-hidden': true, onclick: versionTap }), ' ',
+          h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
         support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null)),
   );
@@ -266,25 +258,6 @@ function openSupport(url) {
       h('a', { class: 'btn btn-go btn-block', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Bijdragen met iDEAL'),
     ],
   });
-}
-
-// ---------- easter egg ----------
-
-// A game may hide something under the version (game.home.egg; klaverjas:
-// the expert mode; docs/frontend.md#home): five quick taps on the word
-// "Versie" open it (the commit beside it is a link).
-const EGG_TAPS = 5;
-const EGG_GAP_MS = 1500;
-let taps = 0;
-let tapAt = 0;
-
-function versionTap() {
-  const now = performance.now();
-  taps = now - tapAt < EGG_GAP_MS ? taps + 1 : 1;
-  tapAt = now;
-  if (taps < EGG_TAPS) return;
-  taps = 0;
-  game.home.egg?.();
 }
 
 // ---------- lobby ----------

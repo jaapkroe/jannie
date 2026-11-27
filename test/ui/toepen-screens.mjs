@@ -22,10 +22,10 @@ const proxy = await addressProxy(A.url);
 const BASE = proxy.url;
 const names = A.only ? A.only.split(',') : Object.keys(VIEWPORTS);
 
-// In the page before the app: expert mode (the reasoning of the AI shows
-// in the top bar), and the last state handed on kept as window.kjState.
+// In the page before the app: Analyse van de AI on (the robot shows in
+// the top bar), and the last state handed on kept as window.kjState.
 function init() {
-  localStorage.setItem('kj.expert', '1');
+  localStorage.setItem('kj.prefs', JSON.stringify({ why: true }));
   window.kjPatch = m => { if (m.t === 'update') window.kjState = m.s; };
 }
 
@@ -211,7 +211,7 @@ async function mainFlow(P) {
   await sleep(400);
   await snap(P, '07-my-turn');
 
-  // Expert mode is on and the bots are alone with you: the tool shows.
+  // Analyse van de AI is on and the bots are alone with you: the robot shows.
   await waitFor(P, () => document.querySelector('.topbar .tb-why:not([hidden])'), { label: 'the AI-reasoning tool' });
   await press(P, '.topbar .tb-why');
   await waitFor(P, () => document.querySelector('.tp-why.open .tp-why-advice'), { label: 'the reasoning of the AI', timeout: 60000 });

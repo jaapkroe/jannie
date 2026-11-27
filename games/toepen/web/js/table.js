@@ -6,7 +6,7 @@
 // over, the standings and the manual.
 // The shell (main.js, home.js, panels.js) does the rest; game.js ties the
 // two together. Pure parts: rules.js.
-import { app, h, clear, icon, toast, avatar, fillAvatar, playerName, wait, anim, dur, vibrate, store, chartBox, prefs } from './util.js';
+import { app, h, clear, icon, toast, avatar, fillAvatar, playerName, wait, anim, dur, vibrate, chartBox, prefs } from './util.js';
 import { createCard, createBack, cardName } from './cards.js';
 import { sound } from './sound.js';
 import * as panels from './panels.js';
@@ -709,15 +709,13 @@ function syncRules(s) {
   if (rules?.m?.docked && s.opts && JSON.stringify(s.opts) !== rules.key) openRules(lastTab, true, s.opts);
 }
 
-// ---------- the reasoning of the AI (expert mode) ----------
+// ---------- the reasoning of the AI ----------
 
-const expert = () => store.get('expert', '') === '1';
-
-// The robot in the top bar: in expert mode, alone with bots, in a round.
-// An open sheet follows the state: the answer arrives in s.why, and a
-// decision made closes it.
+// The robot in the top bar: alone with bots with Analyse van de AI on
+// (panels.whyOn), in a round. An open sheet follows the state: the answer
+// arrives in s.why, and a decision made closes it.
 function renderWhy(s) {
-  E.why.hidden = !(expert() && R.alone(s) && R.IN_HAND.has(s.phase));
+  E.why.hidden = !(panels.whyOn(s) && R.IN_HAND.has(s.phase));
   const m = panels.byId('tp-why');
   if (!m) return;
   if (s.why) m.show(s.why);

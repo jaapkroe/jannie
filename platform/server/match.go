@@ -65,8 +65,6 @@ func (r *room) startMatch() {
 		r.seed = newSeed()
 	}
 	r.deals = dealRNG(r.seed)
-	r.firstHand = max(1, r.opts.From)
-	r.handNo = r.firstHand - 1
 	r.handActs, r.handDealt = nil, nil
 	r.taught = nil // a rematch repeats the lesson from the start
 	r.gp.start()

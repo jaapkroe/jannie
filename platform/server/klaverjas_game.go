@@ -71,7 +71,7 @@ func (k klaverjas) resume(s step) { k.r.resumeKlaverjas(s) }
 func (k klaverjas) next() { k.r.nextHand() }
 
 // klaverjasMove handles the messages of klaverjas: the decisions of a
-// hand, and the training, review and expert requests.
+// hand, and the requests of training, the review and the reasoning sheet.
 func (r *room) klaverjasMove(c *client, i game.Seat, m *inMsg) bool {
 	switch m.T {
 	case "auction":

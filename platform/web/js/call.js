@@ -3,8 +3,8 @@
 // them). The server keeps who is in the call, with microphone and camera,
 // and passes the session descriptions on (`call`, `rtc`,
 // docs/protocol.md#client--server). Loaded once another person sits at the
-// table, like expert.js. In the call one hears and sees the others at
-// once; one's own microphone and camera are switched on apart from that.
+// table. In the call one hears and sees the others at once; one's own
+// microphone and camera are switched on apart from that.
 import { sound } from './sound.js';
 import { app, h, icon, store, toast } from './util.js';
 import * as panels from './panels.js';

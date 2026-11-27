@@ -4,12 +4,12 @@ import (
 	"jannie/games/klaverjas/game"
 )
 
-// Explanation is the engine's reasoning for one decision, for the expert
-// mode: what the rule-based policy of normaal chooses and why, what sterk
-// and the hint choose, and what the search found every option worth. The
-// values are those of the hints and the review: the expected difference
-// between the scores of the player's team and the opponents at the end of
-// the hand, without an appetite for pit.
+// Explanation is the engine's reasoning for one decision, for the
+// reasoning sheet: what the rule-based policy of normaal chooses and why,
+// what sterk and the hint choose, and what the search found every option
+// worth. The values are those of the hints and the review: the expected
+// difference between the scores of the player's team and the opponents at
+// the end of the hand, without an appetite for pit.
 type Explanation struct {
 	Normaal  Choice // the rule-based choice
 	Rule     string // a card: the hint text for the rule that chose it ("Speel ♠A: …"); else ""

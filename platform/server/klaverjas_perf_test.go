@@ -177,7 +177,7 @@ func (h *fakeHuman) decision(st *fakeState) *inMsg {
 type perfScenario struct {
 	name   string
 	humans int
-	create inMsg // opts, training, expert
+	create inMsg // opts, training
 }
 
 var perfScenarios = []perfScenario{
@@ -185,7 +185,6 @@ var perfScenarios = []perfScenario{
 	{"solo_gedraaid", 1, inMsg{Opts: json.RawMessage(`{"trumpMode":"gedraaid"}`)}},
 	{"4_humans", 4, inMsg{}},
 	{"training_lesson", 1, inMsg{Opts: json.RawMessage(`{"lesson":"basis"}`), Training: true}},
-	{"expert", 1, inMsg{Opts: json.RawMessage(`{"open":true}`), Expert: true}},
 	{"3_players", 1, inMsg{Opts: json.RawMessage(`{"players":3}`)}},
 	{"2_players", 1, inMsg{Opts: json.RawMessage(`{"players":2}`)}},
 }
@@ -317,7 +316,7 @@ func BenchmarkMarshalState(b *testing.B) {
 func BenchmarkStateGameOver(b *testing.B) {
 	for _, sc := range []perfScenario{
 		{"solo", 1, inMsg{Opts: json.RawMessage(`{"hands":24}`)}},
-		{"expert", 1, inMsg{Opts: json.RawMessage(`{"hands":24,"open":true}`), Expert: true}},
+		{"training", 1, inMsg{Opts: json.RawMessage(`{"hands":24,"open":true,"tips":false}`), Training: true}},
 	} {
 		b.Run(sc.name, func(b *testing.B) {
 			r := playRoom(b, perfServer(b), sc, nil, true)

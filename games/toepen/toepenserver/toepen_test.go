@@ -134,7 +134,7 @@ func toepTurn(c *servertest.Client, s *state, rng *rand.Rand) bool {
 }
 
 // toepKeys are the keys of toepen's state in every phase: the table's and
-// toepen's, without klaverjas's game, training and expert.
+// toepen's, without klaverjas's game and training.
 var toepKeys = append(slices.Clone(servertest.SharedKeys),
 	"winner", "handNo", "dealer", "voorhand", "stake", "toeper", "armoedeToep", "koning", "size", "wasRound",
 	"canRaise", "mustStay", "passCost", "open", "lay", "laid", "points",
@@ -579,9 +579,9 @@ func TestToepenLenientCreate(t *testing.T) {
 	}
 }
 
-// Training and the expert are klaverjas's: a create with either sets up
-// an ordinary table of toepen.
-func TestToepenTrainingAndExpert(t *testing.T) {
+// Training is klaverjas's: a create that asks for it sets up an ordinary
+// table of toepen, and so does one that names a seat.
+func TestToepenTraining(t *testing.T) {
 	srv, _ := newToepServer(t)
 	c := srv.Dial()
 	c.Create("Jaap", map[string]any{"players": 6}, true, map[string]any{"training": true})
@@ -598,11 +598,11 @@ func TestToepenTrainingAndExpert(t *testing.T) {
 	e := srv.Dial()
 	// A seed keeps the creator at seat 0, where a lobby otherwise seats at
 	// random: the seat asked for counts for nothing.
-	e.Create("Fatima", map[string]any{"players": 3, "seed": 5}, false, map[string]any{"expert": true, "seat": 2})
+	e.Create("Fatima", map[string]any{"players": 3, "seed": 5}, false, map[string]any{"seat": 2})
 	var es state
 	json.Unmarshal(e.State, &es)
 	if e.Seat != 0 || es.Phase != "lobby" || len(es.Players) != 3 {
-		t.Errorf("expert: seat %d phase %s at %d", e.Seat, es.Phase, len(es.Players))
+		t.Errorf("a seat asked for: seat %d phase %s at %d", e.Seat, es.Phase, len(es.Players))
 	}
 	// The lobby is a lobby: others may join.
 	g := srv.Dial()

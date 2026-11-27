@@ -616,7 +616,7 @@ func (r *room) trickLessons(t game.Trick, tips [4]string) []lessonStep {
 	case praised != "":
 		steps = append(steps, lessonStep{Spot: "score", Text: praised})
 	}
-	if last && r.handNo == r.lastHand() {
+	if last && r.handNo == r.opts.Hands {
 		steps = append(steps, lessonStep{Spot: "score", Text: closingText[r.opts.Lesson]})
 	}
 	if len(steps) == 0 && !first {

@@ -127,8 +127,8 @@ function buildTopbar(bar) {
   // The call buttons (call.js), before the tools.
   E.callDock = h('div', { class: 'call-dock', role: 'group', 'aria-label': 'Bellen', hidden: true });
   bar.append(E.pill, E.potje, E.badge, h('span', { class: 'spacer' }), E.callDock,
-    ...panels.toolButtons(['expert', 'last', 'chat', 'help', 'settings', 'menu']));
-  E.expert = bar.querySelector('.tb-expert');
+    ...panels.toolButtons(['why', 'last', 'chat', 'help', 'settings', 'menu']));
+  E.why = bar.querySelector('.tb-why');
 }
 
 function buildSeat(pos) {
@@ -229,7 +229,7 @@ function renderTop(s) {
   const title = handNowTitle(s);
   if (E.pill.title !== title) E.pill.title = title;
   E.pill.classList.toggle('three', order.length === 3);
-  E.expert.hidden = !s.expert && !s.training; // the reasoning: expert mode and training
+  E.why.hidden = !panels.whyOn(s) || seatCount(s) !== 4; // the reasoning: alone with bots, at a table of four
   E.potjeN.textContent = s.handNo || 1;
   E.potjeT.textContent = s.hands || s.opts?.hands || 16;
 
@@ -2090,7 +2090,7 @@ export function sync(s, ev) {
   }
   if (ev?.type === 'deal') {
     byId('why')?.close(true);
-    expertJs?.onDeal();
+    whyJs?.onDeal();
   }
   const rp = byId('replay');
   if (s.phase === 'gameOver') {
@@ -2129,7 +2129,7 @@ function showSummary(s, ev) {
     const ready = h('div', { class: 'ready-list' });
     const ring = countdownRing();
     const go = h('button', { class: 'btn btn-go btn-big', type: 'button', onclick: () => { sound.play('click'); app.send({ t: 'ready' }); go.disabled = true; go.lastChild.textContent = 'Wachten op de rest'; } },
-      ring.el, h('span', { text: s.handNo >= (s.opts.from || s.hands) ? 'Naar de uitslag' : 'Volgend potje' }));
+      ring.el, h('span', { text: s.handNo >= s.hands ? 'Naar de uitslag' : 'Volgend potje' }));
     m = openModal({
       id: 'summary', cls: 'm-summary passive', closable: false, label: 'Uitslag van het potje', body: [
         h('div', { class: 'sum-head ' + T.cls },
@@ -2257,7 +2257,7 @@ function showGameOver(s, ev) {
   const host = s.host === s.you;
   // A rematch is a whole new partij of potjes; sent once, until it is refused.
   // "lobby" takes the table back to Klaarzetten (same code) to change seats
-  // or rules; training and the expert mode have no lobby.
+  // or rules; training has no lobby.
   let sent = false;
   const label = hst => (sent ? 'Even wachten…' : hst ? 'Nog een partij' : 'Wachten op de host');
   const send = t => {
@@ -2268,7 +2268,7 @@ function showGameOver(s, ev) {
     m.refresh(app.s);
   };
   const again = h('button', { class: 'btn btn-go btn-big', type: 'button', disabled: !host, onclick: () => send('rematch') }, label(host));
-  const setup = h('button', { class: 'btn btn-ghost btn-block btn-setup', type: 'button', hidden: !host || s.training || s.expert, onclick: () => send('lobby') },
+  const setup = h('button', { class: 'btn btn-ghost btn-block btn-setup', type: 'button', hidden: !host || s.training, onclick: () => send('lobby') },
     icon('users'), 'Spelers of regels wijzigen');
   const rv = h('button', { class: 'review-line', type: 'button', onclick: () => openReview() });
   reviewLine(rv, s.review);
@@ -2296,7 +2296,7 @@ function showGameOver(s, ev) {
     const hst = st.host === st.you;
     again.disabled = !hst || sent;
     again.textContent = label(hst);
-    setup.hidden = !hst || st.training || st.expert;
+    setup.hidden = !hst || st.training;
     setup.disabled = sent;
     reviewLine(rv, st.review);
     m.root.classList.toggle('with-review', !!st.review);
@@ -2614,17 +2614,17 @@ export function onHandReview(msg) {
   if (rp?.owner === 'hand') rp.update(rh);
 }
 
-// The sheet Redenering van de AI (expert.js, loaded when first needed; the
-// expert mode and training); sync tells it about every new deal,
-// onReconnect about a new connection, whyError about a refusal.
-let expertJs = null;
+// The sheet Redenering van de AI (why.js, loaded when first needed: the
+// robot, alone with bots); sync tells it about every new deal, onReconnect
+// about a new connection, whyError about a refusal.
+let whyJs = null;
 export function openWhy() {
-  import('./expert.js').then(x => { expertJs = x; x.openWhy(); })
+  import('./why.js').then(x => { whyJs = x; x.openWhy(); })
     .catch(() => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' }));
 }
 
 // The server refused something: a question to the AI still out is given up.
-export function whyError() { expertJs?.onError(); }
+export function whyError() { whyJs?.onError(); }
 
 // The server refused something: a rematch in flight can be tried again,
 // and so can a hand to look back at (the shell's panels.onError frees
@@ -2637,9 +2637,9 @@ export function overlayError() {
 
 // The connection is back (see the shell's panels.onReconnect): a hand asked
 // over the old connection is asked again, while the view with its button is
-// open (a second answer only refreshes the replay). The expert's question likewise.
+// open (a second answer only refreshes the replay). A question to the AI likewise.
 export function overlayReconnect() {
-  expertJs?.onReconnect();
+  whyJs?.onReconnect();
   const w = handWait;
   if (!w) return;
   if (!w.sent) {

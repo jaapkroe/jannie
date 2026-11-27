@@ -2929,9 +2929,8 @@
   translate: 0 -4px;
 }
 
-/* The expert's sheet Redenering van de AI (expert.js): one of the
-   player's decisions, stepped through with ‹ ›, its reasoning and a
-   comment. */
+/* The sheet Redenering van de AI (why.js): one of the player's
+   decisions, stepped through with ‹ ›, its reasoning and a comment. */
 .m-why > .dialog {
   width: min(100%, 720px);
 }

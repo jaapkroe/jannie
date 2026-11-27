@@ -183,7 +183,7 @@ type logPlayer struct {
 }
 
 // logGameMatch is logMatch for a game on the exported API (api.go): its
-// name and its options (GameOptions.Wire), without training and expert.
+// name and its options (GameOptions.Wire), without training.
 type logGameMatch struct {
 	T       string      `json:"t"` // "match"
 	Match   string      `json:"match"`

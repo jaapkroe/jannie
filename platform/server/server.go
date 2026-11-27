@@ -87,7 +87,7 @@ type Server struct {
 	pong    []byte       // the answer to a ping, with the version
 
 	grading  chan struct{} // analysis slots (see analyse)
-	explains chan struct{} // the reasoning's why (expert, training): one search at a time, on every core (see cmdWhy)
+	explains chan struct{} // the reasoning's why: one search at a time, on every core (see cmdWhy)
 }
 
 // New returns a server ready to serve; it panics without a game, for

@@ -132,16 +132,11 @@ func (r *room) startKlaverjas() {
 	r.total = make([]int, game.Scorers(r.players()))
 	r.startReviews()
 	// Without the seed: the chat names it at game over (docs/server.md#the-seed).
-	if r.opts.From > 0 {
-		r.sysChat("Het spel begint: potje %d, %s. Veel plezier!", r.firstHand, r.opts.variantNL())
-	} else {
-		r.sysChat("Het spel begint: %d potjes, %s. Veel plezier!", r.opts.Hands, r.opts.variantNL())
-	}
+	r.sysChat("Het spel begint: %d potjes, %s. Veel plezier!", r.opts.Hands, r.opts.variantNL())
 	r.signalChat()
 	r.logMatch()
 	r.log.Info("match started", "players", r.players(), "humans", r.humanCount(), "hands", r.opts.Hands,
-		"trumpMode", r.opts.TrumpMode.String(), "rules", r.opts.Rules.String(), "ai", r.opts.AI, "training", r.training,
-		"expert", r.expert)
+		"trumpMode", r.opts.TrumpMode.String(), "rules", r.opts.Rules.String(), "ai", r.opts.AI, "training", r.training)
 	r.startHand()
 }
 
@@ -198,29 +193,8 @@ func (r *room) startHand() {
 	r.drive()
 }
 
-// firstDealer draws the dealer of the match's first hand from its seed. A
-// match that starts at a later hand (option from) draws the deals before
-// it too, and passes the deal on as often, so that hand is dealt as in the
-// whole match.
-func (r *room) firstDealer() game.Seat {
-	n := r.players()
-	dealer := game.Seat(r.deals.IntN(n))
-	for range r.firstHand - 1 {
-		game.ShuffleFor(n, r.deals)
-		r.deals.IntN(game.NumSuits)
-		dealer = game.Seat((int(dealer) + 1) % n)
-	}
-	return dealer
-}
-
-// lastHand is the number of the match's last hand: the one hand of option
-// from, else the length of the match.
-func (r *room) lastHand() int {
-	if r.opts.From > 0 {
-		return r.firstHand
-	}
-	return r.opts.Hands
-}
+// firstDealer draws the dealer of the match's first hand from its seed.
+func (r *room) firstDealer() game.Seat { return game.Seat(r.deals.IntN(r.players())) }
 
 // resumeKlaverjas goes on after pause s of a hand of klaverjas.
 func (r *room) resumeKlaverjas(s step) {
@@ -634,7 +608,7 @@ func (r *room) endHand() {
 func (r *room) nextHand() {
 	r.pending = stepNone
 	r.nextAt = time.Time{}
-	if r.handNo < r.lastHand() {
+	if r.handNo < r.opts.Hands {
 		r.startHand()
 		return
 	}

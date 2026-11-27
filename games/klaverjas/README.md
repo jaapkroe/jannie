@@ -2,7 +2,8 @@
 
 The site **klaverjas.kroes.dev**: klaverjas for two to four players, with
 friends and bots, with lessons by Juf Jannie, the Spelanalyse after a match
-and an expert mode. It is played at the table of
+and the reasoning of the AI for a player alone with bots. It is played at
+the table of
 [docs/server.md](../../docs/server.md), with the protocol of
 [docs/protocol.md](../../docs/protocol.md), from the shell of
 [docs/frontend.md](../../docs/frontend.md); this file has what is klaverjas's
@@ -185,12 +186,11 @@ these are klaverjas's values and what is particular to it:
 | `rules` | `amsterdams`, `rotterdams` | `amsterdams` | [Following suit](#following-suit-rules) |
 | `ai` | `makkelijk`, `normaal`, `sterk` | `normaal` | The lesson on signals raises `makkelijk` to `normaal` |
 | `tempo` | `rustig`, `normaal`, `snel` | `normaal` | The table's pacing ([docs/server.md, "Pacing"](../../docs/server.md#pacing)) |
-| `open` | bool | false | Training and expert only: show all hands face up |
+| `open` | bool | false | Training only (else false): show all hands face up |
 | `lesson` | `basis`, `roem`, `seinen`, "" | "" | Training only (else ""): the lesson Juf Jannie gives, a match of its own ([Lessons](#lessons); the rows of the Oefenen sheet, [Home](#home)); "": *vrij spelen*, no lesson |
 | `tips` | bool | true | Training only (else false): a hint on every turn and an explanation after every trick (`tipsOn`; *Tips* in the Oefenen sheet) |
 | `signals` | `{"aas","kleintjeBoer","hoogLaag","boerOverBoer"}`, bools | all true but `boerOverBoer` | The table's agreements on signals ([Seinen](#seinen-signals)), for four players; keys left out keep their default. The lesson on signals plays the defaults when all are off |
-| `seed` | 1..999999999, or 0 / null | 0 | The same seed deals the same first dealer, hands, talon and turned suit. The chat names the seed of the match at game over, as does the Spelanalyse, and no message before ([docs/server.md, "The seed"](../../docs/server.md#the-seed)). The Oefenen sheet keeps it in `kj.train`, the expert sheet in `kj.expert` |
-| `from` | 1..24, or 0 / null | 0 | Expert only (else 0): the match is hand `from` of the seed's deals alone, dealt as in the whole match (the deals before it are drawn and passed over, the deal passing on as often) and numbered so; `hands` is raised to a length that holds it. 0: the whole match |
+| `seed` | 1..999999999, or 0 / null | 0 | The same seed deals the same first dealer, hands, talon and turned suit. The chat names the seed of the match at game over, as does the Spelanalyse, and no message before ([docs/server.md, "The seed"](../../docs/server.md#the-seed)). The Oefenen sheet keeps it in `kj.train` |
 
 The UI label for the variant is "Utrechts/Amsterdams" etc.: `trumpMode` +
 `rules`; with three players "Met z'n drieën, Amsterdams" (no trump mode: they
@@ -210,25 +210,10 @@ players, a lesson to its length, and the lesson on signals to something to
 teach: at `makkelijk` it plays `normaal`, and with no agreements the defaults.
 A training table with `makkelijk` bots plays without signals (`noSignals`):
 they neither give nor read one, Juf Jannie included, so no hint counts on
-one. As in the expert mode, the player asks the
-engine's reasoning for their own decisions (`why`, the robot in the top bar,
-[Expert](#expert)) and comments on them while the match runs.
-
-### Expert mode
-
-`expert: true` at create, reached only by an easter egg on the home
-screen ([Home](#home)), makes a solo room as well: 1 human at the
-seat that `create` names (`seat`, 0–3; left out or out of range: 0), the
-host, three random bots at the room's level on the other seats, always four
-players, `open` allowed, no hints or tips, nobody else can join ("Dit is een
-expertspel; daar kun je niet aan meedoen."), no lobby (it starts at once;
-`lobby` is refused, a `rematch` plays the same options again at the same
-seat: the same seed and hand when a seed was chosen, a new seed when not). It deals from `seed` and `from` by seat, as a game of four with
-the same seed and options deals: the same first dealer, and the same cards
-for seat k. The state's `expert` is true, and the expert may ask `why`
-about their own decisions and give feedback about one of them, while the
-match runs and after it ([Expert mode on the server](#expert-mode-on-the-server), [Protocol](#protocol)). The review per hand and the Spelanalyse
-are those of any game at a table of four.
+one. As anyone alone with bots, the player asks the engine's reasoning
+for their own decisions (`why`, the robot in the top bar, on by default at
+a practice table: [Redenering van de AI](#redenering-van-de-ai)) and
+comments on them while the match runs.
 
 ## Go APIs
 
@@ -458,38 +443,47 @@ over each human's state carries their own review and nobody else's
 (`review`, [The review](#the-review)); while grades are still out it is `{"pending": true, …}`,
 and the player gets an update without event once the last one is in.
 
-### Expert mode on the server
+### The reasoning on the server
 
-Expert mode ([Expert mode](#expert-mode); `klaverjas_expert.go`): the state's `expert` is true. A `why`
-names one of the expert's own decisions by hand and trick (1–8; 0: the
-bid or trump choice before the first card): one made, or the one awaited
-now in the hand in play. Trick 0 is the expert's last bid or trump choice
-before the first card, except while the hand in play is in its bid or
-trump phase and it is the expert's turn: then it is the decision awaited
-now (in gedraaid, after everyone passed, voorhand's trump choice, not
-their pass before it, which can no longer be asked about then). The
+`klaverjas_why.go`: a player alone with bots (nobody else at the table is
+a person; a seat its player left counts as nobody) at a table of four,
+the engine reasoning for four, may ask `why` about their own decisions and
+give `feedback` about one of them, while the match runs and after it
+(`room.reasoning`); training or not, with option `tips` on or off, and
+Snel spelen with three bots too. With other people at the table, or at a
+table of three or two, `why` and that `feedback` are refused (`ongeldig`:
+"De redenering van de AI vraag je op aan een tafel van vier, zonder
+andere mensen."), so the reasoning is no help that nobody else has. The
+robot that asks it shows only with *Analyse van de AI* on
+([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)), a
+switch of the device the server does not know.
+
+A `why` names one of the player's own decisions by hand and trick (1–8;
+0: the bid or trump choice before the first card): one made, or the one
+awaited now in the hand in play. Trick 0 is the player's last bid or trump
+choice before the first card, except while the hand in play is in its bid
+or trump phase and it is the player's turn: then it is the decision
+awaited now (in gedraaid, after everyone passed, voorhand's trump choice,
+not their pass before it, which can no longer be asked about then). The
 server rebuilds that moment of the hand from the cards as dealt and the
 decisions (`acts`, as in the game log) up to it, and works out the `why`:
-`AI.Explain` on the expert's view then, match fields filled in as for the
+`AI.Explain` on the player's view then, match fields filled in as for the
 bots, and the signals the table plays with by then (`r.signals`: none in
 the lessons on the basic game and on roem, nor in training with
 `makkelijk` bots). It runs in the background, one
 at a time per room (another meanwhile: error `limiet`) and one at a time
 over all rooms (the search takes every core; others wait their turn),
-and the answer goes to the asker alone. The expert gives `feedback` while
-the match runs and after it, about the game or about one of their own
-decisions (hand and trick), at most 200 lines per match. The review per
-hand and the Spelanalyse are as for anyone at a table of four. Training
-has `why` and this `feedback` as well (`room.reasoning`), with option
-`tips` on or off.
+and the answer goes to the asker alone. The `feedback` about the game or
+about one of the player's own decisions (hand and trick) is at most 200
+lines per match.
 
 ### Chat at the start of a match
 
 The system line at the start of every match, rematches included,
 without the seed, which the table names at game over
 ([docs/server.md, "The seed"](../../docs/server.md#the-seed))
-("Het spel begint: 16 potjes, Utrechts/Amsterdams. Veel plezier!";
-with `from` "… begint: potje 5, …"); right after it, with four players,
+("Het spel begint: 16 potjes, Utrechts/Amsterdams. Veel plezier!");
+right after it, with four players,
 the table's signals ([Seinen](#seinen-signals)): "Seinen aan deze tafel:" and a line for each
 agreement with what it says, the texts of Juf Jannie's lesson on signals
 (`signalRules`), or "Aan deze tafel spreken we geen seinen af.", which
@@ -500,15 +494,15 @@ lessons play without.
 ### Game log records
 
 Klaverjas's `match` record has no `game`; it always has `training`, and
-`expert` when set, and its `opts` are klaverjas's options. Its own records
+its `opts` are klaverjas's options. Its own records
 ([docs/server.md, "Game log"](../../docs/server.md#game-log) has the rest):
 `hand` (`hand`, `dealer`, `turned`, `cards` per seat as one
 string "7SAS9H…", `talon` with three players, `acts`, `result`: the
 HandResult), `review` (`seat`, `name`, `review`: the review state of
 [the protocol](#the-review) without `replay`, once every grade is in) and `feedback` (`seat`,
-`name`, `ip`, `device`, `text`; from the expert and in training also
+`name`, `ip`, `device`, `text`; from a player alone with bots also
 `hand`, `trick` and `by`, the player's own seat, when about one of their
-decisions). `acts` lists the hand's decisions in order,
+decisions, [The reasoning on the server](#the-reasoning-on-the-server)). `acts` lists the hand's decisions in order,
 space-separated: the seat, then a card ("2AS"), or `b1`/`b0` (spelen,
 passen), `tH` (trump), `a90` (auction bid; `a0` pass), `dJS7H` (laid away).
 
@@ -652,11 +646,8 @@ carries `ExplainIllegal`'s text.
 
 ### Client → server
 
-`create` also takes `training` bool and `expert` bool, and with `expert`
-`seat` (0–3, optional): an expert game always starts at once, with you at
-`seat` (left out or out of range: 0, [Expert mode](#expert-mode)); any
-other create seats you at 0 and ignores `seat`. `lobby` is refused in
-training and in the expert mode.
+`create` also takes `training` bool ([Training mode](#training-mode)).
+`lobby` is refused in training.
 
 | `t` | Fields | When |
 |---|---|---|
@@ -667,8 +658,8 @@ training and in the expert mode.
 | `play` | `card` | Your turn, phase `play` |
 | `tipRead` | `n` (optional) | Training, a lesson step on screen (`lesson`, [Lessons](#lessons)): read, on to the next (ignored when `n` is another step's, or no step is on screen: a late tap); else, without `n`, the last trick of a hand waiting for its tip (`nextAt` set in phase `play`): on to the summary now (ignored once it is up: a late tap) |
 | `handReview` | `hand` | A table of four, any phase but the lobby: a finished hand of the match (not the hand in play) as the replay shows it, with your own graded decisions in it; answered with `handReview` to you alone, and again each time a grade of that hand comes in, until you ask for another hand or a new match starts ([Spelanalyse on the server](#spelanalyse-on-the-server)). With three or two players error `ongeldig` ("Terugkijken kan alleen met z'n vieren."); in the lobby, or a hand not finished: `ongeldig` ("Dat potje is er (nog) niet.") |
-| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Expert and training, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [Expert mode on the server](#expert-mode-on-the-server)). Elsewhere, or no such decision (yet): error `ongeldig` |
-| `feedback` | `text` (at most 2000 characters, cleaned per line); the expert and training also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Phase `gameOver`, with a review: free text for the game log ([Game log records](#game-log-records)), about the game; the expert and training also while the match runs. Answered with `saved`. At most 20 per player and match, 200 in the expert mode and training |
+| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig` |
+| `feedback` | `text` (at most 2000 characters, cleaned per line); alone with bots also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Phase `gameOver`, with a review: free text for the game log ([Game log records](#game-log-records)), about the game; alone with bots at a table of four also while the match runs. Answered with `saved`. At most 20 per player and match, 200 alone with bots |
 
 ### Server → client
 
@@ -680,7 +671,7 @@ coach bubble shows, a lesson step or a trick's tip, not a speech bubble.
 | `tip` | `text` (training with option `tips`: explanation after a trick, Dutch, also a `coach` chat line; not while the trick waits for it as a lesson step ([Lessons](#lessons)); when you played another card than the hint, it ends with the advised card and why: "Juf Jannie had ♣9 aangeraden: …"; the first trick's tip of a hand also says so of a trump choice or bid against the hint, before any card: "Juf Jannie had ♥ als troef aangeraden: …", "Juf Jannie had aangeraden om te passen: …") |
 | `saved` | `what`: `"feedback"`: kept in the game log |
 | `handReview` | `hand`, `pending` (that hand's grades still out), `replay`: the hand as in `review.replay` (below), with your graded decisions in `choices`; to you alone (client `handReview` above) |
-| `why` | Expert and training: `hand`, `trick` (as asked), `seat` (yours), `played` (the choice made, null: awaited now), `normaal`, `rule`, `sterk`, `sterkWhy`, `hint`, `hintText`, `hintWhy` (both "" but for a card, see [Expert](#expert)), `worlds`, `options`: `[{card\|suit\|play, value, se, us, them, natUs, natThem, parts, why}]` — `Explanation` ([Package bot](#package-bot)) with points rounded to tenths and nat as shares of the deals (to thousandths); `parts` for cards only, `why` for a card below the best |
+| `why` | Alone with bots: `hand`, `trick` (as asked), `seat` (yours), `played` (the choice made, null: awaited now), `normaal`, `rule`, `sterk`, `sterkWhy`, `hint`, `hintText`, `hintWhy` (both "" but for a card, see [Redenering van de AI](#redenering-van-de-ai)), `worlds`, `options`: `[{card\|suit\|play, value, se, us, them, natUs, natThem, parts, why}]` — `Explanation` ([Package bot](#package-bot)) with points rounded to tenths and nat as shares of the deals (to thousandths); `parts` for cards only, `why` for a card below the best |
 
 ### Events
 
@@ -711,9 +702,8 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
   "phase": "lobby|auction|discard|trump|bid|play|handEnd|gameOver",
   "opts": { "players":4, "hands":16, "trumpMode":"utrechts", "rules":"amsterdams",
             "ai":"normaal", "tempo":"normaal", "open":false, "lesson":"", "tips":false,
-            "signals":{"aas":true,"kleintjeBoer":true,"hoogLaag":true,"boerOverBoer":false}, "seed":0, "from":0 },
+            "signals":{"aas":true,"kleintjeBoer":true,"hoogLaag":true,"boerOverBoer":false}, "seed":0 },
   "training": false,
-  "expert": false,                 // true in an expert match (Expert mode)
   "handNo": 3, "hands": 16, "dealer": 1, "voorhand": 2,
   "turned": null, "bids": [-1,-1,-1,-1], "forced": false,   // bids: one per seat
   "bid": 0, "bidder": -1, "soloist": -1,   // three players: highest bid and bidder; the soloist once the auction is over
@@ -734,7 +724,7 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
   "hint": null,                    // training with option tips, your turn: {"card":"AH"} | {"suit":"H"} | {"play":true}, plus "text"
   "lesson": null,                  // a lesson: the step on screen, {"n":3,"text":"…","spot":"trick"}, spot "card" with "card":"8D", a manual section with "manual":"punten" (Lessons)
   "trumpsLeft": null,              // the lesson on roem, play in the counting hand: trumps the others still hold (Lessons)
-  "hands4": null,                  // training or expert with open: all four hands [[...],...]
+  "hands4": null,                  // training with open: all four hands [[...],...]
   "winner": -1,                    // gameOver
   "review": null                   // gameOver: your own review (Spelanalyse), below
 }
@@ -898,10 +888,10 @@ order), favicon, manifest, one PNG icon, the shell's 6 modules, the game's
   the manual is first opened;
 - the shell's `chart.js`, imported when the *Scorebord* first shows its
   chart ([Score sheet](#score-sheet));
-- `expert.js`, the sheet *Redenering van de AI*, imported when it is
-  first opened (expert mode, training).
+- `why.js`, the sheet *Redenering van de AI*, imported when it is
+  first opened (the robot, alone with bots).
 
-When `manual.js` or `expert.js` cannot be loaded, a toast says "Laden
+When `manual.js` or `why.js` cannot be loaded, a toast says "Laden
 lukte niet" and nothing opens.
 
 `css/klaverjas.css` holds the table, the overlays of the game, the lessons
@@ -942,28 +932,9 @@ klaverjas has the tile *Oefenen* (training) and the help *Handleiding en
 spelregels*, which opens the manual ([manual.js](#manualjs)). In the
 *Nieuw spel* sheet *Troef* hides with three players, *Regels* with two, and
 *Seinen* (four toggles, two per line: *Met de aas seinen*, *Op- en
-afseinen*, *Kleintje boer*, *Boer over boer*) with three or two. Five quick
-taps on the word *Versie* open the expert mode's sheet, *Expert*
-([Expert mode](#expert-mode)).
+afseinen*, *Kleintje boer*, *Boer over boer*) with three or two.
 
-The expert sheet has, in this order, a line
-on what the mode does
-("Speel een spel opnieuw met de seed, of één potje ervan, op een plaats
-naar keuze, tegen drie AI-spelers. Op je beurt tik je bovenin op de
-robot voor de redenering van de AI, en geef je commentaar. Na elk
-potje tik je op Dit potje terugkijken."), *Open
-kaarten*, *Potjes*, *Troef*, *Regels*, *AI-sterkte*, *Tempo*, *Seinen*,
-*Seed*, *Potje* (`from`, 1–24, empty: *Hele spel*; with a number the
-*Potjes* row hides) and *Plaats* (*1* to *4*: the seat, 0–3; ⓘ: where
-you sit; plaats 1 is *Zuid* in the lobby's mini table, plaats 2 *West*,
-to the left of 1, plaats 3 *Noord*, opposite, and plaats 4 *Oost*, to the
-right, and in Snel spelen you sit at plaats 1; with the
-same seed every plaats gets the cards and the dealer it gets in that
-game; the game log calls plaats 1 seat 0 and plaats 4 seat 3), all kept
-on the device in `kj.expert`, the seed included, and *Start expertspel*
-(`create` with `expert`, `start` and `seat`, the latter beside `opts`,
-not in them; without asking for a name). The sheet *Oefenen met Juf
-Jannie* (`openTraining`): her avatar with "Je speelt samen met Juf
+The sheet *Oefenen met Juf Jannie* (`openTraining`): her avatar with "Je speelt samen met Juf
 Jannie tegen twee AI-spelers. Kies een les.", then four rows, one selected
 (a radio group, at least 44 px high, `train-lesson-<x>`), each with a line
 of text: *Basisspel* ("Kaarten, troef, bekennen en punten"), *Roem en
@@ -1015,9 +986,10 @@ the call buttons
 ([docs/frontend.md, "Calling"](../../docs/frontend.md#calling)); buttons
 for the last trick (under 600 px wide beside the hand), chat (with unread
 badge), help and settings (under 600 px wide in the ⋯ menu, with
-*Scorebord*); in an
-expert game and in training, first
-of them, a robot for the reasoning of the AI ([Expert](#expert)). There
+*Scorebord*); first of them, alone with bots at a table of four and with
+*Analyse van de AI* on
+([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)), a robot
+for the reasoning of the AI ([Redenering van de AI](#redenering-van-de-ai)). There
 is no sound button: the sound goes on and off in the settings. The trump badge's details show
 what the badge shows, also during the trump banner. Whatever the order of
 play, every card in the trick keeps one corner index in view, also under a
@@ -1087,7 +1059,7 @@ complete.
 ### Connection
 
 When the connection opens again ([docs/frontend.md, "Connection"](../../docs/frontend.md#connection)),
-the expert's question is asked again (at once when the sheet is open), and
+a question to the AI is asked again (at once when the sheet is open), and
 a hand asked with `handReview` is asked again while the view with its
 button is open (the hand summary, the score sheet).
 
@@ -1095,7 +1067,7 @@ button is open (the hand summary, the score sheet).
 
 Final score with the team names (with three or two players one score per
 player, the top one marked); the host's *Spelers of regels wijzigen* is
-missing in training and the expert mode; everyone also gets *Scorebord*.
+missing in training; everyone also gets *Scorebord*.
 
 ### Feedback
 
@@ -1169,8 +1141,10 @@ replay is built for four seats.
 
 ### Training
 
-The robot in the top bar opens *Redenering van de AI*, as in
-the expert mode ([Expert](#expert)), with option `tips` on or off; with it on, a
+The robot in the top bar (*Analyse van de AI* at a practice table, on by
+default) opens *Redenering van de AI*
+([Redenering van de AI](#redenering-van-de-ai)), with option `tips` on or
+off; with it on, a
 tip bubble with the hint text and a glow on the advised card;
 for the trump or bid choice the hint is inside the panel (in short landscape
 the bubble sits beside it) and the advised suit or *Spelen*/*Passen*
@@ -1216,7 +1190,7 @@ trick animation shows a trick's explanation before it becomes `app.s`.
 
 ### Spelanalyse
 
-Four players only; the same for everyone, the expert included. Under the final score, a line for the
+Four players only; the same for everyone. Under the final score, a line for the
 player alone: *Jouw spel volgens Juf Jannie: 87% (goed
 gespeeld) ›* (*Jouw spelanalyse wordt berekend…*, disabled, while grades
 are out; hidden without a review). Juf Jannie stands for the engine of the
@@ -1247,8 +1221,8 @@ kans dat jullie nat gaan 31% → 18%* (a chance that moves by less than 5
 is left out), for a strong move *Tegenover ♠8: jullie +6, zij −6*. A tap
 opens the replay (owner 'review', every hand of `replay`) at that moment;
 *Potjes terugkijken* opens it at the first hand. A moment is disabled
-when its hand is not in `replay` (looked up by number: with `from` the
-only hand is not hand 1). The header line under the percentage ends
+when its hand is not in `replay` (looked up by number). The header line
+under the percentage ends
 with the seed: *16 potjes · 118 keuzes · seed 482913*. Then
 *Vorige partijen 79% · 83%* (the percentages of up to five earlier matches
 on this device, `kj.reviews`, the last 20 kept) and the line *Disclaimer:
@@ -1319,15 +1293,17 @@ closes in the lobby and when a new match starts (a `deal` with no score
 rows yet). While it is open and the player is to play at the table, a
 line on top says *Aan tafel ben je aan de beurt.* with *Naar tafel*,
 which closes it and then the score sheet, when that led to it. The replay has no feedback per decision: the review's
-*Opmerkingen* is about the game as a whole (the expert, and a player in
-training, comment on their decisions while playing, [Expert](#expert)).
+*Opmerkingen* is about the game as a whole (a player alone with bots
+comments on their decisions while playing, [Redenering van de AI](#redenering-van-de-ai)).
 
-### Expert
+### Redenering van de AI
 
-The sheet of the [Expert mode](#expert-mode) (`expert.js`, loaded when first needed): the
-top bar's robot (*Redenering van de AI*, "Redenering van de AI bij
-jouw zetten, en commentaar"; only in an expert game and in training)
-opens the sheet
+The sheet behind the robot (`why.js`, loaded when first needed): the top
+bar's robot (*Redenering van de AI*, "Redenering van de AI bij jouw
+zetten, en commentaar"; only alone with bots at a table of four, with
+*Analyse van de AI* on for that kind of table:
+[docs/frontend.md, "Settings"](../../docs/frontend.md#settings);
+[The reasoning on the server](#the-reasoning-on-the-server)) opens the sheet
 *Redenering van de AI* about the player's own decisions in the hand in
 play, or just played (`handNo`). Those come from the state, so a reload
 keeps them: trick 0 when the player bid or chose trump before the first
@@ -1336,7 +1312,7 @@ card (`bids`, `trumpBy`), tricks 1 to k for the cards they played (k = 8
 their turn in a playing phase the decision awaited now (trick 0 for a bid
 or trump choice, else k + 1; in training with option `tips` on only with
 a `hint` in the state, which every such turn has unless the engine gave
-none; with it off, as in the expert mode, always). It opens on the awaited one on their turn,
+none; with it off, and outside training, always). It opens on the awaited one on their turn,
 else on the latest; never on trick 8 (one card left, no choice: the one
 before it instead, also when trick 8 is awaited). With none, a toast
 "Nog geen zet van jou in dit potje.". In the head ‹ › step through them (disabled at the ends), with
@@ -1346,12 +1322,12 @@ eerste kaart* until the answer names the choice (*Slag 3 · Jij speelde
 ♠8*, *Jij: ♥ als troef*, *Jij: passen*, *Jij: spelen*; its `played`).
 The reasoning (`why`) of the decision shown is asked by itself, when
 the sheet opens and after every step, unless already known; *De AI denkt
-na…* while it is out. One request is out at a time (expert.js keeps it):
+na…* while it is out. One request is out at a time (why.js keeps it):
 a step meanwhile shows *De AI denkt na…*, and the decision shown is asked
 once the answer is in. An answer counts only when its hand and trick are
 the request's. An error gives the request up, sheet open or not (main.js
-passes every server error on, `panels.whyError`, once expert.js is
-loaded), and its
+passes every server error on, to `table.whyError` through the game's
+`onError`, once why.js is loaded), and its
 decision shows *De AI gaf hier geen antwoord.* with *Opnieuw* (a step
 back to it asks again too). A reconnect asks again when the request went
 out over the old connection ([Connection](#connection)). Answers
@@ -1397,9 +1373,8 @@ page. The sheet closes on a
 `deal` and when the phase becomes `handEnd` or `gameOver` (the summary or
 the game-over screen comes up; the robot opens the sheet again over
 it); otherwise it stays as it is while play goes on. Values read as
-numbers, plainly. The expert looks back at a hand as anyone does
-([Review](#review), [Terugkijken](#terugkijken)): there is no replay of their own, and no choice of
-their own for another card.
+numbers, plainly. A finished hand is looked back at in the replay
+([Review](#review), [Terugkijken](#terugkijken)).
 
 ### Look
 

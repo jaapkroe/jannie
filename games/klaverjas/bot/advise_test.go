@@ -326,7 +326,7 @@ func TestEquivalentPick(t *testing.T) {
 }
 
 // TestSterkReason: when sterk's card is not the one the search values most,
-// the expert's reasoning says why: a false signal it does not give for so
+// the reasoning sheet says why: a false signal it does not give for so
 // little, or the rule-based card kept as close enough; and the hint that
 // keeps the rule-based card says why too.
 func TestSterkReason(t *testing.T) {

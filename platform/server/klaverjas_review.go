@@ -550,15 +550,14 @@ func (r *room) speedOf(i game.Seat) *speedState {
 func (r *room) replay(rv *review) []replayHand {
 	out := make([]replayHand, len(r.handDealt))
 	for k := range out {
-		out[k] = r.handReplay(r.firstHand+k, rv)
+		out[k] = r.handReplay(k+1, rv)
 	}
 	return out
 }
 
 // finished reports whether hand h (its number) of the match is over.
 func (r *room) finished(h int) bool {
-	k := h - r.firstHand
-	return k >= 0 && k < len(r.handDealt)
+	return h >= 1 && h <= len(r.handDealt)
 }
 
 // cmdHandReview sends the asker a finished hand of the match as the replay
@@ -601,21 +600,21 @@ func (r *room) sendHandReview(c *client, i game.Seat, h int) {
 
 // Limits on the feedback of a player.
 const (
-	maxFeedback    = 20   // feedback lines per player and match (maxExpertFeedback with the reasoning sheet)
+	maxFeedback    = 20   // feedback lines per player and match (maxReasoningFeedback with the reasoning sheet)
 	maxFeedbackLen = 2000 // characters
 )
 
 // cmdFeedback keeps a player's free text about the game in the game log
 // (games/klaverjas/README.md#client--server), at game over with a review.
-// The expert and a player in training give it while the match runs too,
-// also about one of their own decisions (hand and trick), from the
+// A player alone with bots (room.reasoning) gives it while the match runs
+// too, also about one of their own decisions (hand and trick), from the
 // reasoning sheet.
 func (r *room) cmdFeedback(c *client, i game.Seat, m *inMsg) {
 	rv := r.seats[i].review
 	limit := maxFeedback
 	switch {
 	case r.reasoning() && r.phase != phaseLobby && rv != nil:
-		limit = maxExpertFeedback
+		limit = maxReasoningFeedback
 	case r.phase != phaseGameOver || rv == nil:
 		c.sendError(errInvalid, "Een opmerking geef je bij de spelanalyse, na het spel.")
 		return
@@ -657,7 +656,7 @@ func (r *room) listed(all []moment) []moment {
 	})
 	for k := range out {
 		m := &out[k]
-		if h := m.Hand - r.firstHand; m.Trick > 0 && h >= 0 && h < len(r.handTricks) && m.Trick-1 < len(r.handTricks[h]) {
+		if h := m.Hand - 1; m.Trick > 0 && h >= 0 && h < len(r.handTricks) && m.Trick-1 < len(r.handTricks[h]) {
 			t := r.handTricks[h][m.Trick-1]
 			m.Table = &t
 		}

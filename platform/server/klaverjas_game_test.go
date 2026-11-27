@@ -7,7 +7,7 @@ import (
 
 // mainOptsKeys are klaverjas's options on the wire
 // (games/klaverjas/README.md#options).
-var mainOptsKeys = []string{"players", "hands", "trumpMode", "rules", "ai", "tempo", "open", "lesson", "tips", "signals", "seed", "from"}
+var mainOptsKeys = []string{"players", "hands", "trumpMode", "rules", "ai", "tempo", "open", "lesson", "tips", "signals", "seed"}
 
 // TestKlaverjasKnowsNoOtherGame: a klaverjas server knows nothing of
 // toepen. Its option keys are ignored and a table of five refused; its

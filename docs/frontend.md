@@ -30,7 +30,7 @@ most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
 sits at the table and `chart.js` with the first score chart
 ([The score chart](#the-score-chart)), and a game's own extras (klaverjas's handleiding
-`manual.js` and `expert.js`, toepen's score sheet), so a page load never
+`manual.js` and `why.js`, toepen's score sheet), so a page load never
 fetches them.
 `test/sites.test.mjs` counts it from index.html and the static imports.
 That is a first visit, or the first after a deploy that changed a
@@ -151,7 +151,11 @@ export const TOOLS;         // the game's top-bar tools for panels.toolButtons, 
 export const menuTitle, menu;  // the menu button's tooltip; menu(item) → the game's menu items, before the shell's
 export const soundSub, chatQuick, chatCls;  // settings line under Geluidseffecten; quick chat lines; a sender's colour
 export const ruleTips, onPrefs;  // optional: the settings line under Uitleg van de regels, a switch only a game with
-                            //   this line has; called when that switch changes at the table ("Settings")
+                            //   this line has; called when that switch or Analyse van de AI changes at the table
+                            //   ("Settings")
+export const why;           // optional: true when the game has the robot, the analysis of the AI of the player's own
+                            //   decisions; Instellingen then shows Analyse van de AI, and panels.whyOn(s) says
+                            //   whether the robot shows ("Settings")
 export function practice(s);  // optional: whether s is a practice table, besides a table in training (s.training):
                             //   the chat of AI players is kept apart there ("Chat")
 export const sync, onError, onReconnect;    // after every update; on a refusal; on a new connection (all optional)
@@ -159,7 +163,7 @@ export const messages, queued;  // the game's own server messages: handled at on
 export const home;          // options (rows: key, label, choices, info, players?, input?, multi + value?), defaults,
                             //   quickOpts(), quickSub(), summary(o), remember(o), tiles()?,
                             //   help {label, open(quiet), tab?} (the manual: "The side column"),
-                            //   egg?, footer, support, shareText(code), route(params)? (a link of its own)
+                            //   footer, support, shareText(code), route(params)? (a link of its own)
 export const lobby;         // seats(miniTable) → its seat slots; slot(s, seat) → {el, cls, role, free, wind?}
 ```
 
@@ -278,11 +282,8 @@ the web image's revision). The server's own commit, in `/api/health`, is older w
 server as it was ([deployment.md, "Make targets"](deployment.md#make-targets)). The commit is a link to the source, `SOURCE_URL` in
 `home.js` (the public repository), in a new tab: a site that runs a
 modified version must offer its players that version's source (section 13
-of the AGPL), so a fork points it at its own. Five quick taps on the word
-"Versie" (each within 1.5 s of the last) open the game's hidden extra
-(`game.home.egg`; klaverjas's and toepen's expert mode): the only way in,
-and not named anywhere (in short
-landscape the footer, and so the line, is hidden). Beside it, *Support
+of the AGPL), so a fork points it at its own (in short landscape the
+footer, and so the line, is hidden). Beside it, *Support
 deze app* with a hand: a short sheet on why (free and without ads, a
 contribution pays for the server and the development) and the button
 *Bijdragen met iDEAL*, the site's payment link in a new tab. The link is
@@ -487,8 +488,8 @@ kept on the device. Its groups:
 - *Bellen*: *Bellen voorstellen* and *Automatisch meebellen*
   ([Calling](#calling)).
 - *Chat*: *Chat van AI-spelers* ([Chat](#chat)).
-- *Weergave*: *Uitleg van de regels* (below) and *Minder animaties*
-  ([Motion and glows](#motion-and-glows)).
+- *Weergave*: *Uitleg van de regels* and *Analyse van de AI* (below), and
+  *Minder animaties* ([Motion and glows](#motion-and-glows)).
 - *Jij*: the name; at a table also *Spel verlaten*.
 
 *Uitleg van de regels* is there only in a game with such texts
@@ -501,6 +502,24 @@ toepen: "Jij bent aan de beurt"). Everything else on that line stays: the
 card lifted ("Tik nog eens om ♠A te spelen"), whose turn it is. The game
 draws its table again when the switch changes at the table
 (`game.onPrefs`); changed in the lobby, the next table reads it.
+
+*Analyse van de AI* is there only in a game with the robot (`game.why`:
+klaverjas and toepen): the robot in the top bar, which opens the AI's
+analysis of the player's own decisions (klaverjas's
+[Redenering van de AI](../games/klaverjas/README.md#redenering-van-de-ai),
+toepen's [Redenering van de AI](../games/toepen/README.md#redenering-van-de-ai)).
+It shows only when the player is alone with bots: nobody else at the table
+is a person (a seat its player left counts as nobody); with other people
+at the table it never shows, and the server refuses the question. The
+switch is kept per kind of table in `kj.prefs`, as *Chat van AI-spelers*
+([Chat](#chat)): `why` for an ordinary table, off by default, and
+`whyPractice` for a practice table, on by default. The sheet shows the
+switch of the kind of table the player is at ("De robot bovenin legt je
+eigen keuzes uit aan een oefentafel."), and anywhere else the ordinary one
+("De robot bovenin legt je eigen keuzes uit, alleen als je zonder andere
+mensen speelt. Aan een oefentafel stel je dit apart in."). `panels.whyOn(s)`
+answers for a table whether the robot shows; the game draws its table
+again when the switch changes there (`game.onPrefs`).
 
 ### Chat
 

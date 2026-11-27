@@ -660,7 +660,7 @@ records are in [server.md, "Game log"](server.md#game-log). It holds:
 - the cards dealt and every move;
 - the results (for klaverjas also the Spelanalyse, the review of each
   player's decisions);
-- the players' feedback (in klaverjas's expert mode and training also
+- the players' feedback (in klaverjas, from a player alone with bots, also
   about one of their own decisions).
 
 toepen's volume also holds the score sheets of games at a real table

@@ -5,7 +5,7 @@
 // own modules; useGame gives this module the game's tools, menu items and
 // texts (its game.js).
 import { sound } from './sound.js';
-import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify } from './util.js';
+import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify, aloneWithBots } from './util.js';
 
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
@@ -292,6 +292,8 @@ function openSettings() {
   const vol = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: sound.getVolume?.() ?? 0.6, class: 'range', 'aria-label': 'Volume' });
   vol.addEventListener('input', () => sound.setVolume(Number(vol.value)));
   vol.addEventListener('change', () => sound.play('card'));
+  // A switch the table shows draws it again (the lobby has no table to draw).
+  const redraw = () => { if (document.body.dataset.screen === 'game') game.onPrefs?.(); };
   const body = [
     h('section', { class: 'set-group' },
       h('h3', { text: 'Geluid' }),
@@ -321,7 +323,13 @@ function openSettings() {
           on => { prefs.botChat = on; savePrefs(); chatRefresh(); })),
     h('section', { class: 'set-group' },
       h('h3', { text: 'Weergave' }),
-      game.ruleTips ? toggleRow('Uitleg van de regels', game.ruleTips, prefs.ruleTips, on => { prefs.ruleTips = on; savePrefs(); if (document.body.dataset.screen === 'game') game.onPrefs?.(); }) : null, // the lobby has no table to draw
+      game.ruleTips ? toggleRow('Uitleg van de regels', game.ruleTips, prefs.ruleTips, on => { prefs.ruleTips = on; savePrefs(); redraw(); }) : null,
+      // Kept per kind of table, as the chat of AI players.
+      !game.why ? null : practice()
+        ? toggleRow('Analyse van de AI', 'De robot bovenin legt je eigen keuzes uit aan een oefentafel.', prefs.whyPractice,
+          on => { prefs.whyPractice = on; savePrefs(); redraw(); })
+        : toggleRow('Analyse van de AI', 'De robot bovenin legt je eigen keuzes uit, alleen als je zonder andere mensen speelt. Aan een oefentafel stel je dit apart in.', prefs.why,
+          on => { prefs.why = on; savePrefs(); redraw(); }),
       toggleRow('Minder animaties', 'Kortere en rustigere bewegingen', prefs.reduced, on => { prefs.reduced = on; savePrefs(); applyPrefs(); })),
     h('section', { class: 'set-group' },
       h('h3', { text: 'Jij' }),
@@ -395,7 +403,7 @@ export function countdownRing() {
 // stays, marked Bewaard., and Versturen waits for a change. onSaved(about,
 // text), when given, hears of every "saved" with what extra() gave and the
 // text sent, and returns false when the form shows something else by now
-// (the expert's sheet, stepped to another decision). The form's value() and
+// (the reasoning sheet, stepped to another decision). The form's value() and
 // load({text, saved}) let the sheet keep a text per decision.
 let feedbackWait = null; // the form waiting for its "saved"
 export function feedbackForm(extra, label, placeholder = 'Wat viel je op? Wat klopt er volgens jou niet?', onSaved = null) {
@@ -602,7 +610,13 @@ function badge() {
 
 // A practice table: the table's training mode, or what the game calls
 // practice (game.practice: a lesson table).
-const practice = () => !!app.s && (!!app.s.training || !!game.practice?.(app.s));
+const practice = (s = app.s) => !!s && (!!s.training || !!game.practice?.(s));
+
+// Whether the robot, the analysis of the AI of the player's own decisions,
+// shows at the table of state s (docs/frontend.md#settings): in a game
+// that has one (game.why), alone with bots, and with Analyse van de AI on
+// for this kind of table (kj.prefs why, whyPractice).
+export const whyOn = (s = app.s) => !!game.why && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
 
 // Whether chat line m shows: what an AI player says (not a lesson's coach
 // line) only while the device has AI chat on for this kind of table

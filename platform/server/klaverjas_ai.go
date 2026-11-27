@@ -56,10 +56,10 @@ type Outcome struct {
 	NatUs, NatThem float64
 }
 
-// Explanation is the engine's reasoning for one decision, for the expert
-// mode (see bot.Explanation): the rule-based choice of normaal and its
-// reason, the choices of sterk and of the hint (with why they leave a
-// better-valued card), and the value of every option.
+// Explanation is the engine's reasoning for one decision, for the
+// reasoning sheet (see bot.Explanation): the rule-based choice of normaal
+// and its reason, the choices of sterk and of the hint (with why they
+// leave a better-valued card), and the value of every option.
 type Explanation struct {
 	Normaal  Choice
 	Rule     string // a card: the hint text of the rule that chose it
@@ -112,7 +112,7 @@ type AI interface {
 	Grade(v game.View, c Choice) Grade
 	HandLuck(v game.View) float64
 	// Explain gives the reasoning for the decision of the player of v, on
-	// their turn, for the expert mode.
+	// their turn, for the reasoning sheet.
 	Explain(v game.View) Explanation
 	ExplainTrick(t game.Trick, trump game.Suit, names [4]string) string
 	// TrickSignals finds the signals in the last completed trick of v, and

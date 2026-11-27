@@ -1,8 +1,9 @@
-// The sheet Redenering van de AI (games/klaverjas/README.md#expert), in the
-// expert mode and in training, loaded when first needed: for the player's
-// own decisions in the hand in play or just played, made or awaited now,
-// the engine's reasoning (why) and a comment (feedback). Looking back at a
-// hand is the review's (panels.js openReplay), as in any game.
+// The sheet Redenering van de AI
+// (games/klaverjas/README.md#redenering-van-de-ai), behind the robot in the
+// top bar, alone with bots (panels.whyOn), loaded when first needed: for
+// the player's own decisions in the hand in play or just played, made or
+// awaited now, the engine's reasoning (why) and a comment (feedback).
+// Looking back at a hand is the replay's (table.js openReplay).
 import { cardShort } from './cards.js';
 import { sound } from './sound.js';
 import { app, h, icon, suitSym, suitify, toast } from './util.js';
@@ -24,7 +25,7 @@ let deals = 0;            // deals seen (onDeal): a sheet of an earlier hand kee
 // only one card left to play).
 export function openWhy() {
   const s = app.s;
-  if (!s?.expert && !s?.training) return;
+  if (!s) return;
   const list = decisions(s);
   if (!list.length) { toast('Nog geen zet van jou in dit potje.'); return; }
   sound.play('click');
@@ -148,16 +149,16 @@ function ask(d) {
 // awaited now: in gedraaid a pass and then, once everyone passed, the trump
 // choice. kind keeps those apart, and key names a decision for the answers
 // kept: an answer about a decision awaited is not one about it made. With
-// tips on the decision awaited now comes with its hint (in training the
-// state has one on every turn); with tips off, or in the expert mode, there
-// is no hint and it is always there.
+// tips on (training) the decision awaited now comes with its hint (the
+// state has one on every turn); with tips off there is no hint and it is
+// always there.
 function decisions(s) {
   const out = [];
   const add = (trick, kind, awaited) => out.push({
     hand: s.handNo, trick, kind, awaited, key: `${s.handNo}/${trick}/${kind}/${awaited ? 'nu' : 'gedaan'}`,
   });
   const turn = s.turn === s.you && PLAYING.has(s.phase);
-  const asks = turn && (s.expert || !s.opts.tips || !!s.hint);
+  const asks = turn && (!s.opts.tips || !!s.hint);
   const bid = s.bids?.[s.you] ?? -1; // gedraaid: -1 none yet, 0 passen, 1 spelen
   if (turn && (s.phase === 'bid' || s.phase === 'trump')) {
     if (asks) add(0, s.phase === 'trump' ? 'suit' : 'bid', true);
