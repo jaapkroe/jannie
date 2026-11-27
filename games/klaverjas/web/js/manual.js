@@ -462,7 +462,7 @@ export const CONTENT = {
         'Eén melding is genoeg: de roem wordt geschreven en in de chat staat wie hem meldde. Roem die niemand meldt, telt niet. **Pit** telt altijd.',
         'Meld je roem in een slag zonder roem, dan hoor je dat er geen roem ligt. Dat kost niets.',
         'De knop staat er ook bij een slag zonder roem, en elke slag blijft even lang liggen: je moet de roem zelf zien.',
-        'De AI-spelers melden alleen de roem van een kant zonder mensen, na even nadenken, en nooit die van de tegenpartij. De roem van jouw kant meld je dus zelf, ook als je alleen met AI-spelers speelt; wat niemand meldde, staat na het spel in je spelanalyse onder **Roem niet gemeld**. Bij **Oefenen** en in de lessen telt de roem automatisch.',
+        'De AI-spelers melden alleen de roem van een kant zonder mensen, na even nadenken, en nooit die van hun tegenpartij. De roem van jouw kant meld je dus zelf, ook als je alleen met AI-spelers speelt; aan een tafel van vier staat wat niemand meldde na het spel in je spelanalyse onder **Roem niet gemeld**. Bij **Oefenen** en in de lessen telt de roem automatisch.',
       ],
     },
 

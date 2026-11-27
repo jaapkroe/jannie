@@ -88,7 +88,8 @@ func (r *room) mayCall(i game.Seat) bool {
 }
 
 // openCall opens the call of trick t, just complete, with its roem not
-// written, and lets an AI player of the side that took it call roem in it.
+// written, and lets an AI player of the side that took it call roem in it
+// when no person plays for that side (botCaller).
 func (r *room) openCall(t *game.Trick) {
 	if !r.opts.meldRoem() {
 		return
@@ -196,10 +197,11 @@ func (r *room) dueCall() {
 }
 
 // botCaller is the AI player who calls the roem of the last complete
-// trick: the first seat of the side that took it, from the winner on, when
-// a bot plays every seat of that side (also for a person who is away);
-// NoSeat when a person plays for it, who calls their own roem. The AI
-// players never call the other side's roem.
+// trick: the first seat of the side that took it, from the winner on, that
+// a bot plays, when no person plays for that side (a person who is away
+// counts as a bot, a seat its player left as nobody); NoSeat when a person
+// does, who calls their own roem. The AI players never call the other
+// side's roem.
 func (r *room) botCaller() game.Seat {
 	w, n := r.lastTrick.Winner, r.players()
 	caller := game.NoSeat
@@ -207,9 +209,9 @@ func (r *room) botCaller() game.Seat {
 		i := game.Seat((int(w) + k) % n)
 		switch {
 		case r.deal.Side(i) != r.deal.Side(w):
-		case !r.botPlays(i):
+		case r.seats[i].kind == seatHuman && !r.botPlays(i):
 			return game.NoSeat
-		case caller == game.NoSeat:
+		case caller == game.NoSeat && r.botPlays(i):
 			caller = i
 		}
 	}
