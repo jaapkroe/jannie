@@ -1235,8 +1235,8 @@ the opponents counts twice and a higher chance of nat costs much, that it
 stays an estimate, and how the percentage, *Laten liggen*, its two kinds
 and *Sterke zet* follow: *Fout (rood)*, what a simple rule of thumb
 chose would have brought at least 10 points more, explained by that rule;
-*Verbeterpunt (geel)*, the other points left, found and explained by the
-calculation; *Sterke zet (wit)*), potjes and keuzes, then
+*Verbeterpunt (geel)*, the other points left: a better option the
+calculation found, or a rule's option less than 10 points better; *Sterke zet (wit)*), potjes and keuzes, then
 *Jouw kaarten* (*Boven gemiddeld (+8)*, *Gemiddeld (+1)* within ±4,
 *Onder gemiddeld (−6)*: points per potje, ⓘ), *Sterke zetten*, *Laten
 liggen* (a line per kind with a dot in its colour, *2 fouten · 34
@@ -1293,8 +1293,9 @@ choices and nothing pending), ending in *· nog 2 keuzes in berekening*
 within the uncertainty of the search, do not count), its two kinds and
 *Sterke zet*, as in the Spelanalyse.
 The trick lies at the seats with every name, whose turn it is marked,
-then "Kees is aan de beurt" or, with the trick complete, "Kees neemt de
-slag · 21 punten · roem: …", and *Stand in dit potje: Wij 34 – Zij 12*
+then "Kees is aan de beurt" or, with the trick complete, the winner's name
+in gold (the card gets no ring, which would look like a verbeterpunt's
+yellow) and "Kees neemt de slag · 21 punten · roem: …", and *Stand in dit potje: Wij 34 – Zij 12*
 (card points and roem of the tricks taken), after the last card
 *Uitslag: Wij 0 – Zij 182 · Wij nat*. Below the table, a box
 (`.rp-moment`) with Juf Jannie's view of the player's own decisions of
@@ -1340,7 +1341,7 @@ kaarten* › (also ←/→) and the eight tricks in view: each in its taker's
 colour, with a small dot for the player's graded card in it (red: a fout,
 yellow: a verbeterpunt, white: a strong move, also said in its title; a
 trump choice or bid has no dot), and a tap shows it complete. The sheet
-has the screen's height whatever a step shows, so the bar stays in
+has the screen's height, at most 900 px, whatever a step shows, so the bar stays in
 place while stepping, and what changes under the table scrolls. It opens before the first card
 of its hand (*Dit potje terugkijken*; *Potjes terugkijken*: of the first
 hand), or at a moment of the Spelanalyse: the step with the player's card

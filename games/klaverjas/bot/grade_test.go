@@ -16,8 +16,8 @@ import (
 
 // TestGradeAgreesWithAdvise grades every option of every decision in a few
 // deals: the hint's option loses nothing, another option loses at most the
-// stake and names the hint's option and text, a fout is a choice that lost
-// and names the rule's option with its text, every grade carries the value
+// stake and names the hint's option and text, a fout is a choice that lost,
+// by at least faultGain, with a rule's option and its text, every grade carries the value
 // of every option it was graded by, and a lone legal card gets no grade.
 func TestGradeAgreesWithAdvise(t *testing.T) {
 	deals := 6

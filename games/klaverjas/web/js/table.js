@@ -2320,7 +2320,7 @@ function showGameOver(s, ev) {
 const LOST_INFO = 'Laten liggen: wat een betere keuze gemiddeld meer had opgeleverd. Verschillen van minder dan 5 punten, of binnen de onzekerheid van de berekening, tellen niet mee.';
 const KIND_INFO = [
   'Fout (rood): wat een eenvoudige vuistregel koos, had minstens 10 punten meer opgeleverd dan jouw keuze. De uitleg is die vuistregel.',
-  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond de betere keuze door te rekenen, en de uitleg komt uit die berekening.',
+  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze, of de keuze van een vuistregel was minder dan 10 punten beter.',
 ];
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde.';
 
@@ -2552,7 +2552,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
       const pc = shown.find(x => x.seat === seat);
       const win = complete && trick.winner === seat;
       return h('div', { class: `cross-slot cs-${posOf(s, seat)} ${teamCls(s, seat)}` + (win ? ' win' : '') + (seat === next && !complete ? ' turn' : '') },
-        pc ? mini(pc.card, (win ? 'winner ' : '') + (seat === s.you ? marks.get(pc.card) || '' : '')) : h('div', { class: 'rp-slot' }),
+        pc ? mini(pc.card, seat === s.you ? marks.get(pc.card) || '' : '') : h('div', { class: 'rp-slot' }),
         playerName(nameOf(s, seat), { cls: 'cs-name', title: true }));
     }));
     const what = complete
@@ -2604,7 +2604,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         mo && marks.size ? h('p', { class: 'rp-legend' },
           h('span', {}, h('span', { class: 'rp-key ' + playedCls }), suitify(`${cardShort(mo.played.card)} gespeeld`)),
           alt?.card ? h('span', {}, h('span', { class: 'rp-key ' + (mo.better ? 'rp-better' : 'rp-alt') }),
-            suitify(`${cardShort(alt.card)} ${mo.better ? 'beter volgens Juf Jannie' : 'voor de hand liggend'}`)) : null) : null,
+            suitify(`${cardShort(alt.card)} ${!mo.better ? 'voor de hand liggend' : mo.fault ? 'volgens de vuistregel' : 'beter volgens Juf Jannie'}`)) : null) : null,
         seats.slice(1).map(hand4)),
       h('p', { class: 'legend', text: 'Alle kaarten liggen open. Bij een keuze zag de speler alleen de eigen kaarten en wat er gespeeld was.' }),
     ].filter(Boolean));

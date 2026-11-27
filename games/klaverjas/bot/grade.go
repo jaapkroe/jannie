@@ -44,7 +44,7 @@ type Grade struct {
 }
 
 // Fault is the rule-based option of a choice that is a fout
-// (games/klaverjas/README.md#spelanalyse): the option the policy plays (the
+// (games/klaverjas/README.md#spelanalyse-on-the-server): the option the policy plays (the
 // card of the hint's rule, bestTrumpNormal, the bid threshold), the points
 // it brings over the choice, at least faultGain and two paired standard
 // errors, its hint by that rule, and what it led to.
