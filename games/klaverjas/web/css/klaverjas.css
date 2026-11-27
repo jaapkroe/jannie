@@ -2689,8 +2689,15 @@
 
 /* the replay of the review */
 
+/* One height while stepping, the whole screen's: what changes under the
+   table scrolls, and the steps below stay in place. */
 .m-replay > .dialog {
   width: min(100%, 540px);
+  height: 100%;
+}
+
+.m-replay .dlg-body {
+  flex: 1;
 }
 
 .rp-head {

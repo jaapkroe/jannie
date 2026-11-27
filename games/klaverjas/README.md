@@ -1339,7 +1339,9 @@ A bar under the scrolling body keeps ‹ *Slag 4 · 2 van 4
 kaarten* › (also ←/→) and the eight tricks in view: each in its taker's
 colour, with a small dot for the player's graded card in it (red: a fout,
 yellow: a verbeterpunt, white: a strong move, also said in its title; a
-trump choice or bid has no dot), and a tap shows it complete. It opens before the first card
+trump choice or bid has no dot), and a tap shows it complete. The sheet
+has the screen's height whatever a step shows, so the bar stays in
+place while stepping, and what changes under the table scrolls. It opens before the first card
 of its hand (*Dit potje terugkijken*; *Potjes terugkijken*: of the first
 hand), or at a moment of the Spelanalyse: the step with the player's card
 of that trick just played (a trump choice or bid: before the first
