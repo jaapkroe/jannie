@@ -79,7 +79,7 @@ node test/e2e/sim.mjs --url ws://127.0.0.1:18200/ws --players 3 --humans 2 --rul
 | `--ai` | `makkelijk`, `normaal`, `sterk` | `normaal` |
 | `--hands` | 4, 8, 12, 16, 20, 24 | 4 |
 | `--tempo` | `rustig`, `normaal`, `snel` | `normaal` (`rustig` in training) |
-| `--roem` | `automatisch`, `iedereen`, `eigen` ([games/klaverjas/README.md, "Roem melden"](../../games/klaverjas/README.md#roem-melden)); on each update that shows `callRoem` a player calls with chance ½, at most once per trick, roem or not (so only at tricks they may) | `automatisch` (always in training) |
+| `--roem` | `automatisch`, `iedereen`, `eigen` ([games/klaverjas/README.md, "Roem melden"](../../games/klaverjas/README.md#roem-melden)); on each update that shows `callRoem` (a trick with roem) a player calls with chance ½, at most once per trick | `automatisch` (always in training) |
 | `--training` | training game: one player, Juf Jannie as partner, hints and tips | off |
 | `--open` | training with open cards (`hands4`) | off |
 | `--reconnect` | players sometimes drop the connection for up to 1.5 s and rejoin with their seat token; the others answer the question whether an AI may play for them (mostly yes, now and then a no that may turn into a yes) | off |
@@ -126,7 +126,7 @@ On every update:
   `total` is the sum of the rows.
 - With roem called, the event `trick` carries no roem, `callRoem` is true
   only in phase `play` while the last trick lies complete without roem
-  shown (with `eigen` only for the side that took it), and an event `roem`
+  shown and `nextAt` set (with `eigen` only for the side that took it), and an event `roem`
   carries roem; roem written automatically never has `callRoem`.
 
 In training, after each trick: a trick's tip says what the hint advised
@@ -166,7 +166,7 @@ that line.
 Any `error` message from the server fails the game too (except the answer to
 a vote that crossed the end of its question, see above, the refusal of
 `handReview` at a table of three or two, and the refusal of a roem call
-without roem or overtaken by the next card), as does a closed connection or 30 seconds without any message (a
+whose window ended before it arrived), as does a closed connection or 30 seconds without any message (a
 stall). With `--reconnect` the result line counts the reconnects, the
 questions, the votes (and those too late) and the takeovers.
 

@@ -1246,13 +1246,14 @@ const SUMMARY_FIT = () => {
 };
 
 // Roem melden (games/klaverjas/README.md#roem-melden), alone with three AI
-// players and option Iedereen meldt: the row in Nieuw spel, the button by a
-// complete trick, the AI player who took the seed's first trick calling its
-// 70 roem for a side without people (the burst and the line in the chat),
-// and our own calls: at a trick of our side that we lead after, where the
-// call stays open until our card, a tap on Roem writes the roem ("Gemeld
-// door Melder") or is refused as a trick without roem, and the button goes.
-// Until we saw both, or for the four hands. About 40 s per viewport.
+// players and option Iedereen meldt: the row in Nieuw spel; at the seed's
+// first trick (70 roem, which seat 1 takes) the button with its running
+// ring, then the AI player of that side without people calling it (the
+// burst and the line in the chat). From then on our page taps Roem the
+// moment a trick offers it, so our call comes inside the window (150 ms at
+// -fast): until we called once, saw a trick without roem and finished the
+// hand, every trick offers the call exactly when its cards hold roem, and
+// no call of ours is refused. About 30 s per viewport.
 CHECKS.roem = async browser => {
   for (const vp of ['iphone', 'desktop']) {
     const P = await page(browser, VP[vp], `roem-${vp}`, { hooks: true });
@@ -1276,15 +1277,54 @@ CHECKS.roem = async browser => {
       await waitFor(P, () => document.querySelector('.panel-trump .suit-btn:not(:disabled)'), { label: 'the trump choice' });
       await press(P, '.suit-btn[aria-label^="harten"]');
       await waitFor(P, () => document.querySelector('.hand.my-turn .card.legal'), { label: 'my turn' });
-      // The complete trick stays while the button is on screen.
-      await P.page.evaluate(() => { window.__kj.last().__holdAfter = 'trick'; });
+      // Every trick as it comes in: whether it offers the call, against
+      // whether its cards hold roem (three in a row of a suit, stuk, four
+      // of a rank but 7, 8 and 9); the first one held with its window
+      // stretched to 3 s for the shot, the later ones called at once.
+      await P.page.evaluate(() => {
+        const K = window.__kj;
+        Object.assign(K, { tricks: 0, roem: 0, bad: [], ours: 0, errors: [], autoCall: false, stretch: true });
+        const ORDER = '789TJQKA';
+        const hasRoem = (cards, trump) => {
+          const bySuit = {};
+          for (const c of cards) (bySuit[c[1]] ||= []).push(ORDER.indexOf(c[0]));
+          for (const r of Object.values(bySuit)) {
+            r.sort((a, b) => a - b);
+            for (let i = 0; i + 2 < r.length; i++) if (r[i + 2] - r[i] === 2) return true;
+          }
+          if (cards.includes('K' + trump) && cards.includes('Q' + trump)) return true;
+          return cards.length === 4 && cards.every(c => c[0] === cards[0][0]) && !'789'.includes(cards[0][0]);
+        };
+        K.rewrite = data => {
+          const m = JSON.parse(data);
+          if (m.t === 'error') K.errors.push(m.msg);
+          if (m.t !== 'update') return data;
+          if (m.ev?.type === 'roem' && m.ev.seat === m.s.you) K.ours++;
+          if (m.ev?.type !== 'trick') return data;
+          const cards = m.s.trick.cards.map(p => p.card);
+          const roem = hasRoem(cards, m.s.trump);
+          K.tricks++;
+          if (roem) K.roem++;
+          if (!!m.s.callRoem !== roem || (m.s.nextAt > 0) !== roem) K.bad.push(`${cards} (trump ${m.s.trump}): callRoem ${m.s.callRoem}, nextAt ${m.s.nextAt}`);
+          if (roem && K.stretch) {
+            K.stretch = false;
+            m.s.nextAt = Date.now() + 3000;
+            return JSON.stringify(m);
+          }
+          if (roem && K.autoCall) setTimeout(() => document.querySelector('#btn-roem').click());
+          return data;
+        };
+        K.last().__holdAfter = 'trick';
+      });
       if ((await playLegal(P, 'KH')) !== 'KH') throw new Error('the seed dealt no king of hearts to lead');
       await waitFor(P, () => !document.querySelector('#btn-roem').hidden && document.querySelectorAll('.trick .slot .card').length === 4, { label: 'the Roem button' });
-      await sleep(400);
+      await sleep(600);
+      const ring = await P.page.$eval('#btn-roem .ring-fg', e => e.getAnimations().length > 0 && e.getBoundingClientRect().width > 0);
+      if (!ring) throw new Error('the Roem button has no running ring');
       const bad = await covered(P, '#btn-roem');
       if (bad.length) throw new Error(`the Roem button is covered at ${bad}`);
       await shot(P, 'button');
-      await P.page.evaluate(() => window.__kj.release());
+      await P.page.evaluate(() => { window.__kj.autoCall = true; window.__kj.release(); });
       await waitFor(P, () => document.querySelector('.roem-burst small')?.textContent.startsWith('Gemeld door '), { label: 'the call of the AI player' });
       await shot(P, 'called');
       await waitFor(P, () => [...document.querySelectorAll('.msg.sys .msg-text')].some(e => e.textContent.endsWith(' meldt 70 roem (vierkaart en stuk).')),
@@ -1297,40 +1337,13 @@ CHECKS.roem = async browser => {
         await P.page.keyboard.press('Escape');
         await sleep(300);
       }
-      // Our side's roem is ours to call (no AI player calls it).
-      const seen = new Set();
-      const over = () => !!document.querySelector('.m-over.open');
-      while (seen.size < 2) {
-        await playUntil(P, () => !!document.querySelector('.m-over.open') || (!document.querySelector('#btn-roem').hidden
-          && !!document.querySelector('.hand.my-turn') && !document.querySelector('.trick .slot .card')), { label: 'our lead after a trick of ours' });
-        if (await P.page.evaluate(over)) break;
-        // The server's answer, as it comes in: our roem event, or an error.
-        await P.page.evaluate(() => {
-          const K = window.__kj;
-          K.answer = '';
-          K.rewrite = data => {
-            const m = JSON.parse(data);
-            if (m.t === 'error') K.answer = m.msg;
-            else if (m.ev?.type === 'roem' && m.ev.seat === m.s.you) K.answer = 'called';
-            return data;
-          };
-        });
-        await press(P, '#btn-roem');
-        const answer = await (await waitFor(P, () => window.__kj.answer, { label: 'the answer to our call' })).jsonValue();
-        const kind = { called: 'called', 'In deze slag ligt geen roem.': 'refused' }[answer];
-        if (!kind) throw new Error(`our call answered with ${JSON.stringify(answer)}`);
-        if (!(await P.page.$eval('#btn-roem', e => e.hidden))) throw new Error(`the button stayed after the call (${kind})`);
-        if (kind === 'called') {
-          await waitFor(P, () => document.querySelector('.roem-burst small')?.textContent === 'Gemeld door Melder', { label: 'the burst of our call' });
-          await waitFor(P, () => [...document.querySelectorAll('.msg.sys .msg-text')].some(e => e.textContent.startsWith('Melder meldt ')), { label: 'the chat line of our call' });
-        } else {
-          await waitFor(P, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('In deze slag ligt geen roem.')), { label: 'the refusal' });
-        }
-        if (!seen.has(kind)) await shot(P, kind === 'called' ? 'our-call' : 'refused');
-        seen.add(kind);
-      }
-      if (!seen.size) throw new Error('no lead of ours after a trick of ours in four hands');
-      console.log(`    our calls: ${[...seen].join(', ')}`);
+      await playUntil(P, () => {
+        const K = window.__kj;
+        return !!document.querySelector('.m-over.open') || (K.ours > 0 && K.tricks > K.roem && !!document.querySelector('.m-summary.open'));
+      }, { label: 'a call of ours and a trick without roem' });
+      const st = await P.page.evaluate(() => { const K = window.__kj; return { tricks: K.tricks, roem: K.roem, bad: K.bad, ours: K.ours, errors: K.errors }; });
+      if (st.bad.length || st.errors.length || !st.ours || st.tricks === st.roem) throw new Error(`roem calls: ${JSON.stringify(st)}`);
+      console.log(`    ${st.tricks} tricks, ${st.roem} with roem, ${st.ours} called by us`);
     });
   }
 };

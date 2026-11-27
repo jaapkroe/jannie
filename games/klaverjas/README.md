@@ -111,32 +111,34 @@ With option `roem` `iedereen` or `eigen` roem is called, as the bond's
 rules have it ("Roem dient men te melden voordat de slag waarin deze is
 gevallen gedekt is. Ook de tegenpartij is bevoegd roem te melden."): the
 roem of a trick is written only once someone calls it (`roem`,
-[Client → server](#client--server)), from the moment the trick lies
-complete until the first card of the next trick, and after the last trick
-until the hand's result. With `iedereen` anyone at the table may call,
-the other side's roem too; with `eigen` only the side that took the trick
-(the team; with three players the soloist or the other two; with two the
-player). One call is enough: the roem is written, with the event `roem`
-and the system line "Opa Dirk (AI) meldt 40 roem (driekaart en stuk).",
-and a bot may comment on it. A call on a trick without roem is refused
-with "In deze slag ligt geen roem.", without penalty, and the call stays
-open for the others; a call after the roem was called changes nothing.
+[Client → server](#client--server)) while the complete trick lies on the
+table. A trick with roem lies 3 s for the call (`roemWindow`, at every
+tempo; `-fast` cuts it as every pause), the last trick too before the
+hand's result; `nextAt` says when the window ends, and the state's
+`callRoem` is true for whoever may call: anyone at the table with
+`iedereen`, the other side's roem too, and with `eigen` only the side that
+took the trick (the team; with three players the soloist or the other
+two; with two the player). The owner chose that the button shows only at
+a trick with roem, so `callRoem` tells there is roem; what roem it is
+shows once it is called. A trick without roem goes at the tempo's pause
+and has no call. One call is enough: the roem is written, with the event
+`roem` and the system line "Opa Dirk (AI) meldt 40 roem (driekaart en
+stuk).", a bot may comment on it, and the trick goes 800 ms later
+(`roemLinger`), but not before the tempo's pause from when it was
+complete. A call after the roem was called changes nothing; one without
+an open call (no roem, or too late) is refused with "Dat kan nu niet.".
 
 Roem nobody called is not written: it is not in the hand's `roem`, its
 score or the nat rule, nor in the score sheet, `handRoem`, the `roem` of
 `trick`, `lastTrick`, `prevHand` and the replay, and the event `trick`
-carries none. Until a call nothing shows whether a trick holds roem: the
-state's `callRoem` is true for whoever may call, roem or not, and every
-trick lies at least the pause of tempo rustig (2200 ms) before it is
-collected, with roem or without ([Pauses](#pauses)). Pit stays automatic,
-and with two players so does the roem of the open cards.
+carries none. Pit stays automatic, and with two players so does the roem
+of the open cards.
 
 The AI players call roem only for a side without people: when no person
 plays for the side that took the trick (a person away with a substitute
 counts as a bot, a seat its player left as nobody), the first seat a bot
-plays from the winner on calls, after 40–70% of that pause, so before the
-trick is collected, and should a timer run late, before the next card or
-the hand's result (`dueCall`). Who calls is decided then, not when the
+plays from the winner on calls, after a quarter to a half of the window,
+and should a timer run late, as the trick is collected (`dueCall`). Who calls is decided then, not when the
 trick completes, so a person who came back calls their own. A side with a
 person calls its own roem, also alone with AI players; what it does not
 call counts in *Roem niet gemeld* (the Spelanalyse, at a table of four).
@@ -559,10 +561,11 @@ agreement with what it says, the texts of Juf Jannie's lesson on signals
 is also what training with `makkelijk` bots says; a lesson has neither, as
 Juf Jannie gives them herself in the lesson on signals and the other
 lessons play without. With [Roem melden](#roem-melden) a line says so,
-for `iedereen` "Roem melden: tik op Roem voordat de volgende kaart valt.
-Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt
-niet.", for `eigen` "Eigen roem melden: alleen de kant die de slag haalt,
-meldt de roem. Tik op Roem …" (the trump info has the same line).
+for `iedereen` "Roem melden: ligt er roem in een slag, tik dan op Roem
+voordat de tijd om is. Iedereen mag de roem van een slag melden. Roem die
+niemand meldt, telt niet.", for `eigen` "Eigen roem melden: alleen de kant
+die de slag haalt, meldt de roem. Ligt er roem in de slag, tik dan op Roem
+…" (the trump info has the same line).
 
 ### Game log records
 
@@ -590,9 +593,11 @@ bidding in gedraaid, `collect` gives the lead to the winner, `deal` or
 `gameOver` after the summary), or else with an update whose `ev` is null that
 opens the turn (utrechts and the auction after the deal; the soloist's
 discards after the contract; voorhand's first lead after trump).
-With [Roem melden](#roem-melden) the pause after `trick` is at least tempo
-rustig's (`trickPause`), at every tempo and with or without roem; a call
-during it (event `roem`) does not end it.
+With [Roem melden](#roem-melden) the pause after a `trick` with roem is
+the call's window of 3 s (`trickPause`, `nextAt` set in phase `play`), at
+every tempo; a call (event `roem`) ends it 800 ms later, but not before
+the tempo's pause from the trick. A trick without roem keeps the tempo's
+pause.
 
 Alone at the table (training, or one person with bots) the hand summary
 does not auto-continue at all: the
@@ -734,7 +739,7 @@ carries `ExplainIllegal`'s text.
 | `auction` | `bid` (points; 0 = pass) | Three players: your turn, phase `auction` |
 | `discard` | `cards` [2] | Three players: you play alone, phase `discard` |
 | `play` | `card` | Your turn, phase `play` |
-| `roem` | | [Roem melden](#roem-melden), `callRoem` true: call the roem of the last trick. Without roem in it error `ongeldig` ("In deze slag ligt geen roem."); when you may not call (`callRoem` false) `ongeldig` ("Dat kan nu niet."); after someone called it, nothing |
+| `roem` | | [Roem melden](#roem-melden), `callRoem` true: call the roem of the last trick, before `nextAt`. When you may not call (`callRoem` false: no roem, too late, or with `eigen` not your side's trick) error `ongeldig` ("Dat kan nu niet."); after someone called it, nothing |
 | `tipRead` | `n` (optional) | Training, a lesson step on screen (`lesson`, [Lessons](#lessons)): read, on to the next (ignored when `n` is another step's, or no step is on screen: a late tap); else, without `n`, the last trick of a hand waiting for its tip (`nextAt` set in phase `play`): on to the summary now (ignored once it is up: a late tap) |
 | `handReview` | `hand` | A table of four, any phase but the lobby: a finished hand of the match (not the hand in play) as the replay shows it, with your own graded decisions in it; answered with `handReview` to you alone, and again each time a grade of that hand comes in, until you ask for another hand or a new match starts ([Spelanalyse on the server](#spelanalyse-on-the-server)). With three or two players error `ongeldig` ("Terugkijken kan alleen met z'n vieren."); in the lobby, or a hand not finished: `ongeldig` ("Dat potje is er (nog) niet.") |
 | `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig`. |
@@ -769,7 +774,7 @@ ends an auction sends `auction`, then `contract`.
 | `trump` | `seat`, `suit`, `forced` | banner "Opa Dirk (AI) kiest ♥ als troef"; two players: the back rows turn, then the roem of each side's open cards bursts |
 | `play` | `seat`, `card` | card flies from the seat to its trick slot |
 | `trick` | `winner`, `points`, `roem` [], `last` bool | highlight winning card; roem burst "+20 Stuk!" (with [Roem melden](#roem-melden) `roem` is always []) |
-| `roem` | `seat` (who called), `winner` (who took the trick), `roem` [] | [Roem melden](#roem-melden): the last trick's roem was called; roem burst with "Gemeld door Opa Dirk (AI)" |
+| `roem` | `seat` (who called), `winner` (who took the trick), `roem` [] | [Roem melden](#roem-melden): the last trick's roem was called (the trick goes soon after, `nextAt` 0); roem burst with "Gemeld door Opa Dirk (AI)" |
 | `collect` | `winner` | trick slides to the winner and fades |
 | `handEnd` | `result` (HandResult as JSON, below) | summary overlay: gehaald/nat/pit, seen from the viewer's team ([Review](#review)) |
 
@@ -794,7 +799,7 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
   "hand": ["AH","9H","JH","KS","TS","8C","7D","AD"],   // yours, display-sorted
   "legal": ["9H","JH"],            // only on your turn in phase play
   "rule": "Troef gevraagd: overtroeven",   // ExplainConstraint, on your turn
-  "callRoem": true,                // only while you may call the last trick's roem (Roem melden)
+  "callRoem": true,                // only while you may call the last trick's roem: it holds roem, and nextAt ends the time (Roem melden)
   "trick": { "leader":3, "cards":[{"seat":3,"card":"QH"}], "winner":-1 },
   "lastTrick": { "leader":2, "cards":[...4], "winner":3, "points":21, "roem":[] },   // or null
   "tricksWon": [2,1], "handPoints": [43,21], "handRoem": [20,0],
@@ -802,7 +807,7 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
                 "points":[70,92], "roem":[0,20], "score":[70,112], "gains":[70,112], "nat":false, "pit":false } ],
   "total": [ 418, 391 ],           // per scorer: two teams, or one per player with three or two
   "prevHand": { "tricks":[ /* 8 completed tricks */ ], "result": { /* HandResult */ } }, // after a hand ends, until the next hand ends
-  "nextAt": 0,                     // handEnd: unix ms of auto-continue (0 alone at the table: waits for ready); training, play: when the last trick, waiting for its tip, goes (Training: the last trick waits for its tip)
+  "nextAt": 0,                     // handEnd: unix ms of auto-continue (0 alone at the table: waits for ready); training, play: when the last trick, waiting for its tip, goes (Training: the last trick waits for its tip); play with Roem melden: when a trick with roem goes, the end of its call
   "hint": null,                    // training with option tips, your turn: {"card":"AH"} | {"suit":"H"} | {"play":true}, plus "text"
   "lesson": null,                  // a lesson: the step on screen, {"n":3,"text":"…","spot":"trick"}, spot "card" with "card":"8D", a manual section with "manual":"punten" (Lessons)
   "trumpsLeft": null,              // the lesson on roem, play in the counting hand: trumps the others still hold (Lessons)
@@ -1094,9 +1099,10 @@ is no sound button: the sound goes on and off in the settings. The trump badge's
 what the badge shows, also during the trump banner, and the variant, with
 a line on how roem is called when it must be ([Roem melden](#roem-melden)).
 With roem melden the button *Roem* (`btn-roem`) stands in the free
-corner between the bottom and right cards of the trick while `callRoem`
-is true; a tap sends `roem` and hides it for that trick, whatever the
-answer (a refusal is a toast). A call shows a roem burst with "Gemeld door
+corner between the bottom and right cards of a trick with roem while
+`callRoem` is true, with a countdown ring (`countdownRing`, to `nextAt`)
+that runs out with the time to call; a tap sends `roem` and hides it for
+that trick, whatever the answer (a refusal is a toast). A call shows a roem burst with "Gemeld door
 …" (event `roem`). The lobby's summary of the options and the
 Snel spelen line name *iedereen meldt roem* or *eigen roem melden*.
 Whatever the order of

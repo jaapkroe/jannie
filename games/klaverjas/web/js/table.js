@@ -79,8 +79,10 @@ export function init() {
   // auction is over.
   E.talon = h('div', { class: 'talon', hidden: true, title: 'De twee dichte kaarten op tafel: wie alleen speelt, pakt ze' },
     createBack(), createBack());
-  // Roem melden: the button by the trick while we may call its roem.
-  E.roem = h('button', { class: 'roem-call', type: 'button', id: 'btn-roem', hidden: true, onclick: callRoem }, 'Roem');
+  // Roem melden: the button by a trick with roem while we may call it,
+  // with a ring that runs out with the time to call (nextAt).
+  E.roem = h('button', { class: 'roem-call', type: 'button', id: 'btn-roem', hidden: true, onclick: callRoem },
+    (E.roemRing = panels.countdownRing()).el, h('span', { text: 'Roem' }));
   E.center.append(E.trick, E.talon, E.roem);
   E.stage = h('div', { class: 'stage' });
   E.fx = h('div', { class: 'fx', 'aria-live': 'polite' });
@@ -166,6 +168,7 @@ export function render(s, o = {}) {
   renderTrick(s);
   renderTalon(s, o);
   E.roem.hidden = !s.callRoem || roemTried === trickKey(s);
+  E.roemRing.set(E.roem.hidden ? 0 : s.nextAt);
   renderStage(s);
   renderPrompt(s);
   renderHand(s, o);
@@ -412,6 +415,7 @@ function callRoem() {
   if (!s) return;
   roemTried = trickKey(s);
   E.roem.hidden = true;
+  E.roemRing.set(0);
   sound.play('click');
   app.send({ t: 'roem' });
 }
@@ -2053,8 +2057,8 @@ function openTrumpInfo() {
 // What the trump info says of option roem when roem must be called: the
 // line in the chat at the start (roemChat in platform/server).
 const ROEM_CALL = {
-  iedereen: 'Roem melden: tik op Roem voordat de volgende kaart valt. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.',
-  eigen: 'Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Tik op Roem voordat de volgende kaart valt. Roem die niemand meldt, telt niet.',
+  iedereen: 'Roem melden: ligt er roem in een slag, tik dan op Roem voordat de tijd om is. Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt niet.',
+  eigen: 'Eigen roem melden: alleen de kant die de slag haalt, meldt de roem. Ligt er roem in de slag, tik dan op Roem voordat de tijd om is. Roem die niemand meldt, telt niet.',
 };
 
 // ---------- manual ----------

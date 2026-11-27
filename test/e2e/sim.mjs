@@ -34,9 +34,8 @@ const LATE_VOTE = 'Die vraag staat niet (meer) open.';
 // The server's answer to a hand asked to look back at, at a table of three
 // or two (games/klaverjas/README.md#client--server).
 const ALONE_FOUR = "Terugkijken kan alleen met z'n vieren.";
-// The server's answers to a roem call (games/klaverjas/README.md#roem-melden):
-// a trick without roem, and a call the next card overtook.
-const NO_ROEM = 'In deze slag ligt geen roem.';
+// The server's answer to a roem call whose window ended before it arrived
+// (games/klaverjas/README.md#roem-melden).
 const NOT_NOW = 'Dat kan nu niet.';
 const roemTotal = roem => roem.reduce((n, r) => n + r.points, 0);
 
@@ -307,8 +306,8 @@ class Player {
           this.refusalDue = false;
           break;
         }
-        // A roem call on a trick without roem, or overtaken by the next card.
-        if (m.code === 'ongeldig' && (m.msg === NO_ROEM || m.msg === NOT_NOW) && this.roemCalls > 0) {
+        // A roem call that came too late.
+        if (m.code === 'ongeldig' && m.msg === NOT_NOW && this.roemCalls > 0) {
           this.roemCalls--;
           break;
         }
@@ -531,9 +530,10 @@ class Player {
   }
 
   // checkRoem: with roem melden (games/klaverjas/README.md#roem-melden) a
-  // trick shows no roem until it is called, the call is open only once a
-  // trick is complete, with eigen only to the side that took it, and a call
-  // comes from whoever may make it; roem written automatically has none.
+  // trick shows no roem until it is called, the call is open only while a
+  // complete trick lies, with its end in nextAt, with eigen only to the side
+  // that took it, and a call comes from whoever may make it; roem written
+  // automatically has none.
   checkRoem(s, ev) {
     const n = this.game.cfg.players;
     const melden = this.game.cfg.roem !== 'automatisch';
@@ -543,7 +543,8 @@ class Player {
       return;
     }
     const t = s.lastTrick;
-    this.check(melden && s.phase === 'play' && t?.cards.length === n && t.roem.length === 0, `callRoem in phase ${s.phase}, last trick ${JSON.stringify(t)}`);
+    this.check(melden && s.phase === 'play' && t?.cards.length === n && t.roem.length === 0 && s.nextAt > 0,
+      `callRoem in phase ${s.phase}, nextAt ${s.nextAt}, last trick ${JSON.stringify(t)}`);
     const side = seat => sideOf(n, seat, s.soloist);
     if (this.game.cfg.roem === 'eigen') this.check(side(s.you) === side(t.winner), `callRoem with eigen for a trick of the other side, ${t.winner}`);
   }
@@ -674,7 +675,7 @@ class Player {
   // react makes this player's decision, if any, after a short random delay.
   react(s) {
     if (s.takeover && !this.voteTimer) this.voteTimer = setTimeout(() => this.vote(), rand(300));
-    // Roem melden: call now and then, as a person might, roem or not.
+    // Roem melden: call now and then, as a person might.
     const trick = `${s.handNo}-${s.tricksWon[0] + s.tricksWon[1]}`;
     if (s.callRoem && this.roemAsked !== trick && Math.random() < 0.5) {
       this.roemAsked = trick;

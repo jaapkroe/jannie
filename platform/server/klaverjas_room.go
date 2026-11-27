@@ -115,8 +115,8 @@ func (r *room) cmdTipRead(n *int) {
 	if n != nil {
 		return // a lesson tap that came after its step went: no tip read
 	}
-	if r.pending != stepCollect || r.nextAt.IsZero() {
-		return
+	if r.pending != stepCollect || r.nextAt.IsZero() || r.calling {
+		return // not the window of a roem call
 	}
 	r.runPending()
 }
