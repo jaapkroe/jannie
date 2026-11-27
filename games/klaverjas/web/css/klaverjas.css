@@ -2566,6 +2566,22 @@
   font-weight: 700;
 }
 
+/* Points left per kind, a line each with a dot of its colour. */
+.rv-kind {
+  display: block;
+}
+
+.rv-kind::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--kind);
+  vertical-align: 1px;
+}
+
 .rv-risky {
   margin: 6px 0 0;
   font-size: 14px;
@@ -2615,6 +2631,11 @@
 
 .rv-moment:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* A moment's bar in the colour of its kind, as in the replay. */
+.rv-moment:is(.fault, .improve, .strong) {
+  box-shadow: inset 3px 0 0 var(--kind);
 }
 
 .rv-where {
@@ -2733,18 +2754,10 @@
   line-height: 1.35;
 }
 
-/* A choice of the trick on screen: green for a strong move, red for
-   points left, as the dots of the tricks. */
+/* A choice of the trick on screen with a bar in the colour of its kind,
+   as the dots of the tricks; grey for none. */
 .rp-moment.now {
-  box-shadow: inset 3px 0 0 var(--ink-3);
-}
-
-.rp-moment.strong {
-  box-shadow: inset 3px 0 0 var(--rp-good);
-}
-
-.rp-moment.missed {
-  box-shadow: inset 3px 0 0 var(--rp-bad);
+  box-shadow: inset 3px 0 0 var(--kind, var(--ink-3));
 }
 
 /* The robot of a graded decision (Analyse van de AI), right of its lines;
@@ -2850,15 +2863,12 @@
   color: var(--ink);
 }
 
-/* The player's card in that trick: points left (a red dot), a strong
-   move (a green dot). */
-.rp-tn.missed,
-.rp-tn.strong {
+/* The player's card in that trick: a dot of its kind. */
+.rp-tn:is(.fault, .improve, .strong) {
   position: relative;
 }
 
-.rp-tn.missed::after,
-.rp-tn.strong::after {
+.rp-tn:is(.fault, .improve, .strong)::after {
   content: "";
   position: absolute;
   top: 4px;
@@ -2866,12 +2876,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--rp-bad);
+  background: var(--kind);
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
-}
-
-.rp-tn.strong::after {
-  background: var(--rp-good);
 }
 
 .rp-hands {
@@ -2913,31 +2919,57 @@
   margin-left: -10px;
 }
 
-/* The marks of a choice, in the hand and on the table: the stronger card
-   green, a card that lost points red, the obvious one grey. */
+/* The colours of the kinds (the Spelanalyse and the replay): a fout red, a
+   verbeterpunt yellow, a strong move and the stronger card white. A
+   moment's bar, a trick's dot and a line of Laten liggen take their
+   kind's (--kind). */
+.m-review,
 .m-replay {
-  --rp-good: #3ecf73;
-  --rp-bad: #ff5c62;
+  --rp-fault: #ff5c62;
+  --rp-improve: #ffd84d;
+  --rp-good: #fff;
 }
 
-.rp-cards > .card.rp-played,
-.rp-cross .card.rp-played,
-.rp-key.rp-played {
-  box-shadow: 0 0 0 3px var(--rp-bad);
+.fault {
+  --kind: var(--rp-fault);
 }
 
-.rp-cards > .card.rp-better,
-.rp-cross .card.rp-better,
-.rp-key.rp-better {
-  box-shadow: 0 0 0 3px var(--rp-good);
+.improve {
+  --kind: var(--rp-improve);
 }
 
-.rp-cards > .card.rp-alt,
-.rp-key.rp-alt {
-  box-shadow: 0 0 0 2px var(--ink-3);
+.strong {
+  --kind: var(--rp-good);
 }
 
-.rp-cards > .card:is(.rp-played, .rp-better, .rp-alt) {
+/* The marks of a choice, in the hand and on the table: a card that lost
+   points in its kind's colour, the stronger card white, the obvious one
+   grey. On a card a dark gap keeps the ring apart from its white face. */
+.rp-fault {
+  --mark: var(--rp-fault);
+}
+
+.rp-improve {
+  --mark: var(--rp-improve);
+}
+
+.rp-better {
+  --mark: var(--rp-good);
+}
+
+.rp-alt {
+  --mark: var(--ink-3);
+}
+
+.rp-key:is(.rp-fault, .rp-improve, .rp-better, .rp-alt) {
+  box-shadow: 0 0 0 3px var(--mark);
+}
+
+:is(.rp-cards > .card, .rp-cross .card):is(.rp-fault, .rp-improve, .rp-better, .rp-alt) {
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.75), 0 0 0 5px var(--mark);
+}
+
+.rp-cards > .card:is(.rp-fault, .rp-improve, .rp-better, .rp-alt) {
   z-index: 1;
   translate: 0 -4px;
 }

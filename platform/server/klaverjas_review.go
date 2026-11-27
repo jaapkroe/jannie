@@ -83,8 +83,10 @@ type think struct {
 }
 
 // moment is a decision named in the review: points left against the
-// better option, or a strong move against the obvious one. Of the two
-// options, Us and Them say what the stronger one (better, or the strong
+// better option, or a strong move against the obvious one. Points left are
+// a fout (Fault) when the rule-based option beat the choice clearly too:
+// then that option is Better, with its points, outcomes and hint. Of the
+// two options, Us and Them say what the stronger one (better, or the strong
 // move) brought each team more than the weaker one on average, and Nat
 // and NatThem the chance in percent that each team played and went nat
 // with the weaker one and with the stronger one.
@@ -93,6 +95,7 @@ type moment struct {
 	Trick   int         `json:"trick"` // 1–8; 0 for a trump choice or bid
 	Played  choiceJSON  `json:"played"`
 	Better  *choiceJSON `json:"better,omitempty"`
+	Fault   bool        `json:"fault,omitempty"`
 	Alt     *choiceJSON `json:"alt,omitempty"` // a strong move: the obvious option it beat
 	Points  int         `json:"points"`        // Us − Them
 	Us      int         `json:"us"`
@@ -107,14 +110,16 @@ type moment struct {
 
 // gradedJSON is a graded decision in the replay of its hand
 // (games/klaverjas/README.md#the-review): the choice, and as in a moment
-// the better option or the obvious one it beat, with the points and
-// outcomes, when it lost or gained points. A decision without either has
-// only its trick and the choice. In a handReview it has every option's
-// figures too, and the deals behind them: the replay's robot.
+// the better option (a fout's rule-based one) or the obvious one it beat,
+// with the points and outcomes, when it lost or gained points. A decision
+// without either has only its trick and the choice. In a handReview it has
+// every option's figures too, and the deals behind them: the replay's
+// robot.
 type gradedJSON struct {
 	Trick   int          `json:"trick"` // 1–8; 0 for a trump choice or bid
 	Played  choiceJSON   `json:"played"`
 	Better  *choiceJSON  `json:"better,omitempty"`
+	Fault   bool         `json:"fault,omitempty"`
 	Alt     *choiceJSON  `json:"alt,omitempty"`
 	Points  int          `json:"points,omitempty"`
 	Us      int          `json:"us,omitempty"`
@@ -151,6 +156,11 @@ type reviewState struct {
 	Risky   [2]int   `json:"risky"`  // bids, of which nat
 	Strong  []moment `json:"strong"`
 	Missed  []moment `json:"missed"`
+
+	// The decisions of LostN by kind, fout or verbeterpunt: [points, times],
+	// the points summed over their moments.
+	Faults       [2]int `json:"faults"`
+	Improvements [2]int `json:"improvements"`
 
 	Speed  *speedState  `json:"speed"`  // null when no decision was timed
 	Replay []replayHand `json:"replay"` // the finished hands of the match
@@ -409,7 +419,13 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, rated bool) {
 	}
 	h := hint{Card: c.Card, Suit: c.Suit, Play: c.Play, Text: g.Text}
 	var weak, strong Outcome
-	switch {
+	switch f := g.Fault; {
+	case f.Points > 0:
+		rule := choiceJSON(f.Rule)
+		m.Better, m.Fault = &rule, true
+		h = hint{Card: rule.Card, Suit: rule.Suit, Play: rule.Play, Text: f.Text}
+		m.Points = int(math.Round(f.Points))
+		weak, strong = g.Played, f.Outcome
 	case g.Lost > 0:
 		better := choiceJSON(g.Better)
 		m.Better = &better
@@ -435,7 +451,7 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, rated bool) {
 	if why, ok := hintWhy(&h); ok {
 		m.Why = why
 	}
-	m.Text = g.Text
+	m.Text = h.Text
 	return m, true
 }
 
@@ -449,7 +465,7 @@ func (rv *review) keep(v *game.View, c Choice, g Grade) {
 		d.Options = append(d.Options, figureOf(o))
 	}
 	if rated {
-		d.Better, d.Alt, d.Points, d.Us, d.Them = m.Better, m.Alt, m.Points, m.Us, m.Them
+		d.Better, d.Fault, d.Alt, d.Points, d.Us, d.Them = m.Better, m.Fault, m.Alt, m.Points, m.Us, m.Them
 		d.Nat, d.NatThem, d.Why, d.Text = &m.Nat, &m.NatThem, m.Why, m.Text
 	}
 	if rv.graded == nil {
@@ -503,6 +519,14 @@ func (r *room) reviewFor(i game.Seat) *reviewState {
 		out.Luck = int(math.Round(rv.luck / float64(rv.hands)))
 	}
 	out.Lost, out.LostN, out.StrongN = int(math.Round(rv.lost)), len(rv.missed), len(rv.strong)
+	for _, m := range rv.missed {
+		k := &out.Improvements
+		if m.Fault {
+			k = &out.Faults
+		}
+		k[0] += m.Points
+		k[1]++
+	}
 	out.Leads = [2]int{rv.leadsBest, rv.leads}
 	out.Trumps = [2]int{rv.trumpsBest, rv.trumps}
 	out.Roem = [2]int{rv.roem, rv.roemTimes}

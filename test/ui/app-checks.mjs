@@ -748,19 +748,19 @@ const REPLAY_FIT = () => {
 };
 
 // What the replay shows at its step: where it is, the line over the hand,
-// the analysis boxes, the rings in the player's own hand and the dots in
-// the trick bar.
+// the analysis boxes and their kinds, the rings in the player's own hand
+// and the dots in the trick bar.
 const REPLAY_VIEW = () => ({
   title: document.querySelector('.m-replay .rp-title b')?.textContent,
   pos: document.querySelector('.m-replay .rp-pos')?.textContent,
   sum: document.querySelector('.m-replay .rp-sum')?.textContent,
   boxes: [...document.querySelectorAll('.m-replay .rp-choices > .rp-moment')].map(e => ({
-    where: e.querySelector('.rv-where')?.textContent, kind: e.classList.contains('missed') ? 'missed' : e.classList.contains('strong') ? 'strong' : '',
+    where: e.querySelector('.rv-where')?.textContent, kind: ['fault', 'improve', 'strong'].find(k => e.classList.contains(k)) || '',
     robot: !!e.querySelector('.rp-why'),
   })),
   back: !!document.querySelector('.m-replay [data-key="choice"]'),
-  rings: [...document.querySelectorAll('.m-replay :is(.rp-hands > .rp-hand:first-child, .rp-cross) .card:is(.rp-played, .rp-better)')].map(e => e.dataset.card),
-  dots: [...document.querySelectorAll('.m-replay .rp-tn')].map(e => (e.classList.contains('missed') ? 'missed' : e.classList.contains('strong') ? 'strong' : '')),
+  rings: [...document.querySelectorAll('.m-replay :is(.rp-hands > .rp-hand:first-child, .rp-cross) .card:is(.rp-fault, .rp-improve, .rp-better)')].map(e => e.dataset.card),
+  dots: [...document.querySelectorAll('.m-replay .rp-tn')].map(e => ['fault', 'improve', 'strong'].find(k => e.classList.contains(k)) || ''),
   turn: !!document.querySelector('.m-replay .rp-turn')?.getClientRects().length,
 });
 
@@ -770,14 +770,16 @@ const REPLAY_VIEW = () => ({
 // card the bid and the trump choice) that lost or gained points, and with
 // the robot on every one with figures, each with its robot; the player's
 // card ringed when graded there, in the hand or on the table, and a dot
-// for every trick with points left or a strong move.
+// for every trick with points left (a fout or a verbeterpunt, also named
+// beside the box's place) or a strong move.
 function replayAt(rh, step, v, robot = false) {
   const ti = Math.ceil(step / 4);
   const pos = step === 0 ? 'Voor de eerste kaart' : `Slag ${ti} · ${step - 4 * (ti - 1)} van 4 kaarten`;
-  const kind = d => (d?.better ? 'missed' : d?.points > 0 ? 'strong' : '');
+  const kind = d => (d?.fault ? 'fault' : d?.better ? 'improve' : d?.points > 0 ? 'strong' : '');
   const withRobot = d => robot && d.options?.length > 0;
   const now = rh.choices.filter(d => (d.trick || 0) === ti && (kind(d) || withRobot(d)));
-  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : ''), kind: kind(d), robot: withRobot(d) }));
+  const named = { fault: ' · fout', improve: ' · verbeterpunt' };
+  const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : '') + (named[kind(d)] || ''), kind: kind(d), robot: withRobot(d) }));
   // A card that lost and gained nothing is not ringed.
   const card = now.find(d => d.played?.card && (d.better || d.points > 0))?.played.card;
   const dots = rh.tricks.map((_, k) => kind(rh.choices.find(x => x.trick === k + 1)));
@@ -887,7 +889,7 @@ CHECKS.review = async browser => {
       await sleep(150);
       const v = await P.page.evaluate(REPLAY_VIEW);
       const b = replayAt(hr.replay, 4 * d.trick, v);
-      if (b.length || !v.boxes.some(x => x.where === `Potje 1, slag ${d.trick}`)) throw new Error(`replay of potje 1 at trick ${d.trick}: ${b.join('; ')} ${JSON.stringify(v.boxes)}`);
+      if (b.length || !v.boxes.some(x => x.where.startsWith(`Potje 1, slag ${d.trick}`))) throw new Error(`replay of potje 1 at trick ${d.trick}: ${b.join('; ')} ${JSON.stringify(v.boxes)}`);
     }
     await press(P, `.m-replay [data-key="t${trick - 1}"]`);
     await sleep(300);

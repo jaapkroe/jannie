@@ -46,11 +46,24 @@ type Grade struct {
 	// What the choice and Better or Obvious led to on average, when Lost or
 	// Gain is set: Lost is Other's Us−Them minus Played's, Gain the reverse.
 	Played, Other Outcome
+	// A fout, when Fault.Points > 0: the choice lost points and the
+	// rule-based option beat it clearly too.
+	Fault Fault
 	// Every option as the search found it (value, SE against the best,
 	// outcome; no parts or reason), and the deals sampled per option: the
 	// replay's analysis of the decision.
 	Options []Option
 	Worlds  int
+}
+
+// Fault is the rule-based option of a choice that is a fout (see
+// bot.Fault): the option, the points it brings over the choice, its hint by
+// its rule and what it leads to.
+type Fault struct {
+	Rule   Choice
+	Points float64
+	Text   string
+	Outcome
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the

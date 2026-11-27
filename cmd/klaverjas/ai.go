@@ -48,6 +48,8 @@ func (botAI) Grade(v game.View, c server.Choice) server.Grade {
 		Obvious: choice(g.Obvious),
 		Played:  server.Outcome(g.Played),
 		Other:   server.Outcome(g.Other),
+		Fault: server.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points, Text: g.Fault.Text,
+			Outcome: server.Outcome(g.Fault.Outcome)},
 		Options: options(g.Options),
 		Worlds:  g.Worlds,
 	}

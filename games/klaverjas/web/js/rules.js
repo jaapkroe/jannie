@@ -246,8 +246,32 @@ export function luckText(n) {
 
 export const pointsText = n => `${n}\u00a0${n === 1 ? 'punt' : 'punten'}`;
 
-// Where a moment of the review was: "Potje 5, slag 3", "Potje 9".
-export const momentWhere = m => `Potje ${m.hand}` + (m.trick ? `, slag ${m.trick}` : '');
+// A number of things: "1 fout", "2 fouten".
+const count = (n, one, more) => `${n}\u00a0${n === 1 ? one : more}`;
+
+// The kind of a review moment or graded decision
+// (games/klaverjas/README.md#spelanalyse): 'fault' a fout (points left where
+// a rule of thumb did clearly better), 'improve' a verbeterpunt (the other
+// points left), 'strong' a strong move, else ''.
+export const momentKind = m => (m.fault ? 'fault' : m.better ? 'improve' : m.points > 0 ? 'strong' : '');
+
+// The names of the two kinds of points left, one and more.
+const KINDS = { fault: ['fout', 'fouten'], improve: ['verbeterpunt', 'verbeterpunten'] };
+
+// Where a moment of the review was, with the kind of points left there:
+// "Potje 5, slag 3 · fout", "Potje 9 · verbeterpunt", "Potje 2, slag 1".
+export function momentWhere(m) {
+  const kind = KINDS[momentKind(m)];
+  return `Potje ${m.hand}` + (m.trick ? `, slag ${m.trick}` : '') + (kind ? ` · ${kind[0]}` : '');
+}
+
+// The points left of each kind, [points, times] as the review counts them
+// (faults, improvements), a kind of 0 times left out: {kind, text} with
+// "2 fouten · 34 punten", or without the points "2 fouten".
+export function kindLines(faults, improvements, points = true) {
+  return [['fault', faults], ['improve', improvements]].filter(([, k]) => k?.[1] > 0)
+    .map(([kind, [p, n]]) => ({ kind, text: count(n, ...KINDS[kind]) + (points ? ` · ${pointsText(p)}` : '') }));
+}
 
 // A strong move: what was chosen ("♠A", "♣ als troef", "Gespeeld",
 // "Gepast") and the rest of the line, ": " and the reason, or the whole
@@ -274,18 +298,15 @@ export function missedLine(m) {
 }
 
 // The line over a hand in the replay, from its graded choices: "Volgens
-// Juf Jannie: 7 keuzes · 1 sterke zet · 18 punten laten liggen in 1 zet",
-// parts of 0 left out, and "nog 2 keuzes in berekening" while pending of
-// them are still being graded; '' with nothing to say.
+// Juf Jannie: 7 keuzes · 1 sterke zet · 1 fout · 2 verbeterpunten", parts
+// of 0 left out, and "nog 2 keuzes in berekening" while pending of them
+// are still being graded; '' with nothing to say.
 export function handSum(choices = [], pending = 0) {
-  const count = (n, one, more) => `${n} ${n === 1 ? one : more}`;
-  const missed = choices.filter(c => c.better);
-  const strong = choices.filter(c => !c.better && c.points > 0).length;
-  const lost = missed.reduce((n, c) => n + (c.points || 0), 0);
+  const n = kind => choices.filter(c => momentKind(c) === kind).length;
   const parts = [
     choices.length ? count(choices.length, 'keuze', 'keuzes') : '',
-    strong ? count(strong, 'sterke zet', 'sterke zetten') : '',
-    missed.length ? `${pointsText(lost)} laten liggen in ${count(missed.length, 'zet', 'zetten')}` : '',
+    n('strong') ? count(n('strong'), 'sterke zet', 'sterke zetten') : '',
+    ...kindLines([0, n('fault')], [0, n('improve')], false).map(k => k.text),
     pending > 0 ? `nog ${count(pending, 'keuze', 'keuzes')} in berekening` : '',
   ].filter(Boolean);
   return parts.length ? `Volgens Juf Jannie: ${parts.join(' · ')}` : '';

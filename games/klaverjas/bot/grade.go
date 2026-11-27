@@ -33,11 +33,26 @@ type Grade struct {
 	// Obvious) led to, when Lost or Gain is set: Lost is Other's score
 	// difference minus Played's, Gain the other way round.
 	Played, Other Outcome
+	// A fout, when Fault.Points > 0: the choice lost points and the
+	// rule-based option was clearly better than it as well.
+	Fault Fault
 	// Every option as the search found it, for the replay's analysis: as
 	// Explain's options without a card's parts and reason. Worlds is the
 	// number of sampled deals per option.
 	Options []Option
 	Worlds  int
+}
+
+// Fault is the rule-based option of a choice that is a fout
+// (games/klaverjas/README.md#spelanalyse): the option the policy plays (the
+// card of the hint's rule, bestTrumpNormal, the bid threshold), the points
+// it brings over the choice, at least faultGain and two paired standard
+// errors, its hint by that rule, and what it led to.
+type Fault struct {
+	Rule   Choice
+	Points float64
+	Text   string
+	Outcome
 }
 
 // Outcome is what an option leads to, averaged over the sampled deals: the
@@ -52,6 +67,11 @@ type Outcome struct {
 // to count as a strong move: the obvious card is no achievement.
 const strongGain = 10
 
+// faultGain is how many points the rule-based option must bring over a
+// choice that lost points for the choice to be a fout: the rule alone would
+// have done clearly better.
+const faultGain = 10
+
 // gradeSearch is the search of Advise on one goroutine: the results do not
 // depend on the number of workers (see chunks), and the server bounds the
 // cores that grading takes by the number of grades it runs at once.
@@ -61,8 +81,10 @@ var gradeSearch = func() searchConfig { c := adviseSearch; c.workers = 1; return
 // A choice loses points when the hint's option is better by more than the
 // hint's tolerance (teachTolerance, or two paired standard errors). It is
 // strong when it is the hint's option, the rule-based policy would have
-// chosen otherwise, and it gains at least strongGain over that. Without a
-// choice (one legal card), or should the search fail, the grade is zero.
+// chosen otherwise, and it gains at least strongGain over that. A choice
+// that loses points is a fout when the rule-based option beats it too, by
+// faultGain and two paired standard errors. Without a choice (one legal
+// card), or should the search fail, the grade is zero.
 func GradeChoice(v game.View, c Choice) (g Grade) {
 	if v.Turn.Valid() && v.Turn != v.Seat {
 		return Grade{}
@@ -106,13 +128,19 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 	}
 	opts, _ := playOptions(res)
 	g := Grade{Stake: hi - lo, Options: opts, Worlds: res[0].n}
+	p := resultIndex(res, pref)
 	if gap := res[a].mean() - res[i].mean(); gap >= max(teachTolerance, 2*pairSE(res, a, i)) {
 		g.Lost, g.Text = gap, text
 		g.Better.Card = &adv
 		g.Played, g.Other = res[i].outcome(), res[a].outcome()
+		if p >= 0 {
+			if f := res[p].mean() - res[i].mean(); f >= max(faultGain, 2*pairSE(res, p, i)) {
+				g.Fault = Fault{Rule: Choice{Card: &pref}, Points: f, Text: hintText(pref, m.ruleWhy(pref, r)), Outcome: res[p].outcome()}
+			}
+		}
 		return g
 	}
-	if p := resultIndex(res, pref); c == adv && c != pref && p >= 0 {
+	if c == adv && c != pref && p >= 0 {
 		if gain := res[i].mean() - res[p].mean(); gain >= max(strongGain, 2*pairSE(res, i, p)) {
 			g.Gain, g.Text = gain, text
 			g.Obvious.Card = &pref
@@ -135,13 +163,16 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 		}
 	}
 	g := Grade{Stake: hi - lo, Options: trumpOptions(v, st, best), Worlds: st[best].n}
+	normal := bestTrumpNormal(setOf(v.Hand), v.Forced, v.Turned)
 	if gap := st[best].mean() - st[s].mean(); gap >= max(teachTolerance, 2*st[best].pairSE(st[s], int(s))) {
 		g.Lost, g.Text = gap, trumpText(v, best, st[best])
 		g.Better.Suit = &best
 		g.Played, g.Other = st[s].outcome(), st[best].outcome()
+		if f := st[normal].mean() - st[s].mean(); f >= max(faultGain, 2*st[normal].pairSE(st[s], int(s))) {
+			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: f, Text: trumpText(v, normal, st[normal]), Outcome: st[normal].outcome()}
+		}
 		return g
 	}
-	normal := bestTrumpNormal(setOf(v.Hand), v.Forced, v.Turned)
 	if s == best && normal != s {
 		if gain := st[s].mean() - st[normal].mean(); gain >= max(strongGain, 2*st[s].pairSE(st[normal], int(normal))) {
 			g.Gain, g.Text = gain, trumpText(v, s, st[s])
@@ -174,6 +205,10 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 		g.Lost, g.Text = gap, bidText(v, best, yes)
 		g.Better.Play = &best
 		g.Played, g.Other = chosen.outcome(), other.outcome()
+		// Of two options, the rule's is the better one when it is not the choice.
+		if normal == best && gap >= max(faultGain, noise) {
+			g.Fault = Fault{Rule: g.Better, Points: gap, Text: g.Text, Outcome: g.Other}
+		}
 	case play == best && normal != play && gap >= max(strongGain, noise):
 		g.Gain, g.Text = gap, bidText(v, play, yes)
 		g.Obvious.Play = &normal

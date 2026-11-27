@@ -17,7 +17,7 @@ globalThis.localStorage = {
 siteImports();
 const {
   roemText, handHeadline, posOf, lobbyPos, WIND, sideOf, isWij, teamName, scorerOf, scorerOrder, scorerName, handNow, handNowTitle, variantText,
-  reviewVerdict, luckText, momentWhere, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
+  reviewVerdict, luckText, momentWhere, momentKind, kindLines, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
   MANUAL_SECTIONS, chartSpec,
 } = await import('../../games/klaverjas/web/js/rules.js');
 const { store } = await import('../../platform/web/js/util.js');
@@ -203,6 +203,23 @@ test('the review states its numbers plainly', () => {
   assert.equal(luckText(-4), 'Gemiddeld\u00a0(−4)');
   assert.equal(momentWhere({ hand: 5, trick: 3 }), 'Potje 5, slag 3');
   assert.equal(momentWhere({ hand: 9, trick: 0 }), 'Potje 9');
+  // Points left name their kind.
+  assert.equal(momentWhere({ hand: 5, trick: 3, better: { card: 'AS' }, fault: true, points: 18 }), 'Potje 5, slag 3 · fout');
+  assert.equal(momentWhere({ hand: 9, trick: 0, better: { suit: 'C' }, points: 14 }), 'Potje 9 · verbeterpunt');
+  assert.equal(momentWhere({ hand: 2, trick: 1, alt: { card: '8S' }, points: 12 }), 'Potje 2, slag 1');
+});
+
+test('the kinds of a review moment, and the points left of each kind', () => {
+  assert.equal(momentKind({ better: { card: 'AS' }, fault: true, points: 18 }), 'fault');
+  assert.equal(momentKind({ better: { card: 'AS' }, points: 6 }), 'improve');
+  assert.equal(momentKind({ alt: { card: '8S' }, points: 12 }), 'strong');
+  assert.equal(momentKind({ played: { card: '7H' } }), '');
+  assert.deepEqual(kindLines([34, 2], [61, 9]), [
+    { kind: 'fault', text: '2\u00a0fouten · 34\u00a0punten' }, { kind: 'improve', text: '9\u00a0verbeterpunten · 61\u00a0punten' }]);
+  // One of a kind is singular; a kind of none is left out, as are missing counts.
+  assert.deepEqual(kindLines([0, 0], [6, 1]), [{ kind: 'improve', text: '1\u00a0verbeterpunt · 6\u00a0punten' }]);
+  assert.deepEqual(kindLines([12, 1], [0, 0], false), [{ kind: 'fault', text: '1\u00a0fout' }]);
+  assert.deepEqual(kindLines(undefined, undefined), []);
 });
 
 test('a review moment names the choice, the better one and the reason', () => {
@@ -221,14 +238,14 @@ test('a review moment names the choice, the better one and the reason', () => {
   assert.deepEqual(strongLine({ played: { play: true }, why: 'x.' }), { what: 'Gespeeld', rest: ': x.' });
 });
 
-test('the line over a hand counts its choices, strong moves and points left, and what is still being graded', () => {
+test('the line over a hand counts its choices, strong moves, fouten and verbeterpunten, and what is still being graded', () => {
   const fine = { trick: 1, played: { card: '7H' } };
   const strong = { trick: 2, played: { card: 'AS' }, alt: { card: '8S' }, points: 12, us: 6, them: -6 };
-  const missed = (trick, points) => ({ trick, played: { card: 'TS' }, better: { card: 'AS' }, points, us: points, them: 0 });
-  assert.equal(handSum([fine, fine, strong, missed(4, 18), fine, fine, fine]),
-    'Volgens Juf Jannie: 7\u00a0keuzes · 1\u00a0sterke zet · 18\u00a0punten laten liggen in 1\u00a0zet');
-  assert.equal(handSum([fine, strong, strong, missed(4, 9), missed(6, 7)]),
-    'Volgens Juf Jannie: 5\u00a0keuzes · 2\u00a0sterke zetten · 16\u00a0punten laten liggen in 2\u00a0zetten');
+  const missed = (trick, points, fault = false) => ({ trick, played: { card: 'TS' }, better: { card: 'AS' }, fault, points, us: points, them: 0 });
+  assert.equal(handSum([fine, fine, strong, missed(4, 18, true), fine, fine, fine]),
+    'Volgens Juf Jannie: 7\u00a0keuzes · 1\u00a0sterke zet · 1\u00a0fout');
+  assert.equal(handSum([fine, strong, strong, missed(4, 9), missed(6, 7), missed(7, 30, true)]),
+    'Volgens Juf Jannie: 6\u00a0keuzes · 2\u00a0sterke zetten · 1\u00a0fout · 2\u00a0verbeterpunten');
   // Parts of 0 are left out; the grades still out come last.
   assert.equal(handSum([fine]), 'Volgens Juf Jannie: 1\u00a0keuze');
   assert.equal(handSum([fine, fine], 2), 'Volgens Juf Jannie: 2\u00a0keuzes · nog 2\u00a0keuzes in berekening');

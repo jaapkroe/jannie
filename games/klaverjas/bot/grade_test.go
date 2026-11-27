@@ -16,7 +16,8 @@ import (
 
 // TestGradeAgreesWithAdvise grades every option of every decision in a few
 // deals: the hint's option loses nothing, another option loses at most the
-// stake and names the hint's option and text, every grade carries the value
+// stake and names the hint's option and text, a fout is a choice that lost
+// and names the rule's option with its text, every grade carries the value
 // of every option it was graded by, and a lone legal card gets no grade.
 func TestGradeAgreesWithAdvise(t *testing.T) {
 	deals := 6
@@ -24,7 +25,7 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 		deals = 2
 	}
 	rng := rand.New(rand.NewPCG(61, 62))
-	lost, graded := 0, 0
+	lost, faults, graded := 0, 0, 0
 	for i := range deals {
 		d := game.NewDeal(game.Seat(rng.IntN(4)), game.Shuffle(rng), game.TrumpMode(i%2), game.Rules(i/2%2), game.Suit(rng.IntN(4)))
 		for d.Phase() != game.PhaseDone {
@@ -72,6 +73,9 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 					t.Fatalf("nat chance %v for %+v", g.Nat, c)
 				case (g.Gain > 0) != (g.Obvious != Choice{}):
 					t.Fatalf("strong grade %+v names the obvious option %+v", g, g.Obvious)
+				case g.Fault.Points > 0 && (g.Lost == 0 || g.Fault.Points < faultGain || g.Fault.Rule == Choice{} || g.Fault.Text == ""),
+					g.Fault.Points == 0 && g.Fault != Fault{}:
+					t.Fatalf("fout %s of %s", fmtGrade(g), fmtChoice(c))
 				case !outcomesAdd(g):
 					t.Fatalf("grade %+v: the outcomes do not add up to its points", g)
 				case !optionsAgree(g, c, options):
@@ -79,6 +83,9 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 				}
 				if g.Lost > 0 {
 					lost++
+				}
+				if g.Fault.Points > 0 {
+					faults++
 				}
 			}
 			last := options[len(options)-1]
@@ -99,9 +106,9 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d of %d graded options lose points", lost, graded)
-	if lost == 0 {
-		t.Error("no option ever loses points")
+	t.Logf("%d of %d graded options lose points, %d of them fouten", lost, graded, faults)
+	if lost == 0 || faults == 0 {
+		t.Error("no option ever loses points, or none is a fout")
 	}
 	d := game.NewDeal(0, game.Shuffle(rng), game.Utrechts, game.Amsterdams, 0)
 	if g := GradeChoice(d.View(3), Choice{Suit: ptr(game.Hearts)}); !reflect.DeepEqual(g, Grade{}) {
@@ -120,7 +127,9 @@ func outcomesAdd(g Grade) bool {
 	ok := func(o Outcome) bool { return o.NatUs >= 0 && o.NatThem >= 0 && o.NatUs+o.NatThem <= 1 }
 	switch {
 	case g.Lost > 0:
-		return math.Abs(diff(g.Other)-diff(g.Played)-g.Lost) < 1e-6 && ok(g.Played) && ok(g.Other)
+		f := g.Fault
+		return math.Abs(diff(g.Other)-diff(g.Played)-g.Lost) < 1e-6 && ok(g.Played) && ok(g.Other) &&
+			(f.Points == 0 || math.Abs(diff(f.Outcome)-diff(g.Played)-f.Points) < 1e-6 && ok(f.Outcome))
 	case g.Gain > 0:
 		return math.Abs(diff(g.Played)-diff(g.Other)-g.Gain) < 1e-6 && ok(g.Played) && ok(g.Other)
 	}
@@ -130,7 +139,7 @@ func outcomesAdd(g Grade) bool {
 // optionsAgree reports whether the options of grade g of choice c, of the
 // choices allowed, are the figures it was graded by: every allowed choice
 // once, with worlds, the stake between the best and the worst value, and
-// the points lost or gained the difference of two of them.
+// the points lost, gained or of a fout the difference of two of them.
 func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 	value := func(x Choice) (float64, bool) {
 		for _, o := range g.Options {
@@ -154,8 +163,9 @@ func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 	played, _ := value(c)
 	better, _ := value(g.Better)
 	obvious, _ := value(g.Obvious)
+	rule, _ := value(g.Fault.Rule)
 	return math.Abs(hi-lo-g.Stake) < 1e-6 && (g.Lost == 0 || math.Abs(better-played-g.Lost) < 1e-6) &&
-		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6)
+		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6) && (g.Fault.Points == 0 || math.Abs(rule-played-g.Fault.Points) < 1e-6)
 }
 
 // sameGrade reports whether two grades are the same in every field.

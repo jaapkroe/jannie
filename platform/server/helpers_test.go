@@ -69,6 +69,7 @@ func (a *fakeAI) Advise(v game.View) Advice {
 
 // Grade agrees with Advise: another option loses 10 of 20 points, and the
 // advised card on a lead is a strong move of 12 over the last legal card.
+// Another trump choice is a fout: the advised suit, by a rule of its own.
 // The outcomes add up to those points: fakeLost and fakeGain. Its options
 // are those of Explain, without a card's reason.
 func (a *fakeAI) Grade(v game.View, c Choice) Grade {
@@ -82,6 +83,9 @@ func (a *fakeAI) Grade(v game.View, c Choice) Grade {
 		c.Play != nil && *c.Play != *adv.Play:
 		g.Lost, g.Better = 10, Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
 		g.Played, g.Other = fakeLost[0], fakeLost[1]
+		if c.Suit != nil {
+			g.Fault = Fault{Rule: g.Better, Points: 10, Text: "Kies " + adv.Suit.Symbol() + " als troef: " + fakeRule, Outcome: fakeLost[1]}
+		}
 	case c.Card != nil && len(v.Current.Cards) == 0:
 		g.Gain = 12
 		g.Obvious.Card = &v.Legal[len(v.Legal)-1]
@@ -696,8 +700,10 @@ func (c *tclient) actRandom(rng *rand.Rand) {
 }
 
 // The outcomes of the fake grades, the choice's and the other option's:
-// (66−98) − (60.4−102.4) = 10 for a loss, (90−72) − (84−78) = 12 for a gain.
+// (66−98) − (60.4−102.4) = 10 for a loss, (90−72) − (84−78) = 12 for a gain;
+// and the reason of a fout's rule.
 var (
+	fakeRule = "zo kiest de vuistregel."
 	fakeLost = [2]Outcome{{Us: 60.4, Them: 102.4, NatUs: 0.42}, {Us: 66, Them: 98, NatUs: 0.25, NatThem: 0.05}}
 	fakeGain = [2]Outcome{{Us: 90, Them: 72}, {Us: 84, Them: 78, NatThem: 0.1}}
 )

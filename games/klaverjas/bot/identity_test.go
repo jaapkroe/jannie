@@ -96,6 +96,9 @@ func fmtGrade(g Grade) string {
 			fmt.Fprintf(&b, " [%s %v %v %v]", fmtChoice(o.Choice), o.Value, o.SE, o.Outcome)
 		}
 	}
+	if f := g.Fault; f.Points > 0 {
+		fmt.Fprintf(&b, " fault=%s %v %q %v", fmtChoice(f.Rule), f.Points, f.Text, f.Outcome)
+	}
 	return b.String()
 }
 

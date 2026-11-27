@@ -10,8 +10,8 @@ import {
 } from './util.js';
 import {
   POS, posOf, isWij, teamCls, teamName, mySide, scorerOrder, scorerName, myScorer, handNow, handNowTitle, roemTotal, ROEM_NAMES, roemText,
-  variantText, handHeadline, pointsText, rowMarks, playedBy, chartSpec,
-  reviewVerdict, luckText, momentWhere, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
+  variantText, handHeadline, rowMarks, playedBy, chartSpec,
+  reviewVerdict, luckText, momentWhere, momentKind, kindLines, strongLine, missedLine, outcomeLine, handSum, timeText, reviewHistory,
   MANUAL_SECTIONS,
 } from './rules.js';
 import * as panels from './panels.js';
@@ -2315,13 +2315,18 @@ function showGameOver(s, ev) {
 
 // ---------- spelanalyse ----------
 
-// What the review counts as points left and as a strong move (the
-// Spelanalyse, and the line over a hand in the replay).
+// What the review counts as points left, its two kinds, and a strong move
+// (the Spelanalyse, and the line over a hand in the replay).
 const LOST_INFO = 'Laten liggen: wat een betere keuze gemiddeld meer had opgeleverd. Verschillen van minder dan 5 punten, of binnen de onzekerheid van de berekening, tellen niet mee.';
-const STRONG_INFO = 'Sterke zet: de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde.';
+const KIND_INFO = [
+  'Fout (rood): wat een eenvoudige vuistregel koos, had minstens 10 punten meer opgeleverd dan jouw keuze. De uitleg is die vuistregel.',
+  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond de betere keuze door te rekenen, en de uitleg komt uit die berekening.',
+];
+const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde.';
 
 // The line under the final score that opens the review of the player's
-// own play; the grades of the last choices may still be on their way.
+// own play, with the fouten and verbeterpunten; the grades of the last
+// choices may still be on their way.
 function reviewLine(btn, r) {
   btn.hidden = !r;
   if (!r) return;
@@ -2331,7 +2336,8 @@ function reviewLine(btn, r) {
     return;
   }
   reviewHistory(r);
-  btn.replaceChildren(h('span', {}, 'Jouw spel volgens Juf Jannie: ', h('b', { text: `${r.pct}%` }), ` (${reviewVerdict(r.pct)})`), icon('forward'));
+  const kinds = kindLines(r.faults, r.improvements, false).map(k => ` · ${k.text}`);
+  btn.replaceChildren(h('span', {}, 'Jouw spel volgens Juf Jannie: ', h('b', { text: `${r.pct}%` }), ` (${reviewVerdict(r.pct)})`, ...kinds), icon('forward'));
 }
 
 // The review (games/klaverjas/README.md#spelanalyse): numbers and facts
@@ -2343,13 +2349,13 @@ function openReview() {
   if (!r || r.pending) return;
   sound.play('click');
   const prev = reviewHistory(r);
-  const row = (label, value, ib = null) => h('tr', {}, h('th', {}, label, ib), h('td', { text: value }));
-  const zetten = n => `${n}\u00a0${n === 1 ? 'zet' : 'zetten'}`;
+  const row = (label, value, ib = null) => h('tr', {}, h('th', {}, label, ib), h('td', {}, value));
+  const lost = kindLines(r.faults, r.improvements).map(k => h('span', { class: 'rv-kind ' + k.kind, text: k.text }));
   const moments = (title, list, total, line) => (list?.length ? h('section', { class: 'rv-sec' },
     h('h3', {}, title, total > list.length ? h('small', { text: ` · de ${list.length > 1 ? list.length + ' ' : ''}grootste van ${total}` }) : null),
     h('ul', { class: 'rv-list' }, list.map(m => h('li', {},
       h('button', {
-        class: 'rv-moment', type: 'button', disabled: !r.replay?.some(x => x.hand === m.hand),
+        class: 'rv-moment ' + momentKind(m), type: 'button', disabled: !r.replay?.some(x => x.hand === m.hand),
         title: 'Tik om dit potje terug te kijken', onclick: () => openReplay(s, { hands: r.replay, moment: m, owner: 'review' }),
       }, h('span', { class: 'rv-where', text: momentWhere(m) }), line(m),
       h('span', { class: 'rv-sum' }, suitify(outcomeLine(m))), icon('forward')))))) : null);
@@ -2365,6 +2371,7 @@ function openReview() {
           'Het blijft een schatting: Juf Jannie speelt de rest van het potje met eenvoudige regels uit.',
           'Het percentage zegt hoeveel van de punten die met je keuzes te winnen waren, je ook haalde. Je kaarten tellen niet mee: ook met slechte kaarten kun je 100% halen.',
           LOST_INFO,
+          ...KIND_INFO,
           STRONG_INFO,
         ])),
         h('small', { text: (r.hands ? `${r.hands} ${r.hands === 1 ? 'potje' : 'potjes'} · ` : '') + `${r.choices} ${r.choices === 1 ? 'keuze' : 'keuzes'}` +
@@ -2375,7 +2382,7 @@ function openReview() {
           'Wat je kaarten bij het delen gemiddeld per potje waard waren voor jouw koppel, vergeleken met een gemiddelde hand op dezelfde plaats aan tafel.',
         ])) : null,
         row('Sterke zetten', String(r.strongN)),
-        row('Laten liggen', r.lostN ? `${pointsText(r.lost)} in ${zetten(r.lostN)}` : '0 punten'),
+        row('Laten liggen', lost.length ? lost : '0 punten', infoBtn('Laten liggen', [LOST_INFO, ...KIND_INFO])),
         r.leads[1] ? row('Uitkomen', `${r.leads[0]} van ${r.leads[1]} keer de beste kaart`) : null,
         r.trumps[1] ? row('Troefkeuze', `${r.trumps[0]} van ${r.trumps[1]} keer de beste keuze`) : null,
         row('Roem weggegeven', r.roem[1] ? `${r.roem[0]} (${r.roem[1]} keer)` : '0', infoBtn('Roem weggegeven', [
@@ -2527,10 +2534,11 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
     const now = choices.filter(d => (d.trick || 0) === ti + 1);
     // The player's card and the option it is measured against, marked
     // while that trick shows, in the hand or, once played, on the table:
-    // the stronger of the two in green, a card that lost points in red. A
-    // card that lost and gained nothing is not marked.
-    const mo = now.find(d => d.played?.card && (d.better || d.points > 0));
-    const playedCls = mo?.better ? 'rp-played' : 'rp-better';
+    // the stronger of the two in white, a card that lost points in the
+    // colour of its kind (rp-fault, rp-improve). A card that lost and
+    // gained nothing is not marked.
+    const mo = now.find(d => d.played?.card && momentKind(d));
+    const playedCls = mo?.better ? `rp-${momentKind(mo)}` : 'rp-better';
     const alt = mo && (mo.better || mo.alt);
     const marks = new Map();
     if (mo) marks.set(mo.played.card, playedCls);
@@ -2554,15 +2562,15 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         roemTotal(trick.roem) ? h('span', { class: 'gold', text: ` · roem: ${roemText(trick.roem)}` }) : null)
       : next >= 0 ? h('p', { class: 'last-sum rp-what' }, next === s.you ? 'Jij bent aan de beurt' : `${nameOf(s, next)} is aan de beurt`) : null;
 
-    // A graded decision as in the review: points left or a strong move,
-    // with the robot where it shows; one that did neither says nothing,
-    // and without the robot has no box.
-    const rated = d => d.better || d.points > 0;
+    // A graded decision as in the review: points left (a fout or a
+    // verbeterpunt) or a strong move, with the robot where it shows; one
+    // that did neither says nothing, and without the robot has no box.
+    const rated = d => !!momentKind(d);
     const robot = d => (owner === 'review' || s.phase === 'gameOver' || panels.whyOn(s)) && d.options?.length > 0;
     const choice = d => {
       const where = momentWhere({ hand: rh.hand, trick: d.trick });
-      return h('div', { class: 'rp-moment now' + (d.better ? ' missed' : d.points > 0 ? ' strong' : '') + (robot(d) ? ' has-why' : '') },
-        h('span', { class: 'rv-where', text: where }),
+      return h('div', { class: `rp-moment now ${momentKind(d)}` + (robot(d) ? ' has-why' : '') },
+        h('span', { class: 'rv-where', text: momentWhere({ ...d, hand: rh.hand }) }),
         rated(d) ? h('span', { class: 'rv-text' }, suitify(d.better ? missedLine(d) : Object.values(strongLine(d)).join(''))) : null,
         rated(d) ? h('span', { class: 'rv-sum' }, suitify(outcomeLine(d))) : null,
         robot(d) ? h('button', {
@@ -2582,7 +2590,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         h('div', { class: 'rp-title' }, h('b', { text: `Potje ${rh.hand} van ${s.hands}` }),
           trump ? h('small', {}, suitify(`${suitSym(trump.suit)} troef · ${nameOf(s, trump.by)} speelt`)) : null),
         h('button', { class: 'icon-btn', type: 'button', dataset: { key: 'hand-next' }, 'aria-label': 'Volgend potje', title: 'Volgend potje', disabled: hand === hands.length - 1, onclick: () => go(hand + 1, 0) }, icon('forward')),
-        sum ? h('p', { class: 'rp-sum' }, sum, infoBtn('Volgens Juf Jannie', [LOST_INFO, STRONG_INFO])) : null),
+        sum ? h('p', { class: 'rp-sum' }, sum, infoBtn('Volgens Juf Jannie', [LOST_INFO, ...KIND_INFO, STRONG_INFO])) : null),
       h('div', { class: 'rp-table' },
         cross,
         what,
@@ -2600,9 +2608,9 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         seats.slice(1).map(hand4)),
       h('p', { class: 'legend', text: 'Alle kaarten liggen open. Bij een keuze zag de speler alleen de eigen kaarten en wat er gespeeld was.' }),
     ].filter(Boolean));
-    // The player's card in a trick that lost points has a red dot, a
-    // strong one a green dot.
-    const dot = d => (d?.better ? 'missed' : d?.points > 0 ? 'strong' : '');
+    // The player's card in a trick has a dot of its kind: red a fout,
+    // yellow a verbeterpunt, white a strong move.
+    const dot = d => (d ? momentKind(d) : '');
     bar.replaceChildren(
       h('div', { class: 'rp-steps' },
         h('button', { class: 'btn btn-ghost', type: 'button', dataset: { key: 'prev' }, 'aria-label': 'Een kaart terug', title: 'Een kaart terug (←)', disabled: step === 0, onclick: () => go(hand, step - 1) }, icon('back')),
@@ -2610,7 +2618,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         h('button', { class: 'btn btn-ghost', type: 'button', dataset: { key: 'next' }, 'aria-label': 'Een kaart verder', title: 'Een kaart verder (→)', disabled: step === n, onclick: () => go(hand, step + 1) }, icon('forward'))),
       h('div', { class: 'rp-tricks', role: 'group', 'aria-label': 'Slagen' }, rh.tricks.map((t, k) => {
         const d = dot(choices.find(x => x.trick === k + 1));
-        const note = d === 'missed' ? ', punten laten liggen' : d === 'strong' ? ', sterke zet' : '';
+        const note = { fault: ', fout', improve: ', verbeterpunt', strong: ', sterke zet' }[d] || '';
         return h('button', {
           class: 'rp-tn ' + teamCls(s, t.winner) + (d ? ' ' + d : '') + (k === ti ? ' on' : ''), type: 'button', dataset: { key: `t${k}` },
           'aria-label': `Slag ${k + 1}${note}`, title: `Slag ${k + 1}: ${nameOf(s, t.winner)} nam de slag${note}`,

@@ -423,6 +423,17 @@ turn opening (after the pause before it) to the decision, if they were
 connected all along: a turn that opened while they were away, or in which
 their connection dropped, is not. A match starts
 every review afresh; a seat that changes hands starts a new one.
+A decision that left points (`Lost > 0`) is one of two kinds, from the
+figures of the same search: a **fout** when the rule-based option (the
+card of the hint's rule, `bestTrumpNormal`, the bid threshold) beat the
+choice too, by at least 10 points and two paired standard errors; then
+the review names that option, its points over the choice, what it led to
+and its hint by its rule. Every other one is a **verbeterpunt**, named by
+the hint's option and reason as before. The 10 points are the owner's
+choice after a measurement: the 851 decisions of people in the five
+matches of October and November 2026 with at least two people held 144
+that left points, 41 of them fouten. `Lost`, and with it the percentage,
+stay as they are.
 Every graded decision is also kept with its hand, by hand number, with
 what its grade says (`choices` of the hand in `replay`, [The review](#the-review)): in trick
 order, within trick 0 a bid before a trump choice (gedraaid: the pass,
@@ -746,11 +757,13 @@ klaverjas's values.
 `review` (null before game over, at a table of three or two, and for a
 player without a graded decision, or one on its way):
 `{"id":"9f2c…","pending":false,"pct":87,"hands":16,"choices":118,"luck":-6,
-"lost":41,"lostN":3,"strongN":2,"leads":[9,11],"trumps":[4,5],"roem":[40,2],
+"lost":41,"lostN":3,"strongN":2,"faults":[24,1],"improvements":[17,2],"leads":[9,11],"trumps":[4,5],"roem":[40,2],
 "risky":[2,1],"strong":[moment…],"missed":[moment…],"speed":{…},"replay":[hand…]}`: `id` names the match
 (for the history on the device), `pct` is 100 × (1 − Σ lost / Σ stake),
 rounded, `luck` the mean HandLuck per hand, `lost` and `lostN` the points
-and decisions with `Lost > 0`, `strongN` those with `Gain > 0`, `leads` and
+and decisions with `Lost > 0`, `strongN` those with `Gain > 0`, `faults`
+and `improvements` [points, decisions] of the fouten and verbeterpunten
+among those `lostN` (the points the sum of their moments' `points`), `leads` and
 `trumps` [graded without loss, graded] for leads and for trump choices and
 bids, `roem` [points, times] given away, `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
@@ -761,7 +774,10 @@ moments each, those with the most points, in the order played:
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
-beat, same form) only in `strong`; `us` and `them` are what the stronger of
+beat, same form) only in `strong`; `"fault":true` marks a fout in `missed`
+(left out for a verbeterpunt), whose `better`, `points`, `us`, `them`,
+`nat`, `natThem`, `why` and `text` are those of the rule-based option and
+its hint ([Spelanalyse on the server](#spelanalyse-on-the-server)); `us` and `them` are what the stronger of
 the two options (`better`, or the strong move) brought the player's team and
 the opponents more than the weaker one (`us` rounded, `them` = `us` −
 `points`), `nat` and `natThem` the chance in percent that the player's team,
@@ -784,9 +800,9 @@ score sheet's row (`hand`). A choice is a moment without `hand`, `cards`
 and `table`, in trick order, within trick 0 a bid before a trump choice:
 `{"trick":3,"played":{"card":"TS"},"better":{"card":"AS"},"points":18,"us":11,
 "them":-7,"nat":[31,18],"natThem":[0,0],"why":"…","text":"…"}`. `trick` and
-`played` are always there; a decision that lost points has `better`, one
-that gained them `alt`, both with `points`, `us`, `them`, `nat`, `natThem`,
-`why` and `text` as in a moment; a decision that did neither has only
+`played` are always there; a decision that lost points has `better` (and
+`fault` for a fout), one that gained them `alt`, both with `points`, `us`,
+`them`, `nat`, `natThem`, `why` and `text` as in a moment; a decision that did neither has only
 `trick` and `played`. In a `handReview`, where it applies, a choice also
 has `options`, what the grade's search found every option worth,
 `[{card|suit|play, value, se, natUs, natThem}]` as in `why` (points to
@@ -1205,8 +1221,9 @@ trick animation shows a trick's explanation before it becomes `app.s`.
 
 Four players only; the same for everyone. Under the final score, a line for the
 player alone: *Jouw spel volgens Juf Jannie: 87% (goed
-gespeeld) ›* (*Jouw spelanalyse wordt berekend…*, disabled, while grades
-are out; hidden without a review). Juf Jannie stands for the engine of the
+gespeeld) · 2 fouten · 9 verbeterpunten ›* (the decisions of `faults`
+and `improvements`, a kind of none left out; *Jouw spelanalyse wordt
+berekend…*, disabled, while grades are out; hidden without a review). Juf Jannie stands for the engine of the
 hints, so the numbers read as hers, not as a fact. The verdict is
 *sterk gespeeld* from 95%, *goed gespeeld* from 82%, else *kan beter*
 (`reviewVerdict`; the bounds fit the bots' averages in `TestGradeLevels`:
@@ -1215,20 +1232,28 @@ sterk ≈ 99, normaal ≈ 87, makkelijk ≈ 76). It opens *Jouw spelanalyse*:
 plays every option out over deals of the unseen cards, what a point is:
 the difference between the two teams' scores, so a point that goes to
 the opponents counts twice and a higher chance of nat costs much, that it
-stays an estimate, and how the percentage, *Laten liggen* and *Sterke
-zet* follow), potjes and keuzes, then
+stays an estimate, and how the percentage, *Laten liggen*, its two kinds
+and *Sterke zet* follow: *Fout (rood)*, what a simple rule of thumb
+chose would have brought at least 10 points more, explained by that rule;
+*Verbeterpunt (geel)*, the other points left, found and explained by the
+calculation; *Sterke zet (wit)*), potjes and keuzes, then
 *Jouw kaarten* (*Boven gemiddeld (+8)*, *Gemiddeld (+1)* within ±4,
 *Onder gemiddeld (−6)*: points per potje, ⓘ), *Sterke zetten*, *Laten
-liggen* (points in zetten), *Uitkomen* (*9 van 11 keer de beste kaart*),
+liggen* (a line per kind with a dot in its colour, *2 fouten · 34
+punten* and *9 verbeterpunten · 61 punten*, a kind of none left out,
+else *0 punten*; ⓘ with *Laten liggen* and the two kinds), *Uitkomen* (*9 van 11 keer de beste kaart*),
 *Troefkeuze* (*4 van 5 keer de beste keuze*), *Roem weggegeven* (ⓘ), and
 in gedraaid when it happened *Gespeeld met meer dan 40% kans op nat: 2
 keer, 1 keer nat*. Then *Snelheid* (`speed`): *Bedenktijd per zet* (the
 median, ⓘ), *Langste bedenktijd 48 s (potje 4, slag 2)*, *De tafel
 wachtte op jou 6 min 10 s*, and with other people at the table *Anderen
 per zet* and *Jij wachtte op de anderen* (`timeText`: "0,8 s", "48 s",
-"6 min 10 s"). Below, the listed moments: *Potje 3, slag 2 · ♠A: …*
-and *Potje 5, slag 3 · ♠10 gespeeld, ♠A 18 punten beter: …* (*♥ als
-troef, ♣ 14 punten beter: …*, *Gepast, spelen 12 punten beter: …*), each
+"6 min 10 s"). Below, the listed moments, each with a bar in the colour
+of its kind (red a fout, yellow a verbeterpunt, white a strong move) and
+points left with their kind after the place: *Potje 3, slag 2 · ♠A: …*
+and *Potje 5, slag 3 · fout · ♠10 gespeeld, ♠A 18 punten beter: …* (*♥ als
+troef, ♣ 14 punten beter: …*, *Gepast, spelen 12 punten beter: …*; a fout
+names the rule's option, its points and its rule), each
 with a line that splits the points (`outcomeLine`): *Jullie +11, zij −7;
 kans dat jullie nat gaan 31% → 18%* (a chance that moves by less than 5
 is left out), for a strong move *Tegenover ♠8: jullie +6, zij −6*. A tap
@@ -1260,12 +1285,13 @@ with all four hands open, the same for everyone. It has an owner: 'hand'
 (game over, every hand of `review.replay`, from the Spelanalyse). On top
 *Potje 4 van 16* with ‹ › for the other hands and "♥ troef · Kees
 speelt", and under it one line for the hand (`.rp-sum`, in the head):
-*Volgens Juf Jannie: 7 keuzes · 1 sterke zet · 18 punten laten liggen in
-1 zet* (the hand's `choices`; a part that is 0 left out, no line without
+*Volgens Juf Jannie: 7 keuzes · 1 sterke zet · 1 fout · 2
+verbeterpunten* (the hand's `choices`; a part that is 0 left out, no line without
 choices and nothing pending), ending in *· nog 2 keuzes in berekening*
 (*· nog 1 keuze …*) while the hand's `pending` is above 0 (owner
 'hand'), with an ⓘ on *Laten liggen* (differences under 5 points, or
-within the uncertainty of the search, do not count) and *Sterke zet*.
+within the uncertainty of the search, do not count), its two kinds and
+*Sterke zet*, as in the Spelanalyse.
 The trick lies at the seats with every name, whose turn it is marked,
 then "Kees is aan de beurt" or, with the trick complete, "Kees neemt de
 slag · 21 punten · roem: …", and *Stand in dit potje: Wij 34 – Zij 12*
@@ -1276,7 +1302,7 @@ what is on the table: the player's graded card of the trick shown, at
 every step of that trick, and before the first card the bid and the
 trump choice. A step shows no choice of another trick: no box where the
 trick shown has none. A choice that lost points reads as in the
-Spelanalyse (*Potje 5, slag 3*, *♠10 gespeeld, ♠A 18 punten beter: …*,
+Spelanalyse (*Potje 5, slag 3 · fout*, *♠10 gespeeld, ♠A 18 punten beter: …*,
 its split), so does a strong move; one that did neither has no text.
 Every graded decision has the robot on the right of its box (*Analyse
 van de AI*), where it shows: always at game over, in the 'review' replay
@@ -1298,20 +1324,22 @@ the option played marked *gespeeld* or *gekozen*, the best value in gold,
 and *Over 400 verdelingen van de kaarten die jij niet kon zien.* with an
 ⓘ, which also says why the best value need not be the card the review
 names (*Laten liggen*'s 5 points and 2 × ±, within which the rule's card
-stays); without the lines of Normaal, Sterk and the tip, a card's parts and
+stays, and a fout, which names the rule's option); without the lines of Normaal, Sterk and the tip, a card's parts and
 reasons, and the comment. Below, the hands left, the player's first. For a card choice of the trick shown
 that lost or gained points, the card played and the better (or obvious)
 one are marked, with a key: the card played in the hand until it is
 played and then on the table, the other in the hand. The colours say
-which is which: green the stronger card (the better one, or the card
-played in a strong move), red a card played that lost points, grey the
-obvious alternative to a strong move. The box has a bar in the same
-colour: red for points left, green for a strong move, grey for neither.
+which is which: white the stronger card (the better one, a fout's
+rule-based one, or the card played in a strong move), a card played that
+lost points in its kind's colour (red a fout, yellow a verbeterpunt), grey
+the obvious alternative to a strong move. The box has a bar in the
+colour of its kind: red a fout, yellow a verbeterpunt, white a strong
+move, grey for neither.
 A bar under the scrolling body keeps ‹ *Slag 4 · 2 van 4
 kaarten* › (also ←/→) and the eight tricks in view: each in its taker's
-colour, with a small dot for the player's graded card in it (red: points
-left, green: a strong move, also said in its title; a trump choice or bid
-has no dot), and a tap shows it complete. It opens before the first card
+colour, with a small dot for the player's graded card in it (red: a fout,
+yellow: a verbeterpunt, white: a strong move, also said in its title; a
+trump choice or bid has no dot), and a tap shows it complete. It opens before the first card
 of its hand (*Dit potje terugkijken*; *Potjes terugkijken*: of the first
 hand), or at a moment of the Spelanalyse: the step with the player's card
 of that trick just played (a trump choice or bid: before the first
