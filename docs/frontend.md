@@ -504,7 +504,7 @@ draws its table again when the switch changes at the table
 (`game.onPrefs`); changed in the lobby, the next table reads it.
 
 *Analyse van de AI* is there only in a game with the robot (`game.why`:
-klaverjas and toepen): the robot in the top bar, which opens the AI's
+klaverjas, toepen and a game of the overlay that sets it): the robot in the top bar, which opens the AI's
 analysis of the player's own decisions (klaverjas's
 [Redenering van de AI](../games/klaverjas/README.md#redenering-van-de-ai),
 toepen's [Redenering van de AI](../games/toepen/README.md#redenering-van-de-ai)).

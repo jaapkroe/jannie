@@ -61,7 +61,7 @@ export const queued = { tip: m => table.setTip(m.text) };
 // ---------- home and lobby (home.js) ----------
 
 const SIGNALS = { aas: true, kleintjeBoer: true, hoogLaag: true, boerOverBoer: false };
-const DEFAULTS = { players: 4, hands: 16, trumpMode: 'utrechts', rules: 'amsterdams', ai: 'normaal', tempo: 'normaal', signals: SIGNALS };
+const DEFAULTS = { players: 4, hands: 16, trumpMode: 'utrechts', rules: 'amsterdams', roem: 'automatisch', ai: 'normaal', tempo: 'normaal', signals: SIGNALS };
 
 // Option rows shared by the new-game sheet and the lobby.
 const OPTS = [
@@ -80,6 +80,11 @@ const OPTS = [
     info: ['Makkelijk: speelt los en maakt fouten.', 'Normaal: speelt degelijk volgens de vuistregels en telt kaarten. Met z’n vieren geeft en leest Normaal ook de seinen van de tafel.', 'Sterk: speelt bij elke keuze het potje honderden keren uit, kiest wat gemiddeld het meest oplevert en kent ook de seinen.'] },
   { key: 'tempo', label: 'Tempo', choices: [['rustig', 'Rustig'], ['normaal', 'Normaal'], ['snel', 'Snel']],
     info: 'Hoe snel de AI-spelers spelen en hoe lang de pauzes tussen de slagen duren.' },
+  { key: 'roem', label: 'Roem', choices: [['automatisch', 'Automatisch'], ['iedereen', 'Iedereen meldt'], ['eigen', 'Eigen roem']],
+    info: ['Automatisch: de roem in een slag wordt vanzelf geschreven.',
+      'Iedereen meldt: zoals aan tafel in het café. Ligt de slag op tafel, dan tik je op Roem voordat de volgende kaart valt. Iedereen mag de roem melden, ook die van de tegenpartij.',
+      'Eigen roem melden: alleen de kant die de slag haalt, mag de roem melden.',
+      'Roem die niemand meldt, telt niet. Pit telt altijd. De AI-spelers melden alleen roem voor een kant zonder mensen, nooit die van hun tegenpartij: de roem van jouw kant meld je zelf, ook met alleen AI-spelers aan tafel. Bij Oefenen telt de roem altijd automatisch.'] },
   { key: 'signals', label: 'Seinen', players: [4], multi: true, value: v => signalsOf(v),
     choices: [['aas', 'Met de aas seinen'], ['hoogLaag', 'Op- en afseinen'], ['kleintjeBoer', 'Kleintje boer'], ['boerOverBoer', 'Boer over boer']],
     info: ['De afspraken aan deze tafel: welke kaarten je maat iets vertellen. De AI-spelers op Normaal en Sterk en de tips houden zich eraan. Bij de start van een spel staan ze in de chat.',
@@ -96,6 +101,8 @@ const OPTS = [
 ];
 
 const LABELS = Object.fromEntries(OPTS.map(o => [o.key, Object.fromEntries(o.choices)]));
+// Option roem in the summaries, when roem must be called.
+const ROEM_TEXT = { iedereen: 'iedereen meldt roem', eigen: 'eigen roem melden' };
 // The sheet Oefenen: Juf Jannie's lessons, each one match, and vrij, the
 // game with hints only (option lesson empty).
 const LESSONS = [
@@ -110,6 +117,7 @@ const sameSignals = (a, b) => Object.keys(SIGNALS).every(k => signalsOf(a)[k] ==
 
 function optsSummary(o) {
   const out = [`${o.hands} potjes`, variantText(o), `AI ${LABELS.ai[o.ai]?.toLowerCase() || o.ai}`, `tempo ${LABELS.tempo[o.tempo]?.toLowerCase() || o.tempo}`];
+  if (ROEM_TEXT[o.roem]) out.push(ROEM_TEXT[o.roem]);
   if (o.players === 4) out.push(signalsText(o.signals));
   if (o.seed) out.push(`seed ${o.seed}`);
   return out;
@@ -126,7 +134,7 @@ function signalsText(sig) {
 function quickOpts() {
   const stored = store.json('opts', {});
   const o = {};
-  for (const key of ['players', 'hands', 'trumpMode', 'rules', 'ai', 'tempo']) {
+  for (const key of ['players', 'hands', 'trumpMode', 'rules', 'roem', 'ai', 'tempo']) {
     if (stored?.[key] != null && LABELS[key][stored[key]] !== undefined) o[key] = stored[key];
   }
   if (stored?.signals && typeof stored.signals === 'object') o.signals = signalsOf(stored.signals);
@@ -141,6 +149,7 @@ function quickSub() {
   if (o.hands !== DEFAULTS.hands) parts.push(`${o.hands} potjes`);
   if (o.trumpMode !== DEFAULTS.trumpMode && o.players !== 3) parts.push(LABELS.trumpMode[o.trumpMode]);
   if (o.rules !== DEFAULTS.rules && o.players !== 2) parts.push(LABELS.rules[o.rules]);
+  if (ROEM_TEXT[o.roem]) parts.push(ROEM_TEXT[o.roem]);
   if (o.ai !== DEFAULTS.ai) parts.push(`AI ${LABELS.ai[o.ai].toLowerCase()}`);
   if (o.tempo !== DEFAULTS.tempo) parts.push(`tempo ${LABELS.tempo[o.tempo].toLowerCase()}`);
   if (o.players === 4 && !sameSignals(o.signals, SIGNALS)) parts.push('eigen seinen');
@@ -152,7 +161,7 @@ function quickSub() {
 // stale falls back to its default. Who switched Speluitleg off before there
 // were lessons (kj.lessons) starts on Vrij spelen.
 function trainOpts() {
-  const { players, ...defaults } = DEFAULTS;
+  const { players, roem, ...defaults } = DEFAULTS; // training writes roem automatically
   const raw = store.json('train', null);
   const saved = raw && typeof raw === 'object' ? raw : null;
   const opts = { ...defaults, hands: 8, tempo: 'rustig', tips: true, open: false, seed: null, lesson: !saved && store.get('lessons') === '0' ? 'vrij' : 'basis' };
@@ -244,7 +253,7 @@ export const home = {
   quickSub,
   summary: optsSummary,
   // The next new game starts from what the room has.
-  remember: ({ players, hands, trumpMode, rules, ai, tempo, signals }) => ({ players, hands, trumpMode, rules, ai, tempo, signals }),
+  remember: ({ players, hands, trumpMode, rules, roem, ai, tempo, signals }) => ({ players, hands, trumpMode, rules, roem, ai, tempo, signals }),
   tiles: () => [h('button', { class: 'btn btn-tile', type: 'button', id: 'btn-train', onclick: openTraining },
     icon('school'), h('b', { text: 'Oefenen' }), h('small', { text: 'Leren met tips' }))],
   // open(quiet): quiet for the side column, which opens it without a click.

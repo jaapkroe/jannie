@@ -91,7 +91,7 @@ Illegal moves are impossible (no *verzaken*); the server rejects them.
 ### Roem (bonus points, "roem op tafel")
 
 Counted per trick from the four cards in it, for the team that wins the trick,
-automatically (no claiming):
+automatically unless the table chose to call it ([Roem melden](#roem-melden)):
 
 | Roem | Points |
 |---|---|
@@ -105,10 +105,57 @@ Sequences use the natural order 7-8-9-10-B-V-H-A (not trump order). Four 7s, 8s
 or 9s are worth nothing. Roem items are reported per kind:
 `drie` (20), `vier` (50), `stuk` (20), `vierGelijk` (100), `vierBoeren` (200).
 
+### Roem melden
+
+With option `roem` `iedereen` or `eigen` roem is called, as the bond's
+rules have it ("Roem dient men te melden voordat de slag waarin deze is
+gevallen gedekt is. Ook de tegenpartij is bevoegd roem te melden."): the
+roem of a trick is written only once someone calls it (`roem`,
+[Client → server](#client--server)), from the moment the trick lies
+complete until the first card of the next trick, and after the last trick
+until the hand's result. With `iedereen` anyone at the table may call,
+the other side's roem too; with `eigen` only the side that took the trick
+(the team; with three players the soloist or the other two; with two the
+player). One call is enough: the roem is written, with the event `roem`
+and the system line "Opa Dirk (AI) meldt 40 roem (driekaart en stuk).",
+and a bot may comment on it. A call on a trick without roem is refused
+with "In deze slag ligt geen roem.", without penalty, and the call stays
+open for the others; a call after the roem was called changes nothing.
+
+Roem nobody called is not written: it is not in the hand's `roem`, its
+score or the nat rule, nor in the score sheet, `handRoem`, the `roem` of
+`trick`, `lastTrick`, `prevHand` and the replay, and the event `trick`
+carries none. Until a call nothing shows whether a trick holds roem: the
+state's `callRoem` is true for whoever may call, roem or not, and every
+trick lies at least the pause of tempo rustig (2200 ms) before it is
+collected, with roem or without ([Pauses](#pauses)). Pit stays automatic,
+and with two players so does the roem of the open cards.
+
+The AI players call roem only for a side without people: when no person
+plays for the side that took the trick (a person away with a substitute
+counts as a bot, a seat its player left as nobody), the first seat a bot
+plays from the winner on calls, after 40–70% of that pause, so before the
+trick is collected, and should a timer run late, before the next card or
+the hand's result (`dueCall`). Who calls is decided then, not when the
+trick completes, so a person who came back calls their own. A side with a
+person calls its own roem, also alone with AI players; what it does not
+call counts in *Roem niet gemeld* (the Spelanalyse, at a table of four).
+The AI players never call the other side's roem, also with `iedereen`.
+The reasoning of the AI (`why`, alone with bots) counts all roem, as the
+engine does, also roem nobody called yet: it is the engine's view, which
+the player asks for themselves.
+
+The engine counts all roem as before: hints, the bots' search and the
+grades of the review see every trick's roem (`TestIdentity` holds). Only
+the table's score follows the calls (`Deal.ResultRoem`), and the review
+adds *Roem niet gemeld* ([Spelanalyse on the server](#spelanalyse-on-the-server)).
+Training and the lessons always write roem automatically (`trainingOpts`).
+
 ### Scoring a hand
 
 - `points[t]`: card points of tricks won + 10 for the last trick.
-- `roem[t]`: roem of tricks won. A team that wins all 8 tricks gets **pit**
+- `roem[t]`: roem of tricks won, with [Roem melden](#roem-melden) only
+  what was called. A team that wins all 8 tricks gets **pit**
   (also *doormars*): +100 roem.
 - Playing team `P`, defenders `D`. `P` must score **strictly more than half** of
   `points[P]+points[D]+roem[P]+roem[D]`, i.e. `points[P]+roem[P] > total/2`.
@@ -184,6 +231,7 @@ these are klaverjas's values and what is particular to it:
 | `hands` | 4, 8, 12, 16, 20, 24 | 16 | Hands in the match; a lesson has its own, 8 (`lessonLength`, [Lessons](#lessons)) |
 | `trumpMode` | `utrechts`, `gedraaid` | `utrechts` | [Choosing trump](#choosing-trump-trumpmode) |
 | `rules` | `amsterdams`, `rotterdams` | `amsterdams` | [Following suit](#following-suit-rules) |
+| `roem` | `automatisch`, `iedereen`, `eigen` | `automatisch` | Roem written by itself, or called by anyone or by the side that took the trick ([Roem melden](#roem-melden)). Training is always `automatisch`. The state's and the log's `opts` leave `automatisch` out (no bytes for the default), so an old log line reads the same |
 | `ai` | `makkelijk`, `normaal`, `sterk` | `normaal` | The lesson on signals raises `makkelijk` to `normaal` |
 | `tempo` | `rustig`, `normaal`, `snel` | `normaal` | The table's pacing ([docs/server.md, "Pacing"](../../docs/server.md#pacing)) |
 | `open` | bool | false | Training only (else false): show all hands face up |
@@ -417,7 +465,10 @@ graded. At most GOMAXPROCS/4 analyses (at least 1) run at once over all
 rooms, each on one core; one whose match is over, or whose room is gone,
 is skipped when its turn comes. The roem a human's card adds to the
 cards on the table, beyond the least that one of their legal cards would
-add, counts as given away when the opponents take the trick. Every
+add, counts as given away when the opponents take the trick (called or
+not, as the grades count it). With [Roem melden](#roem-melden) the roem in a
+trick of the player's team that nobody called counts as *Roem niet
+gemeld* once the call closes. Every
 decision of a connected human (also a lone legal card) is timed, from the
 turn opening (after the pause before it) to the decision, if they were
 connected all along: a turn that opened while they were away, or in which
@@ -507,7 +558,11 @@ agreement with what it says, the texts of Juf Jannie's lesson on signals
 (`signalRules`), or "Aan deze tafel spreken we geen seinen af.", which
 is also what training with `makkelijk` bots says; a lesson has neither, as
 Juf Jannie gives them herself in the lesson on signals and the other
-lessons play without.
+lessons play without. With [Roem melden](#roem-melden) a line says so,
+for `iedereen` "Roem melden: tik op Roem voordat de volgende kaart valt.
+Iedereen mag de roem van een slag melden. Roem die niemand meldt, telt
+niet.", for `eigen` "Eigen roem melden: alleen de kant die de slag haalt,
+meldt de roem. Tik op Roem …" (the trump info has the same line).
 
 ### Game log records
 
@@ -515,8 +570,10 @@ Klaverjas's `match` record has no `game`; it always has `training`, and
 its `opts` are klaverjas's options. Its own records
 ([docs/server.md, "Game log"](../../docs/server.md#game-log) has the rest):
 `hand` (`hand`, `dealer`, `turned`, `cards` per seat as one
-string "7SAS9H…", `talon` with three players, `acts`, `result`: the
-HandResult), `review` (`seat`, `name`, `review`: the review state of
+string "7SAS9H…", `talon` with three players, `acts`, `called`: with
+[Roem melden](#roem-melden) the tricks, 1–16, whose roem was called, left
+out when none, `result`: the HandResult, its roem as written), `review`
+(`seat`, `name`, `review`: the review state of
 [the protocol](#the-review) without `replay`, once every grade is in) and `feedback` (`seat`,
 `name`, `ip`, `device`, `text`; from a player alone with bots also
 `hand`, `trick` and `by`, the player's own seat, when about one of their
@@ -533,6 +590,9 @@ bidding in gedraaid, `collect` gives the lead to the winner, `deal` or
 `gameOver` after the summary), or else with an update whose `ev` is null that
 opens the turn (utrechts and the auction after the deal; the soloist's
 discards after the contract; voorhand's first lead after trump).
+With [Roem melden](#roem-melden) the pause after `trick` is at least tempo
+rustig's (`trickPause`), at every tempo and with or without roem; a call
+during it (event `roem`) does not end it.
 
 Alone at the table (training, or one person with bots) the hand summary
 does not auto-continue at all: the
@@ -674,9 +734,10 @@ carries `ExplainIllegal`'s text.
 | `auction` | `bid` (points; 0 = pass) | Three players: your turn, phase `auction` |
 | `discard` | `cards` [2] | Three players: you play alone, phase `discard` |
 | `play` | `card` | Your turn, phase `play` |
+| `roem` | | [Roem melden](#roem-melden), `callRoem` true: call the roem of the last trick. Without roem in it error `ongeldig` ("In deze slag ligt geen roem."); when you may not call (`callRoem` false) `ongeldig` ("Dat kan nu niet."); after someone called it, nothing |
 | `tipRead` | `n` (optional) | Training, a lesson step on screen (`lesson`, [Lessons](#lessons)): read, on to the next (ignored when `n` is another step's, or no step is on screen: a late tap); else, without `n`, the last trick of a hand waiting for its tip (`nextAt` set in phase `play`): on to the summary now (ignored once it is up: a late tap) |
 | `handReview` | `hand` | A table of four, any phase but the lobby: a finished hand of the match (not the hand in play) as the replay shows it, with your own graded decisions in it; answered with `handReview` to you alone, and again each time a grade of that hand comes in, until you ask for another hand or a new match starts ([Spelanalyse on the server](#spelanalyse-on-the-server)). With three or two players error `ongeldig` ("Terugkijken kan alleen met z'n vieren."); in the lobby, or a hand not finished: `ongeldig` ("Dat potje is er (nog) niet.") |
-| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig` |
+| `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig`. |
 | `feedback` | `text` (at most 2000 characters, cleaned per line); alone with bots also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Phase `gameOver`, with a review: free text for the game log ([Game log records](#game-log-records)), about the game; alone with bots at a table of four also while the match runs. Answered with `saved`. At most 20 per player and match, 200 alone with bots |
 
 ### Server → client
@@ -707,7 +768,8 @@ ends an auction sends `auction`, then `contract`.
 | `discard` | `seat` | three players: two closed cards leave the soloist |
 | `trump` | `seat`, `suit`, `forced` | banner "Opa Dirk (AI) kiest ♥ als troef"; two players: the back rows turn, then the roem of each side's open cards bursts |
 | `play` | `seat`, `card` | card flies from the seat to its trick slot |
-| `trick` | `winner`, `points`, `roem` [], `last` bool | highlight winning card; roem burst "+20 Stuk!" |
+| `trick` | `winner`, `points`, `roem` [], `last` bool | highlight winning card; roem burst "+20 Stuk!" (with [Roem melden](#roem-melden) `roem` is always []) |
+| `roem` | `seat` (who called), `winner` (who took the trick), `roem` [] | [Roem melden](#roem-melden): the last trick's roem was called; roem burst with "Gemeld door Opa Dirk (AI)" |
 | `collect` | `winner` | trick slides to the winner and fades |
 | `handEnd` | `result` (HandResult as JSON, below) | summary overlay: gehaald/nat/pit, seen from the viewer's team ([Review](#review)) |
 
@@ -720,7 +782,8 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
   "phase": "lobby|auction|discard|trump|bid|play|handEnd|gameOver",
   "opts": { "players":4, "hands":16, "trumpMode":"utrechts", "rules":"amsterdams",
             "ai":"normaal", "tempo":"normaal", "open":false, "lesson":"", "tips":false,
-            "signals":{"aas":true,"kleintjeBoer":true,"hoogLaag":true,"boerOverBoer":false}, "seed":0 },
+            "signals":{"aas":true,"kleintjeBoer":true,"hoogLaag":true,"boerOverBoer":false},
+            "seed":0 },                    // "roem":"iedereen" or "eigen" when roem is called
   "training": false,
   "handNo": 3, "hands": 16, "dealer": 1, "voorhand": 2,
   "turned": null, "bids": [-1,-1,-1,-1], "forced": false,   // bids: one per seat
@@ -731,6 +794,7 @@ After the shared keys ([docs/protocol.md, "The shared state"](../../docs/protoco
   "hand": ["AH","9H","JH","KS","TS","8C","7D","AD"],   // yours, display-sorted
   "legal": ["9H","JH"],            // only on your turn in phase play
   "rule": "Troef gevraagd: overtroeven",   // ExplainConstraint, on your turn
+  "callRoem": true,                // only while you may call the last trick's roem (Roem melden)
   "trick": { "leader":3, "cards":[{"seat":3,"card":"QH"}], "winner":-1 },
   "lastTrick": { "leader":2, "cards":[...4], "winner":3, "points":21, "roem":[] },   // or null
   "tricksWon": [2,1], "handPoints": [43,21], "handRoem": [20,0],
@@ -757,7 +821,7 @@ klaverjas's values.
 `review` (null before game over, at a table of three or two, and for a
 player without a graded decision, or one on its way):
 `{"id":"9f2c…","pending":false,"pct":87,"hands":16,"choices":118,"luck":-6,
-"lost":41,"lostN":3,"strongN":2,"faults":[24,1],"improvements":[17,2],"leads":[9,11],"trumps":[4,5],"roem":[40,2],
+"lost":41,"lostN":3,"strongN":2,"faults":[24,1],"improvements":[17,2],"leads":[9,11],"trumps":[4,5],"roem":[40,2],"uncalled":[20,1],
 "risky":[2,1],"strong":[moment…],"missed":[moment…],"speed":{…},"replay":[hand…]}`: `id` names the match
 (for the history on the device), `pct` is 100 × (1 − Σ lost / Σ stake),
 rounded, `luck` the mean HandLuck per hand, `lost` and `lostN` the points
@@ -765,7 +829,9 @@ and decisions with `Lost > 0`, `strongN` those with `Gain > 0`, `faults`
 and `improvements` [points, decisions] of the fouten and verbeterpunten
 among those `lostN` (the points the sum of their moments' `points`), `leads` and
 `trumps` [graded without loss, graded] for leads and for trump choices and
-bids, `roem` [points, times] given away, `risky` [bids to play with more than
+bids, `roem` [points, times] given away, `uncalled` [points, tricks] of the
+player's team's roem nobody called ([Roem melden](#roem-melden); [0,0] when
+roem is written automatically), `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
 moments each, those with the most points, in the order played:
 `{"hand":5,"trick":3,"played":{"card":"TS"},"better":{"card":"AS"},"points":18,
@@ -822,7 +888,8 @@ players.
 #### Further
 
 Every key above is always present, except `legal` and `rule` (only on your
-turn in phase `play`). Further:
+turn in phase `play`), `callRoem` (only when true) and `opts.roem` (only
+when roem is called). Further:
 
 - `turned`: the turned suit in gedraaid from the deal on (the `turned` event
   opens the bidding), else null.
@@ -839,6 +906,8 @@ turn in phase `play`). Further:
 - With three players `playingTeam` is 0 (the soloist's side) once trump is
   known; `tricksWon`, `handPoints` and `handRoem` are per side.
 - `hint` and `hands4` are null unless they apply; `hint.text` is always set.
+- With [Roem melden](#roem-melden) `trick`, `lastTrick`, `prevHand`,
+  `handRoem`, `scores` and the HandResults show the roem as written.
 
 ## Seinen (signals)
 
@@ -959,7 +1028,9 @@ keeps the two lists the same.
 On the home screen of [docs/frontend.md, "Home"](../../docs/frontend.md#home),
 klaverjas has the tile *Oefenen* (training) and the help *Handleiding en
 spelregels*, which opens the manual ([manual.js](#manualjs)). In the
-*Nieuw spel* sheet *Troef* hides with three players, *Regels* with two, and
+*Nieuw spel* sheet *Roem* offers *Automatisch*, *Iedereen meldt* and
+*Eigen roem* ([Roem melden](#roem-melden); not in the sheet *Oefenen*),
+*Troef* hides with three players, *Regels* with two, and
 *Seinen* (four toggles, two per line: *Met de aas seinen*, *Op- en
 afseinen*, *Kleintje boer*, *Boer over boer*) with three or two.
 
@@ -1020,7 +1091,15 @@ badge), help and settings (under 600 px wide in the ⋯ menu, with
 ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)), a robot
 for the reasoning of the AI ([Redenering van de AI](#redenering-van-de-ai)). There
 is no sound button: the sound goes on and off in the settings. The trump badge's details show
-what the badge shows, also during the trump banner. Whatever the order of
+what the badge shows, also during the trump banner, and the variant, with
+a line on how roem is called when it must be ([Roem melden](#roem-melden)).
+With roem melden the button *Roem* (`btn-roem`) stands in the free
+corner between the bottom and right cards of the trick while `callRoem`
+is true; a tap sends `roem` and hides it for that trick, whatever the
+answer (a refusal is a toast). A call shows a roem burst with "Gemeld door
+…" (event `roem`). The lobby's summary of the options and the
+Snel spelen line name *iedereen meldt roem* or *eigen roem melden*.
+Whatever the order of
 play, every card in the trick keeps one corner index in view, also under a
 winner scaled up with its ring: the top and left cards their top-left one,
 the bottom and right cards their bottom-right one (the left card sits a
@@ -1242,7 +1321,9 @@ calculation found, or a rule's option less than 10 points better; *Sterke zet (w
 liggen* (a line per kind with a dot in its colour, *2 fouten · 34
 punten* and *9 verbeterpunten · 61 punten*, a kind of none left out,
 else *0 punten*; ⓘ with *Laten liggen* and the two kinds), *Uitkomen* (*9 van 11 keer de beste kaart*),
-*Troefkeuze* (*4 van 5 keer de beste keuze*), *Roem weggegeven* (ⓘ), and
+*Troefkeuze* (*4 van 5 keer de beste keuze*), *Roem weggegeven* (ⓘ),
+*Roem niet gemeld* (*20 (1 keer)*, ⓘ; only when there was some, so never
+with roem written automatically), and
 in gedraaid when it happened *Gespeeld met meer dan 40% kans op nat: 2
 keer, 1 keer nat*. Then *Snelheid* (`speed`): *Bedenktijd per zet* (the
 median, ⓘ), *Langste bedenktijd 48 s (potje 4, slag 2)*, *De tafel

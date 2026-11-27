@@ -551,6 +551,11 @@ have pauses of its own (toepen:
 | completed trick on table before collect | 2200 | 1500 | 800 |
 | hand summary before auto-continue (unless all humans `ready`) | 15000 | 12000 | 8000 |
 
+Klaverjas with roem melden lets every completed trick lie at least the
+rustig pause, at every tempo, so that how long it lies says nothing of
+roem in it
+([games/klaverjas/README.md, "Roem melden"](../games/klaverjas/README.md#roem-melden)).
+
 The hand summary also ends as soon as every human still connected is
 `ready`, including when the last one not ready leaves or drops. A game on
 the Game API says how long its summary waits (`Table.Summary`); klaverjas's

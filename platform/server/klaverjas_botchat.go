@@ -25,13 +25,12 @@ func (r *room) chatTrump(maker game.Seat) {
 }
 
 // chatTrick: comments on roem, a big trick, or a partner's good trick.
+// Roem that must be called is commented on once it is (callRoem).
 func (r *room) chatTrick(t game.Trick) {
 	d := r.deal
 	team := d.Side(t.Winner)
-	if roem := t.RoemTotal(); roem > 0 {
-		r.botsReact(1, 900*time.Millisecond, func(i game.Seat) (ChatEvent, bool) {
-			return ChatEvent{Kind: "roem", Mine: d.Side(i) == team, Points: roem}, true
-		})
+	if t.RoemTotal() > 0 && !r.opts.meldRoem() {
+		r.chatRoem(t)
 		return
 	}
 	if t.Points < 25 || r.rng.Float64() > 0.5 {
@@ -48,6 +47,14 @@ func (r *room) chatTrick(t game.Trick) {
 	}
 	r.botsReact(1, 900*time.Millisecond, func(i game.Seat) (ChatEvent, bool) {
 		return ChatEvent{Kind: "wonTrick", Points: t.Points}, d.Side(i) != team
+	})
+}
+
+// chatRoem: one bot comments on the roem in trick t.
+func (r *room) chatRoem(t game.Trick) {
+	d, roem := r.deal, t.RoemTotal()
+	r.botsReact(1, 900*time.Millisecond, func(i game.Seat) (ChatEvent, bool) {
+		return ChatEvent{Kind: "roem", Mine: d.Side(i) == d.Side(t.Winner), Points: roem}, true
 	})
 }
 

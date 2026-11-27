@@ -134,6 +134,7 @@ func (r *room) startKlaverjas() {
 	// Without the seed: the chat names it at game over (docs/server.md#the-seed).
 	r.sysChat("Het spel begint: %d potjes, %s. Veel plezier!", r.opts.Hands, r.opts.variantNL())
 	r.signalChat()
+	r.roemChat()
 	r.logMatch()
 	r.log.Info("match started", "players", r.players(), "humans", r.humanCount(), "hands", r.opts.Hands,
 		"trumpMode", r.opts.TrumpMode.String(), "rules", r.opts.Rules.String(), "ai", r.opts.AI, "training", r.training)
@@ -183,6 +184,7 @@ func (r *room) startHand() {
 	r.phase = string(r.deal.Phase())
 	r.collected = false
 	r.lastTrick = nil
+	r.calling, r.called, r.unwritten = false, 0, [2]int{}
 	r.nextAt = time.Time{}
 	for i := range r.seats {
 		r.seats[i].ready = false
@@ -337,11 +339,15 @@ func (r *room) act(i game.Seat, a action) error {
 			r.botSay(i, ChatEvent{Kind: "pass", Mine: true}, 300*time.Millisecond)
 		}
 	case actPlay:
+		r.dueCall() // an AI player's call comes before the next card
 		if err := d.Play(i, a.card); err != nil {
 			return err
 		}
 		t := d.Current()
 		if len(t.Cards) < d.Players() {
+			if len(t.Cards) == 1 {
+				r.closeCall()
+			}
 			r.openTurn()
 			r.emit(evPlay{Type: "play", Seat: i, Card: a.card})
 			if r.rng.Float64() < 0.1 {
@@ -353,7 +359,7 @@ func (r *room) act(i game.Seat, a action) error {
 		r.lastTrick = &t
 		r.trickNo++
 		tips := r.trickTips(t)
-		r.pause(stepCollect, p.trick)
+		r.pause(stepCollect, r.trickPause())
 		lesson := r.trickLessons(t, tips)
 		switch read := readTime(tips); {
 		case lesson != nil:
@@ -364,10 +370,11 @@ func (r *room) act(i game.Seat, a action) error {
 			r.pause(stepCollect, max(p.trick, read))
 			r.nextAt = r.pendingAt
 		}
+		r.openCall(&t)
 		r.emit(evPlay{Type: "play", Seat: i, Card: a.card})
 		roem := t.Roem
-		if roem == nil {
-			roem = []game.RoemItem{}
+		if roem == nil || r.opts.meldRoem() {
+			roem = []game.RoemItem{} // called roem comes with the event roem
 		}
 		if lesson != nil {
 			r.startLesson(lesson) // on screen with the trick
@@ -578,7 +585,8 @@ func (r *room) advise(v game.View) (a Advice, ok bool) {
 // endHand scores the finished hand and shows the summary.
 func (r *room) endHand() {
 	d := r.deal
-	res := d.Result()
+	r.closeCall()
+	res := d.ResultRoem(r.writtenRoem())
 	gains := res.Gains[:len(r.total)]
 	r.scores = append(r.scores, scoreRow{
 		Hand: r.handNo, Dealer: res.Dealer, Trump: res.Trump, TrumpBy: res.TrumpBy,
@@ -588,8 +596,10 @@ func (r *room) endHand() {
 	for k, g := range gains {
 		r.total[k] += g
 	}
-	r.prev = &prevHand{Tricks: d.Tricks(), Result: res}
-	r.handTricks = append(r.handTricks, d.Tricks())
+	r.handCalled = append(r.handCalled, r.called)
+	tricks := r.writtenTricks(d.Tricks(), r.handNo)
+	r.prev = &prevHand{Tricks: tricks, Result: res}
+	r.handTricks = append(r.handTricks, tricks)
 	r.handActs = append(r.handActs, r.acts)
 	r.handDealt = append(r.handDealt, r.dealt)
 	r.logHand(res)

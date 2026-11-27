@@ -21,7 +21,8 @@ type logMatch struct {
 }
 
 // logHand is a finished hand: the cards dealt per seat (and the talon with
-// three players), every decision in order (see actToken) and the result.
+// three players), every decision in order (see actToken), with roem
+// melden the tricks whose roem was called, and the result.
 type logHand struct {
 	T      string          `json:"t"` // "hand"
 	Match  string          `json:"match"`
@@ -32,6 +33,7 @@ type logHand struct {
 	Cards  []string        `json:"cards"`
 	Talon  string          `json:"talon,omitempty"`
 	Acts   string          `json:"acts"`
+	Called []int           `json:"called,omitempty"` // tricks 1–16
 	Result game.HandResult `json:"result"`
 }
 
@@ -110,6 +112,11 @@ func (r *room) logHand(res game.HandResult) {
 		Turned: r.deal.Turned(), Acts: r.acts, Talon: cardsString(r.dealt.talon), Result: res}
 	for i := range r.players() {
 		rec.Cards = append(rec.Cards, cardsString(r.dealt.hands[i]))
+	}
+	for k := range 16 {
+		if r.called&(1<<k) != 0 {
+			rec.Called = append(rec.Called, k+1)
+		}
 	}
 	r.srv.games.write(rec)
 }
