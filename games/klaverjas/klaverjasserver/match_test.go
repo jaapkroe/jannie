@@ -1,7 +1,8 @@
-package server
+package klaverjasserver
 
 import (
 	"fmt"
+	"jannie/platform/server"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -285,14 +286,6 @@ func TestQuickPlayToGameOver(t *testing.T) {
 	}
 }
 
-// call runs f on the room goroutine and waits for it.
-func call(r *room, f func()) {
-	done := make(chan struct{})
-	if r.post(func() { defer close(done); f() }) {
-		<-done
-	}
-}
-
 func fakeName(id string) string {
 	for _, p := range fakePersonas {
 		if p.ID == id {
@@ -302,6 +295,9 @@ func fakeName(id string) string {
 	return "?"
 }
 
+// TestBotsToGameOver: a match of eight hands with every table size and
+// trump mode, bots and one person, plays to game over with every hand
+// scored. About 0.5 s.
 func TestBotsToGameOver(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -311,60 +307,24 @@ func TestBotsToGameOver(t *testing.T) {
 		mode := fmt.Sprintf("%d players %s", tc.players, tc.mode)
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			s, _, _ := newTestServer(t, quick)
-			r := newRoom(s, "TEST")
-			r.alwaysOn = true
-			r.opts.Players = tc.players
-			r.opts.Hands = 8
-			r.opts.TrumpMode = tc.mode
-			r.opts.Rules = game.Rotterdams
-			s.mu.Lock()
-			s.rooms[r.code] = r
-			s.mu.Unlock()
-			go r.loop()
-			done := make(chan []int, 1)
-			r.post(func() {
-				r.fillSeats()
-				r.startMatch()
-			})
-			go func() {
-				for {
-					time.Sleep(5 * time.Millisecond)
-					ok := r.post(func() {
-						if r.phase == phaseGameOver {
-							select {
-							case done <- slices.Clone(r.total):
-							default:
-							}
-						}
-					})
-					if !ok {
-						return
-					}
-				}
-			}()
-			select {
-			case total := <-done:
+			s, ts, _ := newTestServer(t, quick)
+			c := dial(t, ts)
+			c.create("Piet", map[string]any{"players": tc.players, "hands": 8, "trumpMode": tc.mode.String(), "rules": "rotterdams"}, false, true)
+			playGame(t, rand.New(rand.NewPCG(uint64(tc.players), 9)), 8, c)
+			s.run(t, c.code, func(r *play) {
 				sum := make([]int, game.Scorers(tc.players))
-				var rows int
-				call(r, func() {
-					rows = len(r.scores)
-					for _, row := range r.scores {
-						for k, g := range row.Gains {
-							sum[k] += g
-						}
+				for _, row := range r.scores {
+					for k, g := range row.Gains {
+						sum[k] += g
 					}
-				})
-				if rows != 8 {
-					t.Errorf("%s: %d hands scored, want 8", mode, rows)
 				}
-				if !slices.Equal(sum, total) {
-					t.Errorf("%s: total %v, rows add up to %v", mode, total, sum)
+				if len(r.scores) != 8 {
+					t.Errorf("%s: %d hands scored, want 8", mode, len(r.scores))
 				}
-			case <-time.After(60 * time.Second):
-				t.Fatalf("%s: the bots did not finish", mode)
-			}
-			call(r, func() { r.close("test") })
+				if !slices.Equal(sum, r.total) {
+					t.Errorf("%s: total %v, rows add up to %v", mode, r.total, sum)
+				}
+			})
 		})
 	}
 }
@@ -395,7 +355,7 @@ func TestHumansOverWebsocket(t *testing.T) {
 				c.join(host.code, "Speler", "")
 				clients = append(clients, c)
 			}
-			host.waitState("everyone seated", func(s *state) bool {
+			host.waitState("everyone seated", func(s *wire) bool {
 				n := 0
 				for _, p := range s.Players {
 					if p != nil && !p.Bot {
@@ -409,7 +369,7 @@ func TestHumansOverWebsocket(t *testing.T) {
 			// Rematch: same seats, a fresh match.
 			host.send(map[string]any{"t": "rematch"})
 			for _, c := range clients {
-				c.waitState("rematch deal", func(s *state) bool { return s.Phase != phaseGameOver && s.HandNo == 1 })
+				c.waitState("rematch deal", func(s *wire) bool { return s.Phase != phaseGameOver && s.HandNo == 1 })
 				if len(c.s.Scores) != 0 || slices.ContainsFunc(c.s.Total, func(n int) bool { return n != 0 }) {
 					t.Errorf("rematch kept scores %v %v", c.s.Scores, c.s.Total)
 				}
@@ -425,17 +385,14 @@ func TestPauseWithoutHumans(t *testing.T) {
 	c.create("Piet", map[string]any{"hands": 4}, false, true)
 	drive(t, func() bool { return c.s.Phase == phasePlay && c.s.Turn > 0 }, c)
 	c.conn.CloseNow()
-	s.mu.Lock()
-	r := s.rooms[c.code]
-	s.mu.Unlock()
 	played := func() (n int) {
-		call(r, func() { n = 32 - r.deal.HandLen(0) - r.deal.HandLen(1) - r.deal.HandLen(2) - r.deal.HandLen(3) })
+		s.run(t, c.code, func(r *play) { n = 32 - r.deal.HandLen(0) - r.deal.HandLen(1) - r.deal.HandLen(2) - r.deal.HandLen(3) })
 		return
 	}
 	waitFor(t, "disconnect seen", func() bool {
-		var n int
-		call(r, func() { n = r.connectedHumans() })
-		return n == 0
+		var here bool
+		s.run(t, c.code, func(r *play) { here = r.t.Present(game.Seat(c.seat)) })
+		return !here
 	})
 	before := played()
 	time.Sleep(300 * time.Millisecond) // dozens of bot moves at this pace
@@ -680,73 +637,12 @@ func TestTrainingHintsAndTips(t *testing.T) {
 	d.waitError(errFull)
 }
 
-// TestBotDecidesOncePerTurn: however often drive runs, a bot decides each
-// turn once (a strong bot's search costs real CPU time).
-func TestBotDecidesOncePerTurn(t *testing.T) {
-	t.Parallel()
-	ai := newCountAI(true)
-	s, _ := newTestServerWith(t, ai)
-	r := newRoom(s, "ONCE")
-	r.alwaysOn = true
-	r.opts.Hands = 4
-	s.mu.Lock()
-	s.rooms[r.code] = r
-	s.mu.Unlock()
-	go r.loop()
-	t.Cleanup(func() { call(r, func() { r.close("test") }) })
-	call(r, func() {
-		r.fillSeats()
-		r.startMatch()
-	})
-	// The first decision is under way (the gate holds it); driving again
-	// and again must start no second one. (Those would queue on the brain's
-	// lock and show up as turns decided twice below.)
-	waitFor(t, "first decision", func() bool { n, _ := ai.decisions(); return n == 1 })
-	for range 50 {
-		call(r, r.drive)
-	}
-	close(ai.gate)
-
-	// The bots play the match while something drives the room all the time.
-	stop := make(chan struct{})
-	defer close(stop)
-	go func() {
-		for {
-			select {
-			case <-stop:
-				return
-			case <-time.After(time.Millisecond):
-				r.post(r.drive)
-			}
-		}
-	}()
-	deadline := time.Now().Add(60 * time.Second)
-	for {
-		var phase string
-		call(r, func() { phase = r.phase })
-		if phase == phaseGameOver {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the match did not finish (phase %s)", phase)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	n, twice := ai.decisions()
-	if len(twice) > 0 {
-		t.Errorf("turns decided more than once: %v", twice)
-	}
-	if n < 4*32 {
-		t.Errorf("%d decisions in 4 hands", n)
-	}
-}
-
 // TestRejoinSpamDecidesOnce: a player who keeps rejoining from two windows,
 // or keeps leaving and joining again, does not make the bots think again.
 func TestRejoinSpamDecidesOnce(t *testing.T) {
 	t.Parallel()
 	ai := newCountAI(false)
-	_, ts := newTestServerWith(t, ai, func(s *Server) { s.scale = 0.1 }) // a bot turn: about 90 ms
+	_, ts := newTestServerWith(t, ai, scaled(0.1)) // a bot turn: about 90 ms
 	a := dial(t, ts)
 	a.create("Anna", map[string]any{"hands": 4}, false, false)
 	d := dial(t, ts) // stays at the table all along
@@ -817,9 +713,9 @@ func TestRejoinSpamDecidesOnce(t *testing.T) {
 }
 
 // toHandEnd starts a two-player game with the hand summary held open.
-func toHandEnd(t *testing.T) (*Server, *tclient, *tclient) {
+func toHandEnd(t *testing.T) (*tserver, *tclient, *tclient) {
 	t.Helper()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	s, ts, _ := newTestServer(t, scaled(0.01))
 	h := dial(t, ts)
 	h.create("Host", map[string]any{"hands": 4}, false, false)
 	g := dial(t, ts)
@@ -827,9 +723,9 @@ func toHandEnd(t *testing.T) (*Server, *tclient, *tclient) {
 	h.send(map[string]any{"t": "start"})
 	drive(t, func() bool { return h.phase() == phaseHandEnd }, h, g)
 	holdSummary(t, s, h.code)
-	g.waitState("hand end", func(s *state) bool { return s.Phase == phaseHandEnd })
+	g.waitState("hand end", func(s *wire) bool { return s.Phase == phaseHandEnd })
 	g.send(map[string]any{"t": "ready"})
-	g.waitState("ready", func(s *state) bool { return s.Players[g.seat].Ready })
+	g.waitState("ready", func(s *wire) bool { return s.Players[g.seat].Ready })
 	return s, h, g
 }
 
@@ -843,7 +739,7 @@ func TestHostDropsAtHandEnd(t *testing.T) {
 	if s := g.waitEvent("deal").state; s.HandNo != 2 {
 		t.Errorf("deal of hand %d", s.HandNo)
 	}
-	s := g.waitState("host handover", func(s *state) bool { return s.Host == g.seat })
+	s := g.waitState("host handover", func(s *wire) bool { return s.Host == g.seat })
 	if s.Players[h.seat].Connected {
 		t.Errorf("old host still connected: %+v", s.Players[h.seat])
 	}
@@ -861,42 +757,13 @@ func TestLeaveAtHandEnd(t *testing.T) {
 	}
 }
 
-// TestRematchByNewHost: a non-host's rematch hands the role over first when
-// the host has been gone longer than the grace period.
-func TestRematchByNewHost(t *testing.T) {
-	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
-	h := dial(t, ts)
-	h.create("Host", map[string]any{"hands": 4}, false, false)
-	g := dial(t, ts)
-	g.join(h.code, "Gast", "")
-	h.send(map[string]any{"t": "start"})
-	h.waitEvent("deal")
-	r := roomOf(t, s, h.code)
-	h.conn.CloseNow()
-	g.waitEvent("away")
-	call(r, func() {
-		// The grace period is over, but nothing checked the host since.
-		r.seats[h.seat].leftAt = time.Now().Add(-time.Hour)
-		r.pending = stepNone
-		r.handNo = r.opts.Hands
-		r.nextHand()
-	})
-	g.waitEvent("gameOver")
-	g.send(map[string]any{"t": "rematch"})
-	s2 := g.waitState("rematch", func(s *state) bool { return s.Phase != phaseGameOver && s.HandNo == 1 })
-	if s2.Host != g.seat {
-		t.Errorf("host %d after the rematch by %d", s2.Host, g.seat)
-	}
-}
-
 // TestBackToLobby: after game over the host takes the table back to the
 // lobby under the same code and options. The bot that filled the free seat
 // at the start leaves, the bots placed in the lobby stay, a late friend
 // joins in the free seat, and the next match starts from the lobby.
 func TestBackToLobby(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	s, ts, _ := newTestServer(t, scaled(0.01))
 	h := dial(t, ts)
 	h.create("Host", map[string]any{"hands": 4, "rules": "rotterdams"}, false, false)
 	h.sit(0)
@@ -905,12 +772,7 @@ func TestBackToLobby(t *testing.T) {
 	h.waitError(errInvalid)
 	h.send(map[string]any{"t": "start"})
 	h.waitEvent("deal")
-	r := roomOf(t, s, h.code)
-	call(r, func() {
-		r.pending = stepNone
-		r.handNo = r.opts.Hands
-		r.nextHand()
-	})
+	endMatch(t, s, h.code)
 	h.waitEvent("gameOver")
 
 	f := dial(t, ts)
@@ -923,7 +785,7 @@ func TestBackToLobby(t *testing.T) {
 		t.Errorf("refused notice for %q", m.Name)
 	}
 	h.send(map[string]any{"t": "lobby"})
-	st := h.waitState("lobby", func(s *state) bool { return s.Phase == phaseLobby })
+	st := h.waitState("lobby", func(s *wire) bool { return s.Phase == phaseLobby })
 	if !slices.ContainsFunc(h.chats, func(c chatMsg) bool {
 		return c.Sys && c.Text == "Host zet de tafel opnieuw klaar. Wie wil, kan nu aanschuiven."
 	}) {
@@ -946,7 +808,7 @@ func TestBackToLobby(t *testing.T) {
 	f.send(map[string]any{"t": "lobby"})
 	f.waitError(errInvalid) // not over any more
 	h.send(map[string]any{"t": "opts", "opts": map[string]any{"rules": "amsterdams"}})
-	h.waitState("amsterdams", func(s *state) bool { return s.Opts.Rules == game.Amsterdams })
+	h.waitState("amsterdams", func(s *wire) bool { return s.Opts.Rules == game.Amsterdams })
 	h.send(map[string]any{"t": "start"})
 	f.waitEvent("deal")
 }
@@ -956,7 +818,7 @@ func placeBots(h *tclient, seats ...int) {
 	h.t.Helper()
 	for _, seat := range seats {
 		h.send(map[string]any{"t": "bot", "seat": seat, "id": ""})
-		h.waitState("bot placed", func(s *state) bool { return s.Players[seat] != nil })
+		h.waitState("bot placed", func(s *wire) bool { return s.Players[seat] != nil })
 	}
 }
 
@@ -964,32 +826,26 @@ func placeBots(h *tclient, seats ...int) {
 // speaker's partner and, while tricks are played, whether its team plays.
 func TestBotReplyContext(t *testing.T) {
 	t.Parallel()
-	ai := &replyAI{}
-	s, ts := newTestServerWith(t, ai)
+	s, ts, _ := newTestServer(t)
 	h := dial(t, ts)
 	h.create("Host", map[string]any{"hands": 4}, false, false)
 	h.sit(0)
 	placeBots(h, 1, 3)
 	g := dial(t, ts)
 	g.join(h.code, "Gast", "") // at 2, the host's partner
-	r := roomOf(t, s, h.code)
-	ask := func() []ChatEvent {
-		var got []ChatEvent
-		for range 40 {
-			call(r, func() {
-				for i := range r.seats {
-					r.seats[i].chatAt, r.seats[i].lastChat = -1, time.Time{} // no chat limits
+	ask := func() []server.ChatEvent {
+		var got []server.ChatEvent
+		s.run(t, h.code, func(r *play) {
+			for _, i := range []game.Seat{1, 3} {
+				if ev, ok := r.Reply(2, i, "Nat!"); ok {
+					got = append(got, ev)
 				}
-				ai.got = nil
-				r.botReply(2, "Nat!")
-				got = ai.got
-			})
-			if len(got) > 0 {
-				return got
 			}
+		})
+		if len(got) != 2 {
+			t.Fatalf("%d bots would reply", len(got))
 		}
-		t.Fatal("no bot was asked to reply")
-		return nil
+		return got
 	}
 	for _, ev := range ask() {
 		if ev.Mine || ev.InHand || ev.Playing {
@@ -999,12 +855,12 @@ func TestBotReplyContext(t *testing.T) {
 	h.send(map[string]any{"t": "start"})
 	playing := -1
 	rng := rand.New(rand.NewPCG(1, 2))
-	acted := map[*tclient]*state{}
+	acted := map[*tclient]*wire{}
 	for deadline := time.Now().Add(10 * time.Second); playing < 0; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the hand never reached phase play")
 		}
-		call(r, func() {
+		s.run(t, h.code, func(r *play) {
 			if r.phase == phasePlay {
 				playing = r.deal.PlayingTeam()
 			}
@@ -1024,20 +880,6 @@ func TestBotReplyContext(t *testing.T) {
 			t.Errorf("reply %+v while team %d plays", ev, playing)
 		}
 	}
-}
-
-// replyAI is the fake AI that records the reply events it is offered.
-type replyAI struct {
-	fakeAI
-	got []ChatEvent
-}
-
-func (a *replyAI) Chat(id string, ev ChatEvent, rng *rand.Rand) string {
-	if ev.Kind == "reply" {
-		a.got = append(a.got, ev)
-		return ""
-	}
-	return a.fakeAI.Chat(id, ev, rng)
 }
 
 // TestTrainingSummaryWaits: in training the hand summary has no countdown;
@@ -1106,7 +948,7 @@ func TestSoloSummaryWaits(t *testing.T) {
 // joiner in their place brings the countdown back.
 func TestSummaryCountdownWithOthers(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	s, ts, _ := newTestServer(t, scaled(0.01))
 	h := dial(t, ts)
 	h.create("Host", map[string]any{"hands": 4}, false, false)
 	g := dial(t, ts)
@@ -1127,6 +969,8 @@ func TestSummaryCountdownWithOthers(t *testing.T) {
 	if h.phase() != phaseHandEnd {
 		t.Fatalf("summary went on by itself after the leave: %s", h.phase())
 	}
+	// The summary its own length again (holdSummary made it an hour).
+	s.run(t, h.code, func(p *play) { p.t.SummaryTogether(nil, p.t.Pace().Summary) })
 	j := dial(t, ts)
 	j.join(h.code, "Joost", "")
 	if j.s.Phase != phaseHandEnd || j.s.NextAt == 0 {
@@ -1163,13 +1007,11 @@ func TestTrainingLastTip(t *testing.T) {
 	if left := time.Until(time.UnixMilli(c.s.NextAt)); left < 50*time.Millisecond {
 		t.Errorf("the last trick waits %v for a long tip", left)
 	}
-	r := roomOf(t, s, c.code)
 	held := false
-	call(r, func() {
-		if held = r.pending == stepCollect; held {
-			r.pendingAt = time.Now().Add(time.Hour)
-			r.nextAt = r.pendingAt
-			r.drive()
+	s.run(t, c.code, func(r *play) {
+		if held = r.t.Pending() == stepCollect; held {
+			r.t.SetPauseEnd(time.Now().Add(time.Hour))
+			r.nextAt = r.t.PauseEnds()
 		}
 	})
 	if !held {
@@ -1333,9 +1175,8 @@ func TestTrainingMissedChoice(t *testing.T) {
 
 func TestMissedText(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEXT")
-	r.seats[2] = r.newBot(fakePersonas[5]) // Juf Jannie
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, true) // Juf Jannie at seat 2
 	nine := game.Card{Rank: game.Nine, Suit: game.Clubs}
 	cs := game.CardShortNL(nine)
 	for text, want := range map[string]string{
@@ -1368,7 +1209,7 @@ func TestMissedText(t *testing.T) {
 			t.Errorf("missedText(%+v) = %q, want %q", c.h, got, c.want)
 		}
 	}
-	r.seats[2] = newHuman("Bob")
+	r = heldPlay(t, s, ts, nil, false, 0, 2) // a person at 2
 	if got := r.missedText(0, &missedHint{hint: hint{Card: &nine}}); got != "De tip had "+cs+" aangeraden." {
 		t.Errorf("without a bot partner: %q", got)
 	}
@@ -1379,7 +1220,7 @@ func TestMissedText(t *testing.T) {
 // old token is then refused.
 func TestReclaimSeatByName(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.002 }) // 3 min → 360 ms
+	_, ts, _ := newTestServer(t, scaled(0.002)) // 3 min → 360 ms
 	a := dial(t, ts)
 	a.create("Anna", map[string]any{"hands": 4}, false, false)
 	b := dial(t, ts)

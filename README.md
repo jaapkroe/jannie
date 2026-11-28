@@ -96,7 +96,6 @@ own address on the internet; no audio or video goes there.
 ```
 platform/        the shared table and web shell
   server/        rooms, seats, lobby, chat, calls, takeover, game log, pacing, limits
-                 (klaverjas is still built in here)
   serve/         what every game's binary shares: flags, HTTP server, dev static handler
   persona/       the bots' names and characters
   cards/         the seats and the 32-card deck the games share

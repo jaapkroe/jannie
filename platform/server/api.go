@@ -10,7 +10,7 @@ import (
 	"jannie/platform/cards"
 )
 
-// The API a game other than klaverjas plays on
+// The API every game plays on
 // (docs/server.md#the-game-api). The server is the table: codes and links,
 // seats and the lobby, bots and their chat, calls, reconnects, the
 // question whether an AI may play for someone who is gone, pacing, the
@@ -312,3 +312,27 @@ func (s *Server) TestMode(scale float64) {
 // test that plays the same way twice sees the same table, message for
 // message (a transcript). Call it before the first room.
 func (s *Server) TestSeed(seed uint64) { s.testSeed.Store(seed) }
+
+// TestRun runs f on the calling goroutine while the room with code waits
+// for it, its goroutine parked: f may read and change the room's game as
+// the room goroutine does (a game's tests that look inside a match, or set
+// one up), and may stop the test (t.Fatal). Then the table drives the
+// match, as after every call into the game, and what f scheduled runs. It
+// reports false without such a room.
+func (s *Server) TestRun(code string, f func()) bool {
+	s.mu.Lock()
+	r := s.rooms[code]
+	s.mu.Unlock()
+	if r == nil {
+		return false
+	}
+	held, release := make(chan struct{}), make(chan struct{})
+	if !r.post(func() { close(held); <-release }) {
+		return false
+	}
+	<-held
+	defer close(release)
+	f()
+	r.drive()
+	return true
+}

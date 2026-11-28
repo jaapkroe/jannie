@@ -57,9 +57,8 @@ games/G/
 
 Klaverjas and toepen came before this and keep a few parts outside their
 folders: their main packages are `cmd/klaverjas` and `cmd/toepen`, whose
-names are those of the binaries their pods' health checks run, their
-simulations and JS tests are in `test/`, and klaverjas's server side is
-still built into `platform/server`
+names are those of the binaries their pods' health checks run, and their
+simulations and JS tests are in `test/`
 ([architecture.md, "What is not generic yet"](architecture.md#what-is-not-generic-yet)).
 
 Everything else finds the games by their folders, `games/*/*.mk` and

@@ -380,8 +380,8 @@ func TestToyMessages(t *testing.T) {
 		opts map[string]any
 		want string
 	}{
-		{map[string]any{"players": 4}, "Kies 2 tot en met 3 spelers."},
-		{map[string]any{"players": 1}, "Kies 2 tot en met 3 spelers."},
+		{map[string]any{"players": 4}, "Kies 2 of 3 spelers."},
+		{map[string]any{"players": 1}, "Kies 2 of 3 spelers."},
 		{map[string]any{"rounds": 0, "players": 3}, "Speel 1, 2 of 3 rondes."}, // all or nothing
 		{map[string]any{"ai": "geweldig", "rounds": 1}, "Onbekend niveau voor de AI."},
 	} {

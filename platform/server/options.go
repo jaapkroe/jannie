@@ -12,6 +12,9 @@ type pacing struct {
 	think, deal, announce, trick, summary time.Duration
 }
 
+// validLevels are the bots' strengths of option ai.
+var validLevels = map[string]bool{"makkelijk": true, "normaal": true, "sterk": true}
+
 var pacings = map[string]pacing{
 	"rustig":  {1500 * time.Millisecond, 2000 * time.Millisecond, 1200 * time.Millisecond, 2200 * time.Millisecond, 15 * time.Second},
 	"normaal": {900 * time.Millisecond, 1500 * time.Millisecond, 900 * time.Millisecond, 1500 * time.Millisecond, 12 * time.Second},

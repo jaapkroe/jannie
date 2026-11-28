@@ -5,13 +5,13 @@
 package main
 
 import (
+	"jannie/games/klaverjas/klaverjasserver"
 	"jannie/platform/serve"
-	"jannie/platform/server"
 )
 
 // version is set at build time: -ldflags "-X main.version=<git sha>".
 var version = "dev"
 
 func main() {
-	serve.Main(serve.Site{Game: "klaverjas", Title: "Klaverjas", Verb: "klaverjassen"}, version, server.Klaverjas(botAI{}))
+	serve.Main(serve.Site{Game: "klaverjas", Title: "Klaverjas", Verb: "klaverjassen"}, version, klaverjasserver.New(botAI{}))
 }

@@ -24,8 +24,7 @@
 #   git checkout;
 # - `make deploy` builds a new server, and restarts the pod, only when the
 #   server's code changed since the commit the running one was built from (for
-#   a game of the overlay, either commit; a game package the platform imports
-#   counts for every game), with SERVER=1, or when no server of a known commit
+#   a game of the overlay, either commit), with SERVER=1, or when no server of a known commit
 #   runs; otherwise it builds the web image alone, tags the running server with
 #   the build's tag and restarts nginx alone, or the pod for units written since
 #   it started or a server that is not running. A restart of the pod waits for
@@ -723,16 +722,6 @@ for h in $(others klaverjas); do
   deploy_on "$h" "$(running "$h" "$was")"
   expect "deploy GAME=$h after a change to klaverjas's Go code: no new server" 0 "$(built "$h")"
   expect "deploy GAME=$h after a change to klaverjas's Go code: nginx alone restarted" "$h-web.service" "$(restarted)"
-done
-# A game package the platform imports (klaverjas's rules, for its built-in game)
-# is in every game's server; the rest of that game's folder is not.
-printf 'package server\n\nimport "jannie/games/klaverjas/game"\n' > "$repo/platform/server/klaverjas_x.go"
-change games/klaverjas/game/doc.go
-was=$head
-change games/klaverjas/game/x.go
-for g in $games; do
-  deploy_on "$g" "$(running "$g" "$was")"
-  expect "deploy GAME=$g after a change to a game package the platform imports: a new server" 1 "$(built "$g")"
 done
 was=$head
 change games/klaverjas/bot/x.go

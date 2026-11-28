@@ -1,7 +1,8 @@
-package server
+package klaverjasserver
 
 import (
 	"encoding/json"
+	"jannie/platform/server"
 	"math/bits"
 	"math/rand/v2"
 	"slices"
@@ -22,19 +23,15 @@ import (
 // that side's people. Under 10 ms.
 func TestRoemMelden(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
-	for i := range 4 {
-		r.seats[i] = newHuman("Speler")
-	}
-	r.opts.Roem, r.opts.Tempo, r.opts.Hands = roemEigen, "snel", 1
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, map[string]any{"roem": "eigen", "tempo": "snel", "hands": 4}, false, 0, 1, 2, 3)
+	r.opts.Hands = 1
 	r.total = make([]int, 2)
 	r.startReviews()
 	r.handNo = 1
 	r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(34, 1)))}
 	r.deal = r.dealOf(r.dealt)
-	r.phase = string(r.deal.Phase())
+	r.setPhase(string(r.deal.Phase()))
 	next := func(i game.Seat, a action) {
 		t.Helper()
 		if err := r.act(i, a); err != nil {
@@ -48,7 +45,7 @@ func TestRoemMelden(t *testing.T) {
 	for r.phase == phasePlay {
 		i := r.deal.Turn()
 		next(i, action{kind: actPlay, card: r.deal.Legal()[0]})
-		if r.pending != stepCollect {
+		if r.t.Pending() != stepCollect {
 			for k := range game.Seat(4) {
 				if r.stateFor(k).CallRoem {
 					t.Fatalf("seat %d may call during a trick", k)
@@ -58,8 +55,8 @@ func TestRoemMelden(t *testing.T) {
 		}
 		tr := *r.lastTrick
 		roem, team := tr.RoemTotal(), tr.Winner.Team()
-		lies := r.pendingAt.Sub(time.Now())
-		if want := r.paced(r.trickPause(tr)); lies > want || lies < want-time.Second {
+		lies := r.t.PauseEnds().Sub(time.Now())
+		if want := r.t.Paced(r.trickPause(tr)); lies > want || lies < want-time.Second {
 			t.Errorf("trick %d (roem %d) lies %v, want %v", r.deal.TrickCount(), roem, lies, want)
 		}
 		for k := range game.Seat(4) {
@@ -81,15 +78,15 @@ func TestRoemMelden(t *testing.T) {
 			}
 			refused++
 		case called <= lost:
-			window := r.pendingAt
+			window := r.t.PauseEnds()
 			if err := r.callRoem(tr.Winner.Partner()); err != nil {
 				t.Fatalf("call: %v", err)
 			}
 			called++
 			want[team] += roem
-			done := window.Add(-r.paced(roemLead + roemWindow))
-			if r.pendingAt.After(window) || r.pendingAt.Before(done.Add(r.paced(r.pace().trick))) {
-				t.Errorf("after the call the trick goes at %v, completed at %v, window until %v", r.pendingAt, done, window)
+			done := window.Add(-r.t.Paced(roemLead + roemWindow))
+			if end := r.t.PauseEnds(); end.After(window) || end.Before(done.Add(r.t.Paced(r.t.Pace().Trick))) {
+				t.Errorf("after the call the trick goes at %v, completed at %v, window until %v", end, done, window)
 			}
 			if st := r.stateFor(0); st.CallRoem || st.NextAt != 0 || !slices.Equal(st.LastTrick.Roem, tr.Roem) || st.HandRoem != want {
 				t.Errorf("after the call: %v, %d, %+v, %v", st.CallRoem, st.NextAt, st.LastTrick.Roem, st.HandRoem)
@@ -129,36 +126,38 @@ func TestRoemMelden(t *testing.T) {
 	}
 	var uncalled int
 	for i := range 4 {
-		uncalled += r.seats[i].review.uncalled
+		uncalled += r.reviews[i].uncalled
 	}
 	if uncalled == 0 {
 		t.Error("no review has roem not called")
 	}
 }
 
-// TestRoemBots: four AI players with option iedereen call all roem, each
-// their own side's: every hand of a seeded match of four hands scores the
-// roem the engine counts. About 0.5 s.
+// TestRoemBots: AI players with option iedereen call the roem of their
+// own side, and the person (seat 0, who plays at random) calls theirs the
+// moment the button shows: every hand of a seeded match of four hands
+// scores the roem the engine counts. At scale 0.01 the call has 34 ms, the
+// client's answer about a millisecond. About 1.5 s.
 func TestRoemBots(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t, quick)
-	r := newRoom(s, "TEST")
-	r.alwaysOn = true
-	r.opts.Hands, r.opts.Seed, r.opts.Roem = 4, 34, roemIedereen
-	go r.loop()
-	defer call(r, func() { r.close("test") })
-	call(r, func() {
-		r.fillSeats()
-		r.startMatch()
-	})
-	deadline := time.Now().Add(30 * time.Second)
-	for over := false; !over; time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the bots did not finish")
+	s, ts, _ := newTestServer(t, scaled(0.01))
+	h := dial(t, ts)
+	h.create("Piet", map[string]any{"hands": 4, "seed": 34, "roem": "iedereen"}, false, true)
+	called := map[int]bool{}
+	for h.phase() != phaseGameOver {
+		h.next(30 * time.Second)
+		switch st := h.s; {
+		case st == nil:
+		case st.CallRoem && !called[st.HandNo*100+st.TricksWon[0]+st.TricksWon[1]]:
+			called[st.HandNo*100+st.TricksWon[0]+st.TricksWon[1]] = true
+			h.send(map[string]any{"t": "roem"})
+		case st.Phase == phaseHandEnd:
+			h.send(map[string]any{"t": "ready"})
+		case h.myTurn():
+			h.actRandom(rand.New(rand.NewPCG(1, 1)))
 		}
-		call(r, func() { over = r.phase == phaseGameOver })
 	}
-	call(r, func() {
+	s.run(t, h.code, func(r *play) {
 		var roem, calls int
 		for k, dc := range r.handDealt {
 			d := r.dealOf(dc)
@@ -185,22 +184,21 @@ func TestRoemBots(t *testing.T) {
 func TestRoemOption(t *testing.T) {
 	t.Parallel()
 	for v, want := range map[string]string{"automatisch": roemAuto, "iedereen": roemIedereen, "eigen": roemEigen} {
-		if p, err := parseOpts(json.RawMessage(`{"roem":"`+v+`"}`), false); err != nil || *p.Roem != want {
+		o := defaultRoomOpts()
+		if err := o.Set(map[string]json.RawMessage{"roem": json.RawMessage(`"` + v + `"`)}, false); err != nil || o.Roem != want {
 			t.Errorf("%s: %v", v, err)
 		}
 	}
-	if b := string(mustJSON(defaultOptions())); strings.Contains(b, "roem") {
+	if b, _ := json.Marshal(defaultRoomOpts().flat(server.TableOpts{Players: 4})); strings.Contains(string(b), "roem") {
 		t.Errorf("automatisch on the wire: %s", b)
 	}
-	if _, err := parseOpts(json.RawMessage(`{"roem":"ja"}`), false); err == nil || err.Error() != "Onbekende keuze voor roem." {
+	if err := defaultRoomOpts().Set(map[string]json.RawMessage{"roem": json.RawMessage(`"ja"`)}, false); err == nil || err.Error() != "Onbekende keuze voor roem." {
 		t.Errorf("roem ja: %v", err)
 	}
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
-	r.createKlaverjas(&inMsg{Training: true, Opts: json.RawMessage(`{"roem":"eigen"}`)})
-	if r.opts.Roem != roemAuto {
-		t.Errorf("training with roem %q", r.opts.Roem)
+	o := defaultRoomOpts()
+	(&klaverjasGame{}).Open(server.Msg{T: "create", Raw: json.RawMessage(`{"training":true,"opts":{"roem":"eigen"}}`)}, o)
+	if o.Roem != roemAuto {
+		t.Errorf("training with roem %q", o.Roem)
 	}
 	var old Options
 	if json.Unmarshal([]byte(`{"players":4,"hands":16}`), &old) != nil || old.meldRoem() {
@@ -214,27 +212,21 @@ func TestRoemOption(t *testing.T) {
 // a person calls its own. Under 1 ms.
 func TestRoemBotCaller(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
-	r.seats[0] = newHuman("Piet")
-	for i := 1; i < 4; i++ {
-		r.seats[i] = r.newBot(fakePersonas[i])
-	}
-	r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(34, 1)))}
-	r.deal = r.dealOf(r.dealt)
+	side := func(i game.Seat) int { return i.Team() }
 	for _, tc := range []struct {
 		winner, want game.Seat
 		away, left   bool
 	}{{2, game.NoSeat, false, false}, {0, game.NoSeat, false, false}, {1, 1, false, false}, {3, 3, false, false},
 		{2, 2, true, false}, {0, 0, true, false}, {2, 2, false, true}, {0, 2, false, true}} {
-		r.seats[0].away = tc.away
-		r.seats[0].kind = seatHuman
-		if tc.left {
-			r.seats[0].kind = seatLeft
+		// Seat 0 is a person, here or away, or a seat its player left;
+		// the others are bots.
+		who := func(i game.Seat) (human, bot bool) {
+			if i != 0 {
+				return false, true
+			}
+			return !tc.left, tc.away
 		}
-		r.lastTrick = &game.Trick{Winner: tc.winner}
-		if got := r.botCaller(); got != tc.want {
+		if got := callerOf(tc.winner, 4, side, who); got != tc.want {
 			t.Errorf("trick of seat %d, person away %v, left %v: caller %d, want %d", tc.winner, tc.away, tc.left, got, tc.want)
 		}
 	}

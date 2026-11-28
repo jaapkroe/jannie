@@ -40,7 +40,7 @@ func waitCall(c *tclient, seat int, want *callState) {
 
 func TestCall(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t)
+	_, ts := newTestServer(t)
 	h := dial(t, ts)
 	h.create("Host", nil, false, false)
 	h.sit(0)
@@ -137,7 +137,7 @@ func TestCall(t *testing.T) {
 
 func TestCallStartsGameWithCalls(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t)
+	_, ts := newTestServer(t)
 	h := dial(t, ts)
 	h.create("Host", nil, false, false)
 	h.sit(0)
@@ -160,7 +160,7 @@ func TestCallStartsGameWithCalls(t *testing.T) {
 
 func TestCallLimit(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t)
+	_, ts := newTestServer(t)
 	h := dial(t, ts)
 	h.create("Host", nil, false, false)
 	// Ten at once, then two a second.

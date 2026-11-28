@@ -1,4 +1,4 @@
-package server_test
+package klaverjasserver_test
 
 import (
 	"bytes"
@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"jannie/games/klaverjas/game"
+	"jannie/games/klaverjas/klaverjasserver"
 	"jannie/platform/server"
 	"jannie/platform/server/servertest"
 )
@@ -32,7 +33,7 @@ import (
 // client receives byte for byte (moving klaverjas onto the Game API)
 // writes it before and after and compares:
 //
-//	scripts/go test -run '^TestTranscript$' ./platform/server -args -transcript.out=/src/tr-before.txt
+//	scripts/go test -run '^TestTranscript$' ./games/klaverjas/klaverjasserver -args -transcript.out=/src/tr-before.txt
 //
 // What makes it repeat: the room's own generator is seeded (TestSeed) and
 // the deals come from the seed option; the fake bots are seeded by the
@@ -129,7 +130,7 @@ type trState struct {
 func playScene(t *testing.T, k int, sc trScene) string {
 	logDir := t.TempDir()
 	ai := newScriptAI()
-	srv := servertest.Start(t, server.Klaverjas(ai), func(c *server.Config) { c.GameLog = logDir })
+	srv := servertest.Start(t, klaverjasserver.New(ai), func(c *server.Config) { c.GameLog = logDir })
 	if sc.scale > 0 {
 		srv.TestMode(sc.scale)
 	}
@@ -459,14 +460,14 @@ var scriptPersonas = []server.Persona{
 
 func (*scriptAI) Personas() []server.Persona { return slices.Clone(scriptPersonas) }
 
-func (*scriptAI) NewBrain(id, level string, seed uint64) server.Brain {
+func (*scriptAI) NewBrain(id, level string, seed uint64) klaverjasserver.Brain {
 	return &scriptBrain{rand.New(rand.NewPCG(seed, 11))}
 }
 
 // adviceFor is the hint for v: the suit with most cards in the hand that
 // may be chosen, play on with the turned boer, and a legal card picked by
 // the hand and trick.
-func adviceFor(v game.View) server.Advice {
+func adviceFor(v game.View) klaverjasserver.Advice {
 	switch v.Phase {
 	case game.PhaseTrump:
 		var n [game.NumSuits]int
@@ -479,42 +480,42 @@ func adviceFor(v game.View) server.Advice {
 				best = s
 			}
 		}
-		return server.Advice{Suit: &best, Text: "Kies " + best.Symbol() + " als troef: je langste kleur."}
+		return klaverjasserver.Advice{Suit: &best, Text: "Kies " + best.Symbol() + " als troef: je langste kleur."}
 	case game.PhaseBid:
 		p := slices.Contains(v.Hand, game.Card{Rank: game.Jack, Suit: v.Turned})
 		if p {
-			return server.Advice{Play: &p, Text: "Spelen: je hebt de boer."}
+			return klaverjasserver.Advice{Play: &p, Text: "Spelen: je hebt de boer."}
 		}
-		return server.Advice{Play: &p, Text: "Passen: geen boer."}
+		return klaverjasserver.Advice{Play: &p, Text: "Passen: geen boer."}
 	case game.PhasePlay:
 		c := v.Legal[(v.HandNo+len(v.Hand))%len(v.Legal)]
-		return server.Advice{Card: &c, Text: "Speel " + game.CardShortNL(c) + ": zo valt het uit."}
+		return klaverjasserver.Advice{Card: &c, Text: "Speel " + game.CardShortNL(c) + ": zo valt het uit."}
 	}
-	return server.Advice{}
+	return klaverjasserver.Advice{}
 }
 
-func (*scriptAI) Advise(v game.View) server.Advice { return adviceFor(v) }
+func (*scriptAI) Advise(v game.View) klaverjasserver.Advice { return adviceFor(v) }
 
 // Grade: another choice than the hint loses 10 of 20 (a trump suit is a
 // fout), the hint's card on a lead gains 12 over the last legal card.
-func (*scriptAI) Grade(v game.View, c server.Choice) server.Grade {
+func (*scriptAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Grade {
 	adv := adviceFor(v)
-	better := server.Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
-	g := server.Grade{Stake: 20, Text: adv.Text, Options: scriptOptions(v, adv, false), Worlds: 3}
+	better := klaverjasserver.Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
+	g := klaverjasserver.Grade{Stake: 20, Text: adv.Text, Options: scriptOptions(v, adv, false), Worlds: 3}
 	switch {
 	case c.Card != nil && adv.Card != nil && *c.Card != *adv.Card,
 		c.Suit != nil && adv.Suit != nil && *c.Suit != *adv.Suit,
 		c.Play != nil && adv.Play != nil && *c.Play != *adv.Play:
 		g.Lost, g.Better = 10, better
-		g.Played = server.Outcome{Us: 60.4, Them: 102.4, NatUs: 0.42}
-		g.Other = server.Outcome{Us: 66, Them: 98, NatUs: 0.25, NatThem: 0.05}
+		g.Played = klaverjasserver.Outcome{Us: 60.4, Them: 102.4, NatUs: 0.42}
+		g.Other = klaverjasserver.Outcome{Us: 66, Them: 98, NatUs: 0.25, NatThem: 0.05}
 		if c.Suit != nil {
-			g.Fault = server.Fault{Rule: better, Points: 10, Text: "Kies " + adv.Suit.Symbol() + " als troef: zo kiest de vuistregel.", Outcome: g.Other}
+			g.Fault = klaverjasserver.Fault{Rule: better, Points: 10, Text: "Kies " + adv.Suit.Symbol() + " als troef: zo kiest de vuistregel.", Outcome: g.Other}
 		}
 	case c.Card != nil && len(v.Current.Cards) == 0:
 		g.Gain = 12
 		g.Obvious.Card = &v.Legal[len(v.Legal)-1]
-		g.Played, g.Other = server.Outcome{Us: 90, Them: 72}, server.Outcome{Us: 84, Them: 78, NatThem: 0.1}
+		g.Played, g.Other = klaverjasserver.Outcome{Us: 90, Them: 72}, klaverjasserver.Outcome{Us: 84, Them: 78, NatThem: 0.1}
 	}
 	if c.Play != nil && *c.Play {
 		g.Nat = 0.5
@@ -524,10 +525,10 @@ func (*scriptAI) Grade(v game.View, c server.Choice) server.Grade {
 
 func (*scriptAI) HandLuck(v game.View) float64 { return float64(len(v.Hand)%3) - 1 }
 
-func (*scriptAI) Explain(v game.View) server.Explanation {
+func (*scriptAI) Explain(v game.View) klaverjasserver.Explanation {
 	adv := adviceFor(v)
-	c := server.Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
-	e := server.Explanation{Normaal: c, Sterk: c, Hint: c, HintText: adv.Text, Worlds: 5}
+	c := klaverjasserver.Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
+	e := klaverjasserver.Explanation{Normaal: c, Sterk: c, Hint: c, HintText: adv.Text, Worlds: 5}
 	if v.Phase == game.PhasePlay {
 		e.SterkWhy, e.HintWhy, e.Rule = "waarom sterk", "waarom de tip", adv.Text
 	}
@@ -537,31 +538,31 @@ func (*scriptAI) Explain(v game.View) server.Explanation {
 
 // scriptOptions values every legal option of v at 0 but the hint's at 10;
 // with why a card below it says why.
-func scriptOptions(v game.View, adv server.Advice, why bool) []server.Option {
-	opt := func(o server.Choice, best bool) server.Option {
+func scriptOptions(v game.View, adv klaverjasserver.Advice, why bool) []klaverjasserver.Option {
+	opt := func(o klaverjasserver.Choice, best bool) klaverjasserver.Option {
 		if best {
-			return server.Option{Choice: o, Value: 10, Outcome: server.Outcome{Us: 10}, Parts: []float64{6, 2, 2, 0}}
+			return klaverjasserver.Option{Choice: o, Value: 10, Outcome: klaverjasserver.Outcome{Us: 10}, Parts: []float64{6, 2, 2, 0}}
 		}
 		if o.Card != nil && why {
-			return server.Option{Choice: o, SE: 1, Why: "waarom de beste"}
+			return klaverjasserver.Option{Choice: o, SE: 1, Why: "waarom de beste"}
 		}
-		return server.Option{Choice: o, SE: 1}
+		return klaverjasserver.Option{Choice: o, SE: 1}
 	}
-	var out []server.Option
+	var out []klaverjasserver.Option
 	switch v.Phase {
 	case game.PhasePlay:
 		for k := range v.Legal {
-			out = append(out, opt(server.Choice{Card: &v.Legal[k]}, v.Legal[k] == *adv.Card))
+			out = append(out, opt(klaverjasserver.Choice{Card: &v.Legal[k]}, v.Legal[k] == *adv.Card))
 		}
 	case game.PhaseTrump:
 		for s := game.Suit(0); s < game.NumSuits; s++ {
 			if !(v.Forced && s == v.Turned) {
-				out = append(out, opt(server.Choice{Suit: &s}, s == *adv.Suit))
+				out = append(out, opt(klaverjasserver.Choice{Suit: &s}, s == *adv.Suit))
 			}
 		}
 	case game.PhaseBid:
 		yes, no := true, false
-		out = []server.Option{opt(server.Choice{Play: &yes}, *adv.Play), opt(server.Choice{Play: &no}, !*adv.Play)}
+		out = []klaverjasserver.Option{opt(klaverjasserver.Choice{Play: &yes}, *adv.Play), opt(klaverjasserver.Choice{Play: &no}, !*adv.Play)}
 	}
 	return out
 }
@@ -576,21 +577,21 @@ func (*scriptAI) ExplainTrick(t game.Trick, trump game.Suit, names [4]string) st
 
 // TrickSignals reads the lead of every trick as kleintje boer, at a table
 // that agreed on signals.
-func (*scriptAI) TrickSignals(v game.View) []server.Signal {
+func (*scriptAI) TrickSignals(v game.View) []klaverjasserver.Signal {
 	if *v.Signals == (game.Signals{}) {
 		return nil
 	}
 	lead := v.Tricks[len(v.Tricks)-1].Cards[0]
-	return []server.Signal{{Seat: lead.Seat, Card: lead.Card, Kind: "kleintjeBoer", Means: game.Card{Rank: game.Jack, Suit: v.Trump}}}
+	return []klaverjasserver.Signal{{Seat: lead.Seat, Card: lead.Card, Kind: "kleintjeBoer", Means: game.Card{Rank: game.Jack, Suit: v.Trump}}}
 }
 
 // SignalChance offers prefer as met de aas seinen on every turn after a
 // lead, at a table that agreed on signals.
-func (*scriptAI) SignalChance(v game.View, prefer game.Card) (server.Signal, bool) {
+func (*scriptAI) SignalChance(v game.View, prefer game.Card) (klaverjasserver.Signal, bool) {
 	if *v.Signals == (game.Signals{}) || len(v.Current.Cards) == 0 {
-		return server.Signal{}, false
+		return klaverjasserver.Signal{}, false
 	}
-	return server.Signal{Seat: v.Seat, Card: prefer, Kind: "aas", Means: game.Card{Rank: game.Ten, Suit: prefer.Suit}}, true
+	return klaverjasserver.Signal{Seat: v.Seat, Card: prefer, Kind: "aas", Means: game.Card{Rank: game.Ten, Suit: prefer.Suit}}, true
 }
 
 // Chat lists the event and says nothing.

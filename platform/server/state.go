@@ -10,7 +10,7 @@ func (r *room) playerState(i cards.Seat) *playerState {
 	st := &r.seats[i]
 	cards := 0
 	if r.inHand() {
-		cards = r.gp.handLen(i)
+		cards = r.x.handLen(i)
 	}
 	switch st.kind {
 	case seatHuman:

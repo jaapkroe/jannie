@@ -265,6 +265,25 @@ func TestToyHold(t *testing.T) {
 	h.WaitEvent("handEnd")
 }
 
+// TestToyTestRun: TestRun parks the room while f runs on the test's
+// goroutine, so f reads the game's state as the room goroutine would;
+// a code without a room gives false. About 0.05 s.
+func TestToyTestRun(t *testing.T) {
+	t.Parallel()
+	srv := servertest.Start(t, toyWide{})
+	h := srv.Dial()
+	h.Create("Jaap", map[string]any{"players": 2, "seed": 3}, false)
+	if srv.TestRun("ZZZZ", func() { t.Error("ran without a room") }) {
+		t.Error("TestRun found a room ZZZZ")
+	}
+	ran := false
+	if !srv.TestRun(h.Code, func() { ran = true }) || !ran {
+		t.Errorf("TestRun on the room: ran %v", ran)
+	}
+	h.Send(map[string]any{"t": "wie"}) // the room goes on after f
+	h.WaitType("wie")
+}
+
 // TestToyResyncLimited: Resync sends one seat its state again (same seq,
 // no event) and the other person nothing, and a Limited error goes back
 // as limiet. About 0.1 s.

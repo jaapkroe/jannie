@@ -3,18 +3,17 @@
 `platform/server` is the table every game is played at: rooms and codes,
 seats and the lobby, bots and their chat, calls, reconnects, the takeover
 question, pacing, the game log and the limits. One server plays one game
-(`Config.Game`): `cmd/klaverjas` passes `server.Klaverjas(ai)`, the
-built-in game, and `cmd/toepen` toepen's `server.Game`
-(`games/toepen/toepenserver`,
+(`Config.Game`): `cmd/klaverjas` passes klaverjas's `server.Game`
+(`games/klaverjas/klaverjasserver`,
+[games/klaverjas/README.md](../games/klaverjas/README.md)) and
+`cmd/toepen` toepen's (`games/toepen/toepenserver`,
 [games/toepen/README.md](../games/toepen/README.md)). The table imports no
-game's bots: each game's main package (`cmd/<game>`, or `<folder>/cmd/<game>`
-for a later game) has an `ai.go` that adapts the game's bot package to the
-interfaces its server side needs (klaverjas: the table's `AI`; toepen:
-`toepenserver.AI`). It does import klaverjas's rules,
-for the built-in game (the `klaverjas_*.go` files;
-[architecture.md, "What is not generic yet"](architecture.md#what-is-not-generic-yet)),
-and `platform/cards` for the seats and cards every game uses. Server tests
-use a fake AI (first legal card), so the packages build independently.
+game: only `platform/cards`, for the seats and cards every game uses. Each
+game's main package (`cmd/<game>`, or `<folder>/cmd/<game>` for a later
+game) has an `ai.go` that adapts the game's bot package to the interface
+its server side needs (`klaverjasserver.AI`, `toepenserver.AI`). The
+table's own tests play a small game of their own, and the toy game
+("servertest and the toy game" below).
 
 Each room is an actor: one goroutine owning all room state, fed by a command
 channel; timers via `time.AfterFunc` posting back into the channel. Each
@@ -27,14 +26,10 @@ The messages on the wire are in [protocol.md](protocol.md).
 
 ### Config and New
 
-`New(Config)` makes the server of one game (`Config.Game`:
-`Klaverjas(ai)`, or another game); its `Handler` serves `/ws` and
-`/api/health`. `Config`'s fields are in its doc comment (`server.go`):
+`New(Config)` makes the server of one game (`Config.Game`); its `Handler`
+serves `/ws` and `/api/health`. `Config`'s fields are in its doc comment (`server.go`):
 `Fast` scales every delay by 0.05 (tests), `MaxRooms` defaults to 1500,
 `GameLog` is the directory of the game log ("Game log" below).
-
-`Klaverjas(ai)` takes klaverjas's bots and analysis through the interface
-`AI` ([games/klaverjas/README.md, "The AI seam"](../games/klaverjas/README.md#the-ai-seam)).
 
 `/api/health` counts the rooms (`rooms`), the people connected to a seat
 (`players`) and the matches in progress with a person at the table
@@ -46,14 +41,11 @@ none before it restarts the pod
 
 ### The Game API
 
-Other games play on an exported API (`api.go`, `ext.go`): the table owns
+Every game plays on the exported API (`api.go`, `ext.go`): the table owns
 codes and links, seats and the lobby, bots and their chat, calls,
 reconnects, the takeover question, pacing, the hand summary, game over, the
 game log and the limits; the game brings its rules, options, bots and
-personas. Klaverjas runs on the table's own match code behind an unexported
-seam (`games.go`), so its wire format and behaviour are exactly those of
-[games/klaverjas/README.md](../games/klaverjas/README.md); nothing of
-another game reaches it.
+personas.
 
 A game implements `Game` (its name, seat range, personas, options, the
 bots' brains and chat) and, per match, `Play`: dealing, whose turn it is,
@@ -153,12 +145,12 @@ then on `Seed` has it (klaverjas's Spelanalyse shows it).
 A `Move` that refuses a request for now (one too many, or too soon)
 returns `Limited(err)`: it goes back as `limiet`.
 The table drives the match after every call into the game and every
-callback; a game never schedules itself. For another game the table reads
-`players`, `ai`, `tempo` and `seed` ("Kies N tot en met M spelers.", or
-for a game of one table size "Dit spel speel je met N spelers.") and
-hands the other keys to `Set`; `training` of `create` is klaverjas's, and
-another game reads what it wants of `create` in
-`Opener.Open`.
+callback; a game never schedules itself. The table reads `players`,
+`ai`, `tempo` and `seed` ("Kies 2, 3 of 4 spelers.", a range for more
+table sizes, "Kies 2 tot en met 6 spelers.", or for a game of one table
+size "Dit spel speel je met N spelers.") and hands the other keys to
+`Set`; a game reads what it wants of `create` in `Opener.Open`
+(klaverjas: `training`).
 
 ### servertest and the toy game
 
@@ -175,7 +167,9 @@ outlives game over (`Later`, `Background`, `Think`), `Current` and
 and `RandomBot`, `Chatter`, `Rejoiner`, `Recorder`, `SummaryTogether`, a
 held pause, `Resync`, `Limited`, and the reads of seats, seed and pace).
 `Server.TestSeed` seeds the rooms' own generators, so a test that plays
-the same way twice gets the same table, message for message.
+the same way twice gets the same table, message for message, and
+`Server.TestRun` runs a test's func while a room's goroutine waits, so a
+game's tests can look inside a match or set one up (klaverjas's do).
 
 ### Personas
 
@@ -225,18 +219,20 @@ and toepen uses them as they are. A 52-card game brings its own `Card` and
 
 ### Benchmarks
 
-`klaverjas_perf_test.go` measures the server's own cost: fake humans,
-connections without a socket, play whole klaverjas matches in process with
-random legal decisions. `go test -run '^$' -bench . ./platform/server` runs
+`go test -run '^$' -bench . ./platform/server` measures the table's own
+cost: `BenchmarkGame` plays whole matches of its test game in process,
+fake humans on connections without a socket. A game measures its own:
+klaverjas's (`games/klaverjas/klaverjasserver`, `perf_test.go`) plays
+whole matches over websockets with random legal decisions,
 `BenchmarkGame` (a match of 16 hands: solo, gedraaid, four humans, three
 and two players; and the lesson on the basic game, 8 hands),
-`BenchmarkMarshalState`
-(every update of a solo match encoded again), `BenchmarkStateGameOver` (the
-state after 24 hands, solo and in training with open cards) and `BenchmarkWSGame` (a solo match over a real
-websocket, with and without permessage-deflate, with the bytes on the
-wire); `go test -run PerfWire -v ./platform/server -args -perf.wire` lists
-what one connection receives in a match, per kind of message and per key
-of the state (skipped without the flag).
+`BenchmarkMarshalState` (every update of a solo match encoded again),
+`BenchmarkStateGameOver` (the state after 24 hands, solo and in training
+with open cards) and `BenchmarkWSGame` (a solo match with and without
+permessage-deflate, with the bytes on the wire); `go test -run PerfWire -v
+./games/klaverjas/klaverjasserver -args -perf.wire` lists what one
+connection receives in a match, per kind of message and per key of the
+state (skipped without the flag).
 
 ## Rooms and codes
 
@@ -375,9 +371,8 @@ that wants its bots at one strength on such a table, whatever `ai` says,
 keeps brains of its own for them and decides with those in
 `Play.Decision` instead of the table's.
 
-Klaverjas's training is a room of this kind, built in,
-with their own texts
-([games/klaverjas/README.md](../games/klaverjas/README.md)).
+Klaverjas's training is a room of this kind
+([games/klaverjas/README.md, "Training mode"](../games/klaverjas/README.md#training-mode)).
 
 ## Reconnect, dropping out and leaving
 

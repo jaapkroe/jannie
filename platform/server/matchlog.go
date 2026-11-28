@@ -53,20 +53,16 @@ func (r *room) logPlayerAt(i cards.Seat) LogPlayer {
 // logMatch records a match that starts, with the version of the server,
 // its seed and players.
 func (r *room) logMatch() {
-	if r.x != nil {
-		rec := MatchRecord{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version,
-			Game: r.x.g.Name(), Seed: r.seed, Opts: r.x.wire()}
-		for i := range r.players() {
-			rec.Players = append(rec.Players, r.logPlayerAt(cards.Seat(i)))
-		}
-		if rr, ok := r.x.p.(Recorder); ok {
-			r.srv.games.write(rr.Record(rec))
-			return
-		}
-		r.srv.games.write(rec)
+	rec := MatchRecord{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version,
+		Game: r.x.g.Name(), Seed: r.seed, Opts: r.x.wire()}
+	for i := range r.players() {
+		rec.Players = append(rec.Players, r.logPlayerAt(cards.Seat(i)))
+	}
+	if rr, ok := r.x.p.(Recorder); ok {
+		r.srv.games.write(rr.Record(rec))
 		return
 	}
-	r.logMatchKlaverjas()
+	r.srv.games.write(rec)
 }
 
 // logSeat records that seat i changed hands during the match.

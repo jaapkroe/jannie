@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"fmt"
@@ -39,7 +39,7 @@ func startTable(t *testing.T, ts *httptest.Server, names ...string) []*tclient {
 		cs = append(cs, c)
 	}
 	if len(names) > 1 {
-		h.waitState("everyone seated", func(s *state) bool {
+		h.waitState("everyone seated", func(s *wire) bool {
 			return !slices.ContainsFunc(cs, func(c *tclient) bool { p := s.Players[c.seat]; return p == nil || p.Bot })
 		})
 		h.send(map[string]any{"t": "start"})
@@ -110,7 +110,7 @@ func (c *tclient) voteOn(i int, left, ai bool) {
 // starts only with a takeover event; away comes once per lost connection;
 // and only an open question gets answers. prev is the state before, nil
 // after a join.
-func checkConsent(t *testing.T, prev *state, m *msg) {
+func checkConsent(t *testing.T, prev *wire, m *msg) {
 	t.Helper()
 	s, ev := m.state, m.evType()
 	if s == nil {
@@ -166,7 +166,7 @@ func hasLine(c *tclient, text string) bool {
 // asks again.
 func TestDropOutAsks(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 }) // askAfter: 100 ms
+	_, ts, _ := newTestServer(t, scaled(0.01)) // askAfter: 100 ms
 	cs := startTable(t, ts, "Anna", "Bert")
 	a, b := cs[0], cs[1]
 	drive(t, func() bool { return a.myTurn() }, a, b)
@@ -178,7 +178,7 @@ func TestDropOutAsks(t *testing.T) {
 	if p := s.Players[0]; p.Connected || p.Away || p.Left || s.Takeover != nil {
 		t.Errorf("right after the drop-out: %+v, takeover %+v", p, s.Takeover)
 	}
-	s = b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	s = b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	if d := time.Since(start); d < 100*time.Millisecond {
 		t.Errorf("asked after %v, want askAfter (100 ms scaled)", d)
 	}
@@ -222,7 +222,7 @@ func TestDropOutAsks(t *testing.T) {
 	start = time.Now()
 	a2.conn.CloseNow()
 	b.waitSeat("away", 0)
-	s = b.waitState("the question again", func(s *state) bool { return s.Takeover != nil })
+	s = b.waitState("the question again", func(s *wire) bool { return s.Takeover != nil })
 	if d := time.Since(start); d < 100*time.Millisecond {
 		t.Errorf("asked again after %v, want askAfter (100 ms scaled)", d)
 	}
@@ -236,7 +236,7 @@ func TestDropOutAsks(t *testing.T) {
 // them once the other agreed.
 func TestDropOutAsksThreePlayers(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	_, ts, _ := newTestServer(t, scaled(0.01))
 	a := dial(t, ts)
 	a.create("Anna", map[string]any{"players": 3, "hands": 4}, false, false)
 	a.sit(0)
@@ -246,7 +246,7 @@ func TestDropOutAsksThreePlayers(t *testing.T) {
 	drive(t, func() bool { return a.myTurn() && a.s.Phase == phaseAuction }, a, b)
 	a.conn.CloseNow()
 	b.waitSeat("away", 0)
-	s := b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	s := b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	if q := *s.Takeover; q.Seat != 0 || q.Left || s.Phase != phaseAuction {
 		t.Errorf("question %+v in phase %s", q, s.Phase)
 	}
@@ -281,7 +281,7 @@ func TestLeftSeatAsks(t *testing.T) {
 	}
 
 	b.vote(0, false)
-	b.waitState("Bert waits", func(s *state) bool { v := s.Players[2].Vote; return v != nil && !*v })
+	b.waitState("Bert waits", func(s *wire) bool { v := s.Players[2].Vote; return v != nil && !*v })
 	seq := b.seq
 	b.vote(0, false) // the same answer again changes nothing: no update
 	time.Sleep(200 * time.Millisecond)
@@ -324,9 +324,9 @@ func TestJoinerTakesLeftSeat(t *testing.T) {
 	a, b, c := cs[0], cs[1], cs[2]
 	drive(t, func() bool { return a.myTurn() }, a, b, c)
 	a.send(map[string]any{"t": "leave"})
-	b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	b.vote(0, true) // Cor has not answered: nothing happens yet
-	b.waitState("Bert's yes", func(s *state) bool { v := s.Players[1].Vote; return v != nil && *v })
+	b.waitState("Bert's yes", func(s *wire) bool { v := s.Players[1].Vote; return v != nil && *v })
 
 	k := dial(t, ts)
 	k.join(a.code, "Kees", "")
@@ -382,7 +382,7 @@ func TestJoinerTakesLeftSeat(t *testing.T) {
 type quiz struct {
 	t      *testing.T
 	ts     *httptest.Server
-	r      *room
+	s      *tserver
 	code   string
 	tokens map[string]string
 	seats  map[string]int
@@ -391,9 +391,9 @@ type quiz struct {
 
 func newQuiz(t *testing.T, scale float64) *quiz {
 	t.Helper()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = scale })
+	s, ts, _ := newTestServer(t, scaled(scale))
 	cs := startTable(t, ts, "Anna", "Bert", "Cor")
-	q := &quiz{t: t, ts: ts, r: roomOf(t, s, cs[0].code), code: cs[0].code,
+	q := &quiz{t: t, ts: ts, s: s, code: cs[0].code,
 		tokens: map[string]string{}, seats: map[string]int{}, in: map[string]*tclient{}}
 	for k, name := range []string{"Anna", "Bert", "Cor"} {
 		q.tokens[name], q.seats[name], q.in[name] = cs[k].token, cs[k].seat, cs[k]
@@ -401,7 +401,7 @@ func newQuiz(t *testing.T, scale float64) *quiz {
 	drive(t, func() bool { return cs[0].myTurn() }, cs...)
 	q.drop("Anna")
 	for _, c := range q.in {
-		c.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+		c.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	}
 	return q
 }
@@ -437,7 +437,7 @@ func (q *quiz) drop(name string) {
 	// The room has seen it, also when nobody is left to tell.
 	waitFor(q.t, name+" gone", func() bool {
 		var gone bool
-		call(q.r, func() { gone = q.r.seats[q.seats[name]].client == nil })
+		q.s.run(q.t, q.code, func(p *play) { gone = !p.t.Present(game.Seat(q.seats[name])) })
 		return gone
 	})
 }
@@ -499,10 +499,11 @@ func (q *quiz) tookOver() {
 	}
 	votes := 0
 	var away bool
-	call(q.r, func() {
-		away = q.r.seats[0].away
-		for i := range q.r.seats {
-			if q.r.seats[i].vote != nil {
+	q.s.run(q.t, q.code, func(p *play) {
+		sh := p.t.Shared(0)
+		away = sh.Players[0].Away
+		for _, pl := range sh.Players {
+			if pl != nil && pl.Vote != nil {
 				votes++
 			}
 		}
@@ -634,27 +635,35 @@ func TestVoters(t *testing.T) {
 // (docs/server.md#pauses).
 func TestOnlyAIPauses(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.05 }) // askAfter: 500 ms
+	s, ts, _ := newTestServer(t, scaled(0.05)) // askAfter: 500 ms
 	cs := startTable(t, ts, "Anna", "Bert")
 	a, b := cs[0], cs[1]
-	r := roomOf(t, s, a.code)
 	nobody := func() {
 		t.Helper()
 		waitFor(t, "nobody connected", func() bool {
-			var n int
-			call(r, func() { n = r.connectedHumans() })
+			n := 0
+			s.run(t, a.code, func(p *play) {
+				for i := range p.t.Players() {
+					if p.t.Present(game.Seat(i)) {
+						n++
+					}
+				}
+			})
 			return n == 0
 		})
 	}
 	drive(t, func() bool { return a.myTurn() }, a, b)
 	a.conn.CloseNow()
-	b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	b.conn.CloseNow()
 	nobody()
 	played := func() (n int, asking game.Seat) {
-		call(r, func() {
+		s.run(t, a.code, func(r *play) {
 			n = 32 - r.deal.HandLen(0) - r.deal.HandLen(1) - r.deal.HandLen(2) - r.deal.HandLen(3)
-			asking = r.asking
+			asking = game.NoSeat
+			if q := r.t.Shared(0).Takeover; q != nil {
+				asking = q.Seat
+			}
 		})
 		return n, asking
 	}
@@ -704,7 +713,7 @@ func TestOnlyAIPauses(t *testing.T) {
 	if b4.s.Takeover != nil {
 		t.Fatalf("asked %v after Anna dropped out, before askAfter", time.Since(dropped))
 	}
-	b4.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	b4.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	if d, e := time.Since(dropped), time.Since(back); d < 480*time.Millisecond || e > 400*time.Millisecond {
 		t.Errorf("asked %v after Anna dropped out and %v after Bert's return, want askAfter (500 ms) after the drop-out", d, e)
 	}
@@ -717,17 +726,19 @@ func TestSoloWaits(t *testing.T) {
 	for _, training := range []bool{false, true} {
 		t.Run(map[bool]string{false: "solo", true: "training"}[training], func(t *testing.T) {
 			t.Parallel()
-			s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+			s, ts, _ := newTestServer(t, scaled(0.01))
 			c := dial(t, ts)
 			c.create("Piet", map[string]any{"hands": 4}, training, true)
 			drive(t, func() bool { return c.myTurn() }, c)
-			r := roomOf(t, s, c.code)
 			cards := c.s.Players[0].Cards
 			c.conn.CloseNow()
 			time.Sleep(400 * time.Millisecond) // forty seconds, scaled
 			var turn game.Seat
 			var asked, away bool
-			call(r, func() { turn, asked, away = r.deal.Turn(), r.seats[0].asked, r.seats[0].away })
+			s.run(t, c.code, func(r *play) {
+				sh := r.t.Shared(0)
+				turn, asked, away = r.deal.Turn(), sh.Takeover != nil, sh.Players[0].Away
+			})
 			if turn != 0 || asked || away {
 				t.Fatalf("while Piet was gone: turn %d, asked %v, away %v", turn, asked, away)
 			}
@@ -746,7 +757,7 @@ func TestSoloWaits(t *testing.T) {
 // also one before the question opens and one to another question.
 func TestVoteErrors(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.05 }) // askAfter: 500 ms
+	_, ts, _ := newTestServer(t, scaled(0.05)) // askAfter: 500 ms
 	h := dial(t, ts)
 	h.create("Anna", map[string]any{"hands": 4}, false, false)
 	h.vote(2, true)
@@ -767,7 +778,7 @@ func TestVoteErrors(t *testing.T) {
 	if e := g.waitError(errInvalid); e.errMsg() != "Die vraag staat niet (meer) open." || g.s.Takeover != nil {
 		t.Errorf("vote before the question: %q, question %+v", e.errMsg(), g.s.Takeover)
 	}
-	g.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	g.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	for _, tc := range []struct {
 		m    map[string]any
 		want string
@@ -813,16 +824,11 @@ func TestLeaveAtHandEndAsks(t *testing.T) {
 // player left; the lobby frees it, and a rematch fills it with a bot.
 func TestLeftSeatAfterGameOver(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	s, ts, _ := newTestServer(t, scaled(0.01))
 	cs := startTable(t, ts, "Host", "Gast")
 	h, g := cs[0], cs[1]
-	r := roomOf(t, s, h.code)
 	over := func() {
-		call(r, func() {
-			r.pending = stepNone
-			r.handNo = r.opts.Hands
-			r.nextHand()
-		})
+		endMatch(t, s, h.code)
 		h.waitEvent("gameOver")
 	}
 	over()
@@ -840,7 +846,7 @@ func TestLeftSeatAfterGameOver(t *testing.T) {
 	h.waitSeat("leave", 2)
 
 	h.send(map[string]any{"t": "lobby"})
-	st := h.waitState("lobby", func(s *state) bool { return s.Phase == phaseLobby })
+	st := h.waitState("lobby", func(s *wire) bool { return s.Phase == phaseLobby })
 	if st.Players[2] != nil {
 		t.Errorf("lobby: seat 2 %+v, want it free", st.Players[2])
 	}
@@ -865,14 +871,14 @@ func TestLeftSeatAfterGameOver(t *testing.T) {
 // ends the question about it.
 func TestReclaimEndsQuestion(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.002 }) // askAfter 20 ms, reclaim 360 ms
+	_, ts, _ := newTestServer(t, scaled(0.002)) // askAfter 20 ms, reclaim 360 ms
 	cs := startTable(t, ts, "Anna", "Bob")
 	a, b := cs[0], cs[1]
 	drive(t, func() bool { return b.myTurn() }, a, b)
 	b.conn.CloseNow()
-	a.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	a.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	a.vote(2, false)
-	a.waitState("Anna waits", func(s *state) bool { v := s.Players[0].Vote; return v != nil && !*v })
+	a.waitState("Anna waits", func(s *wire) bool { v := s.Players[0].Vote; return v != nil && !*v })
 	time.Sleep(400 * time.Millisecond)
 	n := dial(t, ts)
 	n.join(a.code, "Bob", "")
@@ -890,21 +896,16 @@ func TestReclaimEndsQuestion(t *testing.T) {
 // so nobody plays for them in the new match on the old consent.
 func TestRematchAsksAgain(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 }) // askAfter: 100 ms
+	s, ts, _ := newTestServer(t, scaled(0.01)) // askAfter: 100 ms
 	cs := startTable(t, ts, "Bert", "Anna")
 	b, a := cs[0], cs[1]
-	r := roomOf(t, s, b.code)
 	drive(t, func() bool { return a.myTurn() }, a, b)
 	a.conn.CloseNow()
-	b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	b.vote(a.seat, true)
 	b.waitEvent("takeover")
 	b.waitMove(a.seat)
-	call(r, func() {
-		r.pending = stepNone
-		r.handNo = r.opts.Hands
-		r.nextHand()
-	})
+	endMatch(t, s, b.code)
 	b.waitEvent("gameOver")
 	b.send(map[string]any{"t": "rematch"})
 	if p := b.waitEvent("deal").state.Players[a.seat]; p.Away || p.Connected {
@@ -912,7 +913,7 @@ func TestRematchAsksAgain(t *testing.T) {
 	}
 	drive(t, func() bool { return b.s.Turn == a.seat }, b)
 	start := time.Now()
-	s2 := b.waitState("the question in the new match", func(s *state) bool { return s.Takeover != nil })
+	s2 := b.waitState("the question in the new match", func(s *wire) bool { return s.Takeover != nil })
 	if q := s2.Takeover; int(q.Seat) != a.seat || q.Left || s2.Players[a.seat].Cards != 8-s2.TricksWon[0]-s2.TricksWon[1] {
 		t.Errorf("question %+v, %+v", q, s2.Players[a.seat])
 	}
@@ -927,14 +928,14 @@ func TestRematchAsksAgain(t *testing.T) {
 // left answers the question about the seat as it stands.
 func TestVoteAnswersOneQuestion(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.01 })
+	_, ts, _ := newTestServer(t, scaled(0.01))
 	cs := startTable(t, ts, "Anna", "Bert")
 	a, b := cs[0], cs[1]
 	drive(t, func() bool { return a.myTurn() }, a, b)
 	a.conn.CloseNow()
-	b.waitState("the question", func(s *state) bool { return s.Takeover != nil && !s.Takeover.Left })
+	b.waitState("the question", func(s *wire) bool { return s.Takeover != nil && !s.Takeover.Left })
 	b.send(map[string]any{"t": "vote", "seat": 0, "ai": false})
-	b.waitState("Bert's no", func(s *state) bool { v := s.Players[b.seat].Vote; return v != nil && !*v })
+	b.waitState("Bert's no", func(s *wire) bool { v := s.Players[b.seat].Vote; return v != nil && !*v })
 	// Leaving while offline: join with the token, then leave
 	// (docs/frontend.md#connection).
 	a2 := dial(t, ts)
@@ -961,7 +962,7 @@ func TestAskAfterFromLater(t *testing.T) {
 	t.Parallel()
 	t.Run("gone before the turn", func(t *testing.T) {
 		t.Parallel()
-		_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.02 }) // askAfter: 200 ms
+		_, ts, _ := newTestServer(t, scaled(0.02)) // askAfter: 200 ms
 		cs := startTable(t, ts, "Anna", "Bert")
 		a, b := cs[0], cs[1]
 		drive(t, func() bool { return b.myTurn() }, a, b)
@@ -981,14 +982,14 @@ func TestAskAfterFromLater(t *testing.T) {
 	})
 	t.Run("gone late in the turn", func(t *testing.T) {
 		t.Parallel()
-		_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.02 })
+		_, ts, _ := newTestServer(t, scaled(0.02))
 		cs := startTable(t, ts, "Anna", "Bert")
 		a, b := cs[0], cs[1]
 		drive(t, func() bool { return a.myTurn() }, a, b)
 		time.Sleep(150 * time.Millisecond)
 		dropped := time.Now()
 		a.conn.CloseNow()
-		b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+		b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 		if d := time.Since(dropped); d < 190*time.Millisecond {
 			t.Errorf("asked %v after Anna dropped out, want askAfter (200 ms)", d)
 		}
@@ -1016,7 +1017,7 @@ func TestNoQuestionInPause(t *testing.T) {
 		drive(t, func() bool { return h.phase() == phaseHandEnd && g.phase() == phaseHandEnd }, h, g)
 		holdSummary(t, s, h.code)
 		g.send(map[string]any{"t": "ready"})
-		g.waitState("ready", func(s *state) bool { return s.Players[g.seat].Ready })
+		g.waitState("ready", func(s *wire) bool { return s.Players[g.seat].Ready })
 	}
 	leaver.send(map[string]any{"t": "leave"})
 	stayer.waitSeat("leave", leaver.seat)
@@ -1025,7 +1026,7 @@ func TestNoQuestionInPause(t *testing.T) {
 	if s := m.state; s.Voorhand != leaver.seat || s.Takeover != nil || s.Turn != -1 {
 		t.Fatalf("deal: voorhand %d, turn %d, question %+v; want no question in the pause", s.Voorhand, s.Turn, s.Takeover)
 	}
-	st := stayer.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	st := stayer.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	if q := st.Takeover; int(q.Seat) != leaver.seat || !q.Left || st.Turn != leaver.seat {
 		t.Errorf("question %+v on turn %d", q, st.Turn)
 	}
@@ -1038,17 +1039,19 @@ func TestHostNotLeftSeat(t *testing.T) {
 	s, ts, _ := newTestServer(t)
 	cs := startTable(t, ts, "Anna", "Bert", "Cor")
 	a, b, c := cs[0], cs[1], cs[2]
-	r := roomOf(t, s, a.code)
 	b.send(map[string]any{"t": "leave"})
 	a.waitSeat("leave", 1)
 	c.conn.CloseNow()
 	a.waitSeat("away", 2)
 	a.send(map[string]any{"t": "leave"})
-	var host game.Seat
+	var host int
 	waitFor(t, "Anna gone", func() bool {
-		var kind seatKind
-		call(r, func() { kind, host = r.seats[0].kind, r.host })
-		return kind == seatLeft
+		var left bool
+		s.run(t, a.code, func(p *play) {
+			sh := p.t.Shared(0)
+			left, host = sh.Players[0] != nil && sh.Players[0].Left, sh.Host
+		})
+		return left
 	})
 	if host != 2 {
 		t.Errorf("host %d after Anna left, want Cor's seat 2 (seat 1 was left)", host)
@@ -1060,12 +1063,12 @@ func TestHostNotLeftSeat(t *testing.T) {
 // opened long ago.
 func TestAIThinksFromTakeover(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.scale = 0.1 }) // think time: 90 ms (at least about 23 ms)
+	_, ts, _ := newTestServer(t, scaled(0.1)) // think time: 90 ms (at least about 23 ms)
 	cs := startTable(t, ts, "Anna", "Bert")
 	a, b := cs[0], cs[1]
 	drive(t, func() bool { return a.myTurn() }, a, b)
 	a.send(map[string]any{"t": "leave"})
-	b.waitState("the question", func(s *state) bool { return s.Takeover != nil })
+	b.waitState("the question", func(s *wire) bool { return s.Takeover != nil })
 	time.Sleep(300 * time.Millisecond) // longer than any think time
 	b.vote(0, true)
 	b.waitEvent("takeover")

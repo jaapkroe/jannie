@@ -14,14 +14,9 @@ import (
 	"jannie/platform/cards"
 )
 
-// Room phases on the wire.
+// The table's phases on the wire; a hand has the game's (Table.SetPhase).
 const (
 	phaseLobby    = "lobby"
-	phaseAuction  = "auction"
-	phaseDiscard  = "discard"
-	phaseTrump    = "trump"
-	phaseBid      = "bid"
-	phasePlay     = "play"
 	phaseHandEnd  = "handEnd"
 	phaseGameOver = "gameOver"
 )
@@ -31,7 +26,6 @@ const (
 	hostGrace    = 30 * time.Second // a disconnected host before another human takes over
 	reclaimAfter = 3 * time.Minute  // a disconnected seat before its name alone takes it back
 	refusedGap   = 30 * time.Second // at most one "wilde aanschuiven" notice per room this often
-	tipReadMax   = 20 * time.Second // training: the longest wait on the last trick for reading its tip
 	chatLog      = 50
 )
 
@@ -64,7 +58,6 @@ type seat struct {
 	chat   tokenBucket
 	call   *callState  // in the call (call.go); ends with the connection
 	signal tokenBucket // call and rtc messages
-	review *review     // the analysis of their play in this match
 
 	// Bots, and the substitute of a human.
 	persona  Persona
@@ -91,11 +84,10 @@ type room struct {
 	playing  atomic.Bool  // a match in progress with a person at the table; read by Server (/api/health)
 
 	rng       *rand.Rand
-	opts      Options
+	opts      TableOpts
 	alwaysOn  bool     // tests: bots play on without a connected human
 	seats     []seat   // as many as the game's largest table; seats 0..opts.Players-1 are at the table, the others stay empty
-	gp        gameplay // the game on the table (games.go): klaverjas, or x
-	x         *extPlay // a game on the exported API (ext.go); nil for klaverjas
+	x         *extPlay // the game on the table (ext.go)
 	host      cards.Seat
 	phase     string
 	seq       int
@@ -112,25 +104,22 @@ type room struct {
 	pendingAt time.Time // when the pause ends
 	turnAt    time.Time // when the current turn opened (or play resumed, or an AI took over): bots think from it
 	openedAt  time.Time // when the current turn opened: an absent player's askAfter counts from it
-	openedOn  bool      // the player whose turn opened was connected then (review timing)
 	think     time.Duration
 	asking    cards.Seat  // the seat the question (takeover) is about, as updates show it
 	votesOn   cards.Seat  // the seat the votes answer: asking, or the question resting while nobody is connected
 	gen       uint64      // bumped by drive; stale timers compare it
 	timer     *time.Timer // what drive scheduled last
-	step      int         // bumped when a turn opens (hint and bot decision key)
+	step      int         // bumped when a turn opens (bot decision key)
 	bot       botTurn     // the bot decision of the current turn
 	total     []int       // per scorer (game.Scorers)
 	winner    int
-	nextAt    time.Time // when the summary moves on (zero: it waits for ready); training: when the last trick, kept for its tip, goes; roem melden: when a trick's call ends
+	nextAt    time.Time // when the summary moves on (zero: it waits for ready)
 	trickNo   int       // tricks completed in this room, for bot chat limits
 
 	// The deals and the game log (matchlog.go).
 	matchID string
 	seed    uint64     // of this match: every deal comes from it
 	deals   *rand.Rand // the stream the deals come from (dealRNG)
-
-	klaverjasRoom // the state of klaverjas, the built-in game (klaverjas_room.go)
 }
 
 // newRoom makes room code; the server holds s.mu (a test may call it on
@@ -150,7 +139,7 @@ func newRoom(s *Server, code string) *room {
 		cmds:    make(chan func(), 64),
 		done:    make(chan struct{}),
 		rng:     rand.New(rand.NewPCG(binary.LittleEndian.Uint64(seed[:8]), binary.LittleEndian.Uint64(seed[8:]))),
-		opts:    defaultOptions(),
+		opts:    TableOpts{AI: "normaal", Tempo: "normaal"},
 		seats:   make([]seat, s.maxSeats),
 		host:    cards.NoSeat,
 		phase:   phaseLobby,
@@ -158,10 +147,7 @@ func newRoom(s *Server, code string) *room {
 		votesOn: cards.NoSeat,
 		winner:  -1,
 	}
-	r.gp = klaverjas{r}
-	if s.ext != nil {
-		r.newExt()
-	}
+	r.newExt()
 	return r
 }
 
@@ -236,9 +222,6 @@ func (r *room) scaled(d time.Duration) time.Duration {
 // (askAfter, hostGrace) are scaled only.
 func (r *room) paced(d time.Duration) time.Duration {
 	d = r.scaled(d)
-	if r.x == nil {
-		return d
-	}
 	if sp, ok := r.x.p.(Speeder); ok {
 		if f := sp.Speed(); f > 1 {
 			d = time.Duration(float64(d) / f)
@@ -377,10 +360,7 @@ func (r *room) newBot(p Persona) seat {
 }
 
 func (r *room) newBrain(personaID, level string) *brainBox {
-	if g := r.srv.ext; g != nil {
-		return &brainBox{ext: g.NewBrain(personaID, level, r.rng.Uint64()), log: r.log}
-	}
-	return &brainBox{b: r.srv.ai.NewBrain(personaID, level, r.rng.Uint64()), log: r.log}
+	return &brainBox{brain: r.srv.game.NewBrain(personaID, level, r.rng.Uint64()), log: r.log}
 }
 
 // persona looks up a persona by ID.
@@ -418,23 +398,13 @@ func (r *room) randomPersona(skip ...string) Persona {
 
 func botName(p Persona) string { return p.Name + " (AI)" }
 
-// numberNL writes 2..4 as a Dutch word ("drie"), other numbers in digits,
-// for klaverjas's texts (the lesson on signals counts the agreements with
-// it: "Aan deze tafel spreken we er drie af").
-func numberNL(n int) string {
-	if n >= 2 && n <= 4 {
-		return [...]string{"twee", "drie", "vier"}[n-2]
+// seatsNL writes a number of seats, 2..8, as a Dutch word, for the texts
+// about a full table of any game; other numbers in digits.
+func seatsNL(n int) string {
+	if n >= 2 && n <= 8 {
+		return [...]string{"twee", "drie", "vier", "vijf", "zes", "zeven", "acht"}[n-2]
 	}
 	return fmt.Sprint(n)
-}
-
-// seatsNL writes a number of seats, 2..8, as a Dutch word, for the texts
-// about a full table of any game; up to four it is numberNL.
-func seatsNL(n int) string {
-	if n >= 5 && n <= 8 {
-		return [...]string{"vijf", "zes", "zeven", "acht"}[n-5]
-	}
-	return numberNL(n)
 }
 
 // allSeatsNL names every seat of a table of n, for "… zijn bezet":
@@ -522,14 +492,13 @@ func (r *room) emitTo(ev any, fresh *client) {
 		if st.client == fresh {
 			e = nil
 		}
-		st.client.send(mustJSON(updateMsg{T: "update", Seq: r.seq, Ev: e, S: r.gp.state(cards.Seat(i))}))
+		st.client.send(mustJSON(updateMsg{T: "update", Seq: r.seq, Ev: e, S: r.x.state(cards.Seat(i))}))
 	}
-	r.chatLesson()
 }
 
 // resync sends c its full state without an event.
 func (r *room) resync(c *client, i cards.Seat) {
-	c.send(mustJSON(updateMsg{T: "update", Seq: r.seq, Ev: nil, S: r.gp.state(i)}))
+	c.send(mustJSON(updateMsg{T: "update", Seq: r.seq, Ev: nil, S: r.x.state(i)}))
 }
 
 // welcome sends joined and the chat log.
@@ -565,13 +534,8 @@ func (r *room) sysChat(format string, args ...any) {
 // ---- joining and leaving ----
 
 func (r *room) handleCreate(c *client, m *inMsg) {
-	var o Opening // klaverjas's training is its own; another game may open a room of its own kind
-	if r.x != nil {
-		o = r.x.create(m)
-	} else {
-		r.createKlaverjas(m)
-	}
-	i := o.Seat // seat 0, or where the game opens the room; a lobby's random seat follows
+	o := r.x.create(m) // a game may open a room of its own kind (Opener)
+	i := o.Seat        // seat 0, or where the game opens the room; a lobby's random seat follows
 	if !i.ValidFor(r.players()) {
 		r.log.Error("opening on a seat off the table", "seat", int(i))
 		i = 0
@@ -579,20 +543,17 @@ func (r *room) handleCreate(c *client, m *inMsg) {
 	// An ordinary room that waits in its lobby seats its creator at random
 	// (docs/server.md#seats-and-the-lobby), but not with a chosen seed: who
 	// makes the game again with that seed gets the same cards, at seat 0.
-	if !m.Start && !r.training && o.ordinary() && r.opts.Seed == 0 {
+	if !m.Start && o.ordinary() && r.opts.Seed == 0 {
 		i = r.randomSeat(func(st *seat) bool { return st.kind == seatEmpty })
 	}
 	r.seats[i] = newHuman(cleanName(m.Name))
 	r.setClient(i, c)
 	r.host = i
-	if r.training {
-		r.seatTraining()
-	}
 	r.openBots(o.Bots)
 	r.locked = o.Locked
-	// One line for every game (training is klaverjas's); a game's fixed
-	// table (Opening.Locked) adds locked.
-	logArgs := []any{"training", r.training, "players", r.opts.Players, "start", m.Start || o.Start}
+	// One line for every game; a game's fixed table (Opening.Locked) adds
+	// locked.
+	logArgs := []any{"players", r.opts.Players, "start", m.Start || o.Start}
 	if r.locked != "" {
 		logArgs = append(logArgs, "locked", true)
 	}
@@ -665,10 +626,6 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 	name := cleanName(m.Name)
 	if i := r.reclaimable(name); i != cards.NoSeat {
 		r.reclaim(c, i)
-		return
-	}
-	if r.training {
-		fail(errFull, "Dit is een oefenspel; daar kun je niet aan meedoen.")
 		return
 	}
 	if r.locked != "" {
@@ -851,23 +808,19 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 		} else {
 			r.resync(c, i)
 		}
-		r.rejoined(c, i)
+		r.rejoined(i)
 		r.checkHost()
 		return
 	}
 	r.emitTo(evSeat{Type: "back", Seat: i}, c)
-	r.rejoined(c, i)
+	r.rejoined(i)
 	r.checkHost()
 	r.drive()
 }
 
-// rejoined tells the game that the human at seat i is back on connection
-// c (Rejoiner), and drives the match after it.
-func (r *room) rejoined(c *client, i cards.Seat) {
-	if r.x == nil {
-		r.rewatch(c, i)
-		return
-	}
+// rejoined tells the game that the human at seat i is back on a new
+// connection (Rejoiner), and drives the match after it.
+func (r *room) rejoined(i cards.Seat) {
 	if rj, ok := r.x.p.(Rejoiner); ok {
 		rj.Rejoined(i)
 		r.drive()
@@ -899,7 +852,7 @@ func (r *room) disconnected(c *client) {
 	// The others may all have been waiting for this player: to be ready,
 	// or to answer the question.
 	if r.phase == phaseHandEnd && r.allReady() {
-		r.gp.next()
+		r.x.next()
 		return
 	}
 	if r.tally() {
@@ -936,7 +889,7 @@ func (r *room) leave(c *client, i cards.Seat) {
 	// The others may all have been waiting for this player: to be ready,
 	// or to answer the question.
 	if r.phase == phaseHandEnd && r.allReady() {
-		r.gp.next()
+		r.x.next()
 		return
 	}
 	if r.tally() {
@@ -1071,7 +1024,7 @@ func (r *room) handle(c *client, m *inMsg) {
 		r.leave(c, i)
 	default:
 		// The decisions of a hand, and what else belongs to the game.
-		if !r.gp.move(c, i, m) {
+		if !r.x.move(c, i, m) {
 			c.sendError(errInvalid, "Dat bericht ken ik niet.")
 		}
 	}
@@ -1111,9 +1064,6 @@ func (r *room) cmdSit(c *client, i cards.Seat, m *inMsg) {
 	case !ok:
 		c.sendError(errInvalid, "Die plaats bestaat niet.")
 		return
-	case r.training:
-		c.sendError(errInvalid, "In de oefenmodus ligt de tafel vast.")
-		return
 	case r.locked != "":
 		c.sendError(errInvalid, msgLocked)
 		return
@@ -1138,9 +1088,6 @@ func (r *room) cmdBot(c *client, i cards.Seat, m *inMsg) {
 	switch {
 	case !ok:
 		c.sendError(errInvalid, "Die plaats bestaat niet.")
-		return
-	case r.training:
-		c.sendError(errInvalid, "In de oefenmodus ligt de tafel vast.")
 		return
 	case r.locked != "":
 		c.sendError(errInvalid, msgLocked)
@@ -1185,9 +1132,6 @@ func (r *room) cmdUnbot(c *client, i cards.Seat, m *inMsg) {
 	case !ok:
 		c.sendError(errInvalid, "Die plaats bestaat niet.")
 		return
-	case r.training:
-		c.sendError(errInvalid, "In de oefenmodus ligt de tafel vast.")
-		return
 	case r.locked != "":
 		c.sendError(errInvalid, msgLocked)
 		return
@@ -1203,31 +1147,10 @@ func (r *room) cmdOpts(c *client, i cards.Seat, m *inMsg) {
 	if !r.lobbyHost(c, i) {
 		return
 	}
-	if r.x != nil {
-		if err := r.x.setOpts(m.Opts); err != nil {
-			c.sendError(errInvalid, err.Error())
-			return
-		}
-		r.emit(evLobby{Type: "lobby"})
-		return
-	}
-	patch, err := parseOpts(m.Opts, false)
-	if err != nil {
+	if err := r.x.setOpts(m.Opts); err != nil {
 		c.sendError(errInvalid, err.Error())
 		return
 	}
-	if n := patch.Players; n != nil && *n != r.opts.Players {
-		if r.training {
-			c.sendError(errInvalid, "In de oefenmodus speel je altijd met z'n vieren, samen met Juf Jannie.")
-			return
-		}
-		if err := r.setPlayers(*n); err != nil {
-			c.sendError(errInvalid, err.Error())
-			return
-		}
-	}
-	patch.apply(&r.opts)
-	r.trainingOpts()
 	r.emit(evLobby{Type: "lobby"})
 }
 
@@ -1245,7 +1168,7 @@ func (r *room) cmdReady(c *client, i cards.Seat) {
 	r.seats[i].ready = true
 	if r.allReady() {
 		r.pending = stepNone
-		r.gp.next()
+		r.x.next()
 		return
 	}
 	r.emitState()
@@ -1307,9 +1230,6 @@ func (r *room) cmdLobby(c *client, i cards.Seat) {
 	case r.phase != phaseGameOver:
 		c.sendError(errInvalid, "Het spel is nog niet afgelopen.")
 		return
-	case r.training:
-		c.sendError(errInvalid, "In de oefenmodus ligt de tafel vast.")
-		return
 	case r.locked != "":
 		c.sendError(errInvalid, msgLocked)
 		return
@@ -1335,13 +1255,9 @@ func (r *room) cmdLobby(c *client, i cards.Seat) {
 	}
 	r.phase = phaseLobby
 	r.handNo = 0
-	r.deal = nil
-	r.gp.lobby()
+	r.x.lobby()
 	r.pending = stepNone
-	r.scores = nil
 	r.total = nil
-	r.prev = nil
-	r.lastTrick = nil
 	r.winner = -1
 	r.overAt = time.Time{}
 	r.nextAt = time.Time{}
