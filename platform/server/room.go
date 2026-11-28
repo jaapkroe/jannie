@@ -133,7 +133,8 @@ type room struct {
 	klaverjasRoom // the state of klaverjas, the built-in game (klaverjas_room.go)
 }
 
-// newRoom makes room code; s.mu is held.
+// newRoom makes room code; the server holds s.mu (a test may call it on
+// its own).
 func newRoom(s *Server, code string) *room {
 	var seed [16]byte
 	crand.Read(seed[:])
@@ -861,7 +862,7 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 }
 
 // rejoined tells the game that the human at seat i is back on connection
-// c (Rejoiner).
+// c (Rejoiner), and drives the match after it.
 func (r *room) rejoined(c *client, i cards.Seat) {
 	if r.x == nil {
 		r.rewatch(c, i)
@@ -869,6 +870,7 @@ func (r *room) rejoined(c *client, i cards.Seat) {
 	}
 	if rj, ok := r.x.p.(Rejoiner); ok {
 		rj.Rejoined(i)
+		r.drive()
 	}
 }
 

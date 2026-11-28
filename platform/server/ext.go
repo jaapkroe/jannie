@@ -250,29 +250,25 @@ func (x *extPlay) openOpts(set func(*TableOpts)) {
 	t := x.t.Opts()
 	set(&t)
 	least, most, _ := x.g.Seats()
-	switch {
-	case t.Players < least || t.Players > most:
-		r.log.Error("opening set players off the game's range", "players", t.Players)
-	default:
+	if t.Players >= least && t.Players <= most {
 		r.opts.Players = t.Players
+	} else {
+		r.log.Error("opening set players off the game's range", "players", t.Players)
 	}
-	switch {
-	case !validLevels[t.AI]:
-		r.log.Error("opening set an unknown ai", "ai", t.AI)
-	default:
+	if validLevels[t.AI] {
 		r.opts.AI = t.AI
+	} else {
+		r.log.Error("opening set an unknown ai", "ai", t.AI)
 	}
-	switch {
-	case pacings[t.Tempo] == (pacing{}):
-		r.log.Error("opening set an unknown tempo", "tempo", t.Tempo)
-	default:
+	if pacings[t.Tempo] != (pacing{}) {
 		r.opts.Tempo = t.Tempo
+	} else {
+		r.log.Error("opening set an unknown tempo", "tempo", t.Tempo)
 	}
-	switch {
-	case t.Seed < 0 || t.Seed > maxSeed:
-		r.log.Error("opening set a seed off the range", "seed", t.Seed)
-	default:
+	if t.Seed >= 0 && t.Seed <= maxSeed {
 		r.opts.Seed = t.Seed
+	} else {
+		r.log.Error("opening set a seed off the range", "seed", t.Seed)
 	}
 }
 
@@ -343,9 +339,9 @@ func (t *Table) Options() GameOptions { return t.r.x.opts }
 func (t *Table) Players() int { return t.r.players() }
 
 // Deals is the stream the deals of the match come from: drawn from its
-// seed, so the same seed and options give the same cards. The game never
-// sees the seed itself; the table names it at game over
-// (docs/server.md#the-seed).
+// seed, so the same seed and options give the same cards. The game does
+// not see the seed before the match is over (Seed); the table names it at
+// game over (docs/server.md#the-seed).
 func (t *Table) Deals() *rand.Rand { return t.r.deals }
 
 // MatchID is the match's id in the game log.
@@ -364,8 +360,7 @@ func (t *Table) HumanCount() int { return t.r.humanCount() }
 
 // Present reports whether a human sits at seat i and is connected.
 func (t *Table) Present(i cards.Seat) bool {
-	st := &t.r.seats[i]
-	return st.kind == seatHuman && st.client != nil
+	return t.Human(i) && t.r.seats[i].client != nil
 }
 
 // InHand reports whether a hand is being played: the phase is one of the
@@ -380,7 +375,8 @@ func (t *Table) Pending() Step {
 	return 0
 }
 
-// PauseEnds is when the game's pause in progress ends.
+// PauseEnds is when the game's pause in progress ends; the zero time for
+// none, and for a pause held until the game ends it (SetPauseEnd).
 func (t *Table) PauseEnds() time.Time {
 	if t.Pending() == 0 {
 		return time.Time{}
@@ -397,7 +393,8 @@ func (t *Table) Paced(d time.Duration) time.Duration { return t.r.paced(d) }
 // bot's chance to speak, a think time of the game's own): never the
 // deals, which come from Deals. It draws for the table too (bots, faces,
 // think times), so a game that draws in the same order as before keeps
-// the same table (Server.TestSeed).
+// the same table (Server.TestSeed). Like the Table, it is for the room
+// goroutine only: not for Background, Think or a game's own workers.
 func (t *Table) Rand() *rand.Rand { return t.r.rng }
 
 // Seed is the seed of the match once it is over (GameOver), for an
@@ -516,7 +513,8 @@ func (t *Table) Pause(s Step, d time.Duration) {
 // SetPauseEnd moves the end of the game's pause in progress to at (a
 // pause that may end sooner). The zero time holds it: it ends only when
 // the game says (SetPauseEnd again, or EndPause), as while a player reads
-// something the pause waits for.
+// something the pause waits for. The table does not end a held pause, not
+// even when that player leaves: the game does.
 func (t *Table) SetPauseEnd(at time.Time) {
 	if t.Pending() == 0 {
 		t.r.log.Error("game moved the end of no pause")

@@ -168,9 +168,9 @@ func who(t *testing.T, c *servertest.Client) toyWho {
 }
 
 // TestToyTableReads: Human, Bot, Person, LeftAt, Client, Seed, Paced and
-// Rand as a game sees them, through a lobby, a second window, a lost
-// connection, a match and a new player in a seat someone left; and
-// Rejoined after each return. About 0.3 s.
+// Rand as a game sees them, through a move in the lobby, a second window,
+// a lost connection, a match and a new player in a seat someone left;
+// and Rejoined after each return. About 0.3 s.
 func TestToyTableReads(t *testing.T) {
 	t.Parallel()
 	srv := servertest.Start(t, toyWide{})
@@ -178,6 +178,8 @@ func TestToyTableReads(t *testing.T) {
 	h.Create("Jaap", map[string]any{"players": 3, "rounds": 1, "seed": 9}, false)
 	g := srv.Dial()
 	g.Join(h.Code, "Kees", "")
+	g.Sit(2)
+	moved := who(t, h).Seats[2].Person
 	g.Sit(1)
 	h.Send(map[string]any{"t": "bot", "seat": 2, "id": "mies"})
 	h.WaitEvent("lobby")
@@ -186,8 +188,8 @@ func TestToyTableReads(t *testing.T) {
 	switch {
 	case !s0.Human || s0.Person == 0 || s0.IP == "" || s0.Device != "servertest/1.0" || s0.Left:
 		t.Errorf("seat 0: %+v", s0)
-	case !s1.Human || s1.Person == 0 || s1.Person == s0.Person:
-		t.Errorf("seat 1: %+v (seat 0 %+v)", s1, s0)
+	case !s1.Human || s1.Person == 0 || s1.Person == s0.Person || s1.Person != moved:
+		t.Errorf("seat 1: %+v (seat 0 %+v, before the move %d)", s1, s0, moved)
 	case s2.Human || s2.Bot != "mies" || s2.Person != 0 || s2.IP != "":
 		t.Errorf("seat 2: %+v", s2)
 	case w.Seed != 0:
@@ -264,29 +266,36 @@ func TestToyHold(t *testing.T) {
 }
 
 // TestToyResyncLimited: Resync sends one seat its state again (same seq,
-// no event), and a Limited error goes back as limiet. About 0.1 s.
+// no event) and the other person nothing, and a Limited error goes back
+// as limiet. About 0.1 s.
 func TestToyResyncLimited(t *testing.T) {
 	t.Parallel()
 	srv := servertest.Start(t, toyWide{})
 	h := srv.Dial()
-	h.Create("Jaap", map[string]any{"players": 2, "seed": 3}, true)
+	h.Create("Jaap", map[string]any{"players": 2, "seed": 3}, false)
+	g := srv.Dial()
+	g.Join(h.Code, "Kees", "")
+	h.Send(map[string]any{"t": "start"})
 	h.WaitEvent("deal")
+	g.WaitEvent("deal")
 	seq := h.Seq
 	h.Send(map[string]any{"t": "opnieuw"})
 	m := h.WaitType("update")
 	if m.Seq != seq || m.EvType() != "" || string(m.Ev) != "null" {
 		t.Errorf("resync: seq %d (want %d), ev %s", m.Seq, seq, m.Ev)
 	}
-	h.Send(map[string]any{"t": "veel"})
-	if m := h.WaitError("limiet"); m.ErrMsg() != "Even rustig aan." {
-		t.Errorf("limited: %q", m.ErrMsg())
+	g.Send(map[string]any{"t": "veel"})
+	m = g.Until(5*time.Second, "a message besides chat", func(m *servertest.Msg) bool { return m.T != "chat" })
+	if m.T != "error" || m.Code != "limiet" || m.ErrMsg() != "Even rustig aan." {
+		t.Errorf("the other person's next message: %s, want the limiet error", m.Raw)
 	}
 }
 
 // TestToySummaryTogether: alone the summary waits for ready; with two
 // people it counts down and moves on by itself; when one leaves during
-// the summary the countdown stops. The second table runs at 0.02, so the
-// leave comes well within the summary's 240 ms. About 0.6 s.
+// the summary the countdown stops, and the summary stays past its time.
+// The second table runs at 0.03, so the leave comes well within the
+// summary's 360 ms. About 1.2 s.
 func TestToySummaryTogether(t *testing.T) {
 	t.Parallel()
 	srv := servertest.Start(t, toyWide{})
@@ -306,7 +315,7 @@ func TestToySummaryTogether(t *testing.T) {
 	}
 
 	srv2 := servertest.Start(t, toyWide{})
-	srv2.TestMode(0.02)
+	srv2.TestMode(0.03)
 	a := srv2.Dial()
 	a.Create("Jaap", map[string]any{"players": 2, "rounds": 3, "seed": 3}, false)
 	a.Sit(0)
@@ -347,14 +356,23 @@ func TestToySummaryTogether(t *testing.T) {
 	if s.Phase != "handEnd" || s.NextAt != 0 {
 		t.Errorf("alone again: phase %s, countdown %d", s.Phase, s.NextAt)
 	}
+	deadline := time.Now().Add(time.Duration(float64(12*time.Second) * 0.03 * 1.5))
+	for time.Now().Before(deadline) {
+		if m := a.Poll(); m != nil && m.T == "update" && m.EvType() == "deal" {
+			t.Fatal("the summary moved on by itself, alone")
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // TestToyOpeningOpts: an Opening sets the table options of its room (an
 // ai it does not know stays as it was) and seats a random bot after the
-// named one. About 0.1 s.
+// named one: with this room seed, a random bot seated first would take
+// aap. About 0.1 s.
 func TestToyOpeningOpts(t *testing.T) {
 	t.Parallel()
 	srv := servertest.Start(t, toyWide{})
+	srv.TestSeed(2)
 	h := srv.Dial()
 	h.Create("Jaap", map[string]any{"players": 2, "tempo": "snel"}, false, map[string]any{"vast": true})
 	if o := string(servertest.Field(t, h.State, "opts")); o != `{"players":3,"ai":"normaal","tempo":"rustig","seed":0,"rounds":2}` {

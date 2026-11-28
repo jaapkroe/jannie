@@ -370,10 +370,10 @@ table's options (`players`, `ai`, `tempo`, `seed`) it sets through
 training table of four at tempo rustig, say; a value the table would
 refuse is logged and left as it was. It cannot change the texts of the
 refused lobby commands. In `Bots`, `RandomBot` asks for a persona the
-table picks, one not at the table, seated after the named ones. A game that wants its bots at
-one strength on such a table, whatever `ai` says, keeps brains of its own
-for them and decides with those in `Play.Decision` instead of the
-table's.
+table picks, one not at the table, seated after the named ones. A game
+that wants its bots at one strength on such a table, whatever `ai` says,
+keeps brains of its own for them and decides with those in
+`Play.Decision` instead of the table's.
 
 Klaverjas's training is a room of this kind, built in,
 with their own texts
@@ -557,7 +557,7 @@ Records, each with `t`, the `match` id and `at` (UTC):
   name), `opts` (`GameOptions.Wire`), and `players`: `{seat, name, ip,
   device}` for people, the browser's User-Agent cut at 300 bytes, or
   `{seat, name, bot, level}`. A game's `Play` that implements `Recorder`
-  writes its own shape of it from these fields: klaverjas's has no
+  writes its own shape of it from these fields. Klaverjas's has no
   `game`, and always has `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
 - `seat`: a seat that changed hands mid-match (`hand`, `player`).

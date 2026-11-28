@@ -40,21 +40,30 @@ import (
 // time between lines never decides whether one is said); one person plays
 // at each table, so nothing waits on a race between people; the person
 // acts only on their turn with no lesson on screen, reads every lesson
-// step, and asks for the review only once its grades are all in. The
+// step, and asks for the review only once its grades are all in; it is
+// gone from the table only where nothing moves without it (on its own
+// turn), and returns by name only once the seat may be taken back. The
 // grades come in the background, so the review is cut from the updates
 // at game over (and the resync that brings it complete is dropped) and
-// written once at the end.
+// written once at the end. Tables of more people (the countdown, the
+// question about an absent player, leaving) are left to make e2e and the
+// browser checks.
 var transcriptOut = flag.String("transcript.out", "", "write the transcript of the seeded klaverjas matches to this file")
 
 // trScene is one seeded match: the create message's options and training,
-// the time scale (roem melden needs room for its window) and whether the
-// person also asks the reasoning, chats and opens a second window.
+// the time scale (roem melden needs room for its window), whether the
+// person also asks the reasoning, chats and opens a second window
+// (extras), whether the match starts from the lobby, is played again and
+// goes back to the lobby, with the person back by name on another device
+// in between (lobby), and whether someone else tries to join (refuse).
 type trScene struct {
 	name     string
 	opts     map[string]any
 	training bool
 	scale    float64
 	extras   bool
+	lobby    bool
+	refuse   bool
 }
 
 var trScenes = []trScene{
@@ -63,25 +72,26 @@ var trScenes = []trScene{
 	{name: "eigen-roem", opts: map[string]any{"players": 4, "hands": 4, "roem": "eigen", "tempo": "snel", "seed": 99, "signals": map[string]any{"aas": false}}, scale: 0.05},
 	{name: "drie", opts: map[string]any{"players": 3, "hands": 4, "tempo": "normaal", "seed": 333}},
 	{name: "twee", opts: map[string]any{"players": 2, "hands": 4, "trumpMode": "gedraaid", "tempo": "normaal", "seed": 222}},
-	{name: "les-basis", opts: map[string]any{"lesson": "basis", "tips": true, "open": true, "tempo": "rustig", "seed": 5}, training: true, extras: true},
+	{name: "les-basis", opts: map[string]any{"lesson": "basis", "tips": true, "open": true, "tempo": "rustig", "seed": 5}, training: true, extras: true, refuse: true},
 	{name: "les-roem", opts: map[string]any{"lesson": "roem", "tips": true, "tempo": "rustig", "seed": 6}, training: true},
 	{name: "les-seinen", opts: map[string]any{"lesson": "seinen", "tips": false, "ai": "makkelijk", "tempo": "rustig", "seed": 7}, training: true},
 	{name: "vrij", opts: map[string]any{"lesson": "", "tips": true, "ai": "makkelijk", "hands": 4, "seed": 8}, training: true},
+	{name: "lobby", opts: map[string]any{"players": 4, "hands": 5, "rules": "rotterdams", "tempo": "snel", "seed": 11}, lobby: true},
 }
 
-// TestTranscript plays every scene (about 15 s in all, side by side) and,
+// TestTranscript plays every scene (about 4 s in all, side by side) and,
 // with -transcript.out, writes the transcript. Skipped under -short unless
 // the file is asked for.
 func TestTranscript(t *testing.T) {
 	if testing.Short() && *transcriptOut == "" {
-		t.Skip("15 s")
+		t.Skip("4 s")
 	}
 	out := make([]string, len(trScenes))
 	t.Run("scenes", func(t *testing.T) {
 		for k, sc := range trScenes {
 			t.Run(sc.name, func(t *testing.T) {
 				t.Parallel()
-				out[k] = playScene(t, sc)
+				out[k] = playScene(t, k, sc)
 			})
 		}
 	})
@@ -114,23 +124,24 @@ type trState struct {
 	Review *struct{ Pending bool }
 }
 
-// playScene plays sc to the end and returns its part of the transcript.
-func playScene(t *testing.T, sc trScene) string {
+// playScene plays sc, scene k, to the end and returns its part of the
+// transcript.
+func playScene(t *testing.T, k int, sc trScene) string {
 	logDir := t.TempDir()
 	ai := newScriptAI()
 	srv := servertest.Start(t, server.Klaverjas(ai), func(c *server.Config) { c.GameLog = logDir })
 	if sc.scale > 0 {
 		srv.TestMode(sc.scale)
 	}
-	srv.TestSeed(uint64(len(sc.name)*1000 + 17))
-	rng := rand.New(rand.NewPCG(uint64(len(sc.name)), 3))
+	srv.TestSeed(uint64(1000*k + 17))
+	rng := rand.New(rand.NewPCG(uint64(k), 3))
 
 	var lines []string
 	lastSeq := map[string]int{}
 	record := func(label string, m *servertest.Msg) {
 		if m.T == "update" {
-			if m.Seq == lastSeq[label] {
-				return // a resync: the one that brings the review complete
+			if m.Seq == lastSeq[label] && bytes.Contains(m.S, []byte(`"phase":"gameOver"`)) {
+				return // the resync that brings the review complete
 			}
 			lastSeq[label] = m.Seq
 		}
@@ -139,10 +150,11 @@ func playScene(t *testing.T, sc trScene) string {
 
 	c := srv.Dial()
 	label := "c1"
-	c.Send(map[string]any{"t": "create", "name": "Ans", "opts": sc.opts, "training": sc.training, "start": true})
+	c.Send(map[string]any{"t": "create", "name": "Ans", "opts": sc.opts, "training": sc.training, "start": !sc.lobby})
 	var s trState
 	var lastS json.RawMessage
 	var code, token string
+	wantErr := 0 // errors the scene asks for
 	read := func() *servertest.Msg {
 		m := c.Next(20 * time.Second)
 		record(label, m)
@@ -155,7 +167,9 @@ func playScene(t *testing.T, sc trScene) string {
 				t.Fatalf("state: %v", err)
 			}
 		case "error":
-			t.Errorf("%s: error %s: %s", sc.name, m.Code, m.ErrMsg())
+			if wantErr--; wantErr < 0 {
+				t.Errorf("%s: error %s: %s", sc.name, m.Code, m.ErrMsg())
+			}
 		}
 		return m
 	}
@@ -165,8 +179,27 @@ func playScene(t *testing.T, sc trScene) string {
 		for read().T != typ {
 		}
 	}
+	for read().T != "update" {
+	}
+	if sc.refuse {
+		// Someone else with the code: the table turns them away.
+		o := srv.Dial()
+		o.Send(map[string]any{"t": "join", "code": code, "name": "Bob"})
+		lines = append(lines, "c3 "+normalise(o.WaitType("error")))
+	}
+	if sc.lobby {
+		// The lobby: an option refused, one taken, a bot placed and taken
+		// away, a move to another seat, then the start.
+		wantErr++
+		ask(map[string]any{"t": "opts", "opts": map[string]any{"hands": 5}}, "error")
+		ask(map[string]any{"t": "opts", "opts": map[string]any{"hands": 4, "trumpMode": "gedraaid"}}, "update")
+		ask(map[string]any{"t": "bot", "seat": 2, "id": "truus"}, "update")
+		ask(map[string]any{"t": "unbot", "seat": 2}, "update")
+		ask(map[string]any{"t": "sit", "seat": 1}, "update")
+		c.Send(map[string]any{"t": "start"})
+	}
 
-	decisions, ready, readLesson, called := 0, 0, 0, map[int]bool{}
+	decisions, ready, readLesson, called, overs := 0, 0, 0, map[int]bool{}, 0
 	for {
 		m := read()
 		switch {
@@ -178,6 +211,11 @@ func playScene(t *testing.T, sc trScene) string {
 			// complete.
 			for s.Review != nil && s.Review.Pending {
 				read()
+			}
+			if overs++; sc.lobby && overs == 1 {
+				c.Send(map[string]any{"t": "rematch"})
+				ready, called = 0, map[int]bool{}
+				continue
 			}
 			review := ""
 			if s.Review != nil {
@@ -194,6 +232,9 @@ func playScene(t *testing.T, sc trScene) string {
 				}
 				ask(map[string]any{"t": "feedback", "hand": 1, "trick": 2, "text": "Mooi spel"}, "saved")
 				ask(map[string]any{"t": "feedback", "text": "Zonder hand"}, "saved")
+			}
+			if sc.lobby {
+				ask(map[string]any{"t": "lobby"}, "update")
 			}
 			srv.Shutdown(context.Background())
 			return sceneText(sc.name, review, lines, ai.chatLines(), readLog(t, logDir))
@@ -242,6 +283,17 @@ func playScene(t *testing.T, sc trScene) string {
 					}
 				}
 				old.Close()
+			}
+			if sc.lobby && decisions == 10 {
+				// Gone on their own turn, so nothing moves, and back by
+				// name once the seat may be taken back (3 min, scaled).
+				c.Close()
+				time.Sleep(time.Duration(float64(4*time.Minute) * servertest.Scale))
+				c = srv.Dial()
+				label = "c2"
+				c.Send(map[string]any{"t": "join", "code": code, "name": "Ans"})
+				for read().T != "update" {
+				}
 			}
 			c.Send(decide(s, rng))
 		}
