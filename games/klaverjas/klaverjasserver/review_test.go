@@ -1,6 +1,7 @@
 package klaverjasserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -384,7 +385,8 @@ func TestReviewSpeed(t *testing.T) {
 
 // TestReviewReset: a match starts every human's review afresh; a grade of
 // an earlier review that comes in late goes to that review; an analysis
-// whose match is gone is skipped once it has a slot.
+// whose match is gone (here: the room closed) is skipped once it has a
+// slot.
 func TestReviewReset(t *testing.T) {
 	t.Parallel()
 	s, ts, _ := newTestServer(t)
@@ -406,15 +408,17 @@ func TestReviewReset(t *testing.T) {
 	if rv.choices != 0 || rv.lost != 0 {
 		t.Errorf("a late grade of the old match counts: %+v", rv)
 	}
-	log := r.t.Logger()
+	log, stale := r.t.Logger(), r.stale()
 	ran := false
-	r.g.analyse(log, func() bool { return true }, func() { ran = true })
-	if ran {
-		t.Error("an analysis of a match that is gone ran")
-	}
-	r.g.analyse(log, r.stale(), func() { ran = true })
+	r.g.analyse(log, stale, func() { ran = true })
 	if !ran {
 		t.Error("an analysis of the match in play was skipped")
+	}
+	s.Shutdown(context.Background()) // the room closes: its match is gone
+	ran = false
+	r.g.analyse(log, stale, func() { ran = true })
+	if ran {
+		t.Error("an analysis of a match that is gone ran")
 	}
 }
 

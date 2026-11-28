@@ -298,7 +298,9 @@ type toepMsg struct {
 
 func (p *play) Move(i cards.Seat, m server.Msg) error {
 	var msg toepMsg
-	json.Unmarshal(m.Raw, &msg)
+	if json.Unmarshal(m.Raw, &msg) != nil {
+		return errors.New("Dat bericht begrijp ik niet.") // as the table answers a message that is no JSON
+	}
 	var a action
 	switch m.T {
 	case "play":

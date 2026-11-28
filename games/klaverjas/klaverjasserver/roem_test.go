@@ -134,12 +134,13 @@ func TestRoemMelden(t *testing.T) {
 }
 
 // TestRoemBots: AI players with option iedereen call the roem of their
-// own side, and the person (seat 0, who plays the first legal card) calls
-// theirs: every hand of a seeded match of four hands scores the roem the
-// engine counts. About 0.5 s.
+// own side, and the person (seat 0, who plays at random) calls theirs the
+// moment the button shows: every hand of a seeded match of four hands
+// scores the roem the engine counts. At scale 0.01 the call has 34 ms, the
+// client's answer about a millisecond. About 1.5 s.
 func TestRoemBots(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, quick)
+	s, ts, _ := newTestServer(t, scaled(0.01))
 	h := dial(t, ts)
 	h.create("Piet", map[string]any{"hands": 4, "seed": 34, "roem": "iedereen"}, false, true)
 	called := map[int]bool{}

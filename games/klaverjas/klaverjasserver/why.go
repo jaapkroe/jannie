@@ -156,7 +156,8 @@ func (p *play) cmdWhy(i game.Seat, m *inMsg) error {
 	h, t, ok := decisionArgs(m)
 	var d *game.Deal
 	var done *action
-	if ok && p.phase != phaseLobby {
+	ok = ok && p.phase != phaseLobby // the lobby has no hands: nothing to explain
+	if ok {
 		d, done, ok = p.decision(h, t, i)
 	}
 	if !ok {

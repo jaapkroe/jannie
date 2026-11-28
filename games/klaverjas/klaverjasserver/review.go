@@ -656,7 +656,7 @@ const (
 
 // cmdFeedback keeps a player's free text about the game in the game log
 // (games/klaverjas/README.md#client--server), at game over with a review.
-// A player alone with bots (room.reasoning) gives it while the match runs
+// A player alone with bots (play.reasoning) gives it while the match runs
 // too, also about one of their own decisions (hand and trick), from the
 // reasoning sheet.
 func (p *play) cmdFeedback(i game.Seat, m *inMsg) error {

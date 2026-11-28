@@ -603,7 +603,7 @@ func (p *play) nextHand() {
 	p.t.GameOver(p.total, p.winner)
 	p.chatGameOver()
 	for i := range p.reviews {
-		if rv := p.reviewOf(game.Seat(i)); rv != nil {
+		if rv := p.reviewAt(game.Seat(i)); rv != nil {
 			p.logReview(game.Seat(i), rv)
 		}
 	}

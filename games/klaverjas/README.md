@@ -526,7 +526,7 @@ and the player gets an update without event once the last one is in.
 a person; a seat its player left counts as nobody) at a table of four,
 the engine reasoning for four, may ask `why` about their own decisions and
 give `feedback` about one of them, while the match runs and after it
-(`room.reasoning`); training or not, with option `tips` on or off, and
+(`play.reasoning`); training or not, with option `tips` on or off, and
 Snel spelen with three bots too. With other people at the table, or at a
 table of three or two, `why` and that `feedback` are refused (`ongeldig`:
 "De redenering van de AI vraag je op aan een tafel van vier, zonder
@@ -637,7 +637,7 @@ On the learner's own turn a step needs no pause: the turn is open, the hint
 follows once it is read, and playing a card reads it too. Every step is a
 line of Juf Jannie in the chat (`coach`), after the first update that shows
 it. What is taught, per match, its hands counted from the first (`taught`;
-a rematch repeats the lesson from the start, as `startMatch` clears it):
+a rematch repeats the lesson from the start, as every match has a play of its own):
 
 | Lesson | Hand | What | Constant |
 |---|---|---|---|

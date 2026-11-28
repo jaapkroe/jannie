@@ -318,9 +318,9 @@ func BenchmarkGame(b *testing.B) {
 }
 
 // BenchmarkMarshalState encodes again, per op, every update one
-// connection got in a solo match (they decode and encode byte for byte the
-// same, checked once; the event as raw JSON): what the table does per seat
-// and event.
+// connection got in a solo match, its state as klaverjas's own state type
+// (they decode and encode byte for byte the same, checked once; the event
+// as raw JSON): what the table does per seat and event.
 func BenchmarkMarshalState(b *testing.B) {
 	var msgs []updateMsg
 	size, differ := 0, 0
@@ -337,7 +337,7 @@ func BenchmarkMarshalState(b *testing.B) {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			panic(err)
 		}
-		u := updateMsg{T: t, Seq: m.Seq, S: m.S}
+		u := updateMsg{T: t, Seq: m.Seq, S: m.S.state()}
 		if string(m.Ev) != "null" {
 			u.Ev = m.Ev
 		}
@@ -358,6 +358,23 @@ func BenchmarkMarshalState(b *testing.B) {
 		}
 	}
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*len(msgs)), "ns/update")
+}
+
+// state is w as klaverjas's own state, the table's parts in its fields of
+// type any as Table.Shared fills them.
+func (w *wire) state() *state {
+	s := &state{Code: w.Code, Phase: w.Phase, Opts: w.Opts, Training: w.Training, You: w.You, Host: w.Host,
+		Players: w.Players, HandNo: w.HandNo, Hands: w.Hands, Dealer: w.Dealer, Voorhand: w.Voorhand, Turned: w.Turned,
+		Bids: w.Bids, Forced: w.Forced, Bid: w.Bid, Bidder: w.Bidder, Soloist: w.Soloist, Talon: w.Talon,
+		Discards: w.Discards, Piles: w.Piles, OpenRoem: w.OpenRoem, Trump: w.Trump, TrumpBy: w.TrumpBy,
+		PlayingTeam: w.PlayingTeam, Turn: w.Turn, Takeover: w.Takeover, Hand: w.Hand, Legal: w.Legal, Rule: w.Rule,
+		CallRoem: w.CallRoem, Trick: w.Trick, LastTrick: w.LastTrick, TricksWon: w.TricksWon, HandPoints: w.HandPoints,
+		HandRoem: w.HandRoem, Scores: w.Scores, Total: w.Total, PrevHand: w.PrevHand, NextAt: w.NextAt, Hint: w.Hint,
+		Lesson: w.Lesson, TrumpsLeft: w.TrumpsLeft, Hands4: w.Hands4, Winner: w.Winner, Review: w.Review}
+	if len(w.Roster) > 0 {
+		s.Roster = w.Roster
+	}
+	return s
 }
 
 // BenchmarkStateGameOver builds and encodes the state at game over after

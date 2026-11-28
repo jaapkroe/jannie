@@ -314,8 +314,10 @@ func (s *tserver) run(t testing.TB, code string, f func(p *play)) {
 // in its lobby, with people at the seats humans (the creator at the
 // first; none: seat 0), and returns a fresh play of that table, the room
 // goroutine parked for the rest of the test (Server.TestRun): the test
-// sets the match up and calls the play as the room goroutine would. What
-// the play schedules runs after the test.
+// sets the match up and calls the play as the room goroutine would. The
+// play is not the table's: what the table sends (Emit, Resync) shows the
+// lobby's state; what the play schedules (Later, Background, Think) runs
+// after the test; and s.run on the same room would wait forever.
 func heldPlay(t *testing.T, s *tserver, ts *httptest.Server, opts map[string]any, training bool, humans ...int) *play {
 	t.Helper()
 	p, _ := heldTable(t, s, ts, opts, training, humans...)

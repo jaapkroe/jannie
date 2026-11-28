@@ -157,7 +157,10 @@ The server tests (`platform/server`'s and klaverjas's in
 server (`newTestServer`, `servertest.Start`) and starts with
 `t.Parallel()`. A new test there does the same and keeps nothing in a
 package-level variable. A klaverjas test that looks inside a match uses
-the play of its room through `Server.TestRun` (`run`, `heldPlay`).
+the play of its room through `Server.TestRun` (`run`, `heldPlay`). The
+table's lobby, takeover and reconnect tests play klaverjas, so a change to
+`platform/server` runs `./games/klaverjas/klaverjasserver`'s `-short`
+tests too.
 `scripts/deploy-test` puts every game's units through
 podman's quadlet generator and checks how `make deploy` labels, tags and
 refuses builds and what it rebuilds and restarts, with stubs for podman and
