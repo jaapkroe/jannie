@@ -18,13 +18,14 @@ import (
 // lobby), drives the table after every call into the Play, and turns the
 // errors of Move into replies.
 type extPlay struct {
-	r       *room
-	t       *Table
-	g       Game
-	opts    GameOptions
-	p       Play
-	gen     atomic.Int64  // bumped with every new Play: callbacks of an old one are dropped (current)
-	summary time.Duration // the hand summary on the table moves on after this; 0: on ready
+	r        *room
+	t        *Table
+	g        Game
+	opts     GameOptions
+	p        Play
+	gen      atomic.Int64  // bumped with every new Play: callbacks of an old one are dropped (current)
+	summary  time.Duration // the hand summary on the table moves on after this; 0: on ready
+	together bool          // the summary waits for ready while one person sits at the table (SummaryTogether)
 }
 
 // stepExt is where the game's pauses start among the room's steps: a
@@ -46,7 +47,7 @@ func (r *room) newExt() {
 // fresh starts a new Play: for the lobby, or for a match.
 func (x *extPlay) fresh() {
 	x.gen.Add(1)
-	x.summary = 0
+	x.summary, x.together = 0, false
 	x.p = x.g.New(x.t)
 }
 
@@ -95,6 +96,8 @@ func (x *extPlay) move(c *client, i cards.Seat, m *inMsg) bool {
 	case err == nil, errors.Is(err, ErrIgnore):
 	case errors.Is(err, ErrNotYourTurn), errors.Is(err, ErrPaused):
 		c.sendError(errNotTurn, err.Error())
+	case errors.Is(err, ErrLimited):
+		c.sendError(errLimit, err.Error())
 	default:
 		c.sendError(errInvalid, err.Error())
 	}
@@ -130,7 +133,7 @@ func (x *extPlay) next() {
 	r := x.r
 	r.pending = stepNone
 	r.pendingAt, r.nextAt = time.Time{}, time.Time{}
-	x.summary = 0
+	x.summary, x.together = 0, false
 	for i := range r.seats {
 		r.seats[i].ready = false
 	}
@@ -139,11 +142,12 @@ func (x *extPlay) next() {
 }
 
 // timeSummary sets when the summary moves on: after the game's time,
-// whoever is at the table; without one it waits for ready.
+// whoever is at the table (or, with SummaryTogether, while more than one
+// person sits there); without one it waits for ready.
 func (x *extPlay) timeSummary(from time.Time) {
 	r := x.r
 	r.pendingAt, r.nextAt = time.Time{}, time.Time{}
-	if x.summary <= 0 {
+	if x.summary <= 0 || x.together && r.humanCount() == 1 {
 		return
 	}
 	r.pendingAt = from.Add(r.paced(x.summary))
@@ -232,7 +236,44 @@ func (x *extPlay) create(m *inMsg) Opening {
 	if !ok {
 		return Opening{}
 	}
-	return op.Open(Msg{T: m.T, Raw: m.raw}, x.opts)
+	o := op.Open(Msg{T: m.T, Raw: m.raw}, x.opts)
+	if o.Opts != nil {
+		x.openOpts(o.Opts)
+	}
+	return o
+}
+
+// openOpts lets an Opening set the table options of its room; a value
+// the table would refuse is logged and left as it was.
+func (x *extPlay) openOpts(set func(*TableOpts)) {
+	r := x.r
+	t := x.t.Opts()
+	set(&t)
+	least, most, _ := x.g.Seats()
+	switch {
+	case t.Players < least || t.Players > most:
+		r.log.Error("opening set players off the game's range", "players", t.Players)
+	default:
+		r.opts.Players = t.Players
+	}
+	switch {
+	case !validLevels[t.AI]:
+		r.log.Error("opening set an unknown ai", "ai", t.AI)
+	default:
+		r.opts.AI = t.AI
+	}
+	switch {
+	case pacings[t.Tempo] == (pacing{}):
+		r.log.Error("opening set an unknown tempo", "tempo", t.Tempo)
+	default:
+		r.opts.Tempo = t.Tempo
+	}
+	switch {
+	case t.Seed < 0 || t.Seed > maxSeed:
+		r.log.Error("opening set a seed off the range", "seed", t.Seed)
+	default:
+		r.opts.Seed = t.Seed
+	}
 }
 
 // createOpts sets the options of a new room, skipping bad values.
@@ -347,6 +388,74 @@ func (t *Table) PauseEnds() time.Time {
 	return t.r.pendingAt
 }
 
+// Paced is the game delay d as the table runs it now: scaled by the
+// server and divided by the game's speed (Speeder), as Pause and Later
+// take it; for arithmetic on PauseEnds.
+func (t *Table) Paced(d time.Duration) time.Duration { return t.r.paced(d) }
+
+// Rand is the room's own generator, for what is random but not dealt (a
+// bot's chance to speak, a think time of the game's own): never the
+// deals, which come from Deals. It draws for the table too (bots, faces,
+// think times), so a game that draws in the same order as before keeps
+// the same table (Server.TestSeed).
+func (t *Table) Rand() *rand.Rand { return t.r.rng }
+
+// Seed is the seed of the match once it is over (GameOver), for an
+// analysis that names it; 0 before (docs/server.md#the-seed).
+func (t *Table) Seed() uint64 {
+	if t.r.phase != phaseGameOver {
+		return 0
+	}
+	return t.r.seed
+}
+
+// Human reports whether a person sits at seat i, connected or not; a
+// seat its player left is none.
+func (t *Table) Human(i cards.Seat) bool {
+	return i.ValidFor(t.r.players()) && t.r.seats[i].kind == seatHuman
+}
+
+// Bot is the persona of the bot at seat i, false when no bot sits there
+// (a substitute plays for a human: BotPlays).
+func (t *Table) Bot(i cards.Seat) (Persona, bool) {
+	if !i.ValidFor(t.r.players()) || t.r.seats[i].kind != seatBot {
+		return Persona{}, false
+	}
+	return t.r.seats[i].persona, true
+}
+
+// Person is a number for the person at seat i, the same while they hold
+// the seat (reconnects, a move in the lobby, back by name on another
+// device) and new when someone else takes it; 0 for a seat without a
+// person. A game keeps what is one player's (an analysis of their play)
+// with it.
+func (t *Table) Person(i cards.Seat) uint64 {
+	if !t.Human(i) {
+		return 0
+	}
+	return t.r.seats[i].person
+}
+
+// LeftAt is when the connection of the human at seat i last went, the
+// zero time if it never did.
+func (t *Table) LeftAt(i cards.Seat) time.Time {
+	if !t.Human(i) {
+		return time.Time{}
+	}
+	return t.r.seats[i].leftAt
+}
+
+// Client is the address and browser (User-Agent, cut short) of the human
+// at seat i while connected, as the game log writes a player; "" else.
+// For a game's own records in the game log, never for the wire.
+func (t *Table) Client(i cards.Seat) (ip, device string) {
+	if !t.Present(i) {
+		return "", ""
+	}
+	c := t.r.seats[i].client
+	return c.ip, c.device
+}
+
 // Pace is the unscaled delays of the table's tempo.
 func (t *Table) Pace() Pace {
 	p := t.r.pace()
@@ -402,6 +511,18 @@ func (t *Table) Pause(s Step, d time.Duration) {
 		return
 	}
 	t.r.pause(stepExt+step(s), d)
+}
+
+// SetPauseEnd moves the end of the game's pause in progress to at (a
+// pause that may end sooner). The zero time holds it: it ends only when
+// the game says (SetPauseEnd again, or EndPause), as while a player reads
+// something the pause waits for.
+func (t *Table) SetPauseEnd(at time.Time) {
+	if t.Pending() == 0 {
+		t.r.log.Error("game moved the end of no pause")
+		return
+	}
+	t.r.pendingAt = at
 }
 
 // EndPause ends the game's pause in progress without Resume.
@@ -494,14 +615,22 @@ func (t *Table) Trick() { t.r.trickNo++ }
 // Summary ends the hand: the phase is handEnd, everyone may say ready, and
 // the update with ev goes out. The summary moves on (Next) once everyone
 // connected is ready, or after `after`; 0 waits for ready.
-func (t *Table) Summary(ev any, after time.Duration) {
+func (t *Table) Summary(ev any, after time.Duration) { t.summary(ev, after, false) }
+
+// SummaryTogether is Summary that moves on after `after` only while more
+// than one person sits at the table: alone, the player looks back at the
+// hand at leisure and goes on with ready. A join or a leave during the
+// summary starts or stops the countdown.
+func (t *Table) SummaryTogether(ev any, after time.Duration) { t.summary(ev, after, true) }
+
+func (t *Table) summary(ev any, after time.Duration, together bool) {
 	r, x := t.r, t.r.x
 	r.phase = phaseHandEnd
 	for i := range r.seats {
 		r.seats[i].ready = false
 	}
 	r.pending = stepNextHand
-	x.summary = max(after, 0)
+	x.summary, x.together = max(after, 0), together
 	r.timeSummary(time.Now())
 	r.emit(ev)
 }
@@ -526,6 +655,14 @@ func (t *Table) GameOver(total []int, winner int) {
 
 // SysChat puts a line of the table in the chat.
 func (t *Table) SysChat(format string, args ...any) { t.r.sysChat(format, args...) }
+
+// Resync sends the human at seat i, if connected, its state again without
+// an event: for a change of the game's that only that player sees.
+func (t *Table) Resync(i cards.Seat) {
+	if t.Present(i) {
+		t.r.resync(t.r.seats[i].client, i)
+	}
+}
 
 // CoachChat puts text in the chat as a line of the bot at seat i, outside
 // the limits of bot chat, marked coach: the client shows it as the

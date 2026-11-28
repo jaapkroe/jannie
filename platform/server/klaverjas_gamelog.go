@@ -17,7 +17,7 @@ type logMatch struct {
 	Seed     uint64      `json:"seed"`
 	Training bool        `json:"training"`
 	Opts     Options     `json:"opts"`
-	Players  []logPlayer `json:"players"`
+	Players  []LogPlayer `json:"players"`
 }
 
 // logHand is a finished hand: the cards dealt per seat (and the talon with

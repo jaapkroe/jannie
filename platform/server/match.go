@@ -119,11 +119,11 @@ func (r *room) drive() {
 	}
 	live := r.live()
 	if r.pending != stepNone {
-		// The hand summary waits for the players (alone at the table only
-		// for ready, see timeSummary), and a pause with a lesson on screen
-		// for it to be read; the other pauses are part of the animation and
-		// always end.
-		if r.pending == stepNextHand && (!live || r.pendingAt.IsZero()) || r.lesson != nil {
+		// A held pause waits for the game (Table.SetPauseEnd), the hand
+		// summary for the players (alone at the table only for ready, see
+		// timeSummary), and a pause with a lesson on screen for it to be
+		// read; the other pauses are part of the animation and always end.
+		if r.pendingAt.IsZero() || r.pending == stepNextHand && !live || r.lesson != nil {
 			return
 		}
 		r.after(time.Until(r.pendingAt), r.runPending)

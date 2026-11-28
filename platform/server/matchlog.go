@@ -36,9 +36,9 @@ func (r *room) nameSeed() {
 }
 
 // logPlayerAt is who sits at seat i now.
-func (r *room) logPlayerAt(i cards.Seat) logPlayer {
+func (r *room) logPlayerAt(i cards.Seat) LogPlayer {
 	st := &r.seats[i]
-	p := logPlayer{Seat: int(i), Name: r.displayName(i)}
+	p := LogPlayer{Seat: int(i), Name: r.displayName(i)}
 	switch {
 	case st.kind == seatBot:
 		p.Bot, p.Level = st.persona.ID, r.opts.AI
@@ -54,10 +54,14 @@ func (r *room) logPlayerAt(i cards.Seat) logPlayer {
 // its seed and players.
 func (r *room) logMatch() {
 	if r.x != nil {
-		rec := logGameMatch{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version,
+		rec := MatchRecord{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version,
 			Game: r.x.g.Name(), Seed: r.seed, Opts: r.x.wire()}
 		for i := range r.players() {
 			rec.Players = append(rec.Players, r.logPlayerAt(cards.Seat(i)))
+		}
+		if rr, ok := r.x.p.(Recorder); ok {
+			r.srv.games.write(rr.Record(rec))
+			return
 		}
 		r.srv.games.write(rec)
 		return
