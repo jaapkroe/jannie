@@ -53,6 +53,7 @@ type seat struct {
 
 	// Humans; a seat its player left keeps only the name.
 	name   string
+	person uint64 // Table.Person: new with every person who takes a seat
 	token  string
 	client *client   // nil while disconnected
 	leftAt time.Time // when the connection went
@@ -132,9 +133,16 @@ type room struct {
 	klaverjasRoom // the state of klaverjas, the built-in game (klaverjas_room.go)
 }
 
+// newRoom makes room code; the server holds s.mu (a test may call it on
+// its own).
 func newRoom(s *Server, code string) *room {
 	var seed [16]byte
 	crand.Read(seed[:])
+	s.roomsMade++
+	if ts := s.testSeed.Load(); ts != 0 {
+		binary.LittleEndian.PutUint64(seed[:8], ts)
+		binary.LittleEndian.PutUint64(seed[8:], s.roomsMade)
+	}
 	r := &room{
 		srv:     s,
 		code:    code,
@@ -349,10 +357,15 @@ func (r *room) botPlays(i cards.Seat) bool {
 	return st.kind == seatBot || (st.kind == seatHuman && st.away && st.client == nil)
 }
 
+// people numbers the persons who take a seat, over all rooms
+// (Table.Person).
+var people atomic.Uint64
+
 func newHuman(name string) seat {
 	return seat{
 		kind:   seatHuman,
 		name:   name,
+		person: people.Add(1),
 		token:  newToken(),
 		chat:   tokenBucket{tokens: 5, max: 5, rate: 1},
 		signal: tokenBucket{tokens: 10, max: 10, rate: 2},
@@ -591,27 +604,33 @@ func (r *room) handleCreate(c *client, m *inMsg) {
 	}
 }
 
-// openBots seats the bots of a game's Opening, a persona ID per seat; one
-// it cannot seat (on a seat that is taken or off the table, unknown, or
-// at the table already) is logged and left out.
+// openBots seats the bots of a game's Opening, a persona ID per seat,
+// those named first and then the random ones (RandomBot); one it cannot
+// seat (on a seat that is taken or off the table, unknown, or at the
+// table already) is logged and left out.
 func (r *room) openBots(ids []string) {
-	for k, id := range ids {
-		if id == "" {
-			continue
+	for _, random := range []bool{false, true} {
+		for k, id := range ids {
+			if id == "" || (id == RandomBot) != random {
+				continue
+			}
+			i := cards.Seat(k)
+			var p Persona
+			ok := i.ValidFor(r.players()) && r.seats[i].kind == seatEmpty
+			switch {
+			case !ok:
+			case random:
+				p = r.randomPersona()
+			default:
+				p, ok = r.persona(id)
+				ok = ok && r.firstSeat(func(st *seat) bool { return st.kind == seatBot && st.persona.ID == id }) == cards.NoSeat
+			}
+			if !ok {
+				r.log.Error("opening bot not seated", "seat", k, "bot", id)
+				continue
+			}
+			r.seats[i] = r.newBot(p)
 		}
-		i := cards.Seat(k)
-		p, ok := r.persona(id)
-		switch {
-		case !i.ValidFor(r.players()) || r.seats[i].kind != seatEmpty:
-			ok = false
-		case r.firstSeat(func(st *seat) bool { return st.kind == seatBot && st.persona.ID == id }) != cards.NoSeat:
-			ok = false
-		}
-		if !ok {
-			r.log.Error("opening bot not seated", "seat", k, "bot", id)
-			continue
-		}
-		r.seats[i] = r.newBot(p)
 	}
 }
 
@@ -832,14 +851,27 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 		} else {
 			r.resync(c, i)
 		}
-		r.rewatch(c, i)
+		r.rejoined(c, i)
 		r.checkHost()
 		return
 	}
 	r.emitTo(evSeat{Type: "back", Seat: i}, c)
-	r.rewatch(c, i)
+	r.rejoined(c, i)
 	r.checkHost()
 	r.drive()
+}
+
+// rejoined tells the game that the human at seat i is back on connection
+// c (Rejoiner), and drives the match after it.
+func (r *room) rejoined(c *client, i cards.Seat) {
+	if r.x == nil {
+		r.rewatch(c, i)
+		return
+	}
+	if rj, ok := r.x.p.(Rejoiner); ok {
+		rj.Rejoined(i)
+		r.drive()
+	}
 }
 
 // disconnected handles a connection that went away; the seat is kept.

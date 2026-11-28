@@ -171,31 +171,6 @@ func (g *gameLog) prune() {
 
 // ---- records (docs/server.md#game-log) -------------------------------------
 
-// logPlayer is who sits at a seat: a person with name, address and device,
-// or a bot by persona and level.
-type logPlayer struct {
-	Seat   int    `json:"seat"`
-	Name   string `json:"name"`
-	IP     string `json:"ip,omitempty"`
-	Device string `json:"device,omitempty"`
-	Bot    string `json:"bot,omitempty"`
-	Level  string `json:"level,omitempty"`
-}
-
-// logGameMatch is logMatch for a game on the exported API (api.go): its
-// name and its options (GameOptions.Wire), without training.
-type logGameMatch struct {
-	T       string      `json:"t"` // "match"
-	Match   string      `json:"match"`
-	Room    string      `json:"room"`
-	At      time.Time   `json:"at"`
-	Version string      `json:"version"`
-	Game    string      `json:"game"`
-	Seed    uint64      `json:"seed"`
-	Opts    any         `json:"opts"`
-	Players []logPlayer `json:"players"`
-}
-
 // logSeat: a seat changed hands during the match (a joiner, someone back
 // on another device, an AI everyone agreed to).
 type logSeat struct {
@@ -203,7 +178,7 @@ type logSeat struct {
 	Match  string    `json:"match"`
 	At     time.Time `json:"at"`
 	Hand   int       `json:"hand"`
-	Player logPlayer `json:"player"`
+	Player LogPlayer `json:"player"`
 }
 
 type logEnd struct {

@@ -125,23 +125,36 @@ func (r *room) botsReact(n int, delay time.Duration, mk func(i cards.Seat) (Chat
 	}
 }
 
-// greet: up to two bots say hello as the match starts.
+// greet: up to two bots say hello as the match starts, those the game
+// lets (Chatter).
 func (r *room) greet() {
+	greets := r.greets
+	if r.x != nil {
+		greets = func(cards.Seat) bool { return true }
+		if ch, ok := r.x.p.(Chatter); ok {
+			greets = ch.Greets
+		}
+	}
 	r.botsReact(2, 2500*time.Millisecond, func(i cards.Seat) (ChatEvent, bool) {
-		return ChatEvent{Kind: "greet"}, r.greets(i)
+		return ChatEvent{Kind: "greet"}, greets(i)
 	})
 }
 
-// botReply: now and then a bot answers a human's chat line.
+// botReply: now and then a bot answers a human's chat line, with the
+// event the game makes of it (Chatter).
 func (r *room) botReply(from cards.Seat, text string) {
 	if r.rng.Float64() > 0.6 {
 		return
 	}
-	if r.x != nil { // another game: its bots answer for themselves
-		r.botsReact(1, 1400*time.Millisecond, func(i cards.Seat) (ChatEvent, bool) {
-			return ChatEvent{Kind: "reply", Text: text, InHand: r.inHand()}, i != from
-		})
+	if r.x == nil {
+		r.botReplyKlaverjas(from, text)
 		return
 	}
-	r.botReplyKlaverjas(from, text)
+	reply := func(i cards.Seat) (ChatEvent, bool) {
+		return ChatEvent{Kind: "reply", Text: text, InHand: r.inHand()}, i != from
+	}
+	if ch, ok := r.x.p.(Chatter); ok {
+		reply = func(i cards.Seat) (ChatEvent, bool) { return ch.Reply(from, i, text) }
+	}
+	r.botsReact(1, 1400*time.Millisecond, reply)
 }

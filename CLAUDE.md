@@ -141,13 +141,18 @@ scripts/go test -run '^$' -bench . ./games/klaverjas/bot ./games/klaverjas/game 
 scripts/go test -run '^$' -bench . ./platform/server                              # the server's cost per match
 scripts/go test -run PerfWire -v ./platform/server -args -perf.wire               # what one connection receives
 scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-before.txt
+scripts/go test -run '^TestTranscript$' ./platform/server -args -transcript.out=/src/tr-before.txt
 ```
 
 `TestIdentity` writes every decision, hint and grade of 384 seeded deals
 (`/src` is the repo root in the container): a change that must keep every
 decision (a speed-up) leaves the file byte for byte the same, so run it
-before and after and compare. `make test`'s JS part runs `test/*.test.mjs`,
-`test/ui/*.test.mjs` and every game's `<folder>/test/*.test.mjs`.
+before and after and compare. `TestTranscript` does the same for what a
+klaverjas client receives: seeded matches with one person at each table,
+every message of that connection, the bots' chat events and the game log,
+with codes, tokens and clocks normalised. `make test`'s JS part runs
+`test/*.test.mjs`, `test/ui/*.test.mjs` and every game's
+`<folder>/test/*.test.mjs`.
 `platform/server`'s tests run in parallel: each builds its own server
 (`newTestServer`, `servertest.Start`) and starts with `t.Parallel()`. A new
 test there does the same and keeps nothing in a package-level variable.

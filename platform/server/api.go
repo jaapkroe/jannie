@@ -62,9 +62,14 @@ type Opener interface {
 type Opening struct {
 	// Seat is the creator's seat.
 	Seat cards.Seat
-	// Bots is a persona ID per seat ("" none): seated at once and kept on
-	// rematch; the other empty seats are filled at the start as usual.
+	// Bots is a persona ID per seat ("" none, RandomBot a persona the
+	// table picks): seated at once and kept on rematch; the other empty
+	// seats are filled at the start as usual.
 	Bots []string
+	// Opts, when not nil, sets the room's table options after create's
+	// (a table of its own size or tempo); a value the table would refuse
+	// is logged and left as it was.
+	Opts func(*TableOpts)
 	// Start starts the match at once, as create's start does.
 	Start bool
 	// Locked, when not empty, fixes the table: a joiner who would take a
@@ -75,8 +80,13 @@ type Opening struct {
 	Locked string
 }
 
-// ordinary reports whether o is the zero Opening, a room like any other:
-// no seat, bot, start or fixed table of the game's.
+// RandomBot in Opening.Bots seats a persona the table picks at random,
+// one not at the table, after the bots named there.
+const RandomBot = "*"
+
+// ordinary reports whether o seats like the zero Opening, a room like
+// any other: no seat, bot, start or fixed table of the game's (options of
+// its own aside).
 func (o Opening) ordinary() bool {
 	return o.Seat == 0 && !o.Start && o.Locked == "" && !slices.ContainsFunc(o.Bots, func(id string) bool { return id != "" })
 }
@@ -155,6 +165,61 @@ type Speeder interface {
 	Speed() float64
 }
 
+// Chatter is a Play that shapes the table's bot chat
+// (docs/server.md#bot-chat). Greets reports whether the bot at seat i
+// may say hello as the match starts (a coach who opens with a lesson
+// does not); Reply is the event for the bot at seat i about the chat line
+// text of the human at seat from, false for no answer from that bot. A
+// Play without it: every bot greets, and replies with Kind "reply", Text
+// and InHand.
+type Chatter interface {
+	Greets(i cards.Seat) bool
+	Reply(from, i cards.Seat, text string) (ChatEvent, bool)
+}
+
+// Rejoiner is a Play that wants to know when the human at seat i is back
+// on a new connection (with the seat token, from another window, or by
+// name on another device), after the table sent the state: to send that
+// player again what the game sent them alone (Table.Send).
+type Rejoiner interface {
+	Rejoined(i cards.Seat)
+}
+
+// Recorder is a Play whose game log has a match record of its own shape
+// (docs/server.md#game-log): Record returns the record to write instead
+// of rec, which the table filled. It must name the seed of rec only
+// there: the record stays on the server.
+type Recorder interface {
+	Record(rec MatchRecord) any
+}
+
+// MatchRecord is the game log's record of a match that starts, as the
+// table writes it: t "match", the match and room, the time, the server's
+// version, the game, the seed, the options (GameOptions.Wire) and the
+// players.
+type MatchRecord struct {
+	T       string      `json:"t"`
+	Match   string      `json:"match"`
+	Room    string      `json:"room"`
+	At      time.Time   `json:"at"`
+	Version string      `json:"version"`
+	Game    string      `json:"game"`
+	Seed    uint64      `json:"seed"`
+	Opts    any         `json:"opts"`
+	Players []LogPlayer `json:"players"`
+}
+
+// LogPlayer is who sits at a seat in the game log: a person with name,
+// address and device, or a bot by persona and level.
+type LogPlayer struct {
+	Seat   int    `json:"seat"`
+	Name   string `json:"name"`
+	IP     string `json:"ip,omitempty"`
+	Device string `json:"device,omitempty"`
+	Bot    string `json:"bot,omitempty"`
+	Level  string `json:"level,omitempty"`
+}
+
 // Msg is a message of a player to the game: its type and the whole
 // message as it came in, to read the game's own fields from.
 type Msg struct {
@@ -184,6 +249,8 @@ var (
 	ErrPaused = errPaused
 	// ErrNotYourTurn marks the errors of NotYourTurn.
 	ErrNotYourTurn = errors.New("Je bent niet aan de beurt.")
+	// ErrLimited marks the errors of Limited.
+	ErrLimited = errors.New("Wacht even.")
 )
 
 // NotYourTurn marks err as a decision of a player whose turn it is not:
@@ -195,6 +262,16 @@ type notYourTurn struct{ err error }
 func (e notYourTurn) Error() string        { return e.err.Error() }
 func (e notYourTurn) Unwrap() error        { return e.err }
 func (e notYourTurn) Is(target error) bool { return target == ErrNotYourTurn }
+
+// Limited marks err as a request the game refuses for now, one too many
+// or too soon: it goes back as limiet with err's text.
+func Limited(err error) error { return limited{err} }
+
+type limited struct{ err error }
+
+func (e limited) Error() string        { return e.err.Error() }
+func (e limited) Unwrap() error        { return e.err }
+func (e limited) Is(target error) bool { return target == ErrLimited }
 
 // Shared is the part of the state `s` every game shares
 // (docs/protocol.md#the-shared-state): the room's code, phase and options,
@@ -227,3 +304,11 @@ func (s *Server) TestMode(scale float64) {
 	s.msgRate = 1000
 	s.joinRate, s.joinBurst = 1000, 1000
 }
+
+// TestSeed makes the rooms created from now on draw their own randomness
+// from seed and their number (1 for the first room of the server): the
+// bots seated, their brains' seeds, their think times and chat chances,
+// the random seats. The deals come from the match's seed as always. So a
+// test that plays the same way twice sees the same table, message for
+// message (a transcript). Call it before the first room.
+func (s *Server) TestSeed(seed uint64) { s.testSeed.Store(seed) }

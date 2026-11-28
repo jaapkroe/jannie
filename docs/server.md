@@ -84,7 +84,12 @@ table is fixed ("Rooms without a lobby" below). A game without it gets
 ordinary rooms.
 
 A `Play` that implements `Speeder` may play on faster while nobody at the
-table has a decision left to wait for ("Pacing" below).
+table has a decision left to wait for ("Pacing" below). One that
+implements `Chatter` shapes the table's bot chat ("Bot chat" below), one
+that implements `Rejoiner` hears when a player is back on a new
+connection (to send again what it sent that player alone), and one that
+implements `Recorder` writes a match record of its own shape ("Game log"
+below).
 
 ### Table options
 
@@ -104,14 +109,22 @@ same seed and options give the same cards, whatever the players do.
 ### Table
 
 `*Table` is the game's handle on its room: reads (`Code`, `Opts`,
-`Options`, `Players`, `Deals`, `MatchID`, `DisplayName`,
-`BotPlays`, `HumanCount`, `Present`, `InHand`, `Pending`, `PauseEnds`, `Pace`,
-`Logger`, `Shared`, `Current`) and the moves of the table (`SetPhase`,
-`SetHand`, `Pause`, `EndPause`, `OpenTurn`, `Emit`, `Later`, `Think` for a
-question everyone answers at once, `Background` for an analysis off the
-room goroutine, `Trick`, `Summary`, `GameOver`, `SysChat`,
-`BotSay`, `BotsReact`, `CoachChat`, `Send`, `Log`), every duration scaled
-by the room's tempo.
+`Options`, `Players`, `Deals`, `Rand`, `MatchID`, `Seed`, `DisplayName`,
+`Human`, `Bot`, `Person`, `BotPlays`, `HumanCount`, `Present`, `LeftAt`,
+`Client`, `InHand`, `Pending`, `PauseEnds`, `Pace`, `Paced`, `Logger`,
+`Shared`, `Current`) and the moves of the table (`SetPhase`, `SetHand`,
+`Pause`, `SetPauseEnd`, `EndPause`, `OpenTurn`, `Emit`, `Resync`, `Later`,
+`Think` for a question everyone answers at once, `Background` for an
+analysis off the room goroutine, `Trick`, `Summary`, `SummaryTogether`,
+`GameOver`, `SysChat`, `BotSay`, `BotsReact`, `CoachChat`, `Send`, `Log`),
+every duration scaled by the room's tempo.
+`Person(i)` is a number for whoever holds seat `i`, new when someone else
+takes it, so what is one player's (an analysis of their play) does not
+pass to a joiner. `Rand` is the room's own generator, for chances that are
+not dealt (a bot's line); the table draws from it too, in order, which is
+what makes a seeded test table repeat (`Server.TestSeed`). `Client` is a
+connected player's address and browser, for a game's own records in the
+game log, never for the wire.
 `Later`, `Think` and `Background` call back unless a new match or the
 lobby has replaced the match they were asked in, or the room has closed:
 game over does not stop them, so a callback that must not act after
@@ -133,9 +146,12 @@ everyone. Its `t` must be none of the table's (`joined`, `update`,
 `chat`, `chatlog`, `refused`, `rtc`, `error`, `pong`); such a message, or
 one without a `t`, is logged and not sent
 ([protocol.md, "Server → client"](protocol.md#server--client)).
-A game never sees the seed, only the stream its deals come from (`Deals`);
-`GameOver` names it in the chat ("The seed" below), so a game's own line
-about the end goes before that call.
+A game never sees the seed before the match is over, only the stream its
+deals come from (`Deals`); `GameOver` names it in the chat ("The seed"
+below), so a game's own line about the end goes before that call, and from
+then on `Seed` has it (klaverjas's Spelanalyse shows it).
+A `Move` that refuses a request for now (one too many, or too soon)
+returns `Limited(err)`: it goes back as `limiet`.
 The table drives the match after every call into the game and every
 callback; a game never schedules itself. For another game the table reads
 `players`, `ai`, `tempo` and `seed` ("Kies N tot en met M spelers.", or
@@ -153,9 +169,13 @@ client's messages for the seed, "The seed" below), and `toy_test.go` a toy
 game ("hoogste kaart") that is the template for the next one. Its
 variants show the rest of the API: `toyTable` a table of the game's own
 (`Opener`) with coach lines (`CoachChat`) and messages to one seat
-(`Send`), `toyThree` a game of one table size, and `toyLate` work that
+(`Send`), `toyThree` a game of one table size, `toyLate` work that
 outlives game over (`Later`, `Background`, `Think`), `Current` and
-`CleanText`.
+`CleanText`, and `toyWide` the rest that klaverjas uses (`Opening.Opts`
+and `RandomBot`, `Chatter`, `Rejoiner`, `Recorder`, `SummaryTogether`, a
+held pause, `Resync`, `Limited`, and the reads of seats, seed and pace).
+`Server.TestSeed` seeds the rooms' own generators, so a test that plays
+the same way twice gets the same table, message for message.
 
 ### Personas
 
@@ -344,12 +364,16 @@ for them.
   left (`leave`) does not ("Reconnect, dropping out and leaving" below).
 
 `o` is the room's own game options: `Open` may change them (a lesson that
-fixes its form), and the state shows them from the first update. It
-cannot change the table's options (`players`, `ai`, `tempo`, `seed`), nor
-the texts of the refused lobby commands. A game that wants its bots at
-one strength on such a table, whatever `ai` says, keeps brains of its own
-for them and decides with those in `Play.Decision` instead of the
-table's.
+fixes its form), and the state shows them from the first update. The
+table's options (`players`, `ai`, `tempo`, `seed`) it sets through
+`Opening.Opts`, a func the table calls with them after create's: a
+training table of four at tempo rustig, say; a value the table would
+refuse is logged and left as it was. It cannot change the texts of the
+refused lobby commands. In `Bots`, `RandomBot` asks for a persona the
+table picks, one not at the table, seated after the named ones. A game
+that wants its bots at one strength on such a table, whatever `ai` says,
+keeps brains of its own for them and decides with those in
+`Play.Decision` instead of the table's.
 
 Klaverjas's training is a room of this kind, built in,
 with their own texts
@@ -421,6 +445,9 @@ the think time is up (counted from the turn, or from the takeover).
 During a pause nobody may act (`turn` is -1). Humans have no time limit.
 Which events start and end a pause is each game's (klaverjas:
 [games/klaverjas/README.md, "Pauses"](../games/klaverjas/README.md#pauses)).
+A game may end a pause sooner, or hold it until a player has read
+something (`Table.SetPauseEnd`, the zero time to hold): a held pause ends
+only when the game moves its end again or ends it.
 
 If no human is connected, the game pauses (bots do not play, the hand
 summary waits, nobody is asked); when someone returns, bots think again and
@@ -438,7 +465,12 @@ and one per 8 s, scaled by Chattiness (the gap is 8 s / max(Chattiness,
 0.2)); per event at most one bot speaks (two for the greeting and game
 end), and about 60% of human lines get a reply attempt. A game's coach
 lines (`Table.CoachChat`: a lesson step) are outside these limits; the
-game says them and decides how many. A bot does not
+game says them and decides how many. A game's `Play` that implements
+`Chatter` says which bots greet (a coach who opens with a lesson does
+not) and what event a bot answers a human's line with (klaverjas: whether
+the bot is the speaker's partner, and whether its side plays); without
+it every bot greets and a reply's event has the line and whether a hand
+is in play. A bot does not
 repeat one of its last two lines for the same kind of event (numbers aside:
 "20 roem" and "50 roem" are one line); it asks for another line a few times
 and otherwise stays silent.
@@ -524,8 +556,9 @@ Records, each with `t`, the `match` id and `at` (UTC):
   `/api/health`, "dev" from source), `room`, `seed`, `game` (the game's
   name), `opts` (`GameOptions.Wire`), and `players`: `{seat, name, ip,
   device}` for people, the browser's User-Agent cut at 300 bytes, or
-  `{seat, name, bot, level}`. Klaverjas's has no `game`; it always has
-  `training`
+  `{seat, name, bot, level}`. A game's `Play` that implements `Recorder`
+  writes its own shape of it from these fields. Klaverjas's has no
+  `game`, and always has `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
 - `seat`: a seat that changed hands mid-match (`hand`, `player`).
 - `end`: `total`, `winner`.
@@ -559,8 +592,10 @@ tempo's trick pause
 
 The hand summary also ends as soon as every human still connected is
 `ready`, including when the last one not ready leaves or drops. A game on
-the Game API says how long its summary waits (`Table.Summary`); klaverjas's
-waits for `ready` when one person is at the table
+the Game API says how long its summary waits (`Table.Summary`), and with
+`Table.SummaryTogether` that it counts down only while more than one
+person sits at the table (a join or a leave during the summary starts or
+stops it); klaverjas's waits for `ready` when one person is at the table
 ([games/klaverjas/README.md, "Pauses"](../games/klaverjas/README.md#pauses)).
 
 A game on the Game API may play on faster (`Speeder`): the table divides

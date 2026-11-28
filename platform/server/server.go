@@ -88,6 +88,9 @@ type Server struct {
 
 	grading  chan struct{} // analysis slots (see analyse)
 	explains chan struct{} // the reasoning's why: one search at a time, on every core (see cmdWhy)
+
+	testSeed  atomic.Uint64 // TestSeed; 0: the rooms draw their own seeds
+	roomsMade uint64        // rooms created, under mu: the stream of each with TestSeed
 }
 
 // New returns a server ready to serve; it panics without a game, for

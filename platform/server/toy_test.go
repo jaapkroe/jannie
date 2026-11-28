@@ -85,12 +85,13 @@ func (toyBrain) play(c cards.Card) cards.Card { return c }
 const stepShow server.Step = 1 // the round's cards lie open
 
 type toyPlay struct {
-	t      *server.Table
-	round  int
-	hands  []cards.Card // this round's card per seat
-	table  []cards.Played
-	turn   cards.Seat
-	points []int
+	t        *server.Table
+	together bool // the summary alone waits for ready (toyWide)
+	round    int
+	hands    []cards.Card // this round's card per seat
+	table    []cards.Played
+	turn     cards.Seat
+	points   []int
 }
 
 type toyState struct {
@@ -224,7 +225,12 @@ func (p *toyPlay) Resume(s server.Step) {
 	}
 	p.points[w.Seat]++
 	p.t.BotSay(w.Seat, server.ChatEvent{Kind: "wonRound", Mine: true}, time.Millisecond)
-	p.t.Summary(toyEv{Type: "handEnd", Seat: w.Seat, Card: w.Card, Winner: w.Seat}, p.t.Pace().Summary)
+	ev := toyEv{Type: "handEnd", Seat: w.Seat, Card: w.Card, Winner: w.Seat}
+	if p.together {
+		p.t.SummaryTogether(ev, p.t.Pace().Summary)
+		return
+	}
+	p.t.Summary(ev, p.t.Pace().Summary)
 }
 
 func (p *toyPlay) Next() {
