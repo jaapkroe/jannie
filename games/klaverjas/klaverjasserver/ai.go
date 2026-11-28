@@ -1,9 +1,10 @@
-package server
+package klaverjasserver
 
 import (
 	"math/rand/v2"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
 // Brain makes the decisions for one bot seat, at a table of v.Players. The
@@ -118,7 +119,7 @@ type Signal struct {
 // AI is what the server needs from the bot package; cmd/klaverjas adapts
 // package bot to it, and tests use a fake.
 type AI interface {
-	Personas() []Persona
+	Personas() []server.Persona
 	// NewBrain returns a player for a persona at level "makkelijk", "normaal"
 	// or "sterk". An empty personaID asks for a neutral player (substitutes).
 	NewBrain(personaID, level string, seed uint64) Brain
@@ -138,5 +139,5 @@ type AI interface {
 	// (prefer first), at a table of four, for the lessons in training.
 	TrickSignals(v game.View) []Signal
 	SignalChance(v game.View, prefer game.Card) (Signal, bool)
-	Chat(personaID string, ev ChatEvent, rng *rand.Rand) string
+	Chat(personaID string, ev server.ChatEvent, rng *rand.Rand) string
 }

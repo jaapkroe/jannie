@@ -10,27 +10,24 @@ import (
 )
 
 // step is a pause in the match flow; while one is pending nobody may act.
+// The game's own pauses come after stepExt (ext.go).
 type step uint8
 
 const (
-	stepNone      step = iota
-	stepDealt          // the deal animation: then the first turn opens
-	stepContract       // three players: the auction is over: then the soloist lays two cards away
-	stepAnnounced      // trump was announced: then voorhand leads
-	stepCollect        // a complete trick lies on the table: then it is collected
-	stepNextHand       // the hand summary: then the next hand (or game over)
+	stepNone     step = iota
+	stepNextHand      // the hand summary: then the next hand (or game over)
 )
 
-// brainBox serialises calls into one Brain and guards against bad answers.
+// brainBox serialises calls into one bot's brain (Game.NewBrain, driven
+// through Play: ext.go) and guards against its panics.
 type brainBox struct {
-	mu  sync.Mutex
-	b   Brain // klaverjas
-	ext any   // another game's (Game.NewBrain), driven through Play (ext.go)
-	log *slog.Logger
+	mu    sync.Mutex
+	brain any
+	log   *slog.Logger
 }
 
-// inHand reports whether a hand is being played: klaverjas's auction,
-// discard, trump, bid or play, or another game's phases (Table.SetPhase).
+// inHand reports whether a hand is being played: a phase of the game's
+// (Table.SetPhase).
 func (r *room) inHand() bool {
 	switch r.phase {
 	case phaseLobby, phaseHandEnd, phaseGameOver:
@@ -53,10 +50,6 @@ func (r *room) startMatch() {
 		}
 	}
 	r.handNo = 0
-	r.deal = nil
-	r.scores = nil
-	r.prev = nil
-	r.lastTrick = nil
 	r.winner = -1
 	r.overAt = time.Time{}
 	r.matchID = newToken()[:12]
@@ -65,9 +58,7 @@ func (r *room) startMatch() {
 		r.seed = newSeed()
 	}
 	r.deals = dealRNG(r.seed)
-	r.handActs, r.handDealt, r.handCalled = nil, nil, nil
-	r.taught = nil // a rematch repeats the lesson from the start
-	r.gp.start()
+	r.x.start()
 	r.greet()
 }
 
@@ -77,16 +68,13 @@ func (r *room) pause(s step, d time.Duration) {
 	r.pendingAt = time.Now().Add(r.paced(d))
 }
 
-// openTurn marks the start of a turn: think time for bots and the hint
-// cache key.
+// openTurn marks the start of a turn: think time for bots, the clock of
+// the question about an absent player, and the bot decision's key.
 func (r *room) openTurn() {
 	r.turnAt = time.Now()
 	r.openedAt = r.turnAt
-	turn := r.gp.turn()
-	r.openedOn = turn != cards.NoSeat && r.seats[turn].client != nil
 	r.step++
-	r.think = r.thinkTime(turn)
-	r.turnLesson(turn)
+	r.think = r.thinkTime(r.x.turn())
 }
 
 func (r *room) thinkTime(i cards.Seat) time.Duration {
@@ -98,7 +86,7 @@ func (r *room) thinkTime(i cards.Seat) time.Duration {
 		speed = st.persona.Speed
 	}
 	f := speed * (0.7 + 0.6*r.rng.Float64())
-	if r.gp.single() {
+	if r.x.single() {
 		f *= 0.6
 	}
 	return r.paced(time.Duration(float64(r.pace().think) * f))
@@ -121,9 +109,8 @@ func (r *room) drive() {
 	if r.pending != stepNone {
 		// A held pause waits for the game (Table.SetPauseEnd), the hand
 		// summary for the players (alone at the table only for ready, see
-		// timeSummary), and a pause with a lesson on screen for it to be
-		// read; the other pauses are part of the animation and always end.
-		if r.pendingAt.IsZero() || r.pending == stepNextHand && !live || r.lesson != nil {
+		// timeSummary); the other pauses end in time.
+		if r.pendingAt.IsZero() || r.pending == stepNextHand && !live {
 			return
 		}
 		r.after(time.Until(r.pendingAt), r.runPending)
@@ -132,7 +119,7 @@ func (r *room) drive() {
 	if !live || !r.inHand() {
 		return
 	}
-	turn := r.gp.turn()
+	turn := r.x.turn()
 	if turn == cards.NoSeat {
 		return
 	}
@@ -158,15 +145,11 @@ func latest(a, b time.Time) time.Time {
 	return b
 }
 
-// runPending ends the current pause, unless a lesson is due first (teach):
-// then it ends once that is read.
+// runPending ends the current pause.
 func (r *room) runPending() {
-	if r.teach() {
-		return
-	}
 	s := r.pending
 	r.pending = stepNone
-	r.gp.resume(s)
+	r.x.resume(s)
 }
 
 // botTurn is the decision of a bot (or of a substitute) for one turn. A
@@ -177,7 +160,7 @@ type botTurn struct {
 	step  int // r.step of the turn; 0: none
 	seat  cards.Seat
 	ready bool // the decision is in
-	act   any  // the decision, once ready (klaverjas: an action)
+	act   any  // the decision, once ready
 	safe  any  // a legal decision, should act come out illegal
 }
 
@@ -201,7 +184,7 @@ func (r *room) decide(i cards.Seat) {
 	if st.brain == nil { // the substitute of a human
 		st.brain = r.newBrain("", "normaal")
 	}
-	think, safe := r.gp.decision(i, st.brain)
+	think, safe := r.x.decision(i, st.brain)
 	step := r.step
 	r.bot = botTurn{step: step, seat: i, safe: safe}
 	go func() {
@@ -220,12 +203,12 @@ func (r *room) decide(i cards.Seat) {
 func (r *room) applyBot(i cards.Seat) {
 	b := r.bot
 	if !b.ready || b.step != r.step || b.seat != i || r.pending != stepNone || !r.inHand() ||
-		r.gp.turn() != i || !r.botPlays(i) || !r.live() {
+		r.x.turn() != i || !r.botPlays(i) || !r.live() {
 		return
 	}
-	if err := r.gp.apply(i, b.act); err != nil {
+	if err := r.x.apply(i, b.act); err != nil {
 		r.log.Error("bot move rejected", "seat", int(i), "err", err.Error())
-		if err := r.gp.apply(i, b.safe); err != nil {
+		if err := r.x.apply(i, b.safe); err != nil {
 			r.log.Error("fallback move rejected", "seat", int(i), "err", err.Error())
 		}
 	}
@@ -233,19 +216,6 @@ func (r *room) applyBot(i cards.Seat) {
 
 var errPaused = errors.New("Even geduld, het spel gaat zo verder.")
 
-// timeSummary sets when the hand summary moves on by itself: the summary
-// time after from. Alone at the table (training, or one person with bots)
-// it does not: the player looks back at the hand at leisure and goes on
-// with ready.
-func (r *room) timeSummary(from time.Time) {
-	if r.x != nil {
-		r.x.timeSummary(from) // the game said how long (Table.Summary)
-		return
-	}
-	r.pendingAt, r.nextAt = time.Time{}, time.Time{}
-	if r.training || r.humanCount() == 1 {
-		return
-	}
-	r.pendingAt = from.Add(r.scaled(r.pace().summary))
-	r.nextAt = r.pendingAt
-}
+// timeSummary sets when the hand summary moves on by itself, as the game
+// said (Table.Summary, SummaryTogether).
+func (r *room) timeSummary(from time.Time) { r.x.timeSummary(from) }

@@ -1,9 +1,7 @@
 // Package server runs the rooms of one card game over websockets: codes,
 // lobby, the match loop with pacing, bots, chat and limits (docs/server.md,
-// docs/protocol.md). Klaverjas is built in (Klaverjas): most of its code
-// is in the klaverjas_*.go files, which the table's files call where
-// klaverjas differs, and only those files import its packages. Another
-// game plugs in on the exported API of api.go (Game, Play, Table).
+// docs/protocol.md). A game plugs in on the exported API of api.go (Game,
+// Play, Table); the table imports none.
 //
 // Each room is an actor: one goroutine owns all room state and runs
 // commands from a channel; timers post back into that channel. Each
@@ -30,7 +28,7 @@ import (
 
 // Config configures a Server.
 type Config struct {
-	Game           Game     // the game the server plays: Klaverjas(ai), or another on the API of api.go (required)
+	Game           Game     // the game the server plays, on the API of api.go (required)
 	Fast           bool     // scale all delays by 0.05 (tests)
 	MaxRooms       int      // default 1500
 	AllowedOrigins []string // websocket Origin patterns besides same-host
@@ -43,8 +41,7 @@ type Config struct {
 type Server struct {
 	cfg      Config
 	log      *slog.Logger
-	ai       AI   // klaverjas's bots and analysis; nil for another game
-	ext      Game // another game than klaverjas (ext.go); nil for klaverjas
+	game     Game // the game on every table (Config.Game)
 	maxSeats int  // the game's largest table: the seats of a room
 	personas []Persona
 	games    *gameLog // nil: no game log
@@ -86,32 +83,20 @@ type Server struct {
 	players atomic.Int64 // humans connected to a room seat
 	pong    []byte       // the answer to a ping, with the version
 
-	grading  chan struct{} // analysis slots (see analyse)
-	explains chan struct{} // the reasoning's why: one search at a time, on every core (see cmdWhy)
-
 	testSeed  atomic.Uint64 // TestSeed; 0: the rooms draw their own seeds
 	roomsMade uint64        // rooms created, under mu: the stream of each with TestSeed
 }
 
-// New returns a server ready to serve; it panics without a game, for
-// klaverjas without an AI, and for a game with too few personas or a bad
-// range of seats.
+// New returns a server ready to serve; it panics without a game, for a
+// game whose NewOptions is nil, with too few personas or a bad range of
+// seats.
 func New(cfg Config) *Server {
-	var ai AI
-	var ext Game
-	switch g := cfg.Game.(type) {
-	case nil:
+	g := cfg.Game
+	switch {
+	case g == nil:
 		panic("server: Config.Game is required")
-	case klaverjasGame:
-		if g.ai == nil {
-			panic("server: Klaverjas needs an AI")
-		}
-		ai = g.ai
-	default:
-		if g.NewOptions() == nil {
-			panic("server: " + g.Name() + ": NewOptions returned nil")
-		}
-		ext = g
+	case g.NewOptions() == nil:
+		panic("server: " + g.Name() + ": NewOptions returned nil")
 	}
 	least, most, def := cfg.Game.Seats()
 	if least < 1 || least > def || def > most || most > maxTable {
@@ -131,8 +116,7 @@ func New(cfg Config) *Server {
 	s := &Server{
 		cfg:            cfg,
 		log:            log,
-		ai:             ai,
-		ext:            ext,
+		game:           g,
 		maxSeats:       most,
 		personas:       cfg.Game.Personas(),
 		games:          newGameLog(cfg.GameLog, log),
@@ -166,17 +150,12 @@ func New(cfg Config) *Server {
 		creates:        make(map[string][]time.Time),
 		live:           make(map[string]int),
 		joins:          make(map[string]*joinRecord),
-		grading:        make(chan struct{}, gradeSlots()),
-		explains:       make(chan struct{}, 1),
 	}
 	if cfg.Fast {
 		s.scale = 0.05
 	}
-	switch {
-	case ext == nil && len(s.personas) < 4:
-		panic("server: the AI needs at least 4 personas")
-	case ext != nil && len(s.personas) < most-1:
-		panic(fmt.Sprintf("server: %s needs at least %d personas", ext.Name(), most-1))
+	if len(s.personas) < most-1 {
+		panic(fmt.Sprintf("server: %s needs at least %d personas", g.Name(), most-1))
 	}
 	return s
 }

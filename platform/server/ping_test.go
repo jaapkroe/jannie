@@ -19,7 +19,7 @@ import (
 // this test) does not close the quiet browser.
 func TestPingOnlyWhenQuiet(t *testing.T) {
 	t.Parallel()
-	s, ts := newTestServerWith(t, &fakeAI{}, func(s *Server) {
+	s, ts := newTestServer(t, func(s *Server) {
 		s.pingEvery, s.pingTimeout = 400*time.Millisecond, time.Second
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

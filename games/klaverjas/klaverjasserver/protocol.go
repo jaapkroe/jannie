@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import "jannie/games/klaverjas/game"
 
@@ -65,6 +65,12 @@ type evDeal struct {
 	Type   string    `json:"type"`
 	HandNo int       `json:"handNo"`
 	Dealer game.Seat `json:"dealer"`
+}
+
+// evSeat is an event about seat: discard (three players).
+type evSeat struct {
+	Type string    `json:"type"`
+	Seat game.Seat `json:"seat"`
 }
 
 type evTurned struct {
@@ -137,15 +143,18 @@ type evHandEnd struct {
 // state is the full per-seat state `s` of an update
 // (games/klaverjas/README.md#state-s). Fields without omitempty are
 // always present; roster, legal, rule and callRoem only when they apply.
+// The table's part (server.Shared) is in it field by field, in the order
+// klaverjas always sent it: opts, roster, players and takeover are the
+// table's values.
 type state struct {
 	Code        string              `json:"code"`
 	Phase       string              `json:"phase"`
-	Opts        Options             `json:"opts"`
+	Opts        any                 `json:"opts"`
 	Training    bool                `json:"training"`
 	You         int                 `json:"you"`
 	Host        int                 `json:"host"`
-	Roster      []rosterEntry       `json:"roster,omitempty"`
-	Players     []*playerState      `json:"players"`
+	Roster      any                 `json:"roster,omitempty"`
+	Players     any                 `json:"players"`
 	HandNo      int                 `json:"handNo"`
 	Hands       int                 `json:"hands"`
 	Dealer      int                 `json:"dealer"`
@@ -164,7 +173,7 @@ type state struct {
 	TrumpBy     int                 `json:"trumpBy"`
 	PlayingTeam int                 `json:"playingTeam"`
 	Turn        int                 `json:"turn"`
-	Takeover    *takeoverState      `json:"takeover"`
+	Takeover    any                 `json:"takeover"`
 	Hand        []game.Card         `json:"hand"`
 	Legal       []game.Card         `json:"legal,omitempty"`
 	Rule        string              `json:"rule,omitempty"`

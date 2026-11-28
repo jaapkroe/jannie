@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"bytes"
@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
-	"log/slog"
 	"maps"
 	"math/rand/v2"
 	"net"
@@ -26,23 +24,21 @@ import (
 	"jannie/games/klaverjas/game"
 )
 
-// The server's own cost: fake humans play whole matches in process, with
-// the fake AI, at full speed (go test -run '^$' -bench . ./platform/server),
-// and TestPerfWire lists what one connection receives (-args -perf.wire).
+// The cost of a klaverjas match at the table: fake humans play whole
+// matches over websockets, with the fake AI, at full speed (go test -run
+// '^$' -bench . ./games/klaverjas/klaverjasserver), and TestPerfWire lists
+// what one connection receives (-args -perf.wire).
 
 var perfWire = flag.Bool("perf.wire", false, "TestPerfWire: list what one connection receives in a match")
 
-// fakeHuman is a connection without a socket: it reads what the room
-// queues for it and answers through Server.dispatch, as readLoop does,
-// with random legal decisions.
+// fakeHuman plays one seat over a websocket with random legal decisions.
 type fakeHuman struct {
-	s    *Server
-	c    *client
+	conn *websocket.Conn
 	rng  *rand.Rand
 	seen func(t, ev string, b []byte) // every message, if set
-	done chan struct{}
+	code string                       // the room, once joined
 
-	acted, readied int
+	acted, readied, lesson int
 }
 
 // fakeState is what a fake human needs of a state to play.
@@ -67,69 +63,111 @@ type fakeState struct {
 }
 
 type fakeMsg struct {
-	T   string `json:"t"`
-	Seq int    `json:"seq"`
-	Ev  *struct {
+	T    string `json:"t"`
+	Code string `json:"code"`
+	Seq  int    `json:"seq"`
+	Ev   *struct {
 		Type string `json:"type"`
 	} `json:"ev"`
 	S *fakeState `json:"s"`
 }
 
-// run plays until the game is over and the review is in.
-func (h *fakeHuman) run() {
-	defer close(h.done)
-	lesson := 0
-	for {
-		var b []byte
-		select {
-		case b = <-h.c.out:
-		case <-h.c.quit:
-			return
-		}
-		var m fakeMsg
-		if err := json.Unmarshal(b, &m); err != nil {
-			panic(err)
-		}
-		if h.seen != nil {
-			ev := ""
-			if m.Ev != nil {
-				ev = m.Ev.Type
-			}
-			h.seen(m.T, ev, b)
-		}
-		if m.T != "update" {
-			continue
-		}
-		st := m.S
-		if st.Lesson != nil && st.Lesson.N != lesson {
-			lesson = st.Lesson.N
-			n := lesson // the room reads it later
-			h.s.dispatch(h.c, &inMsg{T: "tipRead", N: &n})
-		}
-		switch {
-		case st.Phase == phaseGameOver:
-			if st.Review == nil || !st.Review.Pending {
-				return
-			}
-		case st.Turn == st.You && h.acted < m.Seq && inHand(st.Phase):
-			h.acted = m.Seq
-			h.s.dispatch(h.c, h.decision(st))
-		case st.Phase == phaseHandEnd && h.readied < st.HandNo:
-			h.readied = st.HandNo
-			h.s.dispatch(h.c, &inMsg{T: "ready"})
-		case st.Phase == phasePlay && st.NextAt != 0 && st.Turn == -1: // the last trick waits for its tip
-			h.s.dispatch(h.c, &inMsg{T: "tipRead"})
-		}
+var perfIP atomic.Int64
+
+// perfAddr is a fresh client address, so the limits per address never
+// stop a benchmark.
+func perfAddr() string {
+	n := perfIP.Add(1)
+	return fmt.Sprintf("10.9.%d.%d", n/250, n%250+1)
+}
+
+// dialHuman connects a fake human to url, offering compression mode.
+func dialHuman(tb testing.TB, url string, mode websocket.CompressionMode, seed uint64) *fakeHuman {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+		HTTPHeader:      http.Header{"X-Real-Ip": {perfAddr()}},
+		CompressionMode: mode,
+	})
+	if err != nil {
+		tb.Fatalf("dial: %v", err)
+	}
+	conn.SetReadLimit(1 << 20)
+	tb.Cleanup(func() { conn.CloseNow() })
+	return &fakeHuman{conn: conn, rng: rand.New(rand.NewPCG(seed, 7))}
+}
+
+func (h *fakeHuman) send(tb testing.TB, m map[string]any) {
+	if err := h.conn.Write(context.Background(), websocket.MessageText, mustJSON(m)); err != nil {
+		tb.Errorf("write: %v", err)
 	}
 }
 
-// drain reads the queue until the connection closes.
-func (h *fakeHuman) drain() {
+// read returns the next message, nil once the connection is gone.
+func (h *fakeHuman) read(tb testing.TB) (*fakeMsg, []byte) {
+	_, b, err := h.conn.Read(context.Background())
+	if err != nil {
+		return nil, nil
+	}
+	var m fakeMsg
+	if err := json.Unmarshal(b, &m); err != nil {
+		tb.Errorf("bad message %s", b)
+		return nil, nil
+	}
+	if h.seen != nil {
+		ev := ""
+		if m.Ev != nil {
+			ev = m.Ev.Type
+		}
+		h.seen(m.T, ev, b)
+	}
+	return &m, b
+}
+
+// play answers the state of m; it reports whether the match is over with
+// the review in.
+func (h *fakeHuman) play(tb testing.TB, m *fakeMsg) bool {
+	if m.T == "joined" {
+		h.code = m.Code
+	}
+	if m.T != "update" {
+		return false
+	}
+	st := m.S
+	if st.Lesson != nil && st.Lesson.N != h.lesson {
+		h.lesson = st.Lesson.N
+		h.send(tb, map[string]any{"t": "tipRead", "n": h.lesson})
+	}
+	switch {
+	case st.Phase == phaseGameOver:
+		return st.Review == nil || !st.Review.Pending
+	case st.Turn == st.You && h.acted < m.Seq && inHand(st.Phase):
+		h.acted = m.Seq
+		h.send(tb, h.decision(st))
+	case st.Phase == phaseHandEnd && h.readied < st.HandNo:
+		h.readied = st.HandNo
+		h.send(tb, map[string]any{"t": "ready"})
+	case st.Phase == phasePlay && st.NextAt != 0 && st.Turn == -1: // the last trick waits for its tip
+		h.send(tb, map[string]any{"t": "tipRead"})
+	}
+	return false
+}
+
+// run plays until the match is over and the review is in, then reports on
+// done; it keeps reading until the connection goes.
+func (h *fakeHuman) run(tb testing.TB, done chan<- struct{}) {
+	over := false
 	for {
-		select {
-		case <-h.c.out:
-		case <-h.c.quit:
+		m, _ := h.read(tb)
+		if m == nil {
+			if !over {
+				close(done)
+			}
 			return
+		}
+		if !over && h.play(tb, m) {
+			over = true
+			close(done)
 		}
 	}
 }
@@ -143,18 +181,16 @@ func inHand(phase string) bool {
 }
 
 // decision is a random legal decision on the turn of st.
-func (h *fakeHuman) decision(st *fakeState) *inMsg {
-	m := &inMsg{}
+func (h *fakeHuman) decision(st *fakeState) map[string]any {
 	switch st.Phase {
 	case phaseTrump:
 		su := game.Suit(h.rng.IntN(4))
 		for st.Forced && st.Turned != nil && su == *st.Turned {
 			su = game.Suit(h.rng.IntN(4))
 		}
-		m.T, m.Suit = "trump", su.String()
+		return map[string]any{"t": "trump", "suit": su.String()}
 	case phaseBid:
-		p := h.rng.IntN(3) == 0
-		m.T, m.Play = "bid", &p
+		return map[string]any{"t": "bid", "play": h.rng.IntN(3) == 0}
 	case phaseAuction:
 		bid := 0
 		if h.rng.IntN(3) == 0 {
@@ -163,106 +199,119 @@ func (h *fakeHuman) decision(st *fakeState) *inMsg {
 				bid = st.Bid + game.BidStep
 			}
 		}
-		m.T, m.Bid = "auction", &bid
+		return map[string]any{"t": "auction", "bid": bid}
 	case phaseDiscard:
 		hand := slices.Clone(st.Hand)
 		h.rng.Shuffle(len(hand), func(i, j int) { hand[i], hand[j] = hand[j], hand[i] })
-		m.T, m.Cards = "discard", []string{hand[0].String(), hand[1].String()}
-	case phasePlay:
-		m.T, m.Card = "play", st.Legal[h.rng.IntN(len(st.Legal))].String()
+		return map[string]any{"t": "discard", "cards": []string{hand[0].String(), hand[1].String()}}
 	}
-	return m
+	return map[string]any{"t": "play", "card": st.Legal[h.rng.IntN(len(st.Legal))].String()}
 }
 
 type perfScenario struct {
-	name   string
-	humans int
-	create inMsg // opts, training
+	name     string
+	humans   int
+	opts     map[string]any
+	training bool
 }
 
 var perfScenarios = []perfScenario{
-	{"solo", 1, inMsg{}},
-	{"solo_gedraaid", 1, inMsg{Opts: json.RawMessage(`{"trumpMode":"gedraaid"}`)}},
-	{"4_humans", 4, inMsg{}},
-	{"training_lesson", 1, inMsg{Opts: json.RawMessage(`{"lesson":"basis"}`), Training: true}},
-	{"3_players", 1, inMsg{Opts: json.RawMessage(`{"players":3}`)}},
-	{"2_players", 1, inMsg{Opts: json.RawMessage(`{"players":2}`)}},
+	{"solo", 1, nil, false},
+	{"solo_gedraaid", 1, map[string]any{"trumpMode": "gedraaid"}, false},
+	{"4_humans", 4, nil, false},
+	{"training_lesson", 1, map[string]any{"lesson": "basis"}, true},
+	{"3_players", 1, map[string]any{"players": 3}, false},
+	{"2_players", 1, map[string]any{"players": 2}, false},
 }
 
-// perfServer is a server without pauses or think time.
-func perfServer(tb testing.TB) *Server {
-	s := New(Config{Game: Klaverjas(&fakeAI{}), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	s.scale = 0
-	tb.Cleanup(func() { s.Shutdown(context.Background()) })
-	return s
-}
-
-var perfIP atomic.Int64
-
-// perfAddr is a fresh client address, so the limits per address never
-// stop a benchmark.
-func perfAddr() string {
-	n := perfIP.Add(1)
-	return fmt.Sprintf("10.9.%d.%d", n/250, n%250+1)
+// perfServer is a server without pauses or think time behind httptest,
+// counting the bytes it writes, and its websocket URL.
+func perfServer(tb testing.TB, scale float64) (*tserver, string, *countingListener) {
+	g := New(&fakeAI{}).(*klaverjasGame)
+	s := &tserver{Server: newPerfServer(g), g: g}
+	g.made = func(p *play) { s.plays.Store(p.t.Code(), p) }
+	s.TestMode(scale)
+	ts := httptest.NewUnstartedServer(s.Handler())
+	l := &countingListener{Listener: ts.Listener}
+	ts.Listener = l
+	ts.Start()
+	tb.Cleanup(func() {
+		s.Shutdown(context.Background())
+		ts.Close()
+	})
+	return s, "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws", l
 }
 
 // playRoom plays one match of sc (the first human creates the room, the
-// others join; bots on the other seats) until the game is over and every
+// others join; bots on the other seats) until the match is over and every
 // review is in. The first human's messages go to seen. Unless keep, the
-// humans then leave and the room is removed; with keep they stay seated.
-func playRoom(tb testing.TB, s *Server, sc perfScenario, seen func(t, ev string, b []byte), keep bool) *room {
+// humans then leave. It returns the room's code.
+func playRoom(tb testing.TB, url string, sc perfScenario, mode websocket.CompressionMode, seen func(t, ev string, b []byte), keep bool) string {
 	hs := make([]*fakeHuman, sc.humans)
 	for k := range hs {
-		hs[k] = &fakeHuman{s: s, c: newClient(s, nil, perfAddr(), "bench"), rng: rand.New(rand.NewPCG(uint64(k), 7)), done: make(chan struct{})}
+		hs[k] = dialHuman(tb, url, mode, uint64(k))
 	}
 	hs[0].seen = seen
-	for _, h := range hs {
-		go h.run()
-	}
-	m := sc.create
-	m.T, m.Name, m.Start = "create", "Mens0", sc.humans == 1
-	s.dispatch(hs[0].c, &m)
-	r := hs[0].c.getRoom()
-	if sc.humans > 1 {
-		for k, h := range hs[1:] {
-			s.dispatch(h.c, &inMsg{T: "join", Code: r.code, Name: fmt.Sprintf("Mens%d", k+1)})
+	hs[0].send(tb, map[string]any{"t": "create", "name": "Mens0", "opts": sc.opts, "training": sc.training, "start": sc.humans == 1})
+	for hs[0].code == "" {
+		m, _ := hs[0].read(tb)
+		if m == nil {
+			tb.Fatal("no room")
 		}
-		call(r, func() {}) // every join is in
-		s.dispatch(hs[0].c, &inMsg{T: "start"})
+		hs[0].play(tb, m)
+	}
+	for k, h := range hs[1:] {
+		h.send(tb, map[string]any{"t": "join", "code": hs[0].code, "name": fmt.Sprintf("Mens%d", k+1)})
+		for {
+			m, _ := h.read(tb)
+			if m == nil || m.T == "update" {
+				break
+			}
+		}
+	}
+	if sc.humans > 1 {
+		hs[0].send(tb, map[string]any{"t": "start"})
+	}
+	dones := make([]chan struct{}, len(hs))
+	for k, h := range hs {
+		dones[k] = make(chan struct{})
+		go h.run(tb, dones[k])
 	}
 	timeout := time.After(time.Minute)
-	for _, h := range hs {
+	for _, d := range dones {
 		select {
-		case <-h.done:
+		case <-d:
 		case <-timeout:
 			tb.Fatalf("%s: the match did not finish", sc.name)
 		}
-		if h.c.aborted.Load() {
-			tb.Fatalf("%s: a fake human fell behind (queue full)", sc.name)
-		}
-	}
-	for _, h := range hs {
-		go h.drain()
-		if !keep {
-			s.dispatch(h.c, &inMsg{T: "leave"})
-			h.c.close(websocket.StatusNormalClosure, "")
-		}
 	}
 	if !keep {
-		r.post(func() { r.close("afgelopen") })
+		for _, h := range hs {
+			h.send(tb, map[string]any{"t": "leave"})
+			h.conn.Close(websocket.StatusNormalClosure, "")
+		}
 	}
-	return r
+	return hs[0].code
 }
 
-// BenchmarkGame plays whole matches of 16 hands, a lesson of lessonLength:
-// the server's own cost per match (the fake humans' decoding included).
+// updateMsg is an update as the table sends it.
+type updateMsg struct {
+	T   string `json:"t"`
+	Seq int    `json:"seq"`
+	Ev  any    `json:"ev"`
+	S   any    `json:"s"`
+}
+
+// BenchmarkGame plays whole matches of 16 hands, a lesson of lessonLength,
+// over websockets: a klaverjas match at the table, the fake humans'
+// decoding included.
 func BenchmarkGame(b *testing.B) {
 	for _, sc := range perfScenarios {
 		b.Run(sc.name, func(b *testing.B) {
-			s := perfServer(b)
+			_, url, _ := perfServer(b, 0)
 			b.ReportAllocs()
 			for b.Loop() {
-				playRoom(b, s, sc, nil, false)
+				playRoom(b, url, sc, websocket.CompressionDisabled, nil, false)
 			}
 		})
 	}
@@ -270,19 +319,20 @@ func BenchmarkGame(b *testing.B) {
 
 // BenchmarkMarshalState encodes again, per op, every update one
 // connection got in a solo match (they decode and encode byte for byte the
-// same, checked once; the event as raw JSON): what emitTo does per seat
+// same, checked once; the event as raw JSON): what the table does per seat
 // and event.
 func BenchmarkMarshalState(b *testing.B) {
 	var msgs []updateMsg
 	size, differ := 0, 0
-	playRoom(b, perfServer(b), perfScenarios[0], func(t, _ string, raw []byte) {
+	_, url, _ := perfServer(b, 0)
+	playRoom(b, url, perfScenarios[0], websocket.CompressionDisabled, func(t, _ string, raw []byte) {
 		if t != "update" {
 			return
 		}
 		var m struct {
 			Seq int             `json:"seq"`
 			Ev  json.RawMessage `json:"ev"`
-			S   *state          `json:"s"`
+			S   *wire           `json:"s"`
 		}
 		if err := json.Unmarshal(raw, &m); err != nil {
 			panic(err)
@@ -315,15 +365,16 @@ func BenchmarkMarshalState(b *testing.B) {
 // review with its replay, every graded decision in it.
 func BenchmarkStateGameOver(b *testing.B) {
 	for _, sc := range []perfScenario{
-		{"solo", 1, inMsg{Opts: json.RawMessage(`{"hands":24}`)}},
-		{"training", 1, inMsg{Opts: json.RawMessage(`{"hands":24,"open":true,"tips":false}`), Training: true}},
+		{"solo", 1, map[string]any{"hands": 24}, false},
+		{"training", 1, map[string]any{"hands": 24, "open": true, "tips": false}, true},
 	} {
 		b.Run(sc.name, func(b *testing.B) {
-			r := playRoom(b, perfServer(b), sc, nil, true)
+			s, url, _ := perfServer(b, 0)
+			code := playRoom(b, url, sc, websocket.CompressionDisabled, nil, true)
 			size := 0
 			b.ReportAllocs()
 			for b.Loop() {
-				call(r, func() { size = len(mustJSON(updateMsg{T: "update", S: r.stateFor(0)})) })
+				s.run(b, code, func(r *play) { size = len(mustJSON(updateMsg{T: "update", S: r.stateFor(0)})) })
 			}
 			b.ReportMetric(float64(size), "B/update")
 		})
@@ -413,10 +464,9 @@ func TestPerfWire(t *testing.T) {
 		t.Skip("-args -perf.wire lists the messages of a match")
 	}
 	for _, sc := range perfScenarios {
-		s := perfServer(t)
-		s.scale = 0.002 // the counting fake human keeps up
+		_, url, _ := perfServer(t, 0.002) // the counting fake human keeps up
 		w := &wireStats{kinds: map[string]*kindStats{}, keys: map[string]int{}}
-		playRoom(t, s, sc, w.add, false)
+		playRoom(t, url, sc, websocket.CompressionDisabled, w.add, false)
 		w.report(t, sc.name)
 	}
 }
@@ -430,74 +480,18 @@ func BenchmarkWSGame(b *testing.B) {
 		mode websocket.CompressionMode
 	}{{"deflate", websocket.CompressionNoContextTakeover}, {"off", websocket.CompressionDisabled}} {
 		b.Run(c.name, func(b *testing.B) {
-			s := New(Config{Game: Klaverjas(&fakeAI{}), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-			s.scale = 0.0005
-			s.msgRate, s.joinRate, s.joinBurst = 1000, 1000, 1000
-			ts := httptest.NewUnstartedServer(s.Handler())
-			l := &countingListener{Listener: ts.Listener}
-			ts.Listener = l
-			ts.Start()
-			b.Cleanup(func() {
-				s.Shutdown(context.Background())
-				ts.Close()
-			})
-			url := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
+			_, url, l := perfServer(b, 0.0005)
 			matches, msgs, plain := 0, 0, 0
 			b.ReportAllocs()
 			for b.Loop() {
-				n, size := playWS(b, url, c.mode)
+				n, size := 0, 0
+				playRoom(b, url, perfScenarios[0], c.mode, func(_, _ string, raw []byte) { n, size = n+1, size+len(raw) }, false)
 				matches, msgs, plain = matches+1, msgs+n, plain+size
 			}
 			b.ReportMetric(float64(l.out.Load())/float64(matches), "wireB/match")
 			b.ReportMetric(float64(plain)/float64(matches), "jsonB/match")
 			b.ReportMetric(float64(msgs)/float64(matches), "msgs/match")
 		})
-	}
-}
-
-// playWS plays a solo match over a websocket that offers compression
-// mode; it returns the messages and their bytes as read (inflated).
-func playWS(b *testing.B, url string, mode websocket.CompressionMode) (n, size int) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
-		HTTPHeader:      http.Header{"X-Real-Ip": {perfAddr()}},
-		CompressionMode: mode,
-	})
-	if err != nil {
-		b.Fatalf("dial: %v", err)
-	}
-	defer conn.CloseNow()
-	conn.SetReadLimit(1 << 20)
-	send := func(m *inMsg) {
-		if err := conn.Write(ctx, websocket.MessageText, mustJSON(m)); err != nil {
-			b.Fatalf("write: %v", err)
-		}
-	}
-	send(&inMsg{T: "create", Name: "Piet", Start: true})
-	h := &fakeHuman{rng: rand.New(rand.NewPCG(1, 7))}
-	for {
-		_, data, err := conn.Read(ctx)
-		if err != nil {
-			b.Fatalf("read: %v", err)
-		}
-		n, size = n+1, size+len(data)
-		var m fakeMsg
-		if json.Unmarshal(data, &m) != nil || m.T != "update" {
-			continue
-		}
-		switch st := m.S; {
-		case st.Phase == phaseGameOver && (st.Review == nil || !st.Review.Pending):
-			send(&inMsg{T: "leave"})
-			conn.Close(websocket.StatusNormalClosure, "")
-			return n, size
-		case st.Turn == st.You && h.acted < m.Seq && inHand(st.Phase):
-			h.acted = m.Seq
-			send(h.decision(st))
-		case st.Phase == phaseHandEnd && h.readied < st.HandNo:
-			h.readied = st.HandNo
-			send(&inMsg{T: "ready"})
-		}
 	}
 }
 

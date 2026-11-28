@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"slices"
@@ -69,19 +69,13 @@ func TestKlaverjasFullTable(t *testing.T) {
 	}
 }
 
-// Klaverjas's texts write only 2..4 as words, as before there were other
-// games: the lesson on signals says "Aan deze tafel spreken we er drie af".
-// The texts about a full table of any game spell out up to eight.
+// TestNumberWords: klaverjas's texts write only 2..4 as words: the lesson
+// on signals says "Aan deze tafel spreken we er drie af".
 func TestNumberWords(t *testing.T) {
 	t.Parallel()
 	for n, want := range map[int]string{0: "0", 1: "1", 2: "twee", 4: "vier", 5: "5", 8: "8"} {
 		if got := numberNL(n); got != want {
 			t.Errorf("numberNL(%d) = %q, want %q", n, got, want)
-		}
-	}
-	for n, want := range map[int]string{2: "twee", 4: "vier", 5: "vijf", 6: "zes", 8: "acht", 9: "9"} {
-		if got := seatsNL(n); got != want {
-			t.Errorf("seatsNL(%d) = %q, want %q", n, got, want)
 		}
 	}
 }

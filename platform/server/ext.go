@@ -13,10 +13,10 @@ import (
 	"jannie/platform/cards"
 )
 
-// extPlay is the gameplay of a game on the exported API (api.go): it
+// extPlay is the game on a room's table, on the exported API (api.go): it
 // keeps the room's GameOptions and the Play of the match (or of the
 // lobby), drives the table after every call into the Play, and turns the
-// errors of Move into replies.
+// errors of Move into replies. Every method runs on the room goroutine.
 type extPlay struct {
 	r        *room
 	t        *Table
@@ -35,12 +35,12 @@ const stepExt step = 64
 // newExt puts the server's game on the table of a new room, at the game's
 // own number of players.
 func (r *room) newExt() {
-	g := r.srv.ext
+	g := r.srv.game
 	x := &extPlay{r: r, g: g, opts: g.NewOptions()}
 	x.t = &Table{r: r}
 	_, _, def := g.Seats()
 	r.opts.Players = def
-	r.x, r.gp = x, x
+	r.x = x
 	x.fresh()
 }
 
@@ -106,7 +106,7 @@ func (x *extPlay) move(c *client, i cards.Seat, m *inMsg) bool {
 }
 
 func (x *extPlay) decision(i cards.Seat, bb *brainBox) (func() any, any) {
-	think, safe := x.p.Decision(i, bb.ext)
+	think, safe := x.p.Decision(i, bb.brain)
 	return func() any { return bb.guard(think, safe) }, safe
 }
 
@@ -193,39 +193,103 @@ func optFields(raw json.RawMessage) (map[string]json.RawMessage, error) {
 // tableKeys are the options the table reads itself (TableOpts).
 var tableKeys = []string{"players", "ai", "tempo", "seed"}
 
-// tableOpts reads the table's options of fields, as parseOpts does, with
-// the game's range of players; it takes them out of fields.
-func (x *extPlay) tableOpts(fields map[string]json.RawMessage, lenient bool) (optsPatch, error) {
-	var p optsPatch
-	if v, ok := fields["players"]; ok {
-		least, most, _ := x.g.Seats()
-		var n int
-		switch {
-		case json.Unmarshal(v, &n) == nil && n >= least && n <= most:
-			p.Players = &n
-		case !lenient && least == most:
-			return optsPatch{}, fmt.Errorf("Dit spel speel je met %d spelers.", least)
-		case !lenient:
-			return optsPatch{}, fmt.Errorf("Kies %d tot en met %d spelers.", least, most)
+// tablePatch is a change of the table's options; nil fields stay.
+type tablePatch struct {
+	Players   *int
+	AI, Tempo *string
+	Seed      *int
+}
+
+// apply sets the fields of p on o, except Players (setPlayers moves the
+// seats).
+func (p tablePatch) apply(o *TableOpts) {
+	if p.AI != nil {
+		o.AI = *p.AI
+	}
+	if p.Tempo != nil {
+		o.Tempo = *p.Tempo
+	}
+	if p.Seed != nil {
+		o.Seed = *p.Seed
+	}
+}
+
+// tableOpts reads the table's options of fields, with the game's range of
+// players, and takes them out of fields. With lenient, invalid values are
+// skipped (create: stale settings must not block a new game); otherwise
+// the first invalid value is an error with a Dutch message.
+func (x *extPlay) tableOpts(fields map[string]json.RawMessage, lenient bool) (tablePatch, error) {
+	var p tablePatch
+	fail := func(msg string) error {
+		if lenient {
+			return nil
+		}
+		return errors.New(msg)
+	}
+	var err error
+	for _, k := range tableKeys {
+		v, ok := fields[k]
+		if !ok || err != nil {
+			continue
+		}
+		switch k {
+		case "players":
+			least, most, _ := x.g.Seats()
+			var n int
+			switch {
+			case json.Unmarshal(v, &n) == nil && n >= least && n <= most:
+				p.Players = &n
+			case least == most:
+				err = fail(fmt.Sprintf("Dit spel speel je met %d spelers.", least))
+			default:
+				err = fail("Kies " + rangeNL(least, most) + " spelers.")
+			}
+		case "ai":
+			var s string
+			if json.Unmarshal(v, &s) != nil || !validLevels[s] {
+				err = fail("Onbekend niveau voor de AI.")
+			} else {
+				p.AI = &s
+			}
+		case "tempo":
+			var s string
+			if json.Unmarshal(v, &s) != nil || pacings[s] == (pacing{}) {
+				err = fail("Onbekend tempo.")
+			} else {
+				p.Tempo = &s
+			}
+		case "seed":
+			var n *int
+			if json.Unmarshal(v, &n) != nil || n != nil && (*n < 0 || *n > maxSeed) {
+				err = fail("Een seed is een getal van 1 tot 999999999, of leeg.")
+			} else {
+				seed := 0
+				if n != nil {
+					seed = *n
+				}
+				p.Seed = &seed
+			}
 		}
 	}
-	rest := map[string]json.RawMessage{}
-	for _, k := range tableKeys[1:] {
-		if v, ok := fields[k]; ok {
-			rest[k] = v
-		}
-	}
-	if len(rest) > 0 {
-		q, err := parseOpts(mustJSON(rest), lenient)
-		if err != nil {
-			return optsPatch{}, err
-		}
-		p.AI, p.Tempo, p.Seed = q.AI, q.Tempo, q.Seed
+	if err != nil {
+		return tablePatch{}, err
 	}
 	for _, k := range tableKeys {
 		delete(fields, k)
 	}
 	return p, nil
+}
+
+// rangeNL names the table sizes least..most for "Kies … spelers.": up to
+// three listed ("2, 3 of 4"), more as a range ("2 tot en met 6").
+func rangeNL(least, most int) string {
+	switch most - least {
+	case 1:
+		return fmt.Sprintf("%d of %d", least, most)
+	case 2:
+		return fmt.Sprintf("%d, %d of %d", least, least+1, most)
+	}
+	return fmt.Sprintf("%d tot en met %d", least, most)
 }
 
 // create sets up a new room from the create message m: its options, and
@@ -589,7 +653,7 @@ func (t *Table) Think(i cards.Seat, f func(brain any) any, then func(any)) {
 	r, live := t.r, t.r.x.current()
 	bb, delay := r.brainOf(i), r.thinkTime(i)
 	go func() {
-		a := bb.guard(func() any { return f(bb.ext) }, nil)
+		a := bb.guard(func() any { return f(bb.brain) }, nil)
 		r.later(delay, func() {
 			if !live() {
 				return

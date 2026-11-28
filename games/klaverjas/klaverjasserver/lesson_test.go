@@ -1,7 +1,9 @@
-package server
+package klaverjasserver
 
 import (
+	"encoding/json"
 	"math/rand/v2"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -512,7 +514,7 @@ func TestLessonRematch(t *testing.T) {
 			c := dial(t, ts)
 			one := playLessonMatch(t, c, plan, nil)
 			c.send(map[string]any{"t": "rematch"})
-			c.waitState("the rematch", func(s *state) bool { return s.Phase != phaseGameOver })
+			c.waitState("the rematch", func(s *wire) bool { return s.Phase != phaseGameOver })
 			if s := c.s; s.Opts.Lesson != plan || s.Hands != lessonLength || s.HandNo != 1 {
 				t.Fatalf("rematch: hand %d of %d, opts %+v", s.HandNo, s.Hands, s.Opts)
 			}
@@ -576,12 +578,14 @@ func TestLessonOpts(t *testing.T) {
 		}
 	}
 
-	// In the lobby of a training match the same holds.
+	// In the lobby of a training match (only a create without start waits
+	// there) the same holds for klaverjas's own options; the table's ai is
+	// the training table's from its create on (Opening.Opts).
 	h := dial(t, ts)
 	h.create("Host", map[string]any{"hands": 8, "ai": "makkelijk", "signals": none}, true, false)
 	h.send(map[string]any{"t": "opts", "opts": map[string]any{"lesson": "seinen"}})
 	h.waitEvent("lobby")
-	if o := h.s.Opts; o.Lesson != "seinen" || o.Hands != lessonLength || o.AI != "normaal" || o.Signals != std {
+	if o := h.s.Opts; o.Lesson != "seinen" || o.Hands != lessonLength || o.AI != "makkelijk" || o.Signals != std {
 		t.Errorf("lesson on signals chosen in the lobby: opts %+v", o)
 	}
 	h.send(map[string]any{"t": "opts", "opts": map[string]any{"lesson": "kaarten"}})
@@ -657,9 +661,9 @@ func TestLessonResync(t *testing.T) {
 	_, ts, _ := newTestServer(t)
 	c := dial(t, ts)
 	c.create("Leerling", map[string]any{"lesson": "basis"}, true, true)
-	s := c.waitState("the intro", func(s *state) bool { return s.Lesson != nil })
+	s := c.waitState("the intro", func(s *wire) bool { return s.Lesson != nil })
 	c.send(map[string]any{"t": "tipRead", "n": s.Lesson.N})
-	s = c.waitState("step 2", func(s *state) bool { return s.Lesson != nil && s.Lesson.N == 2 })
+	s = c.waitState("step 2", func(s *wire) bool { return s.Lesson != nil && s.Lesson.N == 2 })
 	d := dial(t, ts)
 	d.send(map[string]any{"t": "join", "code": c.code, "name": "Leerling", "token": c.token})
 	d.waitType("joined")
@@ -686,14 +690,14 @@ func TestLessonResync(t *testing.T) {
 func TestLateLessonTap(t *testing.T) {
 	t.Parallel()
 	r := lessonRoom(t)
-	r.phase = phasePlay
-	r.lessonN = 7 // steps 1 to 7 were shown; none is on screen now
-	r.pause(stepCollect, time.Hour)
-	r.nextAt = r.pendingAt // the last trick waits for its tip
+	r.setPhase(phasePlay)
+	r.room.lessonN = 7 // steps 1 to 7 were shown; none is on screen now
+	r.t.Pause(stepCollect, time.Hour)
+	r.nextAt = r.t.PauseEnds() // the last trick waits for its tip
 	n := 7
 	r.cmdTipRead(&n)
-	if r.pending != stepCollect {
-		t.Errorf("the late tap for step %d ended the wait for the tip: pending %d", n, r.pending)
+	if r.t.Pending() != stepCollect {
+		t.Errorf("the late tap for step %d ended the wait for the tip: pending %d", n, r.t.Pending())
 	}
 }
 
@@ -761,18 +765,14 @@ func TestPlayLesson(t *testing.T) {
 
 // lessonRoom is a training room in the lesson on the basic game with a deal,
 // outside the room's goroutine.
-func lessonRoom(t *testing.T) *room {
-	s, _, _ := newTestServer(t)
-	return lessonRoomOn(s)
+func lessonRoom(t *testing.T) *play {
+	s, ts, _ := newTestServer(t)
+	return lessonRoomOn(t, s, ts)
 }
 
 // lessonRoomOn is lessonRoom on server s.
-func lessonRoomOn(s *Server) *room {
-	r := newRoom(s, "LESS")
-	r.training, r.opts.Lesson = true, planBasis
-	r.trainingOpts()
-	r.seats[0] = newHuman("Leerling")
-	r.seatTraining()
+func lessonRoomOn(t *testing.T, s *tserver, ts *httptest.Server) *play {
+	r := heldPlay(t, s, ts, map[string]any{"lesson": planBasis}, true)
 	hands, talon := game.ShuffleFor(4, rand.New(rand.NewPCG(4, 1)))
 	r.deal = game.NewDealFor(4, 3, hands, talon, game.Utrechts, game.Amsterdams, 0)
 	return r
@@ -783,7 +783,7 @@ func lessonRoomOn(s *Server) *room {
 func TestSignalStep(t *testing.T) {
 	t.Parallel()
 	r := lessonRoom(t)
-	opp := r.displayName(1)
+	opp := r.t.DisplayName(1)
 	for _, c := range []struct {
 		sig  Signal
 		want string
@@ -795,7 +795,7 @@ func TestSignalStep(t *testing.T) {
 			"Dat was een sein. Ik gooide ♣7 bij op jouw slag, een laag kaartje, en aan deze tafel betekent dat: “speel klaveren, daar heb ik de hoogste van” (opseinen). " +
 				"Speel later klaveren, dan haal ik die slag."},
 		{Signal{Seat: 3, Card: game.Card{Rank: game.Seven, Suit: game.Clubs}, Kind: "kleintjeBoer", Means: game.Card{Rank: game.Jack, Suit: game.Hearts}},
-			"Dat was een sein. " + r.displayName(3) + " kwam voor het eerst uit, met ♣7: een kleintje van een bijkleur. Van iemand van het koppel dat troef koos, betekent dat aan deze tafel: “ik heb de troefboer” (kleintje boer)."},
+			"Dat was een sein. " + r.t.DisplayName(3) + " kwam voor het eerst uit, met ♣7: een kleintje van een bijkleur. Van iemand van het koppel dat troef koos, betekent dat aan deze tafel: “ik heb de troefboer” (kleintje boer)."},
 		{Signal{Seat: 1, Card: game.Card{Rank: game.Jack, Suit: game.Spades}, Kind: "boerOverBoer", Means: game.Card{Rank: game.Jack, Suit: game.Hearts}},
 			"Dat was een sein. " + opp + " kwam voor het eerst uit, met ♠B: de boer van een bijkleur. Van iemand van het koppel dat troef koos, betekent dat aan deze tafel: “ik heb de troefboer” (boer over boer)."},
 	} {
@@ -819,7 +819,7 @@ func (a *signalAI) TrickSignals(game.View) []Signal { return a.signals }
 func TestFalseSignal(t *testing.T) {
 	t.Parallel()
 	ai := &signalAI{}
-	s, _ := newTestServerWith(t, ai)
+	s, ts := newTestServerWith(t, ai)
 	type given struct {
 		seat  game.Seat
 		holds bool // the seat holds the card the signal says
@@ -834,7 +834,7 @@ func TestFalseSignal(t *testing.T) {
 		{"hers false, an opponent's after it", []given{{2, false}, {3, false}}, 3},
 		{"an opponent's, false", []given{{3, false}}, 3},
 	} {
-		r := lessonRoomOn(s)
+		r := lessonRoomOn(t, s, ts)
 		r.opts.Lesson, r.handNo = planSeinen, 2
 		r.taught = map[string]int{lessonSignals: 1}
 		if err := r.deal.ChooseTrump(r.deal.Turn(), game.Hearts); err != nil {
@@ -898,11 +898,12 @@ func (a *chanceAI) SignalChance(v game.View, prefer game.Card) (Signal, bool) {
 func TestChanceWithoutTips(t *testing.T) {
 	t.Parallel()
 	for _, tips := range []bool{true, false} {
-		s, _ := newTestServerWith(t, &chanceAI{})
-		r := lessonRoomOn(s)
+		s, ts := newTestServerWith(t, &chanceAI{})
+		r := lessonRoomOn(t, s, ts)
 		r.opts.Lesson, r.opts.Tips = planSeinen, tips
 		r.taught = map[string]int{lessonSignals: 1}
-		r.handNo, r.phase = 1, phasePlay
+		r.handNo = 1
+		r.setPhase(phasePlay)
 		if err := r.deal.ChooseTrump(r.deal.Turn(), game.Hearts); err != nil {
 			t.Fatal(err)
 		}
@@ -947,7 +948,7 @@ func TestRoemByLesson(t *testing.T) {
 		{Seat: 0, Card: game.Card{Rank: game.Nine, Suit: game.Spades}}, {Seat: 1, Card: game.Card{Rank: game.Ten, Suit: game.Spades}},
 		{Seat: 2, Card: game.Card{Rank: game.Jack, Suit: game.Spades}}, {Seat: 3, Card: game.Card{Rank: game.Seven, Suit: game.Hearts}},
 	}}
-	texts := func(r *room) (out []string) {
+	texts := func(r *play) (out []string) {
 		for range 5 {
 			for _, st := range r.trickLessons(roem, [4]string{}) {
 				out = append(out, st.Text)
@@ -982,7 +983,7 @@ func TestRoemByLesson(t *testing.T) {
 
 // playedOut is r's deal played to the end, with the result praise wants when
 // won is true: another deal of the room's cards until it is.
-func playedOut(t *testing.T, r *room, won bool) {
+func playedOut(t *testing.T, r *play, won bool) {
 	t.Helper()
 	for seed := uint64(1); seed < 100; seed++ {
 		hands, talon := game.ShuffleFor(4, rand.New(rand.NewPCG(seed, 1)))
@@ -1007,7 +1008,7 @@ func playedOut(t *testing.T, r *room, won bool) {
 func TestLastStep(t *testing.T) {
 	t.Parallel()
 	const opening = "Dit was de laatste slag: die levert 10 punten extra op. "
-	check := func(r *room, winner game.Seat, want string) {
+	check := func(r *play, winner game.Seat, want string) {
 		t.Helper()
 		if got := r.lastStep(game.Trick{Winner: winner, Points: 24}); got.Spot != "trick" || got.Text != opening+want {
 			t.Errorf("got  %q\nwant %q", got.Text, opening+want)
@@ -1015,7 +1016,7 @@ func TestLastStep(t *testing.T) {
 	}
 	// The learner at seat 0 makes trump: won is gehaald, not won is nat.
 	r := lessonRoom(t)
-	opp := r.displayName(1)
+	opp := r.t.DisplayName(1)
 	playedOut(t, r, true)
 	check(r, 0, "Jij won hem, dus de 24 punten van deze slag zijn voor ons.")
 	check(r, 1, opp+" won hem, dus de 24 punten van deze slag zijn voor hen.")
@@ -1024,13 +1025,14 @@ func TestLastStep(t *testing.T) {
 	check(r, 2, "Ik won hem, maar wij gaan nat, dus zij krijgen alle punten.")
 	check(r, 1, opp+" won hem, dus de 24 punten van deze slag zijn voor hen.")
 	// The learner at seat 1: seat 0 makes trump, and won is that it went nat.
-	r = lessonRoom(t)
-	r.seats[0], r.seats[1] = r.seats[1], r.seats[0]
+	s, ts, _ := newTestServer(t)
+	r = heldPlay(t, s, ts, nil, false, 1) // a learner at seat 1 alone: training of the play's own
+	r.training, r.opts.Lesson = true, planBasis
 	playedOut(t, r, true)
 	if res := r.deal.Result(); !res.Nat || res.PlayingTeam == r.learner().Team() {
 		t.Fatalf("result %+v", res)
 	}
-	check(r, 0, r.displayName(0)+" won hem, maar zij gaan nat, dus wij krijgen alle punten.")
+	check(r, 0, r.t.DisplayName(0)+" won hem, maar zij gaan nat, dus wij krijgen alle punten.")
 	check(r, 1, "Jij won hem, dus de 24 punten van deze slag zijn voor ons.")
 }
 
@@ -1141,21 +1143,15 @@ func TestTrumpsLeft(t *testing.T) {
 // basic game, where she introduces herself at once.
 func TestGreeting(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
+	s, ts, _ := newTestServer(t)
+	r := lessonRoomOn(t, s, ts)
 	for _, plan := range []string{"", planBasis, planRoem, planSeinen} {
-		juf := 0
-		for range 16 { // two of the three bots speak, at random
-			r := lessonRoomOn(s)
-			r.opts.Lesson = plan
-			r.greet()
-			juf += len(r.seats[2].said["greet"])
-			if !r.greets(1) || !r.greets(3) {
-				t.Errorf("lesson %q: an opponent does not greet", plan)
-			}
-			r.stop()
+		r.opts.Lesson = plan
+		if r.Greets(2) != (plan != planBasis) {
+			t.Errorf("lesson %q: Juf Jannie greets %v", plan, r.Greets(2))
 		}
-		if (juf > 0) != (plan != planBasis) {
-			t.Errorf("lesson %q: Juf Jannie greeted %d times", plan, juf)
+		if !r.Greets(1) || !r.Greets(3) {
+			t.Errorf("lesson %q: an opponent does not greet", plan)
 		}
 	}
 }
@@ -1205,59 +1201,76 @@ func TestSignalSteps(t *testing.T) {
 // two or three players signals play no part.
 func TestSignalChat(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	lines := func(set func(r *room)) []string {
-		r := newRoom(s, "SEIN")
-		defer r.stop()
+	s, ts, _ := newTestServer(t)
+	// lines are the system lines of signalChat at a held table of opts,
+	// set up by set.
+	lines := func(opts map[string]any, set func(r *play)) []string {
+		r, c := heldTable(t, s, ts, opts, false)
 		set(r)
 		r.signalChat()
+		r.t.SysChat("einde")
 		var out []string
-		for _, m := range r.chat {
-			if !m.Sys || m.Seat != -1 {
-				t.Errorf("not a system line: %+v", m)
+		for {
+			m := c.waitType("chat")
+			var cm chatMsg
+			json.Unmarshal(m.Msg, &cm)
+			if !cm.Sys || cm.Seat != -1 {
+				t.Errorf("not a system line: %+v", cm)
 			}
-			out = append(out, m.Text)
+			if cm.Text == "einde" {
+				return out
+			}
+			out = append(out, cm.Text)
 		}
-		return out
 	}
-	got := lines(func(*room) {})
+	got := lines(nil, func(*play) {})
 	if len(got) != 4 || got[0] != "Seinen aan deze tafel:" || !strings.HasPrefix(got[1], "Met de aas seinen: ") ||
 		got[2] != "Op- en afseinen: heeft je maat de slag en kun je niet bekennen, dan zeg je met een 7, 8 of 9: speel deze kleur, daar heb ik de hoogste van (opseinen). "+
 			"Met een 10, boer, vrouw of heer zeg je: de hoogste van deze kleur heb ik niet (afseinen)." || !strings.HasPrefix(got[3], "Kleintje boer: ") {
 		t.Errorf("default signals: %q", got)
 	}
-	if got := lines(func(r *room) { r.opts.Signals = game.Signals{} }); !slices.Equal(got, []string{"Aan deze tafel spreken we geen seinen af."}) {
+	if got := lines(nil, func(r *play) { r.opts.Signals = game.Signals{} }); !slices.Equal(got, []string{"Aan deze tafel spreken we geen seinen af."}) {
 		t.Errorf("no signals: %q", got)
 	}
-	if got := lines(func(r *room) { r.opts.Players = 3 }); got != nil {
+	if got := lines(map[string]any{"players": 3}, func(*play) {}); got != nil {
 		t.Errorf("three players: %q", got)
 	}
-	if got := lines(func(r *room) { r.training, r.opts.AI = true, "makkelijk" }); !slices.Equal(got, []string{"Aan deze tafel spreken we geen seinen af."}) {
+	if got := lines(nil, func(r *play) { r.training, r.opts.AI = true, "makkelijk" }); !slices.Equal(got, []string{"Aan deze tafel spreken we geen seinen af."}) {
 		t.Errorf("vrij spelen at makkelijk: %q", got)
 	}
-	if got := lines(func(r *room) { r.training = true }); len(got) != 4 {
+	if got := lines(nil, func(r *play) { r.training = true }); len(got) != 4 {
 		t.Errorf("vrij spelen: %q", got)
 	}
-	if got := lines(func(r *room) { r.opts.AI = "makkelijk" }); len(got) != 4 {
+	if got := lines(nil, func(r *play) { r.opts.AI = "makkelijk" }); len(got) != 4 {
 		t.Errorf("makkelijk bots at a table of people: %q", got)
 	}
 	for _, plan := range []string{planBasis, planRoem, planSeinen} {
 		for _, sig := range []game.Signals{game.DefaultSignals, {}} {
-			if got := lines(func(r *room) { r.training, r.opts.Lesson, r.opts.Signals = true, plan, sig }); got != nil {
+			if got := lines(nil, func(r *play) { r.training, r.opts.Lesson, r.opts.Signals = true, plan, sig }); got != nil {
 				t.Errorf("lesson %s, signals %+v: %q", plan, sig, got)
 			}
 		}
 	}
-	// A match, rematches too, puts them right after its start line.
-	r := newRoom(s, "SEIN")
-	defer r.stop()
-	r.seats[0] = newHuman("A")
-	r.opts.Seed = 55
-	for range 2 {
-		r.chat = nil
-		r.startMatch()
-		if len(r.chat) < 2 || r.chat[0].Text != "Het spel begint: 16 potjes, Utrechts/Amsterdams. Veel plezier!" || r.chat[1].Text != "Seinen aan deze tafel:" {
-			t.Errorf("start of a match: %+v", r.chat)
+	// A match, a rematch too, puts them right after its start line.
+	c := dial(t, ts)
+	c.create("A", map[string]any{"seed": 55, "hands": 4}, false, true)
+	for match := 1; match <= 2; match++ {
+		var sys []string
+		for len(sys) < 2 {
+			m := c.waitType("chat")
+			var cm chatMsg
+			json.Unmarshal(m.Msg, &cm)
+			if cm.Sys && !strings.HasPrefix(cm.Text, "Nog een keer") && !strings.HasPrefix(cm.Text, "De seed") {
+				sys = append(sys, cm.Text)
+			}
+		}
+		if sys[0] != "Het spel begint: 4 potjes, Utrechts/Amsterdams. Veel plezier!" || sys[1] != "Seinen aan deze tafel:" {
+			t.Errorf("start of match %d: %q", match, sys)
+		}
+		if match == 1 {
+			endMatch(t, s, c.code)
+			c.waitEvent("gameOver")
+			c.send(map[string]any{"t": "rematch"})
 		}
 	}
 }
@@ -1335,10 +1348,10 @@ func TestScoreStep(t *testing.T) {
 func TestSharedSteps(t *testing.T) {
 	t.Parallel()
 	r := lessonRoom(t)
-	r.lessonN = 40
+	r.room.lessonN = 40
 	for _, steps := range [][]lessonStep{pointsSteps, roemSteps} {
 		r.startLesson(steps)
-		if steps[0].N != 0 || r.lesson == nil || r.lesson.N != r.lessonN-len(steps)+1 {
+		if steps[0].N != 0 || r.lesson == nil || r.lesson.N != r.room.lessonN-len(steps)+1 {
 			t.Errorf("startLesson numbered the shared list: %+v, on screen %+v", steps[0], r.lesson)
 		}
 		r.clearLesson()

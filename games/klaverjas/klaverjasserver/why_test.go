@@ -1,7 +1,10 @@
-package server
+package klaverjasserver
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"jannie/platform/server"
 	"math/rand/v2"
 	"path/filepath"
 	"strings"
@@ -52,10 +55,10 @@ func TestParseAct(t *testing.T) {
 func TestWhyAlone(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	srv, ts, ai := newTestServer(t, func(s *Server) { s.games = newGameLog(dir, s.log) })
+	srv, ts, ai := newTestServer(t, gameLog(dir))
 	c := dial(t, ts)
 	c.create("Solo", map[string]any{"hands": 4, "seed": 4242, "open": true, "trumpMode": "gedraaid"}, false, true)
-	s := c.waitState("the deal", func(s *state) bool { return s.Phase != phaseLobby })
+	s := c.waitState("the deal", func(s *wire) bool { return s.Phase != phaseLobby })
 	if s.Training || len(s.Players) != 4 || s.Opts.Open || s.Hands4 != nil || s.Opts.Seed != 4242 {
 		t.Fatalf("training %v, %d players, opts %+v, hands4 %v", s.Training, len(s.Players), s.Opts, s.Hands4)
 	}
@@ -63,9 +66,8 @@ func TestWhyAlone(t *testing.T) {
 	// On: until the player's turn to play, after their own card in trick 1.
 	drive(t, func() bool { return c.s.Phase == phasePlay && c.myTurn() && len(c.s.Hand) < 8 }, c)
 	s = c.s
-	r := roomOf(t, srv, c.code)
 	var first game.Card
-	call(r, func() {
+	srv.run(t, c.code, func(r *play) {
 		for _, tok := range strings.Fields(r.acts) {
 			if seat, a, _ := parseAct(tok); seat == game.Seat(s.You) && a.kind == actPlay {
 				first = a.card
@@ -112,8 +114,12 @@ func TestWhyAlone(t *testing.T) {
 	c.waitType("saved")
 
 	playGame(t, rand.New(rand.NewPCG(31, 32)), 4, c)
-	srv.games.close()
-	recs := readGameLog(t, filepath.Join(dir, "games-"+time.Now().UTC().Format("2006-01")+".jsonl"))
+	srv.Shutdown(context.Background()) // the game log written out
+	files, _ := filepath.Glob(filepath.Join(dir, "games-*.jsonl"))
+	if len(files) != 1 {
+		t.Fatalf("game log files %v", files)
+	}
+	recs := readGameLog(t, files[0])
 	kinds := map[string]int{}
 	for _, r := range recs {
 		kinds[r["t"].(string)]++
@@ -166,15 +172,13 @@ func TestWhyRefused(t *testing.T) {
 // passed and must now choose trump once everyone passed.
 func TestWhyAwaited(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
-	r.seats[0] = newHuman("A")
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false)
 	r.opts.TrumpMode = game.Gedraaid
 	r.handNo = 1
 	r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}
 	r.deal = r.dealOf(r.dealt)
-	r.phase = string(r.deal.Phase())
+	r.setPhase(string(r.deal.Phase()))
 	act := func(tok string) {
 		t.Helper()
 		seat, a, err := parseAct(tok)
@@ -185,7 +189,7 @@ func TestWhyAwaited(t *testing.T) {
 			t.Fatalf("%s: %v", tok, err)
 		}
 		r.acts = strings.TrimSpace(r.acts + " " + tok)
-		r.phase = string(r.deal.Phase())
+		r.setPhase(string(r.deal.Phase()))
 	}
 	ask := func(want choiceJSON, awaited bool) {
 		t.Helper()
@@ -237,20 +241,19 @@ func (a *gateAI) Explain(v game.View) Explanation {
 func TestWhyOneAtATime(t *testing.T) {
 	t.Parallel()
 	ai := &gateAI{gate: make(chan struct{})}
-	s, _ := newTestServerWith(t, ai)
-	c := newClient(s, nil, "1.2.3.4", "test")
+	s, ts := newTestServerWith(t, ai)
 	hand, trick := 1, 0
-	ask := func(r *room) { r.cmdWhy(c, 0, &inMsg{Hand: &hand, Trick: &trick}) }
-	var rooms []*room
-	for _, code := range []string{"WHYA", "WHYB"} {
-		r := newRoom(s, code)
-		defer r.stop()
+	ask := func(r *play) error { return r.cmdWhy(0, &inMsg{Hand: &hand, Trick: &trick}) }
+	var rooms []*play
+	for range 2 {
+		r := heldPlay(t, s, ts, nil, false)
 		r.phase = phaseGameOver
-		r.seats[0] = newHuman("A")
 		r.opts.TrumpMode = game.Gedraaid
 		r.handDealt = []dealtCards{{dealer: 0, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}}
 		r.handActs = []string{"1b0 2b0 3b0 0b1"}
-		ask(r) // why the player played
+		if err := ask(r); err != nil { // why the player played
+			t.Fatal(err)
+		}
 		rooms = append(rooms, r)
 	}
 	running := func() int {
@@ -260,10 +263,8 @@ func TestWhyOneAtATime(t *testing.T) {
 	}
 	waitFor(t, "a search", func() bool { return running() > 0 })
 	time.Sleep(20 * time.Millisecond) // time for a second one to start, were it let in
-	ask(rooms[0])
-	var m struct{ T, Code string }
-	if err := json.Unmarshal(<-c.out, &m); err != nil || m.Code != errLimit {
-		t.Errorf("a second why in the room: %+v %v", m, err)
+	if err := ask(rooms[0]); !errors.Is(err, server.ErrLimited) {
+		t.Errorf("a second why in the room: %v", err)
 	}
 	close(ai.gate)
 	waitFor(t, "both explanations", func() bool { return ai.reasoned.Load() == 2 })
@@ -302,9 +303,8 @@ func TestWhyInTraining(t *testing.T) {
 // them, in the other lessons none at all.
 func TestMatchViewSignals(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false)
 	r.training, r.opts.Lesson = true, planSeinen
 	d := game.NewDeal(0, game.Shuffle(rand.New(rand.NewPCG(1, 2))), game.Utrechts, game.Amsterdams, 0)
 	if v := r.matchView(d, 0, 1); *v.Signals != (game.Signals{}) {
@@ -326,21 +326,18 @@ func TestMatchViewSignals(t *testing.T) {
 func TestWhyAwaitedInLesson(t *testing.T) {
 	t.Parallel()
 	for _, tips := range []bool{true, false} {
-		s, _, ai := newTestServer(t)
-		r := lessonRoomOn(s)
-		defer r.stop()
+		s, ts, ai := newTestServer(t)
+		r := lessonRoomOn(t, s, ts)
 		r.opts.Tips, r.opts.Hands, r.handNo = tips, lessonLength, lessonLength
-		r.phase = phasePlay
+		r.setPhase(phasePlay)
 		r.dealt = dealtCards{dealer: 3, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}
 		r.deal = r.dealOf(r.dealt)
 		r.deal.ChooseTrump(0, game.Hearts)
 		r.acts = actToken(0, action{kind: actTrump, suit: game.Hearts})
-		c := newClient(s, nil, "1.2.3.4", "test")
 		hand, trick := lessonLength, 1
-		r.cmdWhy(c, 0, &inMsg{Hand: &hand, Trick: &trick})
-		waitFor(t, "the reasoning", func() bool { return ai.reasoned.Load() == 1 })
-		if len(c.out) != 0 {
-			t.Errorf("tips %v: why awaited: %s", tips, <-c.out)
+		if err := r.cmdWhy(0, &inMsg{Hand: &hand, Trick: &trick}); err != nil {
+			t.Errorf("tips %v: why awaited: %v", tips, err)
 		}
+		waitFor(t, "the reasoning", func() bool { return ai.reasoned.Load() == 1 })
 	}
 }

@@ -1,15 +1,17 @@
-package server
+package klaverjasserver
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"runtime"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
 // The review (games/klaverjas/README.md#spelanalyse-on-the-server) grades
@@ -29,13 +31,14 @@ const (
 func gradeSlots() int { return max(1, runtime.GOMAXPROCS(0)/4) }
 
 // analyse runs f in one of the server's analysis slots, unless stale says,
-// once a slot is free, that nobody needs it any more. A panic is logged.
-func (s *Server) analyse(stale func() bool, f func()) {
-	s.grading <- struct{}{}
+// once a slot is free, that nobody needs it any more. A panic is logged
+// to log.
+func (g *klaverjasGame) analyse(log *slog.Logger, stale func() bool, f func()) {
+	g.grading <- struct{}{}
 	defer func() {
-		<-s.grading
-		if p := recover(); p != nil {
-			s.log.Error("analysis panicked", "panic", fmt.Sprint(p))
+		<-g.grading
+		if v := recover(); v != nil {
+			log.Error("analysis panicked", "panic", fmt.Sprint(v))
 		}
 	}()
 	if !stale() {
@@ -46,9 +49,9 @@ func (s *Server) analyse(stale func() bool, f func()) {
 // review collects the analysis of one human's play in a match. Grades come
 // in from the background; pending counts those still out.
 type review struct {
-	pending int         // analyses still out
-	grading int         // of which grades of choices
-	stale   atomic.Bool // the match is over (written by the room, read by the analyses)
+	person  uint64 // whose play (Table.Person): a joiner in the seat starts their own
+	pending int    // analyses still out
+	grading int    // of which grades of choices
 
 	hands int     // hands dealt to the player
 	luck  float64 // summed HandLuck of those hands
@@ -155,7 +158,7 @@ type reviewState struct {
 	Leads    [2]int   `json:"leads"`    // best, of
 	Trumps   [2]int   `json:"trumps"`   // best, of
 	Roem     [2]int   `json:"roem"`     // points, times
-	Uncalled [2]int   `json:"uncalled"` // points, times: Roem niet gemeld (klaverjas_roem.go)
+	Uncalled [2]int   `json:"uncalled"` // points, times: Roem niet gemeld (roem.go)
 	Risky    [2]int   `json:"risky"`    // bids, of which nat
 	Strong   []moment `json:"strong"`
 	Missed   []moment `json:"missed"`
@@ -198,69 +201,75 @@ type replayHand struct {
 	Choices []gradedJSON   `json:"choices"`
 }
 
+// reviewAt is the review of the person at seat i, nil for none.
+func (p *play) reviewAt(i game.Seat) *review {
+	if rv := p.reviews[i]; rv != nil && rv.person == p.t.Person(i) {
+		return rv
+	}
+	return nil
+}
+
 // reviewOf returns the review of human seat i, started when needed (a
 // player who joined during the match).
-func (r *room) reviewOf(i game.Seat) *review {
-	st := &r.seats[i]
-	if st.review == nil {
-		st.review = &review{}
+func (p *play) reviewOf(i game.Seat) *review {
+	if rv := p.reviewAt(i); rv != nil {
+		return rv
 	}
-	return st.review
+	p.reviews[i] = &review{person: p.t.Person(i)}
+	return p.reviews[i]
 }
 
 // reviewing reports whether this match is reviewed: a table of four.
-func (r *room) reviewing() bool { return r.players() == 4 }
+func (p *play) reviewing() bool { return p.t.Players() == 4 }
 
 // startReviews starts a review for every human at the start of a match.
-func (r *room) startReviews() {
-	r.handTricks = nil
-	for i := range r.seats {
-		if rv := r.seats[i].review; rv != nil {
-			rv.stale.Store(true)
-		}
-		r.seats[i].review = nil
-		if r.seats[i].kind == seatHuman && r.reviewing() {
-			r.seats[i].review = &review{}
+func (p *play) startReviews() {
+	p.handTricks = nil
+	for i := range p.t.Players() {
+		if s := game.Seat(i); p.t.Human(s) && p.reviewing() {
+			p.reviews[i] = &review{person: p.t.Person(s)}
 		}
 	}
 }
 
 // gradeHands measures, in the background, what the cards just dealt are
 // worth to each human.
-func (r *room) gradeHands() {
-	if !r.reviewing() {
+func (p *play) gradeHands() {
+	if !p.reviewing() {
 		return
 	}
-	for k := range r.seats {
+	for k := range p.t.Players() {
 		i := game.Seat(k)
-		if r.seats[i].kind != seatHuman {
+		if !p.t.Human(i) {
 			continue
 		}
-		rv, v := r.reviewOf(i), r.viewFor(i)
+		rv, v := p.reviewOf(i), p.viewFor(i)
 		rv.roemAt = 0
 		rv.pending++
-		go func() {
+		stale, log := p.stale(), p.t.Logger()
+		p.t.Background(func() any {
 			var luck float64
-			r.srv.analyse(rv.staleIn(r), func() { luck = r.srv.ai.HandLuck(v) })
-			r.post(func() {
-				rv.pending--
-				rv.hands++
-				rv.luck += luck
-				r.reviewDone(i, rv)
-			})
-		}()
+			p.g.analyse(log, stale, func() { luck = p.ai.HandLuck(v) })
+			return luck
+		}, func(a any) {
+			luck, _ := a.(float64)
+			rv.pending--
+			rv.hands++
+			rv.luck += luck
+			p.reviewDone(i, rv)
+		})
 	}
 }
 
 // beforeChoice returns the view seat i decides action a on, when it is
 // their turn, and notes the roem their card would give.
-func (r *room) beforeChoice(i game.Seat, a action) (game.View, bool) {
-	if !r.reviewing() || r.pending != stepNone || r.deal == nil || r.deal.Turn() != i {
+func (p *play) beforeChoice(i game.Seat, a action) (game.View, bool) {
+	if !p.reviewing() || p.t.Pending() != 0 || p.deal == nil || p.deal.Turn() != i {
 		return game.View{}, false
 	}
-	v := r.viewFor(i)
+	v := p.viewFor(i)
 	if a.kind == actPlay {
-		r.reviewOf(i).roemAt = roemAdded(&v, a.card)
+		p.reviewOf(i).roemAt = roemAdded(&v, a.card)
 	}
 	return v, true
 }
@@ -283,7 +292,7 @@ func roemAdded(v *game.View, c game.Card) int {
 
 // gradeChoice grades action a of seat i, decided in view v, in the
 // background, when the player had a choice.
-func (r *room) gradeChoice(i game.Seat, v game.View, a action) {
+func (p *play) gradeChoice(i game.Seat, v game.View, a action) {
 	var c Choice
 	switch a.kind {
 	case actPlay:
@@ -296,66 +305,66 @@ func (r *room) gradeChoice(i game.Seat, v game.View, a action) {
 	case actBid:
 		c.Play = &a.play
 	}
-	rv := r.reviewOf(i)
+	rv := p.reviewOf(i)
 	rv.pending++
 	rv.grading++
 	if rv.gradingIn == nil {
 		rv.gradingIn = make(map[int]int)
 	}
 	rv.gradingIn[v.HandNo]++
-	go func() {
-		var g Grade
-		ok := false // analysed: not skipped as stale, no panic
-		r.srv.analyse(rv.staleIn(r), func() { g, ok = r.srv.ai.Grade(v, c), true })
-		r.post(func() {
-			rv.pending--
-			rv.grading--
-			rv.gradingIn[v.HandNo]--
-			rv.add(&v, c, g)
-			if ok && g.Stake != 0 { // a failed search grades nothing
-				rv.keep(&v, c, g)
-			}
-			r.reviewDone(i, rv)
-			if st := &r.seats[i]; st.review == rv && st.client != nil && rv.watch == v.HandNo && r.phase != phaseLobby {
-				r.sendHandReview(st.client, i, v.HandNo)
-			}
-		})
-	}()
+	type graded struct {
+		g  Grade
+		ok bool // analysed: not skipped as stale, no panic
+	}
+	stale, log := p.stale(), p.t.Logger()
+	p.t.Background(func() any {
+		var r graded
+		p.g.analyse(log, stale, func() { r = graded{p.ai.Grade(v, c), true} })
+		return r
+	}, func(a any) {
+		r, _ := a.(graded)
+		rv.pending--
+		rv.grading--
+		rv.gradingIn[v.HandNo]--
+		rv.add(&v, c, r.g)
+		if r.ok && r.g.Stake != 0 { // a failed search grades nothing
+			rv.keep(&v, c, r.g)
+		}
+		p.reviewDone(i, rv)
+		if p.reviewAt(i) == rv && p.t.Present(i) && rv.watch == v.HandNo {
+			p.sendHandReview(i, v.HandNo)
+		}
+	})
 }
 
 // timeChoice books how long seat i took over the decision it made in view
 // v, the turn having opened at opened; only when they were connected all
 // along: then (on) and since.
-func (r *room) timeChoice(i game.Seat, opened time.Time, on bool, v *game.View) {
-	if !on || r.seats[i].leftAt.After(opened) {
+func (p *play) timeChoice(i game.Seat, opened time.Time, on bool, v *game.View) {
+	if !on || p.t.LeftAt(i).After(opened) {
 		return
 	}
 	t := think{d: time.Since(opened), hand: v.HandNo}
 	if v.Phase == game.PhasePlay {
 		t.trick = len(v.Tricks) + 1
 	}
-	rv := r.reviewOf(i)
+	rv := p.reviewOf(i)
 	rv.thinks = append(rv.thinks, t)
 }
 
-// staleIn reports whether rv's analyses are no longer needed in room r:
-// a new match started, or the room was closed.
-func (rv *review) staleIn(r *room) func() bool {
-	return func() bool {
-		select {
-		case <-r.done:
-			return true
-		default:
-			return rv.stale.Load()
-		}
-	}
+// stale reports, on any goroutine, whether the analyses of this match are
+// no longer needed: a new match started, the table went back to the lobby,
+// or the room was closed (Table.Current).
+func (p *play) stale() func() bool {
+	current := p.t.Current()
+	return func() bool { return !current() }
 }
 
 // reviewTrick books the roem that the humans' own cards gave the
 // opponents in trick t, just completed.
-func (r *room) reviewTrick(t game.Trick) {
-	for i := range r.seats {
-		rv := r.seats[i].review
+func (p *play) reviewTrick(t game.Trick) {
+	for i := range p.reviews {
+		rv := p.reviewAt(game.Seat(i))
 		if rv == nil || rv.roemAt == 0 {
 			continue
 		}
@@ -369,15 +378,12 @@ func (r *room) reviewTrick(t game.Trick) {
 
 // reviewDone sends a finished review to its player, and to the game log,
 // once the last grade is in after the match ended.
-func (r *room) reviewDone(i game.Seat, rv *review) {
-	st := &r.seats[i]
-	if rv.pending != 0 || r.phase != phaseGameOver || st.review != rv {
+func (p *play) reviewDone(i game.Seat, rv *review) {
+	if rv.pending != 0 || p.phase != phaseGameOver || p.reviewAt(i) != rv {
 		return
 	}
-	r.logReview(i, rv)
-	if st.client != nil {
-		r.resync(st.client, i)
-	}
+	p.logReview(i, rv)
+	p.t.Resync(i)
 }
 
 // add books grade g of choice c, decided in view v.
@@ -504,12 +510,12 @@ func (rv *review) choicesIn(h int, figures bool) []gradedJSON {
 
 // reviewFor is the review for the player at seat i once the match is over,
 // or nil.
-func (r *room) reviewFor(i game.Seat) *reviewState {
-	rv := r.seats[i].review
-	if r.phase != phaseGameOver || rv == nil || (rv.choices == 0 && rv.grading == 0) {
+func (p *play) reviewFor(i game.Seat) *reviewState {
+	rv := p.reviewAt(i)
+	if p.phase != phaseGameOver || rv == nil || (rv.choices == 0 && rv.grading == 0) {
 		return nil
 	}
-	out := &reviewState{ID: r.matchID, Pending: rv.pending > 0}
+	out := &reviewState{ID: p.t.MatchID(), Pending: rv.pending > 0}
 	if out.Pending {
 		return out
 	}
@@ -536,24 +542,24 @@ func (r *room) reviewFor(i game.Seat) *reviewState {
 	out.Uncalled = [2]int{rv.uncalled, rv.uncalledN}
 	for _, h := range rv.risky {
 		out.Risky[0]++
-		for _, row := range r.scores {
+		for _, row := range p.scores {
 			if row.Hand == h && row.Nat && row.PlayingTeam == i.Team() {
 				out.Risky[1]++
 			}
 		}
 	}
-	out.Strong, out.Missed = r.listed(rv.strong), r.listed(rv.missed)
-	out.Speed = r.speedOf(i)
-	out.Replay = r.replay(rv)
-	out.Seed = r.seed
+	out.Strong, out.Missed = p.listed(rv.strong), p.listed(rv.missed)
+	out.Speed = p.speedOf(i)
+	out.Replay = p.replay(rv)
+	out.Seed = p.t.Seed()
 	return out
 }
 
 // speedOf is how fast the player at seat i decided in this match, and the
 // other people at the table; nil when none of the player's decisions was
 // timed.
-func (r *room) speedOf(i game.Seat) *speedState {
-	own := r.seats[i].review.thinks
+func (p *play) speedOf(i game.Seat) *speedState {
+	own := p.reviewAt(i).thinks
 	if len(own) == 0 {
 		return nil
 	}
@@ -575,8 +581,8 @@ func (r *room) speedOf(i game.Seat) *speedState {
 	slow := slices.MaxFunc(own, func(a, b think) int { return cmp.Compare(a.d, b.d) })
 	sp.Slowest.Hand, sp.Slowest.Trick, sp.Slowest.Ms = slow.hand, slow.trick, int(slow.d.Milliseconds())
 	var others []think
-	for k := range r.seats {
-		if rv := r.seats[k].review; game.Seat(k) != i && rv != nil {
+	for k := range p.reviews {
+		if rv := p.reviewAt(game.Seat(k)); game.Seat(k) != i && rv != nil {
 			others = append(others, rv.thinks...)
 		}
 	}
@@ -590,43 +596,42 @@ func (r *room) speedOf(i game.Seat) *speedState {
 // replay is every finished hand of the match, for the replay of the
 // review, with the graded decisions of rv's player; their figures come
 // with a handReview of one hand at a time.
-func (r *room) replay(rv *review) []replayHand {
-	out := make([]replayHand, len(r.handDealt))
+func (p *play) replay(rv *review) []replayHand {
+	out := make([]replayHand, len(p.handDealt))
 	for k := range out {
-		out[k] = r.handReplay(k+1, rv, false)
+		out[k] = p.handReplay(k+1, rv, false)
 	}
 	return out
 }
 
 // finished reports whether hand h (its number) of the match is over.
-func (r *room) finished(h int) bool {
-	return h >= 1 && h <= len(r.handDealt)
+func (p *play) finished(h int) bool {
+	return h >= 1 && h <= len(p.handDealt)
 }
 
 // cmdHandReview sends the asker a finished hand of the match as the replay
 // shows it, with their graded decisions in it
 // (games/klaverjas/README.md#client--server), and again each time a grade
 // of that hand comes in, until they ask for another (watch).
-func (r *room) cmdHandReview(c *client, i game.Seat, m *inMsg) {
-	if !r.reviewing() {
-		c.sendError(errInvalid, "Terugkijken kan alleen met z'n vieren.")
-		return
+func (p *play) cmdHandReview(i game.Seat, m *inMsg) error {
+	if !p.reviewing() {
+		return errors.New("Terugkijken kan alleen met z'n vieren.")
 	}
-	if r.phase == phaseLobby || m.Hand == nil || !r.finished(*m.Hand) {
-		c.sendError(errInvalid, "Dat potje is er (nog) niet.")
-		return
+	if p.phase == phaseLobby || m.Hand == nil || !p.finished(*m.Hand) {
+		return errors.New("Dat potje is er (nog) niet.")
 	}
-	if rv := r.seats[i].review; rv != nil {
+	if rv := p.reviewAt(i); rv != nil {
 		rv.watch = *m.Hand
 	}
-	r.sendHandReview(c, i, *m.Hand)
+	p.sendHandReview(i, *m.Hand)
+	return nil
 }
 
 // rewatch sends c, back at seat i, the hand it asked for last again, with
 // the grades that came in while it was away.
-func (r *room) rewatch(c *client, i game.Seat) {
-	if rv := r.seats[i].review; rv != nil && rv.watch != 0 && r.phase != phaseLobby && r.finished(rv.watch) {
-		r.sendHandReview(c, i, rv.watch)
+func (p *play) rewatch(i game.Seat) {
+	if rv := p.reviewAt(i); rv != nil && rv.watch != 0 && p.phase != phaseLobby && p.finished(rv.watch) {
+		p.sendHandReview(i, rv.watch)
 	}
 }
 
@@ -634,13 +639,13 @@ func (r *room) rewatch(c *client, i game.Seat) {
 // seat's graded decisions in it and how many are still being graded. The
 // figures of every option go along at game over, and while the match runs
 // to a player alone with bots, as the replay's robot shows only then.
-func (r *room) sendHandReview(c *client, i game.Seat, h int) {
-	rv := r.seats[i].review
-	msg := handReviewMsg{T: "handReview", Hand: h, Replay: r.handReplay(h, rv, r.phase == phaseGameOver || r.reasoning())}
+func (p *play) sendHandReview(i game.Seat, h int) {
+	rv := p.reviewAt(i)
+	msg := handReviewMsg{T: "handReview", Hand: h, Replay: p.handReplay(h, rv, p.phase == phaseGameOver || p.reasoning())}
 	if rv != nil {
 		msg.Pending = rv.gradingIn[h]
 	}
-	c.send(mustJSON(msg))
+	p.t.Send(i, msg)
 }
 
 // Limits on the feedback of a player.
@@ -654,45 +659,44 @@ const (
 // A player alone with bots (room.reasoning) gives it while the match runs
 // too, also about one of their own decisions (hand and trick), from the
 // reasoning sheet.
-func (r *room) cmdFeedback(c *client, i game.Seat, m *inMsg) {
-	rv := r.seats[i].review
+func (p *play) cmdFeedback(i game.Seat, m *inMsg) error {
+	rv := p.reviewAt(i)
 	limit := maxFeedback
 	switch {
-	case r.reasoning() && r.phase != phaseLobby && rv != nil:
+	case p.reasoning() && p.phase != phaseLobby && rv != nil:
 		limit = maxReasoningFeedback
-	case r.phase != phaseGameOver || rv == nil:
-		c.sendError(errInvalid, "Een opmerking geef je bij de spelanalyse, na het spel.")
-		return
+	case p.phase != phaseGameOver || rv == nil:
+		return errors.New("Een opmerking geef je bij de spelanalyse, na het spel.")
 	}
 	text := cleanFeedback(m.Text)
 	if text == "" {
-		c.sendError(errInvalid, "Schrijf eerst wat je kwijt wilt.")
-		return
+		return errors.New("Schrijf eerst wat je kwijt wilt.")
 	}
 	if rv.feedbackN >= limit {
-		c.sendError(errLimit, "Je hebt al genoeg opmerkingen gegeven bij dit spel.")
-		return
+		return server.Limited(errors.New("Je hebt al genoeg opmerkingen gegeven bij dit spel."))
 	}
 	rv.feedbackN++
-	rec := logFeedback{T: "feedback", Match: r.matchID, At: time.Now().UTC(), Seat: int(i), Name: r.displayName(i),
-		IP: c.ip, Device: c.device, Text: text}
-	if h, t, ok := decisionArgs(m); r.reasoning() && ok && t >= 0 && t <= 8 {
-		if _, _, found := r.handData(h); found {
+	ip, device := p.t.Client(i)
+	rec := logFeedback{T: "feedback", Match: p.t.MatchID(), At: time.Now().UTC(), Seat: int(i), Name: p.t.DisplayName(i),
+		IP: ip, Device: device, Text: text}
+	if h, t, ok := decisionArgs(m); p.reasoning() && ok && t >= 0 && t <= 8 {
+		if _, _, found := p.handData(h); found {
 			by := int(i)
 			rec.Hand, rec.Trick, rec.By = h, t, &by
 		}
 	}
-	r.srv.games.write(rec)
-	c.send(mustJSON(savedMsg{T: "saved", What: "feedback"}))
+	p.t.Log(rec)
+	p.t.Send(i, savedMsg{T: "saved", What: "feedback"})
+	return nil
 }
 
 // cleanFeedback cleans feedback line by line (CleanText), keeping the
 // lines, at most maxFeedbackLen characters in all.
-func cleanFeedback(s string) string { return CleanText(s, maxFeedbackLen) }
+func cleanFeedback(s string) string { return server.CleanText(s, maxFeedbackLen) }
 
 // listed picks the moments with the most points, in the order they were
 // played, each with the trick its card went into.
-func (r *room) listed(all []moment) []moment {
+func (p *play) listed(all []moment) []moment {
 	out := append(make([]moment, 0, len(all)), all...) // never nil: [] on the wire
 	slices.SortStableFunc(out, func(a, b moment) int { return cmp.Compare(b.Points, a.Points) })
 	out = out[:min(len(out), reviewListed)]
@@ -701,8 +705,8 @@ func (r *room) listed(all []moment) []moment {
 	})
 	for k := range out {
 		m := &out[k]
-		if h := m.Hand - 1; m.Trick > 0 && h >= 0 && h < len(r.handTricks) && m.Trick-1 < len(r.handTricks[h]) {
-			t := r.handTricks[h][m.Trick-1]
+		if h := m.Hand - 1; m.Trick > 0 && h >= 0 && h < len(p.handTricks) && m.Trick-1 < len(p.handTricks[h]) {
+			t := p.handTricks[h][m.Trick-1]
 			m.Table = &t
 		}
 	}

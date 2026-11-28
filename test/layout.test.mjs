@@ -2,9 +2,8 @@
 // no other game. A game is a folder, games/<g>/ or extra/<g>/ in the overlay
 // (docs/adding-a-game.md#the-folder). Checks the imports of every tracked
 // .go file, and of every one in the overlay:
-//   - nothing under platform/ imports a package of a game, except
-//     klaverjas, still built into platform/server: its klaverjas_*.go files,
-//     and the server's tests, which play klaverjas, import games/klaverjas/;
+//   - nothing under platform/ imports a package of a game, its tests
+//     included;
 //   - no package of one game imports one of another;
 //   - a game's server, cmd/<g> or <folder>/cmd/<g>, imports only packages of
 //     platform/ and of the game's folder;
@@ -83,17 +82,14 @@ function violations(rule) {
 
 test('the parser sees the code', () => {
   assert.ok(FILES.length > 50, `${FILES.length} .go files`);
-  const kj = FILES.find(f => f.file === 'platform/server/klaverjas_game.go');
-  assert.ok(kj?.own.includes('games/klaverjas/game'), 'klaverjas_game.go imports games/klaverjas/game');
+  const kj = FILES.find(f => f.file === 'games/klaverjas/klaverjasserver/game.go');
+  assert.ok(kj?.own.includes('games/klaverjas/game'), 'klaverjasserver/game.go imports games/klaverjas/game');
   const toepen = FILES.filter(f => f.file.startsWith('games/toepen/'));
   assert.ok(toepen.some(f => f.own.includes('platform/cards')), 'toepen imports platform/cards');
 });
 
-test('the platform imports no game, but for klaverjas built into the server', () => {
-  const builtIn = (file, p) => /^platform\/server\/(klaverjas_[^/]+|[^/]+_test)\.go$/.test(file) &&
-    p.startsWith('games/klaverjas/');
-  assert.deepEqual(violations((file, p) =>
-    !file.startsWith('platform/') || !gameOf(p) || builtIn(file, p)), []);
+test('the platform imports no game', () => {
+  assert.deepEqual(violations((file, p) => !file.startsWith('platform/') || !gameOf(p)), []);
 });
 
 test('a game imports no other game', () => {

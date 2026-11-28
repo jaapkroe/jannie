@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,24 +16,20 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/coder/websocket"
 
-	"jannie/games/klaverjas/game"
+	"jannie/platform/cards"
 )
 
-// fakeAI plays the first legal card and says little.
-type fakeAI struct {
-	advised   atomic.Int64
-	explained atomic.Int64
-	greets    atomic.Int64
-	graded    atomic.Int64
-	lucked    atomic.Int64
-	reasoned  atomic.Int64
-	signalled atomic.Int64
-	signalsIn sync.Map // hand number → whether a hint's view had signals agreed
+// testGame is the game of the table's own tests, the least a game needs:
+// every hand each seat gets one card and lays it in turn; the highest
+// takes a point; after the option hands (1–24, default 2) the most points
+// win. Its bots chat as klaverjas's fake bots did (testChat), and a test
+// ends its match at once with gameOverNow.
+type testGame struct {
+	greets *atomic.Int64 // greetings said, over the server's rooms
+	count  *countGame    // nil, or every bot decision counted (newCountGame)
 }
 
 var fakePersonas = []Persona{
@@ -41,155 +38,28 @@ var fakePersonas = []Persona{
 	{ID: "sjaak", Name: "Sjaak", Emoji: "🎲", Color: "#e07b24", Bio: "Sjaak.", Chattiness: 0.5, Speed: 0.8},
 	{ID: "fatima", Name: "Fatima", Emoji: "🧠", Color: "#5b6ee1", Bio: "Fatima.", Chattiness: 0.2, Speed: 0.9},
 	{ID: "kees", Name: "Kees de Visser", Emoji: "🎣", Color: "#2a8c9c", Bio: "Kees.", Chattiness: 0.5, Speed: 1},
-	{ID: "jannie", Name: "Juf Jannie", Emoji: "👩‍🏫", Color: "#3f9b5a", Bio: "Jannie.", Chattiness: 0.5, Speed: 1.2},
 	{ID: "bram", Name: "Bram", Emoji: "🛹", Color: "#9b59b6", Bio: "Bram.", Chattiness: 0.7, Speed: 0.6},
-	{ID: "vera", Name: "Bakker Vera", Emoji: "🥐", Color: "#c9a227", Bio: "Vera.", Chattiness: 0.4, Speed: 0.85},
 }
 
-func (*fakeAI) Personas() []Persona { return slices.Clone(fakePersonas) }
+func (testGame) Name() string                        { return "test" }
+func (testGame) Seats() (int, int, int)              { return 2, 4, 4 }
+func (testGame) Personas() []Persona                 { return slices.Clone(fakePersonas) }
+func (testGame) NewOptions() GameOptions             { return &testOpts{Hands: 2} }
+func (testGame) NewBrain(string, string, uint64) any { return nil }
+func (g testGame) New(t *Table) Play                 { return &testPlay{t: t, count: g.count} }
 
-func (*fakeAI) NewBrain(id, level string, seed uint64) Brain { return fakeBrain{} }
-
-func (a *fakeAI) Advise(v game.View) Advice {
-	a.advised.Add(1)
-	if v.Signals != nil {
-		a.signalsIn.Store(v.HandNo, *v.Signals != game.Signals{})
-	}
-	switch v.Phase {
-	case game.PhaseTrump:
-		s := firstSuit(v)
-		return Advice{Suit: &s, Text: "Kies " + s.Symbol() + " als troef: de eerste kleur die mag."}
-	case game.PhaseBid:
-		p := false
-		return Advice{Play: &p, Text: "Passen: dat doet de test altijd."}
-	}
-	c := v.Legal[0]
-	return Advice{Card: &c, Text: "Speel " + game.CardShortNL(c) + ": de eerste kaart die mag."}
-}
-
-// Grade agrees with Advise: another option loses 10 of 20 points, and the
-// advised card on a lead is a strong move of 12 over the last legal card.
-// Another trump choice is a fout: the advised suit, by a rule of its own.
-// The outcomes add up to those points: fakeLost and fakeGain. Its options
-// are those of Explain, without a card's reason.
-func (a *fakeAI) Grade(v game.View, c Choice) Grade {
-	a.graded.Add(1)
-	adv := a.Advise(v)
-	a.advised.Add(-1)
-	g := Grade{Stake: 20, Text: adv.Text, Options: fakeOptions(v, adv, false), Worlds: 1}
-	switch {
-	case c.Card != nil && *c.Card != *adv.Card,
-		c.Suit != nil && *c.Suit != *adv.Suit,
-		c.Play != nil && *c.Play != *adv.Play:
-		g.Lost, g.Better = 10, Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
-		g.Played, g.Other = fakeLost[0], fakeLost[1]
-		if c.Suit != nil {
-			g.Fault = Fault{Rule: g.Better, Points: 10, Text: "Kies " + adv.Suit.Symbol() + " als troef: " + fakeRule, Outcome: fakeLost[1]}
-		}
-	case c.Card != nil && len(v.Current.Cards) == 0:
-		g.Gain = 12
-		g.Obvious.Card = &v.Legal[len(v.Legal)-1]
-		g.Played, g.Other = fakeGain[0], fakeGain[1]
-	}
-	if c.Play != nil && *c.Play {
-		g.Nat = 0.5
-	}
-	return g
-}
-
-// HandLuck rates every hand 3 points above average.
-func (a *fakeAI) HandLuck(v game.View) float64 {
-	a.lucked.Add(1)
-	return 3
-}
-
-// Explain names the advised option as everyone's choice and values every
-// legal card, suit or bid at 0 but the advised one at 10; a card below it
-// says why.
-func (a *fakeAI) Explain(v game.View) Explanation {
-	a.reasoned.Add(1)
-	adv := a.Advise(v)
-	a.advised.Add(-1)
-	c := Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
-	e := Explanation{Normaal: c, Sterk: c, Hint: c, HintText: adv.Text, Worlds: 1}
-	if v.Phase == game.PhasePlay {
-		e.SterkWhy, e.HintWhy, e.Rule = "waarom sterk", "waarom de tip", adv.Text
-	}
-	e.Options = fakeOptions(v, adv, true)
-	return e
-}
-
-// fakeOptions values every legal card, suit or bid of v at 0 but the
-// advised one at 10; with why a card below it says why.
-func fakeOptions(v game.View, adv Advice, why bool) []Option {
-	opt := func(o Choice, best bool) Option {
-		if best {
-			return Option{Choice: o, Value: 10, Outcome: Outcome{Us: 10}}
-		}
-		if o.Card != nil && why {
-			return Option{Choice: o, SE: 1, Why: "waarom de beste"}
-		}
-		return Option{Choice: o, SE: 1}
-	}
-	var out []Option
-	switch v.Phase {
-	case game.PhasePlay:
-		for k := range v.Legal {
-			out = append(out, opt(Choice{Card: &v.Legal[k]}, v.Legal[k] == *adv.Card))
-		}
-	case game.PhaseTrump:
-		for s := game.Suit(0); s < game.NumSuits; s++ {
-			if !(v.Forced && s == v.Turned) {
-				out = append(out, opt(Choice{Suit: &s}, s == *adv.Suit))
-			}
-		}
-	case game.PhaseBid:
-		yes, no := true, false
-		out = []Option{opt(Choice{Play: &yes}, false), opt(Choice{Play: &no}, true)}
-	}
-	return out
-}
-
-func (a *fakeAI) ExplainTrick(t game.Trick, trump game.Suit, names [4]string) string {
-	a.explained.Add(1)
-	name := names[t.Winner]
-	if r, n := utf8.DecodeRuneInString(name); n > 0 {
-		name = string(unicode.ToUpper(r)) + name[n:] // the name starts the sentence
-	}
-	return name + " wint de slag."
-}
-
-// TrickSignals reads the lead of every trick as kleintje boer, at a table
-// that agreed on signals.
-func (a *fakeAI) TrickSignals(v game.View) []Signal {
-	a.signalled.Add(1)
-	if *v.Signals == (game.Signals{}) {
-		return nil
-	}
-	lead := v.Tricks[len(v.Tricks)-1].Cards[0]
-	return []Signal{{Seat: lead.Seat, Card: lead.Card, Kind: "kleintjeBoer", Means: game.Card{Rank: game.Jack, Suit: v.Trump}}}
-}
-
-// SignalChance offers prefer as met de aas seinen on every turn that follows
-// a lead, at a table that agreed on signals.
-func (a *fakeAI) SignalChance(v game.View, prefer game.Card) (Signal, bool) {
-	if *v.Signals == (game.Signals{}) || len(v.Current.Cards) == 0 {
-		return Signal{}, false
-	}
-	return Signal{Seat: v.Seat, Card: prefer, Kind: "aas", Means: game.Card{Rank: game.Ten, Suit: prefer.Suit}}, true
-}
-
-// fakeGreetings are said in turn; fakeRoem is a pool of four, as for the
-// real bots.
+// fakeGreetings are said in turn; fakeRoem is a pool of four.
 var (
 	fakeGreetings = []string{"Hallo allemaal!", "Hallo, daar gaan we!", "Hallo en veel plezier!"}
 	fakeRoem      = []string{"%d roem. Niet slecht.", "Roem! Wat zei ik nou?", "Oei, die roem had ik zelf wel gewild.", "Mooi zo."}
 )
 
-func (a *fakeAI) Chat(id string, ev ChatEvent, rng *rand.Rand) string {
+// Chat greets in turn, says one of four lines about roem, and answers a
+// line that starts with "hoi".
+func (g testGame) Chat(id string, ev ChatEvent, rng *rand.Rand) string {
 	switch ev.Kind {
 	case "greet":
-		return fakeGreetings[(a.greets.Add(1)-1)%int64(len(fakeGreetings))]
+		return fakeGreetings[(g.greets.Add(1)-1)%int64(len(fakeGreetings))]
 	case "roem":
 		line := fakeRoem[rng.IntN(len(fakeRoem))]
 		if strings.Contains(line, "%d") {
@@ -204,53 +74,251 @@ func (a *fakeAI) Chat(id string, ev ChatEvent, rng *rand.Rand) string {
 	return ""
 }
 
-type fakeBrain struct{}
+type testOpts struct{ Hands int }
 
-func firstSuit(v game.View) game.Suit {
-	if v.Forced && v.Turned == game.Clubs {
-		return game.Diamonds
+func (o *testOpts) Set(fields map[string]json.RawMessage, lenient bool) error {
+	v, ok := fields["hands"]
+	if !ok {
+		return nil
 	}
-	return game.Clubs
+	var n int
+	if json.Unmarshal(v, &n) != nil || n < 1 || n > 24 {
+		if lenient {
+			return nil
+		}
+		return errors.New("Kies 1 tot en met 24 potjes.")
+	}
+	o.Hands = n
+	return nil
 }
 
-func (fakeBrain) ChooseTrump(v game.View) game.Suit { return firstSuit(v) }
-
-// Bid plays with the turned jack, so both bidding paths occur.
-func (fakeBrain) Bid(v game.View) bool {
-	return slices.Contains(v.Hand, game.Card{Rank: game.Jack, Suit: v.Turned})
+// testWire is the testGame's options on the wire.
+type testWire struct {
+	Players int    `json:"players"`
+	AI      string `json:"ai"`
+	Tempo   string `json:"tempo"`
+	Seed    int    `json:"seed"`
+	Hands   int    `json:"hands"`
 }
 
-func (fakeBrain) Play(v game.View) game.Card { return v.Legal[0] }
+func (o *testOpts) Wire(t TableOpts) any { return testWire{t.Players, t.AI, t.Tempo, t.Seed, o.Hands} }
 
-// Auction opens with the lowest bid when holding a boer, else passes, so
-// both an auction and a forced soloist occur.
-func (fakeBrain) Auction(v game.View) int {
-	if v.Bidder == game.NoSeat && slices.ContainsFunc(v.Hand, func(c game.Card) bool { return c.Rank == game.Jack }) {
-		return v.MinNextBid()
+const testShow Step = 1 // the hand's cards lie open
+
+type testPlay struct {
+	t      *Table
+	count  *countGame
+	hand   int
+	cards  []cards.Card // this hand's card per seat
+	laid   []cards.Played
+	turn   cards.Seat
+	points []int
+}
+
+// state is the testGame's state as the tests read it: the shared part
+// (with its options typed) and the client's card.
+type state struct {
+	Shared
+	Opts   testWire     `json:"opts"`
+	Hand   []cards.Card `json:"hand"`
+	Points []int        `json:"points"`
+}
+
+func (p *testPlay) Start() {
+	p.points = make([]int, p.t.Players())
+	p.deal()
+}
+
+func (p *testPlay) deal() {
+	n := p.t.Players()
+	p.hand++
+	p.t.SetHand(p.hand)
+	deck := cards.NewDeck()
+	p.t.Deals().Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
+	p.cards, p.laid = deck[:n], nil
+	p.turn = cards.Seat((p.hand - 1) % n)
+	p.t.SetPhase("play")
+	p.t.OpenTurn()
+	p.t.Emit(evLobby{Type: "deal"})
+}
+
+func (p *testPlay) Turn() cards.Seat {
+	if p.cards == nil || len(p.laid) == len(p.cards) {
+		return cards.NoSeat
+	}
+	return p.turn
+}
+
+func (p *testPlay) has(i cards.Seat) bool {
+	return p.cards != nil && !slices.ContainsFunc(p.laid, func(c cards.Played) bool { return c.Seat == i })
+}
+
+func (p *testPlay) HandLen(i cards.Seat) int {
+	if p.has(i) {
+		return 1
 	}
 	return 0
 }
 
-func (fakeBrain) Discard(v game.View) [2]game.Card { return [2]game.Card{v.Hand[0], v.Hand[1]} }
-
-// newTestServer returns a server at a very fast pace behind httptest. Every
-// test builds its own and starts with t.Parallel(): the package's tests
-// share no state and mostly wait, so they run together.
-func newTestServer(t *testing.T, tweak ...func(*Server)) (*Server, *httptest.Server, *fakeAI) {
-	t.Helper()
-	ai := &fakeAI{}
-	s, ts := newTestServerWith(t, ai, tweak...)
-	return s, ts, ai
+func (p *testPlay) State(i cards.Seat) any {
+	sh := p.t.Shared(i)
+	s := state{Shared: sh, Opts: sh.Opts.(testWire), Hand: []cards.Card{}, Points: p.points}
+	if p.t.InHand() && p.has(i) {
+		s.Hand = []cards.Card{p.cards[i]}
+	}
+	return s
 }
 
-// quick is a tweak for a match that bots or one learner play to its end
-// with no deadline on the clock: a fifth of newTestServer's pauses.
-func quick(s *Server) { s.scale = 0.001 }
+func (p *testPlay) Move(i cards.Seat, m Msg) error {
+	switch {
+	case m.T != "play":
+		return ErrUnknownMsg
+	case !p.has(i):
+		return errors.New("Dat kan nu niet.")
+	}
+	return p.Apply(i, p.cards[i])
+}
 
-// newTestServerWith is newTestServer with another AI.
-func newTestServerWith(t *testing.T, ai AI, tweak ...func(*Server)) (*Server, *httptest.Server) {
+func (p *testPlay) Decision(i cards.Seat, brain any) (func() any, any) {
+	c, hand, count := p.cards[i], p.hand, p.count
+	return func() any {
+		if count != nil {
+			count.note(hand, i)
+		}
+		return c
+	}, c
+}
+
+func (p *testPlay) Apply(i cards.Seat, a any) error {
+	c, _ := a.(cards.Card)
+	switch {
+	case !p.t.InHand() || p.cards == nil:
+		return errors.New("Dat kan nu niet.")
+	case p.t.Pending() != 0:
+		return ErrPaused
+	case i != p.Turn():
+		return NotYourTurn(errors.New("Je bent niet aan de beurt."))
+	}
+	p.laid = append(p.laid, cards.Played{Seat: i, Card: c})
+	if len(p.laid) < len(p.cards) {
+		p.turn = (p.turn + 1) % cards.Seat(len(p.cards))
+		p.t.OpenTurn()
+		p.t.Emit(evSeat{Type: "play", Seat: i})
+		return nil
+	}
+	p.t.Trick()
+	p.t.Pause(testShow, p.t.Pace().Trick)
+	p.t.Emit(evSeat{Type: "play", Seat: i})
+	return nil
+}
+
+func (p *testPlay) Single() bool { return true }
+
+func (p *testPlay) Resume(s Step) {
+	w := p.laid[0]
+	for _, c := range p.laid[1:] {
+		if c.Card.Rank > w.Card.Rank || c.Card.Rank == w.Card.Rank && c.Card.Suit > w.Card.Suit {
+			w = c
+		}
+	}
+	p.points[w.Seat]++
+	p.t.SummaryTogether(evSeat{Type: "handEnd", Seat: w.Seat}, p.t.Pace().Summary)
+}
+
+func (p *testPlay) Next() {
+	if p.hand < p.t.Options().(*testOpts).Hands {
+		p.deal()
+		return
+	}
+	p.over()
+}
+
+// over ends the match now.
+func (p *testPlay) over() {
+	best := 0
+	for k, n := range p.points {
+		if n > p.points[best] {
+			best = k
+		}
+	}
+	p.t.GameOver(p.points, best)
+}
+
+func (p *testPlay) Variant() string { return "test" }
+
+// gameOverNow ends the match of room code at once.
+func gameOverNow(t *testing.T, s *Server, code string) {
 	t.Helper()
-	s := New(Config{Game: Klaverjas(ai), Fast: true, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	r := roomOf(t, s, code)
+	call(r, func() {
+		r.pending = stepNone
+		r.x.p.(*testPlay).over()
+		r.drive()
+	})
+}
+
+// call runs f on the room goroutine and waits for it.
+func call(r *room, f func()) {
+	done := make(chan struct{})
+	if r.post(func() { defer close(done); f() }) {
+		<-done
+	}
+}
+
+// countGame counts every bot decision of a testGame per turn; with a
+// gate, every decision waits until the gate is closed.
+type countGame struct {
+	gate  chan struct{}
+	mu    sync.Mutex
+	turns map[string]int
+}
+
+func newCountGame(gated bool) *countGame {
+	c := &countGame{turns: make(map[string]int)}
+	if gated {
+		c.gate = make(chan struct{})
+	}
+	return c
+}
+
+// game is a testGame whose bot decisions c counts.
+func (c *countGame) game() testGame { return testGame{greets: &atomic.Int64{}, count: c} }
+
+func (c *countGame) note(hand int, i cards.Seat) {
+	c.mu.Lock()
+	c.turns[fmt.Sprintf("hand %d seat %d", hand, i)]++
+	c.mu.Unlock()
+	if c.gate != nil {
+		<-c.gate
+	}
+}
+
+// decisions is the number of decisions made, and the turns decided more
+// than once.
+func (c *countGame) decisions() (n int, twice []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, m := range c.turns {
+		n += m
+		if m > 1 {
+			twice = append(twice, fmt.Sprintf("%s ×%d", k, m))
+		}
+	}
+	return n, twice
+}
+
+// newTestServer returns a server of testGame at a very fast pace behind
+// httptest. Every test builds its own and starts with t.Parallel(): the
+// package's tests share no state and mostly wait, so they run together.
+func newTestServer(t *testing.T, tweak ...func(*Server)) (*Server, *httptest.Server) {
+	t.Helper()
+	return newTestServerGame(t, testGame{greets: &atomic.Int64{}}, tweak...)
+}
+
+// newTestServerGame is newTestServer with game g.
+func newTestServerGame(t *testing.T, g testGame, tweak ...func(*Server)) (*Server, *httptest.Server) {
+	t.Helper()
+	s := New(Config{Game: g, Fast: true, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	s.scale = 0.005
 	s.msgRate = 1000 // the test clients act at 200 times the normal pace
 	s.joinRate, s.joinBurst = 1000, 1000
@@ -267,70 +335,6 @@ func newTestServerWith(t *testing.T, ai AI, tweak ...func(*Server)) (*Server, *h
 	return s, ts
 }
 
-// countAI is the fake AI with brains that count their decisions per turn.
-// With a gate, every decision waits until the gate is closed.
-type countAI struct {
-	fakeAI
-	gate  chan struct{}
-	mu    sync.Mutex
-	turns map[string]int
-}
-
-func newCountAI(gated bool) *countAI {
-	a := &countAI{turns: make(map[string]int)}
-	if gated {
-		a.gate = make(chan struct{})
-	}
-	return a
-}
-
-func (a *countAI) NewBrain(id, level string, seed uint64) Brain { return countBrain{a} }
-
-// decisions is the number of decisions made, and the turns decided more
-// than once.
-func (a *countAI) decisions() (n int, twice []string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	for k, c := range a.turns {
-		n += c
-		if c > 1 {
-			twice = append(twice, fmt.Sprintf("%s ×%d", k, c))
-		}
-	}
-	return n, twice
-}
-
-// seatDecisions is the number of decisions made for seat i.
-func (a *countAI) seatDecisions(i int) (n int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	for k, c := range a.turns {
-		if strings.Contains(k, fmt.Sprintf(" seat %d ", i)) {
-			n += c
-		}
-	}
-	return n
-}
-
-type countBrain struct{ a *countAI }
-
-// note counts a decision for the turn of v: the hand, phase, seat, cards
-// left and bids tell turns apart.
-func (b countBrain) note(v game.View) {
-	b.a.mu.Lock()
-	b.a.turns[fmt.Sprintf("hand %d %s seat %d cards %d bids %v", v.HandNo, v.Phase, v.Seat, len(v.Hand), v.Bids)]++
-	b.a.mu.Unlock()
-	if b.a.gate != nil {
-		<-b.a.gate
-	}
-}
-
-func (b countBrain) ChooseTrump(v game.View) game.Suit { b.note(v); return fakeBrain{}.ChooseTrump(v) }
-func (b countBrain) Bid(v game.View) bool              { b.note(v); return fakeBrain{}.Bid(v) }
-func (b countBrain) Play(v game.View) game.Card        { b.note(v); return fakeBrain{}.Play(v) }
-func (b countBrain) Auction(v game.View) int           { b.note(v); return fakeBrain{}.Auction(v) }
-func (b countBrain) Discard(v game.View) [2]game.Card  { b.note(v); return fakeBrain{}.Discard(v) }
-
 // roomOf returns the registered room with code.
 func roomOf(t *testing.T, s *Server, code string) *room {
 	t.Helper()
@@ -341,22 +345,6 @@ func roomOf(t *testing.T, s *Server, code string) *room {
 		t.Fatalf("no room %s", code)
 	}
 	return r
-}
-
-// holdSummary keeps the hand summary of room code up for an hour, so only
-// ready (or a player going) ends it.
-func holdSummary(t *testing.T, s *Server, code string) {
-	t.Helper()
-	r := roomOf(t, s, code)
-	call(r, func() {
-		if r.pending != stepNextHand {
-			t.Errorf("holdSummary in phase %s", r.phase)
-			return
-		}
-		r.pendingAt = time.Now().Add(time.Hour)
-		r.nextAt = r.pendingAt
-		r.drive()
-	})
 }
 
 // msg is any server message as the tests see it.
@@ -436,7 +424,7 @@ func dialErr(ts *httptest.Server, ip string) (*tclient, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(ts.URL, "http")+"/ws", &websocket.DialOptions{
-		HTTPHeader: http.Header{"X-Real-Ip": {ip}, "User-Agent": {"klaverjas-test/1.0"}},
+		HTTPHeader: http.Header{"X-Real-Ip": {ip}, "User-Agent": {"server-test/1.0"}},
 	})
 	if err != nil {
 		return nil, err
@@ -510,11 +498,7 @@ func (c *tclient) track(m *msg) {
 		c.code, c.seat, c.token = m.Code, m.Seat, m.Token
 		c.resync = true
 	case "update":
-		prev := c.s
-		if c.resync {
-			prev, c.resync = nil, false
-		}
-		checkConsent(c.t, prev, m)
+		c.resync = false
 		if m.ev != nil && m.Seq <= c.seq {
 			c.t.Errorf("seq went from %d to %d", c.seq, m.Seq)
 		}
@@ -635,75 +619,3 @@ func (c *tclient) sit(k int) {
 	c.waitState(fmt.Sprintf("a move to seat %d", k), func(s *state) bool { return s.You == k })
 	c.seat = k
 }
-
-// myTurn reports whether the latest state awaits this client's action.
-func (c *tclient) myTurn() bool {
-	s := c.s
-	if s == nil || s.Turn != s.You {
-		return false
-	}
-	switch s.Phase {
-	case phaseAuction, phaseDiscard, phaseTrump, phaseBid, phasePlay:
-		return true
-	}
-	return false
-}
-
-// actHint follows the training hint on the client's turn.
-func (c *tclient) actHint() {
-	c.t.Helper()
-	h := c.s.Hint
-	switch {
-	case h == nil:
-		c.t.Fatalf("no hint in phase %s", c.s.Phase)
-	case h.Suit != nil:
-		c.send(map[string]any{"t": "trump", "suit": h.Suit.String()})
-	case h.Play != nil:
-		c.send(map[string]any{"t": "bid", "play": *h.Play})
-	case h.Card != nil:
-		c.send(map[string]any{"t": "play", "card": h.Card.String()})
-	}
-}
-
-// actRandom makes a random legal decision on the client's turn.
-func (c *tclient) actRandom(rng *rand.Rand) {
-	c.t.Helper()
-	s := c.s
-	switch s.Phase {
-	case phaseTrump:
-		for {
-			su := game.Suit(rng.IntN(4))
-			if s.Forced && s.Turned != nil && su == *s.Turned {
-				continue
-			}
-			c.send(map[string]any{"t": "trump", "suit": su.String()})
-			return
-		}
-	case phaseBid:
-		c.send(map[string]any{"t": "bid", "play": rng.IntN(3) == 0})
-	case phaseAuction:
-		bid := 0
-		if rng.IntN(3) == 0 {
-			bid = game.MinBid
-			if s.Bidder >= 0 {
-				bid = s.Bid + game.BidStep
-			}
-		}
-		c.send(map[string]any{"t": "auction", "bid": bid})
-	case phaseDiscard:
-		h := slices.Clone(s.Hand)
-		rng.Shuffle(len(h), func(i, j int) { h[i], h[j] = h[j], h[i] })
-		c.send(map[string]any{"t": "discard", "cards": []string{h[0].String(), h[1].String()}})
-	case phasePlay:
-		c.send(map[string]any{"t": "play", "card": s.Legal[rng.IntN(len(s.Legal))].String()})
-	}
-}
-
-// The outcomes of the fake grades, the choice's and the other option's:
-// (66−98) − (60.4−102.4) = 10 for a loss, (90−72) − (84−78) = 12 for a gain;
-// and the reason of a fout's rule.
-var (
-	fakeRule = "zo kiest de vuistregel."
-	fakeLost = [2]Outcome{{Us: 60.4, Them: 102.4, NatUs: 0.42}, {Us: 66, Them: 98, NatUs: 0.25, NatThem: 0.05}}
-	fakeGain = [2]Outcome{{Us: 90, Them: 72}, {Us: 84, Them: 78, NatThem: 0.1}}
-)

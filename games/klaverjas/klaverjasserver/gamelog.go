@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"strconv"
@@ -6,18 +6,21 @@ import (
 	"time"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
+// logMatch is klaverjas's match record: no game, but whether it is
+// training (games/klaverjas/README.md#game-log-records).
 type logMatch struct {
-	T        string      `json:"t"` // "match"
-	Match    string      `json:"match"`
-	Room     string      `json:"room"`
-	At       time.Time   `json:"at"`
-	Version  string      `json:"version"` // of the server: the git commit it was built from ("dev" from source)
-	Seed     uint64      `json:"seed"`
-	Training bool        `json:"training"`
-	Opts     Options     `json:"opts"`
-	Players  []LogPlayer `json:"players"`
+	T        string             `json:"t"` // "match"
+	Match    string             `json:"match"`
+	Room     string             `json:"room"`
+	At       time.Time          `json:"at"`
+	Version  string             `json:"version"` // of the server: the git commit it was built from ("dev" from source)
+	Seed     uint64             `json:"seed"`
+	Training bool               `json:"training"`
+	Opts     any                `json:"opts"`
+	Players  []server.LogPlayer `json:"players"`
 }
 
 // logHand is a finished hand: the cards dealt per seat (and the talon with
@@ -95,42 +98,37 @@ func cardsString(cards []game.Card) string {
 	return b.String()
 }
 
-// logMatchKlaverjas is logMatch for klaverjas: its record has no game
-// name, but whether it is training.
-func (r *room) logMatchKlaverjas() {
-	rec := logMatch{T: "match", Match: r.matchID, Room: r.code, At: time.Now().UTC(), Version: r.srv.cfg.Version, Seed: r.seed,
-		Training: r.training, Opts: r.opts}
-	for i := range r.players() {
-		rec.Players = append(rec.Players, r.logPlayerAt(game.Seat(i)))
-	}
-	r.srv.games.write(rec)
+// Record is klaverjas's match record (server.Recorder).
+func (p *play) Record(rec server.MatchRecord) any {
+	return logMatch{T: rec.T, Match: rec.Match, Room: rec.Room, At: rec.At, Version: rec.Version, Seed: rec.Seed,
+		Training: p.training, Opts: rec.Opts, Players: rec.Players}
 }
 
 // logHand records the hand just finished.
-func (r *room) logHand(res game.HandResult) {
-	rec := logHand{T: "hand", Match: r.matchID, At: time.Now().UTC(), Hand: r.handNo, Dealer: r.deal.Dealer(),
-		Turned: r.deal.Turned(), Acts: r.acts, Talon: cardsString(r.dealt.talon), Result: res}
-	for i := range r.players() {
-		rec.Cards = append(rec.Cards, cardsString(r.dealt.hands[i]))
+func (p *play) logHand(res game.HandResult) {
+	rec := logHand{T: "hand", Match: p.t.MatchID(), At: time.Now().UTC(), Hand: p.handNo, Dealer: p.deal.Dealer(),
+		Turned: p.deal.Turned(), Acts: p.acts, Talon: cardsString(p.dealt.talon), Result: res}
+	for i := range p.t.Players() {
+		rec.Cards = append(rec.Cards, cardsString(p.dealt.hands[i]))
 	}
 	for k := range 16 {
-		if r.called&(1<<k) != 0 {
+		if p.called&(1<<k) != 0 {
 			rec.Called = append(rec.Called, k+1)
 		}
 	}
-	r.srv.games.write(rec)
+	p.t.Log(rec)
 }
 
 // logReview records the review of seat i once, when it is complete.
-func (r *room) logReview(i game.Seat, rv *review) {
+func (p *play) logReview(i game.Seat, rv *review) {
 	if rv.logged {
 		return
 	}
-	out := r.reviewFor(i)
+	out := p.reviewFor(i)
 	if out == nil || out.Pending {
 		return
 	}
 	rv.logged = true
 	out.Replay = nil
-	r.srv.games.write(logReview{T: "review", Match: r.matchID, At: time.Now().UTC(), Seat: int(i), Name: r.displayName(i), Review: out})
+	p.t.Log(logReview{T: "review", Match: p.t.MatchID(), At: time.Now().UTC(), Seat: int(i), Name: p.t.DisplayName(i), Review: out})
 }

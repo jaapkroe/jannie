@@ -102,7 +102,7 @@ func (r *room) aiChat(id string, ev ChatEvent) (text string) {
 			text = ""
 		}
 	}()
-	return r.srv.cfg.Game.Chat(id, ev, r.rng)
+	return r.srv.game.Chat(id, ev, r.rng)
 }
 
 // botsReact offers ev to the bots in random order until n of them spoke;
@@ -128,12 +128,9 @@ func (r *room) botsReact(n int, delay time.Duration, mk func(i cards.Seat) (Chat
 // greet: up to two bots say hello as the match starts, those the game
 // lets (Chatter).
 func (r *room) greet() {
-	greets := r.greets
-	if r.x != nil {
-		greets = func(cards.Seat) bool { return true }
-		if ch, ok := r.x.p.(Chatter); ok {
-			greets = ch.Greets
-		}
+	greets := func(cards.Seat) bool { return true }
+	if ch, ok := r.x.p.(Chatter); ok {
+		greets = ch.Greets
 	}
 	r.botsReact(2, 2500*time.Millisecond, func(i cards.Seat) (ChatEvent, bool) {
 		return ChatEvent{Kind: "greet"}, greets(i)
@@ -144,10 +141,6 @@ func (r *room) greet() {
 // event the game makes of it (Chatter).
 func (r *room) botReply(from cards.Seat, text string) {
 	if r.rng.Float64() > 0.6 {
-		return
-	}
-	if r.x == nil {
-		r.botReplyKlaverjas(from, text)
 		return
 	}
 	reply := func(i cards.Seat) (ChatEvent, bool) {

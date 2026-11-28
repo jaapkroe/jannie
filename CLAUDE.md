@@ -61,10 +61,8 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   another game (`test/sites.test.mjs`).
 - **Import boundaries**, checked by `test/layout.test.mjs` on the imports
   of every Go file, the overlay's included: nothing under `platform/`
-  imports a package of a game, except klaverjas's
-  `platform/server/klaverjas_*.go` files and the server's tests
-  (`platform/server/*_test.go`), which may import `games/klaverjas/`; no
-  game imports another game's packages; a game's server, `cmd/<g>` or
+  imports a package of a game, its tests included; no game imports
+  another game's packages; a game's server, `cmd/<g>` or
   `<folder>/cmd/<g>`, imports only `platform/` and the game's folder;
   `platform/cards` imports no package of the module; and a game with an
   import table in its `test/facts.mjs` keeps to it. A new import must pass
@@ -113,9 +111,10 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
 
 - Speed is a requirement. Every PR reports, before and after, the
   benchmarks of what it changes (klaverjas's engine:
-  `./games/klaverjas/bot` and `./games/klaverjas/game`; the server:
-  `./platform/server`, with `TestPerfWire` for what a connection
-  receives) and the time of `make test`. There is no cost test here:
+  `./games/klaverjas/bot` and `./games/klaverjas/game`; klaverjas at the
+  table: `./games/klaverjas/klaverjasserver`, with `TestPerfWire` for what
+  a connection receives; the table's own cost: `./platform/server`) and
+  the time of `make test`. There is no cost test here:
   for klaverjas the benchmarks and `TestIdentity` are the guards, and a
   change that must keep every decision runs `TestIdentity` before and
   after.
@@ -138,10 +137,10 @@ make test       # go vet, go test -short, node --test, scripts/deploy-test; ~2 m
 make test-all   # every Go test (-timeout 60m), including the bot arenas: sterk beats normaal beats makkelijk
 make e2e        # full games over the websocket against each game's server, -fast (GAME=… for one)
 scripts/go test -run '^$' -bench . ./games/klaverjas/bot ./games/klaverjas/game  # CPU per decision, per hand
-scripts/go test -run '^$' -bench . ./platform/server                              # the server's cost per match
-scripts/go test -run PerfWire -v ./platform/server -args -perf.wire               # what one connection receives
+scripts/go test -run '^$' -bench . ./games/klaverjas/klaverjasserver ./platform/server  # a match's cost at the table
+scripts/go test -run PerfWire -v ./games/klaverjas/klaverjasserver -args -perf.wire     # what one connection receives
 scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-before.txt
-scripts/go test -run '^TestTranscript$' ./platform/server -args -transcript.out=/src/tr-before.txt
+scripts/go test -run '^TestTranscript$' ./games/klaverjas/klaverjasserver -args -transcript.out=/src/tr-before.txt
 ```
 
 `TestIdentity` writes every decision, hint and grade of 384 seeded deals
@@ -153,9 +152,12 @@ every message of that connection, the bots' chat events and the game log,
 with codes, tokens and clocks normalised. `make test`'s JS part runs
 `test/*.test.mjs`, `test/ui/*.test.mjs` and every game's
 `<folder>/test/*.test.mjs`.
-`platform/server`'s tests run in parallel: each builds its own server
-(`newTestServer`, `servertest.Start`) and starts with `t.Parallel()`. A new
-test there does the same and keeps nothing in a package-level variable.
+The server tests (`platform/server`'s and klaverjas's in
+`games/klaverjas/klaverjasserver`) run in parallel: each builds its own
+server (`newTestServer`, `servertest.Start`) and starts with
+`t.Parallel()`. A new test there does the same and keeps nothing in a
+package-level variable. A klaverjas test that looks inside a match uses
+the play of its room through `Server.TestRun` (`run`, `heldPlay`).
 `scripts/deploy-test` puts every game's units through
 podman's quadlet generator and checks how `make deploy` labels, tags and
 refuses builds and what it rebuilds and restarts, with stubs for podman and

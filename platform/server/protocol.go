@@ -7,35 +7,26 @@ import (
 )
 
 // inMsg is any client message; the fields used depend on T
-// (docs/protocol.md#client--server,
-// games/klaverjas/README.md#client--server).
+// (docs/protocol.md#client--server). A game reads its own fields from
+// raw (Msg).
 type inMsg struct {
-	T        string          `json:"t"`
-	Name     string          `json:"name"`
-	Opts     json.RawMessage `json:"opts"`
-	Training bool            `json:"training"`
-	Start    bool            `json:"start"`
-	Code     string          `json:"code"`
-	Token    string          `json:"token"`
-	Seat     *int            `json:"seat"`
-	ID       string          `json:"id"` // bot: the persona; call: the call session ("" hangs up)
-	Suit     string          `json:"suit"`
-	Play     *bool           `json:"play"`
-	Bid      *int            `json:"bid"`
-	Cards    []string        `json:"cards"`
-	Card     string          `json:"card"`
-	Text     string          `json:"text"`
-	AI       *bool           `json:"ai"`
-	Left     *bool           `json:"left"`  // vote, optional: the question it answers is about a seat its player left
-	Hand     *int            `json:"hand"`  // why, feedback, handReview: the hand (its number)
-	Trick    *int            `json:"trick"` // why, feedback: the trick (1–8; 0: the trump choice or bid)
-	N        *int            `json:"n"`     // tipRead: the lesson step read (klaverjas_lesson.go)
-	Mic      *bool           `json:"mic"`   // call: the microphone is on
-	Cam      *bool           `json:"cam"`   // call: the camera is on
-	To       string          `json:"to"`    // rtc: the call session it is for
-	Desc     *rtcDesc        `json:"desc"`  // rtc: the session description (call.go)
+	T     string          `json:"t"`
+	Name  string          `json:"name"`
+	Opts  json.RawMessage `json:"opts"`
+	Start bool            `json:"start"`
+	Code  string          `json:"code"`
+	Token string          `json:"token"`
+	Seat  *int            `json:"seat"`
+	ID    string          `json:"id"` // bot: the persona; call: the call session ("" hangs up)
+	Text  string          `json:"text"`
+	AI    *bool           `json:"ai"`
+	Left  *bool           `json:"left"` // vote, optional: the question it answers is about a seat its player left
+	Mic   *bool           `json:"mic"`  // call: the microphone is on
+	Cam   *bool           `json:"cam"`  // call: the camera is on
+	To    string          `json:"to"`   // rtc: the call session it is for
+	Desc  *rtcDesc        `json:"desc"` // rtc: the session description (call.go)
 
-	raw json.RawMessage // the message as it came in: another game reads its own fields (Msg)
+	raw json.RawMessage // the message as it came in: the game reads its own fields (Msg)
 }
 
 // Error codes on the wire.
@@ -68,7 +59,7 @@ type updateMsg struct {
 	T   string `json:"t"`
 	Seq int    `json:"seq"`
 	Ev  any    `json:"ev"`
-	S   any    `json:"s"` // klaverjas: *state; another game: its Play.State
+	S   any    `json:"s"` // the game's Play.State
 }
 
 type chatMsg struct {
@@ -79,7 +70,7 @@ type chatMsg struct {
 	Bot  bool   `json:"bot"`
 	Sys  bool   `json:"sys"`
 	// Coach: a line of the game's coach that the coach bubble shows, not a
-	// speech bubble (Table.CoachChat; klaverjas's Juf Jannie in training: a
+	// speech bubble (Table.CoachChat: klaverjas's Juf Jannie in training, a
 	// lesson step or the explanation of a trick).
 	Coach bool `json:"coach,omitempty"`
 }

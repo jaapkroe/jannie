@@ -181,14 +181,14 @@ install:   ## install GAME's pod and both its container units for your user
 	systemctl --user daemon-reload
 	@loginctl show-user "$$USER" -p Linger | grep -q yes || echo "Note: run 'loginctl enable-linger $$USER' so the game starts at boot and survives logout."
 # The code the game's server is built from, as git pathspecs: the module, the
-# Containerfile, the platform and the game packages it imports (PLATFORM_GAMES:
-# klaverjas's rules, for its built-in game), the game's main package and its
-# folder, without what the build stage leaves out (web/, docs, settings, JS tests;
-# see the Containerfile) and what no binary holds (Go tests and their data). The
-# folder of a game of the overlay is in extra/'s own repository: SERVER_CODE_EXTRA.
+# Containerfile, the platform (which imports no game: test/layout.test.mjs), the
+# game's main package and its folder, without what the build stage leaves out
+# (web/, docs, settings, JS tests; see the Containerfile) and what no binary
+# holds (Go tests and their data). The folder of a game of the overlay is in
+# extra/'s own repository: SERVER_CODE_EXTRA.
 NOT_IN_SERVER := ':(exclude,glob)**/web/**' ':(exclude,glob)**/*.md' ':(exclude,glob)**/*.mk' \
 	':(exclude,glob)**/*.mjs' ':(exclude,glob)**/*_test.go' ':(exclude,glob)**/testdata/**'
-SERVER_CODE = go.mod go.sum Containerfile platform $(PLATFORM_GAMES) cmd/$(GAME) $(filter games/%,$(GAME_DIR)) $(NOT_IN_SERVER)
+SERVER_CODE = go.mod go.sum Containerfile platform cmd/$(GAME) $(filter games/%,$(GAME_DIR)) $(NOT_IN_SERVER)
 SERVER_CODE_EXTRA = $(GAME) $(NOT_IN_SERVER)
 # The revision of image $(1), web or server, that the units run: the label of :current.
 CURRENT_REV = podman image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
@@ -199,8 +199,6 @@ ifneq ($(filter deploy,$(MAKECMDGOALS)),)
 # The server the pod runs, looked up before the deploy moves :current; not for a
 # tree with changes, which gets a new server anyway.
 RUNNING := $(if $(findstring -dirty,$(GIT_SHA)),,$(shell $(call CURRENT_REV,server)))
-PLATFORM_GAMES := $(shell grep -rhoE --include='*.go' --exclude='*_test.go' '"jannie/games/[^"]+"' platform 2>/dev/null \
-	| tr -d '"' | sed 's|^jannie/||' | sort -u)
 # A deploy builds and starts a new server (NEW_SERVER is yes) when the server's
 # code changed since the commit RUNNING names (for a game of the overlay, since
 # either of its two commits), with SERVER=1, for a tree with changes, and when no

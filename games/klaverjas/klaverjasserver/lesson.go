@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
 // Lessons (games/klaverjas/README.md#lessons): in training Juf Jannie gives
@@ -91,23 +92,23 @@ type lessonStep struct {
 }
 
 // lessonsOn reports whether this match is a lesson.
-func (r *room) lessonsOn() bool { return r.training && r.opts.Lesson != "" }
+func (p *play) lessonsOn() bool { return p.training && p.opts.Lesson != "" }
 
 // inLesson reports whether this match is the lesson called plan.
-func (r *room) inLesson(plan string) bool { return r.training && r.opts.Lesson == plan }
+func (p *play) inLesson(plan string) bool { return p.training && p.opts.Lesson == plan }
 
 // tipsOn reports whether the humans get training hints and the
 // explanations of tricks.
-func (r *room) tipsOn() bool { return r.training && r.opts.Tips }
+func (p *play) tipsOn() bool { return p.training && p.opts.Tips }
 
 // trumpsLeft is how many trumps the others still hold, as the learner can
 // count them from their own hand and the cards played; ok only during play
 // in the counting hand (countHand), for its counter.
-func (r *room) trumpsLeft() (n int, ok bool) {
-	if !r.inLesson(planRoem) || r.handNo != countHand || r.deal == nil || r.deal.Phase() != game.PhasePlay {
+func (p *play) trumpsLeft() (n int, ok bool) {
+	if !p.inLesson(planRoem) || p.handNo != countHand || p.deal == nil || p.deal.Phase() != game.PhasePlay {
 		return 0, false
 	}
-	v := r.deal.View(r.learner())
+	v := p.deal.View(p.learner())
 	if !v.TrumpKnown {
 		return 0, false
 	}
@@ -123,9 +124,9 @@ func (r *room) trumpsLeft() (n int, ok bool) {
 }
 
 // learner is the seat of the person in training.
-func (r *room) learner() game.Seat {
-	for i := range r.seats {
-		if r.seats[i].kind == seatHuman {
+func (p *play) learner() game.Seat {
+	for i := range p.t.Players() {
+		if p.t.Human(game.Seat(i)) {
 			return game.Seat(i)
 		}
 	}
@@ -134,96 +135,97 @@ func (r *room) learner() game.Seat {
 
 // once reports whether part key of the lesson is still to be given in this
 // match, and marks it given.
-func (r *room) once(key string) bool { return r.upTo(key, 1) }
+func (p *play) once(key string) bool { return p.upTo(key, 1) }
 
 // upTo reports whether part key of the lesson was given fewer than n times
 // in this match, and counts it given once more.
-func (r *room) upTo(key string, n int) bool {
-	if r.taught[key] >= n {
+func (p *play) upTo(key string, n int) bool {
+	if p.taught[key] >= n {
 		return false
 	}
-	if r.taught == nil {
-		r.taught = make(map[string]int)
+	if p.taught == nil {
+		p.taught = make(map[string]int)
 	}
-	r.taught[key]++
+	p.taught[key]++
 	return true
 }
 
 // noSignals reports whether a training table plays without signals, whatever
 // it agreed: makkelijk bots neither give nor read one, Juf Jannie included,
 // so a hint has none to count on. The lesson on signals never plays at
-// makkelijk (trainingOpts).
-func (r *room) noSignals() bool { return r.training && r.opts.AI == "makkelijk" }
+// makkelijk (Open).
+func (p *play) noSignals() bool { return p.training && p.opts.AI == "makkelijk" }
 
 // signals are the table's agreements on signals as played now: in a lesson
 // none until Juf Jannie has introduced them, which only the lesson on signals
 // does.
-func (r *room) signals() game.Signals {
-	if r.noSignals() || r.lessonsOn() && r.taught[lessonSignals] == 0 {
+func (p *play) signals() game.Signals {
+	if p.noSignals() || p.lessonsOn() && p.taught[lessonSignals] == 0 {
 		return game.Signals{}
 	}
-	return r.opts.Signals
+	return p.opts.Signals
 }
 
 // startLesson numbers steps and shows the first one. It numbers a copy:
 // steps may be a list every room shares (roemSteps).
-func (r *room) startLesson(steps []lessonStep) {
+func (p *play) startLesson(steps []lessonStep) {
 	steps = slices.Clone(steps)
 	for k := range steps {
-		r.lessonN++
-		steps[k].N = r.lessonN
+		p.room.lessonN++
+		steps[k].N = p.room.lessonN
 	}
-	r.lessons = steps
-	r.nextStep()
+	p.lessons = steps
+	p.nextStep()
 }
 
 // nextStep shows the next step of the lesson and reports whether there was
 // one.
-func (r *room) nextStep() bool {
-	r.lesson, r.lessonChat = nil, false
-	if len(r.lessons) == 0 {
+func (p *play) nextStep() bool {
+	p.lesson, p.lessonChat = nil, false
+	if len(p.lessons) == 0 {
 		return false
 	}
-	st := r.lessons[0]
-	r.lesson, r.lessons = &st, r.lessons[1:]
+	st := p.lessons[0]
+	p.lesson, p.lessons = &st, p.lessons[1:]
 	return true
 }
 
 // clearLesson takes the lesson off the screen unread.
-func (r *room) clearLesson() {
-	r.lesson, r.lessons = nil, nil
+func (p *play) clearLesson() {
+	p.lesson, p.lessons = nil, nil
 }
 
-// teach starts the part of the lesson due as the current pause ends: at the
-// first deal the opening of the lesson, at the deal of pointsHand the points,
-// after the first announcement the trump lesson, after the announcement in
-// countHand counting the trumps. The pause then waits for it to be read
-// (readLesson). It reports whether it did.
-func (r *room) teach() bool {
-	if !r.lessonsOn() || r.lesson != nil {
+// teach starts the part of the lesson due as the pause s ends: at the
+// first deal the opening of the lesson, at the deal of pointsHand the
+// points, after the first announcement the trump lesson, after the
+// announcement in countHand counting the trumps. The pause then holds
+// until it is read (readLesson). It reports whether it did.
+func (p *play) teach(s server.Step) bool {
+	if !p.lessonsOn() || p.lesson != nil {
 		return false
 	}
-	basis, roem, seinen := r.inLesson(planBasis), r.inLesson(planRoem), r.inLesson(planSeinen)
+	basis, roem, seinen := p.inLesson(planBasis), p.inLesson(planRoem), p.inLesson(planSeinen)
 	var steps []lessonStep
-	switch dealt, announced := r.pending == stepDealt, r.pending == stepAnnounced; {
-	case dealt && basis && r.once(lessonIntro):
-		steps = r.introSteps()
-	case dealt && basis && r.handNo == pointsHand && r.once(lessonPoints):
+	switch dealt, announced := s == stepDealt, s == stepAnnounced; {
+	case dealt && basis && p.once(lessonIntro):
+		steps = p.introSteps()
+	case dealt && basis && p.handNo == pointsHand && p.once(lessonPoints):
 		steps = pointsSteps
-	case dealt && roem && r.once(lessonRoem):
+	case dealt && roem && p.once(lessonRoem):
 		steps = roemSteps
-	case dealt && seinen && r.once(lessonSignals):
-		steps = r.signalSteps()
-	case announced && basis && r.once(lessonTrump):
-		steps = r.trumpSteps()
-	case announced && roem && r.handNo == countHand && r.once(lessonCount):
-		steps = r.countSteps()
+	case dealt && seinen && p.once(lessonSignals):
+		steps = p.signalSteps()
+	case announced && basis && p.once(lessonTrump):
+		steps = p.trumpSteps()
+	case announced && roem && p.handNo == countHand && p.once(lessonCount):
+		steps = p.countSteps()
 	default:
 		return false
 	}
-	r.pendingAt = time.Time{}
-	r.startLesson(steps)
-	r.emit(nil)
+	p.t.Pause(s, 0)
+	p.t.SetPauseEnd(time.Time{})
+	p.startLesson(steps)
+	p.emit(nil)
 	return true
 }
 
@@ -231,110 +233,107 @@ func (r *room) teach() bool {
 // next step, or the pause it held ends, or on the player's turn the hint
 // shows. A tap for another step than the one on screen came late and
 // changes nothing. It reports whether a lesson was on screen.
-func (r *room) readLesson(n *int) bool {
-	if r.lesson == nil {
+func (p *play) readLesson(n *int) bool {
+	if p.lesson == nil {
 		return false
 	}
-	if n != nil && *n != r.lesson.N {
+	if n != nil && *n != p.lesson.N {
 		return true
 	}
-	if r.nextStep() {
-		r.emit(nil)
+	if p.nextStep() {
+		p.emit(nil)
 		return true
 	}
-	if r.pending == stepNone {
-		r.openedAt = time.Now() // the think time of the turn (review) starts now
-		r.emit(nil)
+	if p.t.Pending() == 0 {
+		p.openedAt = time.Now() // the think time of the turn (review) starts now
+		p.emit(nil)
 		return true
 	}
-	r.runPending()
+	p.runPending()
 	return true
 }
 
 // chatLesson puts the step on screen in the chat, once: the first update
 // that shows it has gone out.
-func (r *room) chatLesson() {
-	if r.lesson == nil || r.lessonChat {
+func (p *play) chatLesson() {
+	if p.lesson == nil || p.lessonChat {
 		return
 	}
-	r.lessonChat = true
-	r.coachChat(r.lesson.Text)
+	p.lessonChat = true
+	p.coachChat(p.lesson.Text)
 }
 
 // coachChat puts text in the chat as a line of Juf Jannie, the learner's
 // partner. It is marked coach: the coach bubble shows it already, so the
 // table shows no speech bubble for it.
-func (r *room) coachChat(text string) {
-	i := r.learner().Partner()
-	r.addChat(chatMsg{Seat: int(i), Name: r.displayName(i), Text: text, TS: time.Now().UnixMilli(), Bot: true, Coach: true})
-}
+func (p *play) coachChat(text string) { p.t.CoachChat(p.learner().Partner(), text) }
 
 // who names seat i as Juf Jannie speaks of it: "ik" for herself, "jij" for
 // the learner, else the name at the table.
-func (r *room) who(i game.Seat) string {
-	switch me := r.learner(); i {
+func (p *play) who(i game.Seat) string {
+	switch me := p.learner(); i {
 	case me:
 		return "jij"
 	case me.Partner():
 		return "ik"
 	}
-	return r.displayName(i)
+	return p.t.DisplayName(i)
 }
 
 // whose names the trick seat i holds: "jouw slag", "mijn slag", "de slag
 // van Bram (AI)".
-func (r *room) whose(i game.Seat) string {
-	switch me := r.learner(); i {
+func (p *play) whose(i game.Seat) string {
+	switch me := p.learner(); i {
 	case me:
 		return "jouw slag"
 	case me.Partner():
 		return "mijn slag"
 	}
-	return "de slag van " + r.displayName(i)
+	return "de slag van " + p.t.DisplayName(i)
 }
 
-func (r *room) introSteps() []lessonStep {
-	me := r.learner()
+func (p *play) introSteps() []lessonStep {
+	me := p.learner()
 	juf := me.Partner()
 	chat := "Wat ik zeg, kun je teruglezen in de chat."
-	if r.tipsOn() {
+	if p.tipsOn() {
 		chat = "Ben je aan de beurt, dan geef ik je een tip, en na elke slag leg ik uit wat er gebeurde. " +
 			"Mijn tip hoef je niet te volgen: je kunt elke kaart spelen die volgens de regels mag, en na de slag zie je wat er gebeurde. " + chat
 	}
 	return []lessonStep{
-		{Spot: "partner", Text: "Ik ben " + r.seats[juf].persona.Name + ", je maat: ik zit tegenover je. Samen spelen we tegen " +
-			r.displayName((me+1)%4) + " en " + r.displayName((me+3)%4) + ". Tik op Verder, of ergens op tafel, om door te gaan."},
+		{Spot: "partner", Text: "Ik ben " + p.botName(juf) + ", je maat: ik zit tegenover je. Samen spelen we tegen " +
+			p.t.DisplayName((me+1)%4) + " en " + p.t.DisplayName((me+3)%4) + ". Tik op Verder, of ergens op tafel, om door te gaan."},
 		{Spot: "hand", Text: "Klaverjassen speel je met 32 kaarten: iedereen krijgt er 8. Onderaan zie je de jouwe."},
 		{Spot: "trick", Text: "Om de beurt speelt iedereen een kaart op tafel. Die vier kaarten samen zijn een slag. " +
 			"De hoogste kaart wint de slag, en wie wint, komt bij de volgende slag als eerste uit."},
-		r.trumpIntro(),
+		p.trumpIntro(),
 		{Spot: "score", Text: "Elke slag levert punten op. Bovenaan staan de slagen en de punten van dit potje: Wij, dat zijn jij en ik, en Zij, de andere twee."},
 		{Spot: "chat", Text: chat},
 	}
 }
 
 // trumpIntro says how trump is chosen in this hand.
-func (r *room) trumpIntro() lessonStep {
+func (p *play) trumpIntro() lessonStep {
 	text := "Eén kleur wordt troef: een troefkaart wint van elke kaart van een andere kleur. "
-	if r.deal.Mode() == game.Gedraaid {
+	if p.deal.Mode() == game.Gedraaid {
 		text += "Zo meteen wordt er een kleur omgedraaid. Om de beurt zeg je of je met die kleur als troef wilt spelen, of dat je past."
 		return lessonStep{Spot: "trump", Text: text}
 	}
-	switch first := r.deal.Voorhand(); first {
-	case r.learner():
+	switch first := p.deal.Voorhand(); first {
+	case p.learner():
 		text += "Jij komt als eerste uit en kiest daarom de troef: neem een kleur waar je veel kaarten van hebt, het liefst met de boer en de 9 erbij."
-	case r.learner().Partner():
+	case p.learner().Partner():
 		text += "Ik kom als eerste uit en kies daarom de troef."
 	default:
-		text += r.displayName(first) + " komt als eerste uit en kiest daarom de troef."
+		text += p.t.DisplayName(first) + " komt als eerste uit en kiest daarom de troef."
 	}
 	return lessonStep{Spot: "trump", Text: text}
 }
 
 // trumpSteps say how the cards rank, after the first announcement; the
 // manual has the whole order.
-func (r *room) trumpSteps() []lessonStep {
-	trump, _ := r.deal.Trump()
+func (p *play) trumpSteps() []lessonStep {
+	trump, _ := p.deal.Trump()
 	return []lessonStep{
 		{Spot: "trump", Manual: "punten", Text: trump.Symbol() + " is troef. In troef zijn de boer en de 9 de hoogste kaarten, " +
 			"in de andere kleuren de aas. De hele volgorde staat in de handleiding, bij Kaartwaarden."},
@@ -353,9 +352,9 @@ var pointsSteps = []lessonStep{
 // countSteps introduce counting the trumps, after the announcement in hand
 // countHand of the lesson on roem: how many the others hold now, and the
 // counter.
-func (r *room) countSteps() []lessonStep {
-	trump, _ := r.deal.Trump()
-	mine := trumpsIn(r.deal.Hand(r.learner()), trump)
+func (p *play) countSteps() []lessonStep {
+	trump, _ := p.deal.Trump()
+	mine := trumpsIn(p.deal.Hand(p.learner()), trump)
 	have, others := "jij hebt er "+strconv.Itoa(mine), strconv.Itoa(game.NumRanks-mine)
 	switch mine {
 	case 0:
@@ -416,9 +415,9 @@ func signalRules(sig game.Signals) []string {
 
 // signalSteps introduce the table's signals, at the first deal of the lesson
 // on signals: what a signal is, then each agreement.
-func (r *room) signalSteps() []lessonStep {
+func (p *play) signalSteps() []lessonStep {
 	var each []lessonStep
-	for _, text := range signalRules(r.opts.Signals) {
+	for _, text := range signalRules(p.opts.Signals) {
 		each = append(each, lessonStep{Text: text})
 	}
 	count := numberNL(len(each))
@@ -435,40 +434,40 @@ func (r *room) signalSteps() []lessonStep {
 // in the lesson on the basic game the first time they meet its situation
 // (playLesson), in the lesson on signals the first few chances to give one.
 // Only the hint waits for it.
-func (r *room) turnLesson(i game.Seat) {
-	if !r.lessonsOn() || r.lesson != nil || r.pending != stepNone || i != r.learner() || r.deal.Phase() != game.PhasePlay {
+func (p *play) turnLesson(i game.Seat) {
+	if !p.lessonsOn() || p.lesson != nil || p.t.Pending() != 0 || i != p.learner() || p.deal.Phase() != game.PhasePlay {
 		return
 	}
 	var steps []lessonStep
-	if r.inLesson(planBasis) {
-		if key, text := playLesson(r.deal.View(i)); key != "" && r.once(key) {
+	if p.inLesson(planBasis) {
+		if key, text := playLesson(p.deal.View(i)); key != "" && p.once(key) {
 			steps = append(steps, lessonStep{Text: text, Spot: "rule"})
 		}
 	}
-	if r.taught[lessonSignals] > 0 && r.taught[lessonChance] < lessonShows {
+	if p.taught[lessonSignals] > 0 && p.taught[lessonChance] < lessonShows {
 		var hinted *game.Card
-		if r.tipsOn() {
-			if h := r.hintFor(i); h != nil {
+		if p.tipsOn() {
+			if h := p.hintFor(i); h != nil {
 				hinted = h.Card
 			}
 		}
-		if sig, ok := r.signalChance(i, hinted); ok && r.upTo(lessonChance, lessonShows) {
+		if sig, ok := p.signalChance(i, hinted); ok && p.upTo(lessonChance, lessonShows) {
 			steps = append(steps, chanceStep(sig, hinted))
 		}
 	}
 	if len(steps) > 0 {
-		r.startLesson(steps)
+		p.startLesson(steps)
 	}
 }
 
-func (r *room) signalChance(i game.Seat, hinted *game.Card) (s Signal, ok bool) {
+func (p *play) signalChance(i game.Seat, hinted *game.Card) (s Signal, ok bool) {
 	defer func() {
-		if p := recover(); p != nil {
-			r.log.Error("SignalChance panicked", "panic", fmt.Sprint(p))
+		if v := recover(); v != nil {
+			p.t.Logger().Error("SignalChance panicked", "panic", fmt.Sprint(v))
 			s, ok = Signal{}, false
 		}
 	}()
-	v := r.viewFor(i)
+	v := p.viewFor(i)
 	var prefer game.Card
 	switch {
 	case hinted != nil:
@@ -476,7 +475,7 @@ func (r *room) signalChance(i game.Seat, hinted *game.Card) (s Signal, ok bool) 
 	case len(v.Legal) > 0:
 		prefer = v.Legal[0]
 	}
-	return r.srv.ai.SignalChance(v, prefer)
+	return p.ai.SignalChance(v, prefer)
 }
 
 // chanceStep points out sig, a signal the learner can give now: what the
@@ -565,64 +564,64 @@ func winning(cards []game.Played, trump game.Suit) game.Seat {
 // of the basic game, and before another step, the explanation of the trick
 // (tips) comes first. The trick waits until all are read; nil: it goes as
 // usual.
-func (r *room) trickLessons(t game.Trick, tips [4]string) []lessonStep {
-	if !r.lessonsOn() {
+func (p *play) trickLessons(t game.Trick, tips [4]string) []lessonStep {
+	if !p.lessonsOn() {
 		return nil
 	}
-	basis := r.inLesson(planBasis)
+	basis := p.inLesson(planBasis)
 	var steps []lessonStep
-	if basis && t.Winner == r.learner() && r.once(lessonWon) {
+	if basis && t.Winner == p.learner() && p.once(lessonWon) {
 		steps = append(steps, lessonStep{Spot: "trick", Text: "Je eerste slag is binnen. Mooi zo."})
 	}
 	switch {
 	case t.RoemTotal() == 0:
-	case basis && r.once(lessonEarly):
+	case basis && p.once(lessonEarly):
 		steps = append(steps, lessonStep{Spot: "trick", Text: "In deze slag zit roem: extra punten voor bepaalde kaarten samen in één slag. " +
 			"Dat leer je in de les over roem; tot dan kun je het negeren."})
-	case r.taught[lessonRoem] > 0 && r.upTo(lessonRoemAt, lessonShows):
-		steps = append(steps, r.roemStep(t))
+	case p.taught[lessonRoem] > 0 && p.upTo(lessonRoemAt, lessonShows):
+		steps = append(steps, p.roemStep(t))
 	}
-	if r.taught[lessonSignals] > 0 && r.taught[lessonSignal] < lessonShows {
-		for _, sig := range r.trickSignals() {
+	if p.taught[lessonSignals] > 0 && p.taught[lessonSignal] < lessonShows {
+		for _, sig := range p.trickSignals() {
 			// TrickSignals reports how the table reads a card, true or not:
 			// Juf Jannie claims nothing she does not hold.
-			if sig.Seat == r.learner().Partner() && !slices.Contains(r.deal.Hand(sig.Seat), sig.Means) {
+			if sig.Seat == p.learner().Partner() && !slices.Contains(p.deal.Hand(sig.Seat), sig.Means) {
 				continue
 			}
-			if sig.Seat != r.learner() && r.upTo(lessonSignal, lessonShows) {
-				steps = append(steps, r.signalStep(sig))
+			if sig.Seat != p.learner() && p.upTo(lessonSignal, lessonShows) {
+				steps = append(steps, p.signalStep(sig))
 				break
 			}
 		}
 	}
-	if n, ok := r.trumpsLeft(); ok && n == 0 && r.taught[lessonCount] > 0 && r.once(lessonNoTrump) {
+	if n, ok := p.trumpsLeft(); ok && n == 0 && p.taught[lessonCount] > 0 && p.once(lessonNoTrump) {
 		steps = append(steps, lessonStep{Spot: "trump", Text: "De anderen hebben geen troef meer. Speel je nu een andere kleur, " +
 			"dan kan niemand die nog troeven: de hoogste kaart van die kleur haalt de slag."})
 	}
-	last := r.deal.Phase() == game.PhaseDone
-	if last && r.taught[lessonPoints] > 0 && r.upTo(lessonLast, lastShows) {
-		steps = append(steps, r.lastStep(t))
+	last := p.deal.Phase() == game.PhaseDone
+	if last && p.taught[lessonPoints] > 0 && p.upTo(lessonLast, lastShows) {
+		steps = append(steps, p.lastStep(t))
 	}
-	first := basis && r.handNo == 1
+	first := basis && p.handNo == 1
 	var praised, compliment string
 	if last {
-		if what, well := r.praise(); well != "" && r.once(lessonPraise+strconv.Itoa((r.handNo+1)/2)) {
+		if what, well := p.praise(); well != "" && p.once(lessonPraise+strconv.Itoa((p.handNo+1)/2)) {
 			praised, compliment = what+" "+well, well
 		}
 	}
 	switch {
-	case first && last && r.once(lessonScore):
-		steps = append(steps, r.scoreStep(compliment)) // it says what happened already
+	case first && last && p.once(lessonScore):
+		steps = append(steps, p.scoreStep(compliment)) // it says what happened already
 	case praised != "":
 		steps = append(steps, lessonStep{Spot: "score", Text: praised})
 	}
-	if last && r.handNo == r.opts.Hands {
-		steps = append(steps, lessonStep{Spot: "score", Text: closingText[r.opts.Lesson]})
+	if last && p.handNo == p.opts.Hands {
+		steps = append(steps, lessonStep{Spot: "score", Text: closingText[p.opts.Lesson]})
 	}
 	if len(steps) == 0 && !first {
 		return nil
 	}
-	if text := tips[r.learner()]; text != "" {
+	if text := tips[p.learner()]; text != "" {
 		steps = append([]lessonStep{{Spot: "trick", Text: text}}, steps...)
 	}
 	return steps
@@ -636,22 +635,22 @@ var closingText = map[string]string{
 	planSeinen: "Dit was de les over seinen, de laatste les. Bij Oefenen kun je nu vrij spelen.",
 }
 
-func (r *room) trickSignals() (s []Signal) {
+func (p *play) trickSignals() (s []Signal) {
 	defer func() {
-		if p := recover(); p != nil {
-			r.log.Error("TrickSignals panicked", "panic", fmt.Sprint(p))
+		if v := recover(); v != nil {
+			p.t.Logger().Error("TrickSignals panicked", "panic", fmt.Sprint(v))
 			s = nil
 		}
 	}()
-	return r.srv.ai.TrickSignals(r.viewFor(r.learner()))
+	return p.ai.TrickSignals(p.viewFor(p.learner()))
 }
 
 // praise is what Juf Jannie says of the hand just over when our side won
 // it, made the contract or the opponents went nat: what happened, and the
 // compliment; "" otherwise.
-func (r *room) praise() (what, well string) {
-	res := r.deal.Result()
-	we := r.learner().Team()
+func (p *play) praise() (what, well string) {
+	res := p.deal.Result()
+	we := p.learner().Team()
 	switch {
 	case res.Pit && res.PitTeam == we:
 		return "Pit: alle acht slagen voor ons.", "Heel goed gespeeld."
@@ -665,13 +664,13 @@ func (r *room) praise() (what, well string) {
 
 // lastStep points out the 10 points of the last trick t, and who gets them:
 // not the side that won it when that side went nat.
-func (r *room) lastStep(t game.Trick) lessonStep {
-	team, we := "ons", r.learner().Team()
+func (p *play) lastStep(t game.Trick) lessonStep {
+	team, we := "ons", p.learner().Team()
 	if t.Winner.Team() != we {
 		team = "hen"
 	}
-	text := "Dit was de laatste slag: die levert 10 punten extra op. " + capital(r.who(t.Winner)) + " won hem, "
-	switch res := r.deal.Result(); {
+	text := "Dit was de laatste slag: die levert 10 punten extra op. " + capital(p.who(t.Winner)) + " won hem, "
+	switch res := p.deal.Result(); {
 	case !res.Nat || t.Winner.Team() != res.PlayingTeam:
 		text += "dus de " + strconv.Itoa(t.Points) + " punten van deze slag zijn voor " + team + "."
 	case t.Winner.Team() == we:
@@ -684,18 +683,18 @@ func (r *room) lastStep(t game.Trick) lessonStep {
 
 // roemStep points out the roem in trick t: the cards it is made of, and
 // who gets it.
-func (r *room) roemStep(t game.Trick) lessonStep {
-	trump, _ := r.deal.Trump()
+func (p *play) roemStep(t game.Trick) lessonStep {
+	trump, _ := p.deal.Trump()
 	cards := make([]game.Card, len(t.Cards))
 	for k, p := range t.Cards {
 		cards[k] = p.Card
 	}
 	team := "ons"
-	if t.Winner.Team() != r.learner().Team() {
+	if t.Winner.Team() != p.learner().Team() {
 		team = "hen"
 	}
 	return lessonStep{Spot: "trick", Text: "Roem in deze slag: " + strings.Join(roemParts(cards, trump), ", en ") + ". " +
-		capital(r.who(t.Winner)) + " won de slag, dus de " + strconv.Itoa(t.RoemTotal()) + " roem is voor " + team + "."}
+		capital(p.who(t.Winner)) + " won de slag, dus de " + strconv.Itoa(t.RoemTotal()) + " roem is voor " + team + "."}
 }
 
 // roemParts names the roem in the cards of a trick by the cards it is made
@@ -765,18 +764,18 @@ func listNL(cards []game.Card) string {
 
 // signalStep explains sig, a signal by a bot: what the card says at this
 // table, and when Juf Jannie gave it what follows for the learner.
-func (r *room) signalStep(sig Signal) lessonStep {
-	who := capital(r.who(sig.Seat))
+func (p *play) signalStep(sig Signal) lessonStep {
+	who := capital(p.who(sig.Seat))
 	card, means := game.CardShortNL(sig.Card), game.CardShortNL(sig.Means)
 	suit := game.SuitNameNL(sig.Card.Suit)
 	var said, then string
 	switch sig.Kind {
 	case "aas":
-		said = who + " gooide " + card + " bij op " + r.whose(sig.Seat.Partner()) +
+		said = who + " gooide " + card + " bij op " + p.whose(sig.Seat.Partner()) +
 			", en aan deze tafel betekent dat: “ik heb " + means + " ook” (met de aas seinen)."
 		then = "Speel later " + suit + ", dan kan mijn " + means + " de slag halen."
 	case "hoogLaag":
-		said = who + " gooide " + card + " bij op " + r.whose(sig.Seat.Partner()) +
+		said = who + " gooide " + card + " bij op " + p.whose(sig.Seat.Partner()) +
 			", een laag kaartje, en aan deze tafel betekent dat: “speel " + suit + ", daar heb ik de hoogste van” (opseinen)."
 		then = "Speel later " + suit + ", dan haal ik die slag."
 	default: // kleintjeBoer, boerOverBoer
@@ -789,7 +788,7 @@ func (r *room) signalStep(sig Signal) lessonStep {
 			". Van iemand van het koppel dat troef koos, betekent dat aan deze tafel: “ik heb de troefboer” (" + name + ")."
 		then = "Kom jij aan slag, speel dan troef: dan haal ik met de boer de troeven op."
 	}
-	if sig.Seat != r.learner().Partner() {
+	if sig.Seat != p.learner().Partner() {
 		then = ""
 	}
 	parts := []string{"Dat was een sein.", said, then}
@@ -798,9 +797,9 @@ func (r *room) signalStep(sig Signal) lessonStep {
 
 // scoreStep says how the first hand was scored, after its last trick, with
 // compliment (or "") after the result.
-func (r *room) scoreStep(compliment string) lessonStep {
-	res := r.deal.Result()
-	we := r.learner().Team()
+func (p *play) scoreStep(compliment string) lessonStep {
+	res := p.deal.Result()
+	we := p.learner().Team()
 	they := 1 - we
 	side := func(k int) string {
 		s := strconv.Itoa(res.Points[k]) + " punten"
@@ -820,7 +819,7 @@ func (r *room) scoreStep(compliment string) lessonStep {
 		parts = append(parts, pick(res.PitTeam == we, "Wij", "Zij")+" hebben alle acht slagen: dat is pit, 100 roem extra.")
 	}
 	us := res.PlayingTeam == we
-	parts = append(parts, capital(r.who(res.TrumpBy))+" koos troef, dus "+pick(us, "wij", "zij")+" moesten meer halen dan "+
+	parts = append(parts, capital(p.who(res.TrumpBy))+" koos troef, dus "+pick(us, "wij", "zij")+" moesten meer halen dan "+
 		pick(us, "zij", "wij")+", roem meegeteld.")
 	switch {
 	case !res.Nat:
@@ -833,7 +832,7 @@ func (r *room) scoreStep(compliment string) lessonStep {
 	if compliment != "" {
 		parts = append(parts, compliment)
 	}
-	parts = append(parts, "Na "+strconv.Itoa(r.opts.Hands)+" potjes wint het koppel met de meeste punten.")
+	parts = append(parts, "Na "+strconv.Itoa(p.opts.Hands)+" potjes wint het koppel met de meeste punten.")
 	return lessonStep{Spot: "score", Text: strings.Join(parts, " ")}
 }
 
@@ -841,4 +840,21 @@ func (r *room) scoreStep(compliment string) lessonStep {
 func capital(s string) string {
 	c, n := utf8.DecodeRuneInString(s)
 	return string(unicode.ToUpper(c)) + s[n:]
+}
+
+// botName is the name of the bot at seat i, without "(AI)": Juf Jannie as
+// she speaks of herself.
+func (p *play) botName(i game.Seat) string {
+	b, _ := p.t.Bot(i)
+	return b.Name
+}
+
+// numberNL writes 2..4 as a Dutch word ("drie"), other numbers in digits:
+// the lesson on signals counts the agreements with it ("Aan deze tafel
+// spreken we er drie af").
+func numberNL(n int) string {
+	if n >= 2 && n <= 4 {
+		return [...]string{"twee", "drie", "vier"}[n-2]
+	}
+	return strconv.Itoa(n)
 }

@@ -1,13 +1,15 @@
-package server
+package klaverjasserver
 
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"strings"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
 // The reasoning of the AI (games/klaverjas/README.md#the-reasoning-on-the-server):
@@ -22,28 +24,28 @@ const maxReasoningFeedback = 200
 
 // handData is hand h (its number) of the match as dealt and its decisions
 // so far, as tokens (actToken): a finished hand or the one in play.
-func (r *room) handData(h int) (dealtCards, []string, bool) {
-	if k := h - 1; k >= 0 && k < len(r.handDealt) {
-		return r.handDealt[k], strings.Fields(r.handActs[k]), true
+func (p *play) handData(h int) (dealtCards, []string, bool) {
+	if k := h - 1; k >= 0 && k < len(p.handDealt) {
+		return p.handDealt[k], strings.Fields(p.handActs[k]), true
 	}
-	if h == r.handNo && r.deal != nil && r.inHand() {
-		return r.dealt, strings.Fields(r.acts), true
+	if h == p.handNo && p.deal != nil && p.t.InHand() {
+		return p.dealt, strings.Fields(p.acts), true
 	}
 	return dealtCards{}, nil, false
 }
 
 // dealOf starts the deal of cards dc.
-func (r *room) dealOf(dc dealtCards) *game.Deal {
-	return game.NewDealFor(r.players(), dc.dealer, dc.hands, dc.talon, r.opts.TrumpMode, r.opts.Rules, dc.turned)
+func (p *play) dealOf(dc dealtCards) *game.Deal {
+	return game.NewDealFor(p.t.Players(), dc.dealer, dc.hands, dc.talon, p.opts.TrumpMode, p.opts.Rules, dc.turned)
 }
 
 // handReplay is finished hand h as the replay shows it
 // (games/klaverjas/README.md#the-review): the cards as dealt, sorted under
 // its trump, the tricks as written, and the graded decisions of rv's player in it,
 // with every option's figures or (figures false) without.
-func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
-	dc, acts, _ := r.handData(h)
-	d := r.dealOf(dc)
+func (p *play) handReplay(h int, rv *review, figures bool) replayHand {
+	dc, acts, _ := p.handData(h)
+	d := p.dealOf(dc)
 	out := replayHand{Hand: h, Choices: rv.choicesIn(h, figures)}
 	for _, tok := range acts {
 		seat, a, err := parseAct(tok)
@@ -52,10 +54,10 @@ func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 		}
 	}
 	trump, known := d.Trump()
-	for s := range r.players() {
+	for s := range p.t.Players() {
 		out.Cards[s] = game.SortHand(dc.hands[s], trump, known)
 	}
-	out.Tricks = r.writtenTricks(d.Tricks(), h)
+	out.Tricks = p.writtenTricks(d.Tricks(), h)
 	return out
 }
 
@@ -64,15 +66,15 @@ func (r *room) handReplay(h int, rv *review, figures bool) replayHand {
 // rebuilds the deal up to it. done is what was decided, or nil for the
 // decision awaited now: the hand in play, the seat's turn. ok is false
 // when there is no such decision (yet).
-func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, ok bool) {
-	dc, acts, found := r.handData(h)
-	if !found || !seat.ValidFor(r.players()) || t < 0 || t > 8 {
+func (p *play) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, ok bool) {
+	dc, acts, found := p.handData(h)
+	if !found || !seat.ValidFor(p.t.Players()) || t < 0 || t > 8 {
 		return nil, nil, false
 	}
-	live := h == r.handNo && r.inHand()
+	live := h == p.handNo && p.t.InHand()
 	// Before the first card a seat may decide twice (gedraaid: a pass, then
 	// trump once everyone passed): on its turn, the decision awaited now.
-	awaited := t == 0 && live && r.deal.Turn() == seat && (r.deal.Phase() == game.PhaseBid || r.deal.Phase() == game.PhaseTrump)
+	awaited := t == 0 && live && p.deal.Turn() == seat && (p.deal.Phase() == game.PhaseBid || p.deal.Phase() == game.PhaseTrump)
 	at, cards := -1, 0
 	for k, tok := range acts {
 		s, a, err := parseAct(tok)
@@ -81,7 +83,7 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 		}
 		switch {
 		case a.kind == actPlay:
-			if s == seat && cards/r.players()+1 == t {
+			if s == seat && cards/p.t.Players()+1 == t {
 				at = k
 			}
 			cards++
@@ -89,7 +91,7 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 			at = k
 		}
 	}
-	d = r.dealOf(dc)
+	d = p.dealOf(dc)
 	upTo := acts
 	if at >= 0 {
 		upTo = acts[:at]
@@ -105,7 +107,7 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 		return d, &a, true
 	}
 	play := d.Phase() == game.PhasePlay
-	now := live && d.Turn() == seat && (t == 0) != play && (t == 0 || cards/r.players()+1 == t)
+	now := live && d.Turn() == seat && (t == 0) != play && (t == 0 || cards/p.t.Players()+1 == t)
 	return d, nil, now
 }
 
@@ -113,23 +115,23 @@ func (r *room) decision(h, t int, seat game.Seat) (d *game.Deal, done *action, o
 // for their decisions (why) and comment on them while the match runs:
 // alone with bots, at a table of four (the engine reasons for four). With
 // other people at the table it would be help nobody else has.
-func (r *room) reasoning() bool { return r.players() == 4 && r.humanCount() == 1 }
+func (p *play) reasoning() bool { return p.t.Players() == 4 && p.t.HumanCount() == 1 }
 
 // matchView is what seat knew in deal d, a moment of hand h, with the
 // match fields filled in as viewFor does, and the signals the table plays
-// with by now (r.signals: none before the lesson on them).
-func (r *room) matchView(d *game.Deal, seat game.Seat, h int) game.View {
+// with by now (p.signals: none before the lesson on them).
+func (p *play) matchView(d *game.Deal, seat game.Seat, h int) game.View {
 	v := d.View(seat)
-	v.HandNo, v.HandsTotal = h, r.opts.Hands
-	v.MatchScore = make([]int, len(r.total))
-	for _, row := range r.scores {
+	v.HandNo, v.HandsTotal = h, p.opts.Hands
+	v.MatchScore = make([]int, len(p.total))
+	for _, row := range p.scores {
 		if row.Hand < h {
 			for k, g := range row.Gains {
 				v.MatchScore[k] += g
 			}
 		}
 	}
-	sig := r.signals()
+	sig := p.signals()
 	v.Signals = &sig
 	return v
 }
@@ -147,55 +149,55 @@ func decisionArgs(m *inMsg) (h, t int, ok bool) {
 // (games/klaverjas/README.md#client--server), made or awaited now. It
 // runs in the background, one at a time per room and over all rooms (the
 // search takes every core), and the answer goes to the asker.
-func (r *room) cmdWhy(c *client, i game.Seat, m *inMsg) {
-	if !r.reasoning() {
-		c.sendError(errInvalid, "De redenering van de AI vraag je op aan een tafel van vier, zonder andere mensen.")
-		return
+func (p *play) cmdWhy(i game.Seat, m *inMsg) error {
+	if !p.reasoning() {
+		return errors.New("De redenering van de AI vraag je op aan een tafel van vier, zonder andere mensen.")
 	}
 	h, t, ok := decisionArgs(m)
 	var d *game.Deal
 	var done *action
-	if ok && r.phase != phaseLobby {
-		d, done, ok = r.decision(h, t, i)
+	if ok && p.phase != phaseLobby {
+		d, done, ok = p.decision(h, t, i)
 	}
 	if !ok {
-		c.sendError(errInvalid, "Die beslissing is er (nog) niet.")
-		return
+		return errors.New("Die beslissing is er (nog) niet.")
 	}
-	if r.explaining {
-		c.sendError(errLimit, "Even geduld: de AI denkt nog na over de vorige vraag.")
-		return
+	if p.explaining {
+		return server.Limited(errors.New("Even geduld: de AI denkt nog na over de vorige vraag."))
 	}
-	r.explaining = true
-	v := r.matchView(d, i, h)
+	p.explaining = true
+	v := p.matchView(d, i, h)
 	msg := whyMsg{T: "why", Hand: h, Trick: t, Seat: i, Options: []optionJSON{}}
 	if done != nil {
 		played := choiceOf(*done)
 		msg.Played = &played
 	}
-	go func() {
-		r.srv.explains <- struct{}{}
-		e := r.explain(v)
-		<-r.srv.explains
-		r.post(func() {
-			r.explaining = false
-			msg.fill(e)
-			if r.seats[i].client == c {
-				c.send(mustJSON(msg))
-			}
-		})
-	}()
+	asker, log := p.t.Person(i), p.t.Logger()
+	p.t.Background(func() any {
+		p.g.explains <- struct{}{}
+		defer func() { <-p.g.explains }()
+		return explain(p.ai, log, v)
+	}, func(a any) {
+		p.explaining = false
+		e, _ := a.(Explanation)
+		msg.fill(e)
+		if p.t.Person(i) == asker {
+			p.t.Send(i, msg)
+		}
+	})
+	return nil
 }
 
-// explain asks the AI for the reasoning of view v; a panic gives none.
-func (r *room) explain(v game.View) (e Explanation) {
+// explain asks ai for the reasoning of view v; a panic gives none, and is
+// logged to log.
+func explain(ai AI, log *slog.Logger, v game.View) (e Explanation) {
 	defer func() {
-		if p := recover(); p != nil {
-			r.log.Error("Explain panicked", "panic", fmt.Sprint(p))
+		if r := recover(); r != nil {
+			log.Error("Explain panicked", "panic", fmt.Sprint(r))
 			e = Explanation{}
 		}
 	}()
-	return r.srv.ai.Explain(v)
+	return ai.Explain(v)
 }
 
 // tenths rounds points to tenths, share a share of deals to thousandths.

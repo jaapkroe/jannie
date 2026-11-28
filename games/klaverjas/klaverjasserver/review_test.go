@@ -1,4 +1,4 @@
-package server
+package klaverjasserver
 
 import (
 	"encoding/json"
@@ -106,7 +106,7 @@ func TestReviewAtGameOver(t *testing.T) {
 			host.create("Host", map[string]any{"hands": 4, "trumpMode": mode, "signals": map[string]any{"boerOverBoer": true}}, false, false)
 			guest := dial(t, ts)
 			guest.join(host.code, "Gast", "")
-			host.waitState("both seated", func(s *state) bool { return s.Players[guest.seat] != nil && !s.Players[guest.seat].Bot })
+			host.waitState("both seated", func(s *wire) bool { return s.Players[guest.seat] != nil && !s.Players[guest.seat].Bot })
 			host.send(map[string]any{"t": "start"})
 			playGame(t, rand.New(rand.NewPCG(11, 12)), 4, host, guest)
 			// The analysis sees the table's agreements on signals.
@@ -119,7 +119,7 @@ func TestReviewAtGameOver(t *testing.T) {
 			}
 			ai.mu.Unlock()
 			for _, c := range []*tclient{host, guest} {
-				s := c.waitState("the review", func(s *state) bool { return s.Review != nil && !s.Review.Pending })
+				s := c.waitState("the review", func(s *wire) bool { return s.Review != nil && !s.Review.Pending })
 				got, want := *s.Review, ai.wantReview(game.Seat(c.seat))
 				if want.Choices == 0 {
 					t.Fatalf("seat %d made no graded decision", c.seat)
@@ -247,7 +247,7 @@ func TestReviewPending(t *testing.T) {
 		t.Fatalf("review at game over with every grade held back: %+v", r)
 	}
 	close(ai.gate)
-	s := c.waitState("the review", func(s *state) bool { return s.Review != nil && !s.Review.Pending })
+	s := c.waitState("the review", func(s *wire) bool { return s.Review != nil && !s.Review.Pending })
 	if want := ai.wantReview(0); s.Review.Choices != want.Choices || s.Review.Pct != want.Pct {
 		t.Errorf("review %+v, want %+v", *s.Review, want)
 	}
@@ -286,22 +286,20 @@ func TestRoemAdded(t *testing.T) {
 // the trick, and not when their own team does.
 func TestReviewTrick(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	r.seats[1] = newHuman("A")
-	r.seats[3] = newHuman("B")
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false, 1, 3)
 	r.reviewOf(1).roemAt = 20
 	r.reviewOf(3).roemAt = 50
 	r.reviewTrick(game.Trick{Winner: 0})
-	if rv := r.seats[1].review; rv.roem != 20 || rv.roemTimes != 1 || rv.roemAt != 0 {
+	if rv := r.reviewAt(1); rv.roem != 20 || rv.roemTimes != 1 || rv.roemAt != 0 {
 		t.Errorf("seat 1 after an opponent's trick: %+v", rv)
 	}
-	if rv := r.seats[3].review; rv.roem != 50 || rv.roemTimes != 1 {
+	if rv := r.reviewAt(3); rv.roem != 50 || rv.roemTimes != 1 {
 		t.Errorf("seat 3 after an opponent's trick: %+v", rv)
 	}
 	r.reviewOf(1).roemAt = 20
 	r.reviewTrick(game.Trick{Winner: 3})
-	if rv := r.seats[1].review; rv.roem != 20 || rv.roemTimes != 1 || rv.roemAt != 0 {
+	if rv := r.reviewAt(1); rv.roem != 20 || rv.roemTimes != 1 || rv.roemAt != 0 {
 		t.Errorf("seat 1 after its own team's trick: %+v", rv)
 	}
 }
@@ -309,9 +307,8 @@ func TestReviewTrick(t *testing.T) {
 // TestReviewJSON: a review without moments lists none, as [] on the wire.
 func TestReviewJSON(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	r.seats[0] = newHuman("A")
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false)
 	rv := r.reviewOf(0)
 	rv.choices, rv.stake = 1, 20
 	r.phase = phaseGameOver
@@ -333,12 +330,26 @@ func TestReviewJSON(t *testing.T) {
 // timed.
 func TestReviewSpeed(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	r.seats[0] = newHuman("A")
-	r.seats[2] = newHuman("B")
-	r.phase = phaseGameOver
+	s, ts, _ := newTestServer(t)
+	// B at seat 2, and C at 1, whose connection drops and comes back: a
+	// turn that opened before is not timed.
+	a := dial(t, ts)
+	a.create("A", nil, false, false)
+	a.sit(0)
+	b := dial(t, ts)
+	b.join(a.code, "B", "")
+	b.sit(2)
+	c := dial(t, ts)
+	c.join(a.code, "C", "")
+	c.sit(1)
 	sec := func(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
+	opened := time.Now().Add(-sec(4))
+	c.conn.CloseNow()
+	a.waitSeat("away", 1)
+	c2 := dial(t, ts)
+	c2.join(a.code, "C", c.token)
+	r := holdRoom(t, s, a.code)
+	r.phase = phaseGameOver
 	r.reviewOf(0).thinks = []think{{sec(2), 1, 1}, {sec(9), 2, 0}, {sec(3), 2, 4}, {sec(1), 3, 8}}
 	r.reviewOf(2).thinks = []think{{sec(5), 1, 2}, {sec(7), 1, 3}, {sec(6), 2, 1}}
 	sp := r.speedOf(0)
@@ -357,7 +368,6 @@ func TestReviewSpeed(t *testing.T) {
 		t.Error("a speed without a timed decision")
 	}
 	v := &game.View{HandNo: 5, Phase: game.PhasePlay, Tricks: make([]game.Trick, 2)}
-	opened := time.Now().Add(-sec(4))
 	r.timeChoice(2, opened, true, v)
 	if th := r.reviewOf(2).thinks; len(th) != 1 || th[0].hand != 5 || th[0].trick != 3 || th[0].d < sec(4) {
 		t.Errorf("thinks %+v", th)
@@ -366,31 +376,29 @@ func TestReviewSpeed(t *testing.T) {
 	if th := r.reviewOf(2).thinks; len(th) != 1 {
 		t.Errorf("a turn that opened while the player was away was timed: %+v", th)
 	}
-	r.seats[2].leftAt = opened.Add(sec(1))
-	r.timeChoice(2, opened, true, v)
-	if th := r.reviewOf(2).thinks; len(th) != 1 {
+	r.timeChoice(1, opened, true, v)
+	if th := r.reviewOf(1).thinks; len(th) != 0 {
 		t.Errorf("a turn in which the connection dropped was timed: %+v", th)
 	}
 }
 
-// TestReviewReset: a new match starts every human's review afresh; a grade
-// of the old match that comes in late goes to the old review.
+// TestReviewReset: a match starts every human's review afresh; a grade of
+// an earlier review that comes in late goes to that review; an analysis
+// whose match is gone is skipped once it has a slot.
 func TestReviewReset(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	r.seats[0] = newHuman("A")
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false)
 	old := r.reviewOf(0)
 	old.choices = 5
-	r.fillSeats()
 	r.startReviews()
-	rv := r.seats[0].review
+	rv := r.reviewAt(0)
 	if rv == old || rv.choices != 0 {
 		t.Errorf("review not started afresh: %+v", rv)
 	}
 	for i := 1; i < 4; i++ {
-		if r.seats[i].review != nil {
-			t.Errorf("bot seat %d has a review", i)
+		if r.reviewAt(game.Seat(i)) != nil {
+			t.Errorf("seat %d without a person has a review", i)
 		}
 	}
 	hearts := game.Hearts
@@ -398,21 +406,15 @@ func TestReviewReset(t *testing.T) {
 	if rv.choices != 0 || rv.lost != 0 {
 		t.Errorf("a late grade of the old match counts: %+v", rv)
 	}
-	// The old match's analyses still waiting for a slot are skipped.
+	log := r.t.Logger()
 	ran := false
-	s.analyse(old.staleIn(r), func() { ran = true })
+	r.g.analyse(log, func() bool { return true }, func() { ran = true })
 	if ran {
-		t.Error("an analysis of the old match ran")
+		t.Error("an analysis of a match that is gone ran")
 	}
-	s.analyse(rv.staleIn(r), func() { ran = true })
+	r.g.analyse(log, r.stale(), func() { ran = true })
 	if !ran {
-		t.Error("an analysis of the new match was skipped")
-	}
-	r.stop()
-	ran = false
-	s.analyse(rv.staleIn(r), func() { ran = true })
-	if ran {
-		t.Error("an analysis ran after the room stopped")
+		t.Error("an analysis of the match in play was skipped")
 	}
 }
 
@@ -420,9 +422,8 @@ func TestReviewReset(t *testing.T) {
 // review, even while the luck of their last hand is still being measured.
 func TestReviewOnlyLuckPending(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	r.seats[0] = newHuman("A")
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false)
 	r.phase = phaseGameOver
 	rv := r.reviewOf(0)
 	rv.pending = 1
@@ -482,7 +483,7 @@ func TestReviewPerHand(t *testing.T) {
 	c := dial(t, ts)
 	c.create("Piet", map[string]any{"hands": 8, "seed": 99, "trumpMode": "gedraaid"}, false, true)
 	playGame(t, rand.New(rand.NewPCG(41, 42)), 8, c)
-	s := c.waitState("the review", func(s *state) bool { return s.Review != nil && !s.Review.Pending })
+	s := c.waitState("the review", func(s *wire) bool { return s.Review != nil && !s.Review.Pending })
 	ai.mu.Lock()
 	recs := ai.grades[0]
 	ai.mu.Unlock()
@@ -685,7 +686,7 @@ func TestHandReviewFigures(t *testing.T) {
 	}
 	inState := func(c *tclient) {
 		t.Helper()
-		s := c.waitState("the review", func(s *state) bool { return s.Review != nil && !s.Review.Pending })
+		s := c.waitState("the review", func(s *wire) bool { return s.Review != nil && !s.Review.Pending })
 		for _, rh := range s.Review.Replay {
 			for _, d := range rh.Choices {
 				if d.Options != nil || d.Worlds != 0 {
@@ -736,19 +737,16 @@ func TestHandReviewAfterReconnect(t *testing.T) {
 	if before.Pending == 0 {
 		t.Fatalf("every grade held back, yet: %s", m.raw)
 	}
-	s.mu.Lock()
-	r := s.rooms[c.code]
-	s.mu.Unlock()
 	c.conn.CloseNow()
 	waitFor(t, "disconnect seen", func() bool {
-		var n int
-		call(r, func() { n = r.connectedHumans() })
-		return n == 0
+		var here bool
+		s.run(t, c.code, func(r *play) { here = r.t.Present(0) })
+		return !here
 	})
 	close(ai.gate)
 	waitFor(t, "grades in", func() bool {
 		var n int
-		call(r, func() { n = r.seats[0].review.gradingIn[1] })
+		s.run(t, c.code, func(r *play) { n = r.reviews[0].gradingIn[1] })
 		return n == 0
 	})
 	c2 := dial(t, ts)
@@ -765,18 +763,17 @@ func TestHandReviewAfterReconnect(t *testing.T) {
 // theirs graded yet) gets the replay with no choices.
 func TestHandReviewWithoutReview(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newTestServer(t)
-	r := newRoom(s, "TEST")
-	defer r.stop()
-	r.seats[0] = newHuman("A")
+	s, ts, _ := newTestServer(t)
+	r, c := heldTable(t, s, ts, nil, false)
 	r.phase = phaseHandEnd
 	r.handNo = 1
 	r.handDealt = []dealtCards{{dealer: 0, hands: game.Shuffle(rand.New(rand.NewPCG(3, 4))), turned: game.Hearts}}
 	r.handActs = []string{""}
-	c := newClient(s, nil, "1.2.3.4", "test")
 	hand := 1
-	r.cmdHandReview(c, 0, &inMsg{Hand: &hand})
-	b := string(<-c.out)
+	if err := r.cmdHandReview(0, &inMsg{Hand: &hand}); err != nil {
+		t.Fatal(err)
+	}
+	b := string(c.waitType("handReview").raw)
 	if !strings.HasPrefix(b, `{"t":"handReview","hand":1,"pending":0,"replay":{"hand":1,`) || !strings.HasSuffix(b, `,"choices":[]}}`) {
 		t.Errorf("answer %s", b)
 	}

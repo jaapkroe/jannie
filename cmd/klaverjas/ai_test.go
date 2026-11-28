@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"jannie/games/klaverjas/game"
+	"jannie/games/klaverjas/klaverjasserver"
 	"jannie/platform/server"
 )
 
 // TestBotAI plays deals with the real bots through the adapter.
 func TestBotAI(t *testing.T) {
-	var ai server.AI = botAI{}
+	var ai klaverjasserver.AI = botAI{}
 	personas := ai.Personas()
 	if len(personas) != 8 || !slices.ContainsFunc(personas, func(p server.Persona) bool { return p.ID == "jannie" }) {
 		t.Fatalf("personas %+v", personas)
@@ -29,7 +30,7 @@ func TestBotAI(t *testing.T) {
 		if level != "" {
 			id = personas[k].ID
 		}
-		var brains [4]server.Brain
+		var brains [4]klaverjasserver.Brain
 		for i := range brains {
 			brains[i] = ai.NewBrain(id, level, uint64(k*4+i))
 		}
@@ -56,7 +57,7 @@ func TestBotAI(t *testing.T) {
 					t.Errorf("play advice %+v for legal %v", a, v.Legal)
 				}
 				c := brains[s].Play(v)
-				if g := ai.Grade(v, server.Choice{Card: &c}); g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card || g.Text != a.Text) {
+				if g := ai.Grade(v, klaverjasserver.Choice{Card: &c}); g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card || g.Text != a.Text) {
 					t.Errorf("grade %+v of %v, advice %+v", g, c, a)
 				}
 				err = d.Play(s, c)

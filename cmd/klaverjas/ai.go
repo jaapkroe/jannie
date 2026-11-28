@@ -5,10 +5,11 @@ import (
 
 	"jannie/games/klaverjas/bot"
 	"jannie/games/klaverjas/game"
+	"jannie/games/klaverjas/klaverjasserver"
 	"jannie/platform/server"
 )
 
-// botAI adapts package bot to server.AI.
+// botAI adapts package bot to klaverjasserver.AI.
 type botAI struct{}
 
 // neutral plays for a human who is away: no character, average boldness.
@@ -26,7 +27,7 @@ func (botAI) Personas() []server.Persona {
 	return out
 }
 
-func (botAI) NewBrain(personaID, level string, seed uint64) server.Brain {
+func (botAI) NewBrain(personaID, level string, seed uint64) klaverjasserver.Brain {
 	p, ok := bot.ByID(personaID)
 	if !ok {
 		p = neutral
@@ -35,37 +36,37 @@ func (botAI) NewBrain(personaID, level string, seed uint64) server.Brain {
 	return bot.New(p, lvl, seed)
 }
 
-func (botAI) Advise(v game.View) server.Advice {
+func (botAI) Advise(v game.View) klaverjasserver.Advice {
 	a := bot.Advise(v)
-	return server.Advice{Card: a.Card, Suit: a.Suit, Play: a.Play, Text: a.Text}
+	return klaverjasserver.Advice{Card: a.Card, Suit: a.Suit, Play: a.Play, Text: a.Text}
 }
 
-func (botAI) Grade(v game.View, c server.Choice) server.Grade {
+func (botAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Grade {
 	g := bot.GradeChoice(v, bot.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play})
-	return server.Grade{
+	return klaverjasserver.Grade{
 		Stake: g.Stake, Lost: g.Lost, Gain: g.Gain, Text: g.Text, Nat: g.Nat,
 		Better:  choice(g.Better),
 		Obvious: choice(g.Obvious),
-		Played:  server.Outcome(g.Played),
-		Other:   server.Outcome(g.Other),
-		Fault: server.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points, Text: g.Fault.Text,
-			Outcome: server.Outcome(g.Fault.Outcome)},
+		Played:  klaverjasserver.Outcome(g.Played),
+		Other:   klaverjasserver.Outcome(g.Other),
+		Fault: klaverjasserver.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points, Text: g.Fault.Text,
+			Outcome: klaverjasserver.Outcome(g.Fault.Outcome)},
 		Options: options(g.Options),
 		Worlds:  g.Worlds,
 	}
 }
 
 // choice is a choice of package bot as the server's.
-func choice(c bot.Choice) server.Choice {
-	return server.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play}
+func choice(c bot.Choice) klaverjasserver.Choice {
+	return klaverjasserver.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play}
 }
 
 // options are options of package bot as the server's.
-func options(opts []bot.Option) []server.Option {
-	var out []server.Option
+func options(opts []bot.Option) []klaverjasserver.Option {
+	var out []klaverjasserver.Option
 	for _, o := range opts {
-		out = append(out, server.Option{
-			Choice: choice(o.Choice), Value: o.Value, SE: o.SE, Outcome: server.Outcome(o.Outcome), Parts: o.Parts, Why: o.Why,
+		out = append(out, klaverjasserver.Option{
+			Choice: choice(o.Choice), Value: o.Value, SE: o.SE, Outcome: klaverjasserver.Outcome(o.Outcome), Parts: o.Parts, Why: o.Why,
 		})
 	}
 	return out
@@ -73,9 +74,9 @@ func options(opts []bot.Option) []server.Option {
 
 func (botAI) HandLuck(v game.View) float64 { return bot.HandLuck(v) }
 
-func (botAI) Explain(v game.View) server.Explanation {
+func (botAI) Explain(v game.View) klaverjasserver.Explanation {
 	e := bot.Explain(v)
-	return server.Explanation{
+	return klaverjasserver.Explanation{
 		Normaal: choice(e.Normaal), Rule: e.Rule, Sterk: choice(e.Sterk), SterkWhy: e.SterkWhy,
 		Hint: choice(e.Hint), HintText: e.HintText, HintWhy: e.HintWhy, Worlds: e.Worlds, Options: options(e.Options),
 	}
@@ -85,17 +86,17 @@ func (botAI) ExplainTrick(t game.Trick, trump game.Suit, names [4]string) string
 	return bot.ExplainTrick(t, trump, names)
 }
 
-func (botAI) TrickSignals(v game.View) []server.Signal {
-	var out []server.Signal
+func (botAI) TrickSignals(v game.View) []klaverjasserver.Signal {
+	var out []klaverjasserver.Signal
 	for _, s := range bot.TrickSignals(v) {
-		out = append(out, server.Signal(s))
+		out = append(out, klaverjasserver.Signal(s))
 	}
 	return out
 }
 
-func (botAI) SignalChance(v game.View, prefer game.Card) (server.Signal, bool) {
+func (botAI) SignalChance(v game.View, prefer game.Card) (klaverjasserver.Signal, bool) {
 	s, ok := bot.SignalChance(v, prefer)
-	return server.Signal(s), ok
+	return klaverjasserver.Signal(s), ok
 }
 
 func (botAI) Chat(personaID string, ev server.ChatEvent, rng *rand.Rand) string {

@@ -159,9 +159,8 @@ The `Containerfile`'s stages:
   packages it reaches: `go test` prints `(cached)` for a package whose test
   binary and flags are those of a run that passed, as it does for
   `make test`. A change to one game's bots reruns the tests of that bot
-  package and of the game's server, and no others; a change to `platform/`,
-  or to klaverjas's rules, which `platform/server` imports, reruns nearly
-  all. Without the directory the next build compiles and tests everything
+  package and of the game's server, and no others; a change to `platform/`
+  reruns nearly all. Without the directory the next build compiles and tests everything
   again, and removing it is the way to make every test run: `--no-cache`
   skips podman's layers and leaves the mount. The binaries are byte for
   byte the same either way.
@@ -296,9 +295,8 @@ new server, and restarts the whole pod, when:
 
 - the server's code changed since the commit the running server (its
   `:current` image's label) was built from: `go.mod`, `go.sum`, the
-  `Containerfile`, and the Go code of `platform/`, of the game packages
-  `platform/` imports (klaverjas's rules, for its built-in game), of the
-  game's folder and of its main package, without Go tests and their
+  `Containerfile`, and the Go code of `platform/` (which imports no game),
+  of the game's folder and of its main package, without Go tests and their
   `testdata/` and without what the image's build stage leaves out (`web/`,
   `*.md`, `*.mk`, `*.mjs`). For a game of the overlay both of its commits
   count, its folder being in `extra/`'s;

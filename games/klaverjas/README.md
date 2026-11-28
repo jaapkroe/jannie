@@ -8,11 +8,11 @@ the table of
 [docs/protocol.md](../../docs/protocol.md), from the shell of
 [docs/frontend.md](../../docs/frontend.md); this file has what is klaverjas's
 own: its rules, options, Go APIs, bots, signals, protocol messages and
-screens. Its packages are `games/klaverjas/game` (the rules) and
-`games/klaverjas/bot` (the bots), its server side the
-`platform/server/klaverjas_*.go` files, still built into the table
-([docs/architecture.md, "What is not generic yet"](../../docs/architecture.md#what-is-not-generic-yet)),
-and its site `games/klaverjas/web`.
+screens. Its packages are `games/klaverjas/game` (the rules),
+`games/klaverjas/bot` (the bots) and `games/klaverjas/klaverjasserver`
+(the game at the table, on the Game API of
+[docs/server.md, "The Game API"](../../docs/server.md#the-game-api)), and its
+site `games/klaverjas/web`.
 
 ## Rules as implemented
 
@@ -153,7 +153,7 @@ The engine counts all roem as before: hints, the bots' search and the
 grades of the review see every trick's roem (`TestIdentity` holds). Only
 the table's score follows the calls (`Deal.ResultRoem`), and the review
 adds *Roem niet gemeld* ([Spelanalyse on the server](#spelanalyse-on-the-server)).
-Training and the lessons always write roem automatically (`trainingOpts`).
+Training and the lessons always write roem automatically (`roomOpts.fix`).
 
 ### Scoring a hand
 
@@ -250,16 +250,19 @@ bid), with two "Met z'n tweeën, Utrechts" (no rules: nobody has a partner).
 
 ### Training mode
 
-`training: true` at create makes a solo room: 1 human at seat
-0, partner bot **Juf Jannie** at seat 2, two random opponents, tempo `rustig` by
-default, nobody else can join. With option `tips`, on by default, the player
+`training: true` at create makes a solo room (a room of its own kind,
+[docs/server.md, "Rooms without a lobby"](../../docs/server.md#rooms-without-a-lobby)):
+1 human at seat 0, partner bot **Juf Jannie** at seat 2, two random
+opponents, tempo `rustig` by default, nobody else can join, and the
+lobby commands that would change the table get "Deze tafel ligt vast.". With option `tips`, on by default, the player
 gets hints and an explanatory tip after every trick (the last trick of a
 hand waits for its tip, [Training: the last trick waits for its tip](#training-the-last-trick-waits-for-its-tip); each tip is a line of Juf Jannie in the chat too).
 With option `lesson` Juf Jannie gives one of her lessons, a match each
 ([Lessons](#lessons)); without it the match is *vrij spelen*, with those hints and tips
-alone. `trainingOpts`, at `create` and on `opts`, keeps the table to four
-players, a lesson to its length, and the lesson on signals to something to
-teach: at `makkelijk` it plays `normaal`, and with no agreements the defaults.
+alone. The table has four players; at `create` the lesson on signals
+plays `normaal` bots for `makkelijk`, so it has something to teach, and
+on every change of the options (`roomOpts.fix`) a lesson keeps its length
+and the lesson on signals the default agreements when none are chosen.
 A training table with `makkelijk` bots plays without signals (`noSignals`):
 they neither give nor read one, Juf Jannie included, so no hint counts on
 one. As anyone alone with bots, the player asks the engine's reasoning
@@ -409,12 +412,13 @@ smaller tables.
 
 ### The AI seam
 
-The table sees klaverjas's bots and analysis through the interface `AI` of
-package `server`; `cmd/klaverjas/ai.go` adapts package `bot` to it, and
-`server.Klaverjas(ai)` makes the game
+Klaverjas's server side sees its bots and analysis through the interface
+`AI` of package `klaverjasserver`; `cmd/klaverjas/ai.go` adapts package
+`bot` to it, and `klaverjasserver.New(ai)` makes the game for
+`server.Config.Game`
 ([docs/server.md, "Config and New"](../../docs/server.md#config-and-new)).
 The interface's methods are in its doc comment
-(`platform/server/klaverjas_ai.go`).
+(`games/klaverjas/klaverjasserver/ai.go`).
 
 ## Bots
 
@@ -518,7 +522,7 @@ and the player gets an update without event once the last one is in.
 
 ### The reasoning on the server
 
-`klaverjas_why.go`: a player alone with bots (nobody else at the table is
+`klaverjasserver/why.go`: a player alone with bots (nobody else at the table is
 a person; a seat its player left counts as nobody) at a table of four,
 the engine reasoning for four, may ask `why` about their own decisions and
 give `feedback` about one of them, while the match runs and after it
@@ -621,7 +625,7 @@ otherwise cover the tip at once.
 Training with option `lesson`. Juf Jannie gives three lessons, chosen in the Oefenen sheet ([Home](#home)): option
 `lesson` is `basis`, `roem` or `seinen`, or "" for *vrij spelen*, the game
 without a lesson. Each lesson is one match of `lessonLength` hands (8;
-`trainingOpts` forces option `hands`), taught a step at a time (`klaverjas_lesson.go`).
+`roomOpts.fix` forces option `hands`), taught a step at a time (`klaverjasserver/lesson.go`).
 A step is the state's `lesson`,
 `{n, text, spot, card, manual}`, for the learner alone; `spot` names the
 part of the screen it is about ([Lessons on screen](#lessons-on-screen)), `card` the card in the hand for spot
@@ -692,8 +696,8 @@ a rematch repeats the lesson from the start, as `startMatch` clears it):
   learner plays (spot `trump`).
 - **Signals**, in `seinen` at the first deal: what a signal is, then each
   agreement of the table in a step of its own. The lesson always has some:
-  `trainingOpts` raises `makkelijk` to `normaal` and replaces empty `signals`
-  by the defaults. Then the first three chances the learner has to signal
+  its `create` raises `makkelijk` to `normaal`, and empty `signals` become
+  the defaults. Then the first three chances the learner has to signal
   truthfully (`SignalChance`, the hint's card first, if any): on their turn, before
   the hint, what the card would say and what Juf Jannie does with it, and
   "Mijn tip is een andere kaart." when the hint is another, never with option

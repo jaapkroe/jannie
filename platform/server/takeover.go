@@ -13,7 +13,7 @@ func (r *room) waitingFor() cards.Seat {
 	if !r.inHand() || r.pending != stepNone {
 		return cards.NoSeat
 	}
-	i := r.gp.turn()
+	i := r.x.turn()
 	if i == cards.NoSeat {
 		return cards.NoSeat
 	}

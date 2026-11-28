@@ -96,7 +96,6 @@ platform/                    what every game shares
   server/                    the table: rooms and codes, seats and the lobby, bots and their chat, calls,
                              reconnects, the takeover question, pacing, limits, the game-log writer; the
                              Game API for the games (api.go, ext.go; docs/server.md)
-  server/klaverjas_*.go      klaverjas's server side, still built into the table
   server/servertest/         a test kit for any game's server tests
   serve/                     what every binary shares: flags, HTTP server, graceful shutdown, -healthcheck,
                              the dev static handler (platform/web ∪ the game's web/) and the game's 404 page
@@ -119,6 +118,9 @@ games/klaverjas/
   game/                      pure rules engine: legal moves, tricks, roem, scoring, the deal state machine;
                              re-exports platform/cards's seats and cards
   bot/                       bot personalities, play levels, hints and advice, the review, chat lines
+  klaverjasserver/           klaverjas at the table (server.Game): options, the hands, training and its
+                             lessons, roem melden, the review and the reasoning, the state, the game log's
+                             records; the bots and analysis through its AI (cmd/klaverjas adapts bot)
   web/                       index.html  favicon.svg  manifest.webmanifest  og.png (link preview)
                              icon-full.svg  apple-touch-icon.png  icon-192.png  icon-512.png  icon-maskable-512.png
                              css/klaverjas.css (linked between app.css and cards.css; the manual's styles last)
@@ -134,8 +136,7 @@ deploy/                      the templates every game renders (game.pod.in, game
                              game-server.container.in) and nginx.conf (docs/deployment.md)
 docs/                        the platform's docs
 test/sites.test.mjs          every site: its own files, its request budget, its own game only
-test/layout.test.mjs         the Go imports: the platform imports no game (but for klaverjas's files and
-                             the tests in platform/server), no game imports another, a game's main package
+test/layout.test.mjs         the Go imports: the platform imports no game, no game imports another, a game's main package
                              only platform/ and its folder, platform/cards nothing of the module, and a
                              game's packages what the import table of its test/facts.mjs allows
 test/docs.test.mjs           the docs' links and anchors, and every reference to a doc in the code
@@ -176,14 +177,15 @@ project uses Node 26).
 ## The seams
 
 **Server.** One process serves exactly one game: `server.Config{Game: …}`.
-Klaverjas is the built-in game (`server.Klaverjas(ai)`), on its original
-match code; any other game implements the exported `Game` interface (name,
-seat range, personas, its options, its bots' brains and chat, and a `Play`
-per match) on a `*Table` handle (the shared state envelope, phases, pauses,
-turns, emits, bot thinking, chat, the game log). The table drives; a game
-never schedules itself. Klaverjas's wire format is exactly what it was
-before toepen existed; a game's messages are unknown on another's server.
-[server.md](server.md) has the API.
+Every game implements the exported `Game` interface (name, seat range,
+personas, its options, its bots' brains and chat, and a `Play` per match)
+on a `*Table` handle (the shared state envelope, phases, pauses, turns,
+emits, bot thinking, chat, the game log): klaverjas in
+`games/klaverjas/klaverjasserver`, toepen in
+`games/toepen/toepenserver`. The table drives; a game never schedules
+itself, and the table imports no game. Klaverjas's wire format is exactly
+what it was before toepen existed; a game's messages are unknown on
+another's server. [server.md](server.md) has the API.
 
 **Frontend.** The shell imports the game only in `main.js`, through
 `./game.js`; `home.js` and `panels.js` get it at boot. Every site keeps to
@@ -202,21 +204,6 @@ finds the games by their folders, so a game is added in its folder alone
 
 ## What is not generic yet
 
-- **Klaverjas on the table.** Klaverjas's server side is still built into
-  the table: the `platform/server/klaverjas_*.go` files, in package
-  `server`, behind an unexported seam (`games.go`) next to the exported
-  Game API that toepen uses. The API now has part of what training needs
-  of the table: the fields of `create`, a chosen seat, bots on chosen
-  seats and a fixed table (`Opener`,
-  [server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)),
-  messages to one seat (`Table.Send`) and the coach's chat lines
-  (`Table.CoachChat`). Moving klaverjas onto it still needs what the API
-  lacks so far: table options a room fixes (training plays with four, its
-  lesson on signals with bots at least at normaal), its own texts for the
-  lobby commands a fixed table refuses, hooks in the match loop for the
-  lessons, the timing and seat changes the review reads, a summary that
-  waits for `ready` while one person is at the table and counts down once
-  there are two, and its own shape of the game-log record.
 - **Cards.** `platform/cards` holds the seats and the 32-card deck that
   klaverjas and toepen share ([server.md, "platform/cards"](server.md#platformcards));
   a 52-card game brings its own `Card` and `Rank` and shares `Seat` and

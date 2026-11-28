@@ -13,7 +13,7 @@ import (
 
 func TestMessageTooBig(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t)
+	_, ts := newTestServer(t)
 	c := dial(t, ts)
 	c.send(map[string]any{"t": "chat", "text": strings.Repeat("x", maxMessageBytes)})
 	select {
@@ -31,7 +31,7 @@ func TestMessageTooBig(t *testing.T) {
 
 func TestMessageRate(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.msgRate = 20 })
+	_, ts := newTestServer(t, func(s *Server) { s.msgRate = 20 })
 	c := dial(t, ts)
 	// The server may close the connection as soon as the 21st ping arrives, so
 	// a write after that can fail; one before it cannot.
@@ -74,7 +74,7 @@ func TestMessageRate(t *testing.T) {
 
 func TestBadMessages(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t)
+	_, ts := newTestServer(t)
 	c := dial(t, ts)
 	ctx := context.Background()
 	c.conn.Write(ctx, websocket.MessageText, []byte("{niet json"))
@@ -97,7 +97,7 @@ func TestBadMessages(t *testing.T) {
 
 func TestPerIPLimits(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.maxPerIP, s.createMax = 4, 3 })
+	s, ts := newTestServer(t, func(s *Server) { s.maxPerIP, s.createMax = 4, 3 })
 	for range s.maxPerIP {
 		dialIP(t, ts, "192.0.2.1")
 	}
@@ -123,7 +123,7 @@ func TestPerIPLimits(t *testing.T) {
 // phones that dropped out.
 func TestClubOnOneAddress(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t)
+	s, ts := newTestServer(t)
 	const ip = "192.0.2.30"
 	tab := dialIP(t, ts, ip)
 	for range s.maxPerIP {
@@ -150,7 +150,7 @@ func TestClubOnOneAddress(t *testing.T) {
 
 func TestMaxRooms(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) {
+	s, ts := newTestServer(t, func(s *Server) {
 		s.cfg.MaxRooms = 2
 		s.evictAfter = time.Hour
 	})
@@ -187,7 +187,7 @@ func TestMaxRooms(t *testing.T) {
 
 func TestLiveRoomsPerAddress(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) { s.liveMax = 2 })
+	s, ts := newTestServer(t, func(s *Server) { s.liveMax = 2 })
 	c := dialIP(t, ts, "192.0.2.20")
 	c.create("Piet", nil, false, false)
 	c.create("Piet", nil, false, false) // the first lobby stays, empty
@@ -208,7 +208,7 @@ func TestLiveRoomsPerAddress(t *testing.T) {
 
 func TestJoinRate(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.joinRate, s.joinBurst = 1, 3 })
+	_, ts := newTestServer(t, func(s *Server) { s.joinRate, s.joinBurst = 1, 3 })
 	x := dial(t, ts)
 	for range 3 {
 		x.send(map[string]any{"t": "join", "code": "ZZZZ", "name": "X"})
@@ -227,7 +227,7 @@ func TestJoinRate(t *testing.T) {
 // codes) is refused for a while; a seat token still works.
 func TestFailedJoinsBlock(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) {
+	s, ts := newTestServer(t, func(s *Server) {
 		s.joinFailMax = 3
 		s.joinBlock = 300 * time.Millisecond
 	})
@@ -280,7 +280,7 @@ func TestFailedJoinsBlock(t *testing.T) {
 
 func TestOriginCheck(t *testing.T) {
 	t.Parallel()
-	_, ts, _ := newTestServer(t, func(s *Server) { s.cfg.AllowedOrigins = []string{"*.kroes.dev"} })
+	_, ts := newTestServer(t, func(s *Server) { s.cfg.AllowedOrigins = []string{"*.kroes.dev"} })
 	url := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 	try := func(origin string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -304,7 +304,7 @@ func TestOriginCheck(t *testing.T) {
 
 func TestShutdown(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t)
+	s, ts := newTestServer(t)
 	c := dial(t, ts)
 	c.create("Piet", map[string]any{}, false, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -335,7 +335,7 @@ func TestShutdown(t *testing.T) {
 
 func TestJanitor(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) {
+	s, ts := newTestServer(t, func(s *Server) {
 		s.idleTimeout = 100 * time.Millisecond
 		s.overTimeout = 100 * time.Millisecond
 		s.janitorEvery = 20 * time.Millisecond
@@ -357,14 +357,7 @@ func TestJanitor(t *testing.T) {
 	// A finished game goes too, even with players connected; they hear so.
 	d := dial(t, ts)
 	d.create("Piet", map[string]any{"hands": 4}, false, true)
-	s.mu.Lock()
-	r := s.rooms[d.code]
-	s.mu.Unlock()
-	call(r, func() {
-		r.pending = stepNone
-		r.handNo = r.opts.Hands
-		r.nextHand()
-	})
+	gameOverNow(t, s, d.code)
 	d.waitEvent("gameOver")
 	e := d.waitError(errUnknown)
 	if !strings.Contains(e.errMsg(), "opgeruimd") {
@@ -378,7 +371,7 @@ func TestJanitor(t *testing.T) {
 // may return to stays.
 func TestJanitorAbandoned(t *testing.T) {
 	t.Parallel()
-	s, ts, _ := newTestServer(t, func(s *Server) {
+	s, ts := newTestServer(t, func(s *Server) {
 		s.idleTimeout = time.Hour
 		s.overTimeout = time.Hour
 		s.abandonTimeout = 100 * time.Millisecond
@@ -400,12 +393,7 @@ func TestJanitorAbandoned(t *testing.T) {
 	lobby.conn.CloseNow()
 	over := dial(t, ts)
 	over.create("Piet", map[string]any{"hands": 4}, false, true)
-	r := roomOf(t, s, over.code)
-	call(r, func() {
-		r.pending = stepNone
-		r.handNo = r.opts.Hands
-		r.nextHand()
-	})
+	gameOverNow(t, s, over.code)
 	over.waitEvent("gameOver")
 	if !registered(over.code) {
 		t.Fatal("finished game with a player removed")
