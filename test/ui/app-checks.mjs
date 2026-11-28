@@ -909,12 +909,19 @@ CHECKS.review = async browser => {
     await waitFor(P, () => !document.querySelector('.m-replay.open'), { label: 'the replay closed' });
 
     // In the next hand: running totals per row, then the previous hand's
-    // tricks, while the updates after a card of ours come in.
+    // tricks, while the updates after a card of ours come in. They are held
+    // from the one after our card: a card the app sees no answer to for 4 s
+    // (ACK_MS in platform/web/js/main.js) is a dead connection to it, and it
+    // reconnects.
     await playUntil(P, () => Number(document.querySelector('.potje-n b')?.textContent) === 2 && !!document.querySelector('.hand.my-turn .card.legal'), { label: 'my turn in potje 2' });
-    await P.page.evaluate(() => { window.__kj.last().__hold = []; });
+    await P.page.evaluate(() => { window.__kj.last().__holdAfter = 'play'; });
     await playLegal(P);
     await press(P, '.score-pill');
-    await waitFor(P, () => document.querySelector('.m-score.open .scoresheet'), { label: 'score sheet' });
+    // On a phone the sheet slides up for 0.28 s: a row measured on the way
+    // is tapped where it no longer is, below it, when the tap comes late (a
+    // loaded machine). So the rows are read and tapped with the sheet at rest.
+    await waitFor(P, () => document.querySelector('.m-score.open .scoresheet')
+      && !document.querySelector('.m-score').getAnimations({ subtree: true }).some(a => a.effect.getComputedTiming().endTime < Infinity), { label: 'score sheet in place' });
     const sheet = await P.page.evaluate(() => ({
       rows: [...document.querySelectorAll('.m-score tbody tr:not(.live)')].map(tr => [...tr.querySelectorAll('td.num')].map(td => ({
         score: Number(td.querySelector('b').textContent), stand: td.querySelector('small.stand')?.textContent,
