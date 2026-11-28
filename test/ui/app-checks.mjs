@@ -1612,7 +1612,7 @@ CHECKS.support = async browser => {
       }
       await press(P, '#btn-support');
       await waitFor(P, () => document.querySelector('.m-info.open a.btn-go'), { label: 'support sheet' });
-      const a = await P.page.$eval('.m-info a.btn-go', e => ({ href: e.href, target: e.target, rel: e.rel, text: e.textContent }));
+      const a = await P.page.$eval('.m-info.open a.btn-go', e => ({ href: e.href, target: e.target, rel: e.rel, text: e.textContent }));
       if (a.href !== SUPPORT_LINK || a.target !== '_blank' || !a.rel.includes('noopener') || a.text !== 'Bijdragen met iDEAL') throw new Error(`support link ${JSON.stringify(a)}`);
       await shot(P, 'sheet');
     });
