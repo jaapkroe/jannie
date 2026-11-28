@@ -288,7 +288,7 @@ func playScene(t *testing.T, k int, sc trScene) string {
 				// Gone on their own turn, so nothing moves, and back by
 				// name once the seat may be taken back (3 min, scaled).
 				c.Close()
-				time.Sleep(time.Duration(float64(4*time.Minute) * servertest.Scale))
+				time.Sleep(time.Duration(float64(6*time.Minute) * servertest.Scale))
 				c = srv.Dial()
 				label = "c2"
 				c.Send(map[string]any{"t": "join", "code": code, "name": "Ans"})
