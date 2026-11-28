@@ -242,7 +242,10 @@ async function mainFlow(P) {
   await closeModal(P);
   await closeModal(P);
   await pressRow(P, '.m-over .btn-row .btn:first-child');
-  await waitFor(P, () => document.querySelector('.m-score.open tr.tap'), { label: 'score sheet' });
+  // The sheet slides up on a phone: its row is pressed with the sheet at
+  // rest, not where it was on the way.
+  await waitFor(P, () => document.querySelector('.m-score.open tr.tap')
+    && !document.querySelector('.m-score').getAnimations({ subtree: true }).some(a => a.effect.getComputedTiming().endTime < Infinity), { label: 'score sheet in place' });
   await pressRow(P, '.m-score tr.tap');
   await waitFor(P, () => document.querySelector('.m-score .review .mt'), { label: 'the last potje' });
   await pressRow(P, '.m-score .review .mt');
