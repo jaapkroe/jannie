@@ -106,6 +106,7 @@ games/<game>/    everything of one game, in one folder: its Go packages, its sit
 extra/<game>/    the same for games kept in a repository of their own, checked out here as
                  extra/, which git ignores (docs/adding-a-game.md)
 cmd/<game>/      the server binaries of klaverjas and toepen; a later game's is in its folder
+admin/           the owner's page over every game's log, a program of its own and no game
 deploy/          the container unit templates and the nginx configuration
 docs/            the platform's design
 test/            JS unit tests, full games over the websocket (e2e/), browser checks (ui/)
@@ -139,6 +140,8 @@ The first start compiles for about a minute, and Ctrl-C stops it.
 - [docs/frontend.md](docs/frontend.md): the web shell and a game's site
 - [docs/deployment.md](docs/deployment.md): images, units and running a site
 - [docs/adding-a-game.md](docs/adding-a-game.md): what a new game needs
+- [docs/admin.md](docs/admin.md): the admin: Start, the statistics, the Klassement and the matches
+  from every game's log
 - [games/klaverjas/README.md](games/klaverjas/README.md): klaverjas's rules
   as implemented, bots, lessons and Spelanalyse
 - [games/toepen/README.md](games/toepen/README.md): toepen's rules, bots and

@@ -75,7 +75,9 @@ A game's settings in its folder's `<game>.mk` are `TITLE` to `E2E_SIM` in
 the table of "The games" above, which says what each is for.
 
 The port rule: `ADDR`'s port is an odd `P`, `DEV_PORT` is `10000+P` and
-`E2E_PORT` `10001+P`, so no two games ever share a port.
+`E2E_PORT` `10001+P`, so no two games ever share a port. The admin's
+`admin/admin.mk` keeps to it too (`ADDR` 8099, `DEV_PORT` 18099), and no
+game takes its ports ([admin.md, "Deployment"](admin.md#deployment)).
 `scripts/deploy-test` (in `make test`) checks it, that every `ADDR` is on
 loopback, and that no two games share a host name or a port.
 
@@ -107,6 +109,11 @@ image, so a change needs `make deploy GAME=all`. Without it the sites have
 no support button, and `make image-web` (so also `make deploy`) says so:
 "No SUPPORT_URL (local.mk): toepen's web image has no support button." A
 server run from source has none either.
+
+### ADMIN_AUTH and ADMIN_EXCLUDE
+
+Two more settings of `local.mk` belong to the admin, the hash of its token
+and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)).
 
 ### The source link
 
@@ -274,7 +281,9 @@ user, the pods start at boot.
 
 `help test test-all e2e dev dev-stop image image-server image-web install
 deploy check playing status logs uninstall quadlet` (`make help` lists them; `GAME`
-as above). The revision (`GIT_SHA`, the image label and `/api/health`'s
+as above). The admin has targets of its own, `admin-install`,
+`admin-deploy` and the rest, which take no `GAME` and touch no game
+([admin.md, "Deployment"](admin.md#deployment)). The revision (`GIT_SHA`, the image label and `/api/health`'s
 version) is `HEAD`, with `-dirty` when `git status` lists anything. For a
 game of the overlay it is `HEAD`, a dot and the overlay's commit
 (`git -C extra rev-parse --short=12 HEAD`), with `-dirty` when either
@@ -646,6 +655,13 @@ wherever they are with a code or a link. What that exposes:
   name. What a game brings to them: a page load is at most 17 requests
   (`index.html` and what it links), and the websocket counts once, however
   long the game lasts.
+- **The admin** ([admin.md](admin.md)) is no public host: it listens on
+  loopback only, behind a host of the proxy with an access list, and asks
+  its own token on every request, since an access list keeps out neither
+  a local user nor a device on a network it admits. It mounts every
+  game's log read-only and writes nothing; names and addresses never go
+  in its URLs, which the proxy logs
+  ([admin.md, "Protection"](admin.md#protection)).
 
 ## The game log
 
@@ -668,7 +684,7 @@ seven days after their last change. The prune of the game log leaves that
 directory alone.
 
 It is used for statistics and to improve the games (looking at games again,
-tuning the engines). It grows by a few kB per game and is kept for **at most
+tuning the engines); the admin shows it ([admin.md](admin.md)). It grows by a few kB per game and is kept for **at most
 12 months**: each server removes the month files older than the current
 month and the eleven before it, when it starts and every hour, and says so
 in its log (`game log: removed an old month`).

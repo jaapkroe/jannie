@@ -1,0 +1,26 @@
+# The admin's image (docs/admin.md#deployment): its static Go binary, the page
+# embedded, in an empty image. A build of its own, so that an admin change rebuilds
+# and restarts no game. Its golang image is the root Containerfile's
+# (scripts/deploy-test keeps the two the same). From the repository's root:
+#   podman build -f admin/Containerfile --build-arg GIT_SHA=$(git rev-parse HEAD) -t localhost/jannie-admin:test .
+# (`make admin-image` and `make admin-deploy` do this with a tag of their own.)
+FROM docker.io/library/golang:1.27-alpine AS build
+ENV CGO_ENABLED=0 GOFLAGS=-buildvcs=false GOTOOLCHAIN=local
+WORKDIR /src
+COPY go.mod go.sum ./
+# The admin imports nothing of the module, so its folder is all it needs.
+COPY admin/ admin/
+RUN --mount=type=cache,id=jannie-go-build,target=/root/.cache/go-build \
+    go vet ./admin && go test -short ./admin
+ARG GIT_SHA=dev
+RUN --mount=type=cache,id=jannie-go-build,target=/root/.cache/go-build \
+    go build -trimpath -ldflags "-s -w -X main.version=${GIT_SHA}" -o /out/admin ./admin
+
+FROM scratch
+ARG GIT_SHA=dev
+LABEL org.opencontainers.image.title="jannie admin" org.opencontainers.image.revision="${GIT_SHA}"
+COPY --from=build /out/admin /admin
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/admin"]
+CMD ["-addr", ":8080", "-games", "/games"]

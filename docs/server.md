@@ -555,7 +555,10 @@ Records, each with `t`, the `match` id and `at` (UTC):
   writes its own shape of it from these fields. Klaverjas's has no
   `game`, and always has `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
-- `seat`: a seat that changed hands mid-match (`hand`, `player`).
+- `seat`: a seat that changed hands mid-match (`hand`, `player`). When an
+  AI takes over for an absent player ([Takeover consent](#takeover-consent)),
+  `player` has `bot` `invaller`, `level` `normaal` and that player's name;
+  when the player comes back, no record is written.
 - `end`: `total`, `winner`.
 - `close`: a room removed before game over (`hand`, `reason`); a match cut
   short by a server restart has neither `end` nor `close`.
@@ -563,6 +566,10 @@ Records, each with `t`, the `match` id and `at` (UTC):
 A game on the Game API adds its own records with `Table.Log` (toepen:
 `round`); klaverjas writes `hand`, `review` and `feedback`
 ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
+
+The admin reads these files as this section describes them, so a change
+to a record's shape is one to what it shows
+([admin.md, "The data"](admin.md#the-data)).
 
 ## Pacing
 

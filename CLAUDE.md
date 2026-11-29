@@ -40,7 +40,10 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   no `style` attributes (setting `el.style.x` from JS is fine). Build DOM
   with `createElement`/`textContent`, never `innerHTML` with user or server
   text. Use `store` from `platform/web/js/util.js` for localStorage: it
-  adds the prefix and survives storage that throws.
+  adds the prefix and survives storage that throws. The admin's page,
+  `admin/web`, keeps these rules but is no game's site: it imports nothing
+  of `platform/web` (no `store`), and the request budget below is not
+  its.
 
 ## Constraints
 
@@ -55,7 +58,10 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   find it there, so adding a game touches its folder alone
   ([docs/adding-a-game.md, "The folder"](docs/adding-a-game.md#the-folder)).
   What a shared test needs to know of a game goes in the folder's
-  `test/facts.mjs`, not into the shared test.
+  `test/facts.mjs`, not into the shared test. `admin/` is a top-level
+  folder that is no game: the owner's page over every game's log, with
+  its own settings (`admin/admin.mk`), image, unit and `admin-*` targets,
+  which nothing of a game touches ([docs/admin.md](docs/admin.md)).
 - **One site per game.** A site is `platform/web` plus the `web/` of the
   game's folder; the two trees share no path, and nothing on a site names
   another game (`test/sites.test.mjs`).
@@ -64,7 +70,8 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   imports a package of a game, its tests included; no game imports
   another game's packages; a game's server, `cmd/<g>` or
   `<folder>/cmd/<g>`, imports only `platform/` and the game's folder;
-  `platform/cards` imports no package of the module; and a game with an
+  `platform/cards` imports no package of the module; `admin/` imports no
+  package of the module, and nothing imports it; and a game with an
   import table in its `test/facts.mjs` keeps to it. A new import must pass
   it.
 - **Production names never change**: per game the unit names
@@ -76,14 +83,19 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   rendered output of
   `deploy/*.in` (compare `make -s quadlet GAME=klaverjas` and `GAME=toepen`
   before and after touching anything near them; the comments render too),
-  the `kj.` localStorage prefix (players' saved state), and the constant in
-  `dealRNG` (`platform/server`), which makes a seed deal the same cards.
+  the `kj.` localStorage prefix (players' saved state), the constant in
+  `dealRNG` (`platform/server`), which makes a seed deal the same cards,
+  and the admin's unit `jannie-admin.container`, its container
+  `jannie-admin`, its image `localhost/jannie-admin` and its port 8099.
 - **Ports** come from each game's `<game>.mk`. The rule, checked by
   `scripts/deploy-test`: `ADDR` is an odd port P, `DEV_PORT` 10000+P,
-  `E2E_PORT` 10001+P, and no two games share one. A new game takes the
-  next free odd port.
+  `E2E_PORT` 10001+P, and no two games share one. The admin's
+  `admin/admin.mk` keeps to the rule too (8099, 18099), and no game takes
+  its ports. A new game takes the next free odd port.
 - `make install`, `deploy`, `uninstall` and `image` build, install or
-  remove a game's production pod on this machine: run them only when asked.
+  remove a game's production pod on this machine, and `admin-install`,
+  `admin-deploy`, `admin-uninstall` and `admin-image` the admin's: run
+  them only when asked.
 - **No payment link in the repository.** `SUPPORT_URL`, the link behind
   the home page's *Support deze app*, comes from `local.mk` next to the
   `Makefile`, which git ignores, or from make's command line
@@ -150,8 +162,8 @@ before and after and compare. `TestTranscript` does the same for what a
 klaverjas client receives: seeded matches with one person at each table,
 every message of that connection, the bots' chat events and the game log,
 with codes, tokens and clocks normalised. `make test`'s JS part runs
-`test/*.test.mjs`, `test/ui/*.test.mjs` and every game's
-`<folder>/test/*.test.mjs`.
+`test/*.test.mjs`, `test/ui/*.test.mjs`, every game's
+`<folder>/test/*.test.mjs` and the admin's `admin/test/*.test.mjs`.
 The server tests (`platform/server`'s and klaverjas's in
 `games/klaverjas/klaverjasserver`) run in parallel: each builds its own
 server (`newTestServer`, `servertest.Start`) and starts with
@@ -219,6 +231,16 @@ sizes, into `test/ui/out/`:
 GAME=toepen scripts/dev-server 18400 -fast && scripts/chrome 9301
 cd test/ui
 node toepen-screens.mjs --url http://127.0.0.1:18400 [--only phone,desktop] [--flows main,pass,over,aiOnly,score] [--dpr 2]
+```
+
+`admin-screens.mjs` drives the admin's page through every screen at phone
+and desktop size, light and dark, into `test/ui/out/`, against the admin
+from source over the synthetic logs of `admin/testdata` (password `dev`):
+
+```sh
+make admin-dev                             # 127.0.0.1:18099, in the foreground: Ctrl-C stops it
+scripts/chrome 9301                        # in another terminal; podman stop kj-chrome-9301
+cd test/ui && node admin-screens.mjs [--only phone]
 ```
 
 `css-same.mjs` rides along with a browser check (its own flags, then the

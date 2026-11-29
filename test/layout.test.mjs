@@ -9,6 +9,8 @@
 //     platform/ and of the game's folder;
 //   - platform/cards, the seats and cards every game shares, imports no
 //     package of the module;
+//   - the admin, admin/, imports no package of the module, and no package
+//     imports it (docs/admin.md#shape);
 //   - a game whose test/facts.mjs has an import table (imports) keeps to it.
 //   node --test test/layout.test.mjs
 import { test } from 'node:test';
@@ -33,7 +35,7 @@ function goFilesUnder(dir) {
 
 // The .go files, as paths from the root ("platform/server/room.go"): the
 // tracked ones that exist and the untracked ones git does not ignore, or,
-// outside a git checkout, every one under cmd/, platform/ and games/; and
+// outside a git checkout, every one under cmd/, platform/, games/ and admin/; and
 // every one of the overlay, extra/, which git ignores here.
 function goFiles() {
   let files;
@@ -42,7 +44,7 @@ function goFiles() {
       { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     files = [...new Set(out.split('\0').filter(Boolean))].filter(f => fs.existsSync(path.join(ROOT, f)));
   } catch {
-    files = ['cmd', 'platform', 'games'].flatMap(goFilesUnder);
+    files = ['cmd', 'platform', 'games', 'admin'].flatMap(goFilesUnder);
   }
   return [...files.filter(f => !f.startsWith('extra/')), ...goFilesUnder('extra')];
 }
@@ -112,6 +114,11 @@ test('platform/cards imports nothing of the module', () => {
 
 // under reports whether path p is pkg or lies under it.
 const under = (p, pkg) => p === pkg || p.startsWith(pkg + '/');
+
+test('the admin imports nothing of the module, and nothing imports the admin', () => {
+  assert.ok(FILES.some(f => f.file.startsWith('admin/')), 'admin has files');
+  assert.deepEqual(violations((file, p) => !file.startsWith('admin/') && !under(p, 'admin')), []);
+});
 
 // The violations of a game's import table among files ({file, imports}), as
 // "file: import"; folder is the game's, from the root ("games/<g>"). The

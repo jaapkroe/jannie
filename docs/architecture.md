@@ -16,7 +16,8 @@ package is for and how its parts fit, and do not list its API or its tests.
 - `docs/` holds the platform: this file; [server.md](server.md), the table
   every game is played at; [protocol.md](protocol.md), the table's part of
   the wire protocol; [frontend.md](frontend.md), the web shell;
-  [deployment.md](deployment.md); and [adding-a-game.md](adding-a-game.md).
+  [deployment.md](deployment.md); [adding-a-game.md](adding-a-game.md);
+  and [admin.md](admin.md), the owner's page over every game's log.
 - Each game's design and contracts sit next to its code:
   [games/klaverjas/README.md](../games/klaverjas/README.md) and
   [games/toepen/README.md](../games/toepen/README.md).
@@ -132,13 +133,18 @@ games/toepen/
   toepen/ toepbot/ toepenserver/   toepen's rules, bots and server side
   scoresheet/                Score bijhouden: the score of a game at a real table, a service at /api/score
   web/                       toepen's site
+admin/                       the admin (docs/admin.md): no game, but one program for the owner over every
+                             game's log, read-only; a Go main package that imports nothing of the module,
+                             its page (web/, embedded), its settings (admin.mk), image (Containerfile) and
+                             unit (admin.container.in), synthetic logs (testdata/) and JS tests (test/)
 deploy/                      the templates every game renders (game.pod.in, game-web.container.in,
                              game-server.container.in) and nginx.conf (docs/deployment.md)
 docs/                        the platform's docs
 test/sites.test.mjs          every site: its own files, its request budget, its own game only
 test/layout.test.mjs         the Go imports: the platform imports no game, no game imports another, a game's main package
-                             only platform/ and its folder, platform/cards nothing of the module, and a
-                             game's packages what the import table of its test/facts.mjs allows
+                             only platform/ and its folder, platform/cards and admin/ nothing of the module,
+                             nothing admin/, and a game's packages what the import table of its
+                             test/facts.mjs allows
 test/docs.test.mjs           the docs' links and anchors, and every reference to a doc in the code
 test/manual.test.mjs         klaverjas's manual: its sections, and its examples against an independent
                              rules checker
@@ -148,7 +154,8 @@ test/e2e/                    node scripts that play full games over the websocke
 test/ui/                     puppeteer-core browser checks (`npm ci` there first; node_modules is ignored):
                              app-checks.mjs, behaviour checks on klaverjas's site; app-screens.mjs and
                              toepen-screens.mjs, every screen of a site at six sizes; app-perf.mjs, a
-                             benchmark of the frontend on two emulated phones; css-same.mjs, which checks
+                             benchmark of the frontend on two emulated phones; admin-screens.mjs, every
+                             screen of the admin at two sizes, light and dark; css-same.mjs, which checks
                              along any of them that a change of stylesheets changes nothing on screen;
                              og-image.mjs, which renders a site's og.png; site.mjs, the games (their
                              folders in games/ and extra/), their sites' files and their test/facts.mjs;
@@ -200,7 +207,10 @@ Containerfile: Go is vetted and tested once, every binary built; one
 `server` target and one `web` target, each with `ARG GAME`. Everything
 finds the games by their folders, so a game is added in its folder alone
 ([adding-a-game.md, "The folder"](adding-a-game.md#the-folder)).
-[deployment.md](deployment.md) has the rest.
+[deployment.md](deployment.md) has the rest. The admin stands apart: a
+program of its own in `admin/`, with its own image, unit and targets,
+that reads every game's log through a read-only mount and imports nothing
+of the module ([admin.md](admin.md)).
 
 ## What is not generic yet
 

@@ -41,6 +41,13 @@
 #   server, its web/ and its E2E_SIM are checked where they are there (each comes
 #   with its game);
 # - make test runs each game's JS tests, <folder>/test/*.test.mjs;
+# - the admin (admin/), which is no game: its unit publishes on loopback only,
+#   mounts every game's log read-only (never :U) and holds the hash of its
+#   token, without which make admin-install refuses; its port follows the
+#   port rule and is no game's; its Containerfile uses the root's golang
+#   image; admin-install warns without a game of the overlay; make
+#   admin-deploy and admin-dev touch nothing of a game, and no game target
+#   touches the admin;
 # - scripts/dev-server runs a game's main package, cmd/<game> or
 #   <folder>/cmd/<game>, and refuses a GAME that is no game, a game in two
 #   folders and a game with no main package or two.
@@ -91,6 +98,8 @@ repo=$tmp/repo calls=$tmp/calls
 mkdir -p "$repo/deploy" "$repo/scripts" "$tmp/bin" "$tmp/set"
 cp "$root/Makefile" "$root/Containerfile" "$root/.gitignore" "$repo/"
 cp "$root"/deploy/*.in "$repo/deploy/"
+mkdir -p "$repo/admin"
+cp "$root/admin/admin.mk" "$root/admin/admin.container.in" "$root/admin/Containerfile" "$repo/admin/"
 for f in "$root"/games/*/*.mk "$root"/extra/*/*.mk; do
   [ -f "$f" ] || continue
   d=${f%/*}
@@ -121,8 +130,11 @@ printf 'case "$1 $2 ${STUB_RUNNING:-}" in "container inspect "?*) echo "$STUB_RU
 printf 'case "$1 $2 ${STUB_SINCE:-}" in "--user show "?*) echo "$STUB_SINCE" ;; esac\n' >> "$tmp/bin/systemctl"
 STUB_RUNNING=true STUB_SINCE=@4102444800
 export STUB_RUNNING STUB_SINCE
-# The server from source, with the game it was asked for.
+# The server from source, with the game it was asked for; the Go toolchain
+# (make admin-dev), with the variables it is to pass in.
 printf '#!/bin/sh\necho "GAME=${GAME:-} dev-server $*" >> "%s"\n' "$calls" > "$repo/scripts/dev-server"
+printf '#!/bin/sh\necho "go $* (${KJ_GO_ENV:-}: ${ADMIN_AUTH:-} ${ADMIN_EXCLUDE:-})" >> "%s"\n' "$calls" > "$repo/scripts/go"
+chmod +x "$repo/scripts/go"
 # curl fails when its arguments hold $FAIL_CURL (an address that does not answer).
 # /api/health answers $HEALTH, from the $HEALTH_FROM-th time it is asked on (1
 # when unset), counted in $tmp/health.n; nothing when $HEALTH is empty.
@@ -331,6 +343,76 @@ else
   done
 fi
 
+# ---- the admin, which is no game (docs/admin.md#deployment) ------------------------
+aaddr=$(sed -n 's/^ADDR = //p' "$repo/admin/admin.mk") adev=$(sed -n 's/^DEV_PORT = //p' "$repo/admin/admin.mk")
+ap=${aaddr##*:}
+case $ap in '' | *[!0-9]*) ap=0 ;; esac
+expect "admin: ADDR on loopback" 1 "$(printf '%s\n' "$aaddr" | grep -c '^127\.0\.0\.1:[1-9][0-9]*$' || true)"
+expect "admin: ADDR's port odd" 1 "$(holds [ $((ap % 2)) -eq 1 ])"
+expect "admin: DEV_PORT 10000 + ADDR's port" $((10000 + ap)) "$adev"
+expect "admin: no game's port" "" "$(for g in $games; do a=$(val "$g" ADDR); echo "${a##*:}"; val "$g" DEV_PORT; val "$g" E2E_PORT; done \
+  | grep -x -e "$ap" -e "$adev" || true)"
+expect "admin/Containerfile: the root Containerfile's golang image" "$(grep '^FROM .*golang.* AS build$' "$root/Containerfile")" \
+  "$(grep '^FROM .*golang.* AS build$' "$root/admin/Containerfile")"
+for l in 'FROM scratch' 'USER 65532:65532' 'ENTRYPOINT ["/admin"]'; do
+  expect "admin/Containerfile: $l" 1 "$(hasline "$l" "$root/admin/Containerfile")"
+done
+hash=$(printf proef | sha256sum | cut -c 1-64)
+admin=$tmp/admin
+# Refused, and nothing written: an ADMIN_AUTH only in the environment, one
+# that is no hash, names the unit cannot hold.
+export ADMIN_AUTH="$hash"
+for bad in '' 'ADMIN_AUTH=geen-hash' "ADMIN_AUTH=${hash}0" "ADMIN_AUTH=$hash ADMIN_EXCLUDE=Een%Naam" "ADMIN_AUTH=$hash ADMIN_EXCLUDE=a|b"; do
+  run admin-install QUADLET_DIR="$admin" $bad
+  expect "make admin-install ${bad:-without ADMIN_AUTH}: refused" 2 "$status"
+  expect "make admin-install ${bad:-without ADMIN_AUTH}: nothing written or reloaded" "" "$(cat "$calls"; ls "$admin" 2>/dev/null)"
+done
+unset ADMIN_AUTH
+run admin-install QUADLET_DIR="$admin" ADMIN_AUTH="$hash" 'ADMIN_EXCLUDE=Eigen Naam,Ander'
+expect "make admin-install, exit status" 0 "$status"
+expect "make admin-install: its unit alone" jannie-admin.container "$(ls "$admin")"
+expect "make admin-install: systemd reloaded" 1 "$(has 'systemctl --user daemon-reload' "$calls")"
+expect "make admin-install with a game of the overlay: no warning" 0 "$(has 'no game of extra/' "$tmp/out")"
+f=$admin/jannie-admin.container
+for l in 'Image=localhost/jannie-admin:current' 'ContainerName=jannie-admin' 'Pull=never' 'ReadOnly=true' 'NoNewPrivileges=true' \
+         'DropCapability=ALL' "PublishPort=$aaddr:8080" "Environment=ADMIN_AUTH=$hash" 'Environment="ADMIN_EXCLUDE=Eigen Naam,Ander"' \
+         'Exec=-addr :8080 -games /games' 'HealthCmd=["/admin","-healthcheck","-addr",":8080"]'; do
+  expect "jannie-admin.container: $l" 1 "$(hasline "$l" "$f")"
+done
+expect "jannie-admin.container: every game's log, read-only, the overlay's too" \
+  "$(for g in $games; do echo "Volume=$g-games:/games/$g:ro"; done)" "$(grep '^Volume=' "$f")"
+expect "jannie-admin.container: every placeholder filled in" 0 "$(grep -c '@[A-Z_]*@' "$f" || true)"
+expect "jannie-admin.container: no volume owned by the admin (:U)" 0 "$(grep -c ':U' "$f" || true)"
+if [ -n "$quadlet" ]; then
+  if QUADLET_UNIT_DIRS=$admin "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
+  expect "jannie-admin: quadlet generator, exit status" 0 "$status"
+  awk '$0 == "---jannie-admin.service---" { p = 1; next } /^---.*---$/ { p = 0 } p' "$tmp/gen" > "$tmp/jannie-admin"
+  for flag in " --publish $aaddr:8080 " ' --read-only ' ' --cap-drop all ' 'no-new-privileges' ' --pull never ' \
+              ' --health-on-failure kill ' ' localhost/jannie-admin:current' 'Restart=on-failure'; do
+    expect "jannie-admin:$flag" 1 "$(has "$flag" "$tmp/jannie-admin")"
+  done
+  for g in $games; do
+    expect "jannie-admin: $g's log read-only" 1 "$(has " -v $g-games:/games/$g:ro " "$tmp/jannie-admin")"
+  done
+fi
+run admin-deploy
+expect "make admin-deploy, exit status" 0 "$status"
+expect "make admin-deploy: its own build, tagged with the commit and the time" 1 "$(grep -c "^podman build -f admin/Containerfile \
+--pull=newer --build-arg GIT_SHA=$head -t localhost/jannie-admin:$head-$stamp \.\$" "$calls" || true)"
+expect "make admin-deploy: points :current at it and restarts the admin alone" \
+  "podman tag localhost/jannie-admin:$(tag jannie-admin) localhost/jannie-admin:current|systemctl --user restart jannie-admin.service" \
+  "$(grep -e '^podman tag' -e '^systemctl' "$calls" | tr '\n' '|' | sed 's/|$//')"
+run admin-dev
+expect "make admin-dev, exit status" 0 "$status"
+expect "make admin-dev: from source over admin/testdata, with the password dev" 1 "$(hasline "go run ./admin -addr 127.0.0.1:$adev \
+-games /src/admin/testdata -web /src/admin/web (ADMIN_AUTH ADMIN_EXCLUDE: $(printf dev | sha256sum | cut -c 1-64) Eigenaar)" "$calls")"
+for t in admin-deploy admin-dev admin-install; do
+  run "$t" ADMIN_AUTH="$hash" QUADLET_DIR="$admin"
+  for g in $games; do
+    expect "make $t: nothing of $g" 0 "$(words "$g" "$calls")"
+  done
+done
+
 # ---- one game's install and uninstall leave the others' units alone -------------
 # The other games' units are made old, as a running pod's would be; neither may
 # be written again or removed.
@@ -414,6 +496,7 @@ run deploy GAME=all
 expect "make deploy GAME=all, exit status" 0 "$status"
 expect "make deploy GAME=all: two builds per game" $((2 * $(echo $games | wc -w))) \
   "$(grep -c '^podman build ' "$calls" || true)"
+expect "make deploy GAME=all: not the admin" 0 "$(words jannie-admin "$calls")"
 expect "make deploy GAME=all: one build time" 1 \
   "$(sed -n 's|^podman build .* -t localhost/[^:]*:[^ ]*-\([0-9-]*\) \.$|\1|p' "$calls" | sort -u | wc -l | tr -d ' ')"
 for g in $games; do
@@ -917,6 +1000,10 @@ rm "$repo/extra"
 run quadlet
 expect "make quadlet without the overlay, exit status" 0 "$status"
 expect "make quadlet without the overlay: no game of it" 0 "$(has 'proef' "$tmp/out")"
+run admin-install ADMIN_AUTH="$hash" QUADLET_DIR="$admin"
+expect "make admin-install without the overlay: installs" 0 "$status"
+expect "make admin-install without the overlay: warns that the overlay's logs are missing" 1 \
+  "$(has 'no game of extra/ (the overlay) in this checkout' "$tmp/out")"
 for t in image-server image-web; do
   rm -rf "$repo/extra"
   run $t GAME=klaverjas

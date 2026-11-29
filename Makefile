@@ -21,6 +21,10 @@
 # (or on make's command line; one in the shell's environment is ignored). Make
 # reads local.mk, so a # in the link is written \# and a $ as $$. Without it
 # the web images have no support button.
+#
+# The admin, one page over every game's log, is no game: a folder of its own,
+# admin/, with its settings in admin/admin.mk and targets of its own (admin-*, at
+# the end), which no game target and no GAME touch (docs/admin.md#deployment).
 # ---------------------------------------------------------------------------------------
 # The games' settings, and the folder of game $(1), games/<game> or extra/<game>.
 GAME_MKS := $(wildcard games/*/*.mk extra/*/*.mk)
@@ -89,8 +93,8 @@ BUILD_TAG = $(GIT_SHA)-$(STAMP)
 BUILD_ARGS = --pull=newer --build-arg GIT_SHA=$(GIT_SHA)
 QUADLET_DIR ?= $(HOME)/.config/containers/systemd
 GO = scripts/go
-# The JS tests: the shared ones and each game's, <folder>/test/*.test.mjs.
-JS_TESTS = $(wildcard test/*.test.mjs test/ui/*.test.mjs $(foreach g,$(GAMES),$(call folder,$(g))/test/*.test.mjs))
+# The JS tests: the shared ones, each game's, <folder>/test/*.test.mjs, and the admin's.
+JS_TESTS = $(wildcard test/*.test.mjs test/ui/*.test.mjs $(foreach g,$(GAMES),$(call folder,$(g))/test/*.test.mjs) admin/test/*.test.mjs)
 # Polls the health endpoint at $$addr for up to $$tries seconds; exits 1 if it never answers.
 WAIT_HEALTH = i=0; until curl -fs -o /dev/null "http://$$addr/api/health"; do i=$$((i + 1)); \
 	if [ $$i -ge $$tries ]; then echo "no answer from http://$$addr/api/health" >&2; exit 1; fi; sleep 1; done
@@ -324,3 +328,61 @@ $(NEED_GAME):
 	@echo "make $@: which game? Add GAME=<game>, or GAME=all for every one; the games are $(GAMES)." >&2; exit 2
 endif
 endif
+
+# ---- the admin: one page over every game's log (docs/admin.md) -----------------------
+# A program of its own in admin/, with its own image, unit and port, never in
+# GAMES. ADMIN_AUTH, the hex SHA-256 of its token, and ADMIN_EXCLUDE, the owner's
+# own names (comma-separated), come from local.mk or make's command line, as
+# SUPPORT_URL does; one in the shell's environment is ignored.
+ADMIN_ADDR := $(shell sed -n 's/^ADDR = //p' admin/admin.mk 2>/dev/null)
+ADMIN_DEV_PORT := $(shell sed -n 's/^DEV_PORT = //p' admin/admin.mk 2>/dev/null)
+override ADMIN_AUTH := $(if $(filter environment%,$(origin ADMIN_AUTH)),,$(strip $(ADMIN_AUTH)))
+override ADMIN_EXCLUDE := $(if $(filter environment%,$(origin ADMIN_EXCLUDE)),,$(strip $(ADMIN_EXCLUDE)))
+ADMIN_TAG = $(HEAD_REV)-$(STAMP)
+# The SHA-256 of "dev", the password of `make admin-dev`, which serves admin/testdata only.
+ADMIN_DEV_AUTH = ef260e9aa3c673af240d17a2660480361a8e081d1ffeca2a5ed0e3219fc18567
+# The unit, with one volume per game of GAMES (the overlay's included), read-only.
+ADMIN_RENDER = sed -e 's|@ADDR@|$(ADMIN_ADDR)|g' -e 's|@AUTH@|$(ADMIN_AUTH)|g' -e 's|@EXCLUDE@|$(ADMIN_EXCLUDE)|g' \
+	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g):ro') -e '/^@VOLUMES@$$/d' admin/admin.container.in
+# admin-install refuses an ADMIN_AUTH that is not 64 hex digits, and an
+# ADMIN_EXCLUDE with a character that sed or the unit would read as its own.
+ADMIN_BAD := $(strip $(foreach c,| & \ " % ',$(findstring $(c),$(ADMIN_EXCLUDE)))$(findstring $$,$(ADMIN_EXCLUDE)))
+ADMIN_REFUSE = a='$(ADMIN_AUTH)'; case $$a in *[!0-9a-f]* | '') a=;; esac; [ $${\#a} -eq 64 ] || { \
+	  echo "make admin-install: ADMIN_AUTH must be the hex SHA-256 of the admin's token, in local.mk (docs/admin.md\#deployment)." >&2; \
+	  exit 1; }; $(if $(ADMIN_BAD),echo "make admin-install: ADMIN_EXCLUDE holds a character the unit cannot take as it is." >&2; exit 1,:)
+
+.PHONY: admin-dev admin-image admin-quadlet admin-install admin-deploy admin-status admin-uninstall
+admin-dev:       ## run the admin from source over admin/testdata on 127.0.0.1:18099 (password dev) and follow its log; Ctrl-C stops it
+	podman rm -f kj-dev-$(ADMIN_DEV_PORT) >/dev/null 2>&1 || true
+	ADMIN_AUTH=$(ADMIN_DEV_AUTH) ADMIN_EXCLUDE=Eigenaar KJ_GO_ENV='ADMIN_AUTH ADMIN_EXCLUDE' KJ_GO_NAME=kj-dev-$(ADMIN_DEV_PORT) \
+	  KJ_GO_DETACH=1 $(GO) run ./admin -addr 127.0.0.1:$(ADMIN_DEV_PORT) -games /src/admin/testdata -web /src/admin/web >/dev/null
+	@trap '$(call STOP_DEV,$(ADMIN_DEV_PORT))' EXIT INT TERM; addr=127.0.0.1:$(ADMIN_DEV_PORT); tries=180; $(WAIT_HEALTH); \
+	  echo "Open http://$$addr/ (any user name, password dev)"; podman logs -f kj-dev-$(ADMIN_DEV_PORT)
+admin-image:     ## build the admin's image (fresh base image), tagged with the commit and the time; its go vet and tests run inside the build
+	podman build -f admin/Containerfile --pull=newer --build-arg GIT_SHA=$(HEAD_REV) -t localhost/jannie-admin:$(ADMIN_TAG) .
+admin-quadlet:   ## show the admin's unit with its settings filled in
+	@$(ADMIN_RENDER)
+admin-install:   ## install the admin's unit for your user; needs ADMIN_AUTH in local.mk
+	@$(ADMIN_REFUSE)
+	@$(if $(filter extra/%,$(GAME_MKS)),:,echo "make admin-install: no game of extra/ (the overlay) in this checkout, so the admin" \
+	  "mounts the logs of $(GAMES) only (docs/admin.md#deployment)." >&2)
+	install -d $(QUADLET_DIR)
+	@f=$(QUADLET_DIR)/jannie-admin.container; $(ADMIN_RENDER) > "$$f.new" || exit 1; \
+	  if cmp -s "$$f.new" "$$f"; then rm -f "$$f.new"; echo "$$f (unchanged)"; else mv "$$f.new" "$$f" && echo "$$f"; fi
+	systemctl --user daemon-reload
+admin-deploy:    ## build the admin's image and restart the admin on it (no game is touched); a committed tree only, or ALLOW_DIRTY=1
+	@$(call REFUSE_DIRTY,$(HEAD_REV))
+	@$(MAKE) --no-print-directory admin-image HEAD_REV=$(HEAD_REV) STAMP=$(STAMP)
+	podman tag localhost/jannie-admin:$(ADMIN_TAG) localhost/jannie-admin:current
+	systemctl --user restart jannie-admin.service
+	@addr=$(ADMIN_ADDR); tries=30; $(WAIT_HEALTH); echo "jannie-admin $(HEAD_REV) is up on http://$(ADMIN_ADDR)/"
+admin-status:    ## state, image revision and health of the admin
+	@printf '%-18s %s\n' jannie-admin "$$(systemctl --user is-active jannie-admin.service)"
+	@printf '%-18s revision %s, %s\n' jannie-admin \
+	  "$$(podman inspect jannie-admin --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || echo -)" \
+	  "$$(podman inspect jannie-admin --format '{{.State.Health.Status}}' 2>/dev/null || echo 'not running')"
+	@printf '%-18s %s\n' "http://$(ADMIN_ADDR)" "$$(curl -fsS --max-time 5 http://$(ADMIN_ADDR)/api/health || echo 'no answer')"
+admin-uninstall: ## stop the admin and remove its unit; keeps its images
+	-systemctl --user stop jannie-admin.service
+	rm -f $(QUADLET_DIR)/jannie-admin.container
+	systemctl --user daemon-reload
