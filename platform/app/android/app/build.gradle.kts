@@ -1,0 +1,117 @@
+// One game's Android app (docs/app.md#android). Everything of the game comes
+// from its folder: APP_ID, APP_NAME, APP_VERSION and APP_BUILD from its
+// <game>.mk, the icon and colour from its web/, and the screens and engine
+// from its bundle, build/app/<game>/www (scripts/app-bundle, run first).
+// Two flavors: fdroid, the full app without any store's code, and play.
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+plugins {
+    id("com.android.application")
+}
+
+val game: String = providers.gradleProperty("game").orNull
+    ?: throw GradleException("which game's app: -Pgame=<game>")
+val repo: File = rootDir.resolve("../../..").canonicalFile
+val folder: File = listOf("games", "extra").map { repo.resolve("$it/$game") }
+    .firstOrNull { it.resolve("$game.mk").isFile }
+    ?: throw GradleException("$game is not a game: no games/$game/$game.mk or extra/$game/$game.mk")
+val mk: Map<String, String> = folder.resolve("$game.mk").readLines()
+    .mapNotNull { Regex("^([A-Z_0-9]+) = (.*)$").find(it)?.destructured }
+    .associate { (k, v) -> k to v }
+fun setting(name: String): String = mk[name] ?: throw GradleException("$game.mk has no $name (docs/app.md)")
+val bundle: File = repo.resolve("build/app/$game")
+
+android {
+    namespace = "jannie.app"
+    compileSdk = 36
+    buildToolsVersion = "36.1.0"
+    defaultConfig {
+        applicationId = setting("APP_ID")
+        minSdk = 24
+        targetSdk = 36
+        versionCode = setting("APP_BUILD").toInt()
+        versionName = setting("APP_VERSION")
+    }
+    flavorDimensions += "store"
+    productFlavors {
+        create("fdroid") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    // Reproducible for F-Droid: no build's own metadata in the package.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+dependencies {
+    implementation("androidx.webkit:webkit:1.18.0")
+}
+
+// The game's name, colours and icon as resources.
+abstract class GameRes : DefaultTask() {
+    @get:Input abstract val appName: Property<String>
+    @get:InputFile abstract val manifest: RegularFileProperty
+    @get:InputFile abstract val icon: RegularFileProperty
+    @get:InputFile abstract val maskable: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val esc = appName.get().replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'").replace("\"", "\\\"")
+        // The maskable icon's corner is its background: the adaptive icon's too.
+        val mask: BufferedImage = ImageIO.read(maskable.get().asFile)
+        val bg = String.format("#%06X", mask.getRGB(0, 0) and 0xFFFFFF)
+        val shell = Regex("\"background_color\"\\s*:\\s*\"(#[0-9A-Fa-f]{6})\"").find(manifest.get().asFile.readText())?.groupValues?.get(1)
+            ?: throw GradleException("${manifest.get().asFile}: no background_color as #rrggbb")
+        out.resolve("values").mkdirs()
+        out.resolve("values/game.xml").writeText(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" +
+                "    <string name=\"app_name\">$esc</string>\n" +
+                "    <color name=\"icon_bg\">$bg</color>\n" +
+                "    <color name=\"shell_bg\">$shell</color>\n</resources>\n")
+        out.resolve("drawable-nodpi").mkdirs()
+        maskable.get().asFile.copyTo(out.resolve("drawable-nodpi/icon_fg.png"))
+        out.resolve("mipmap-xxxhdpi").mkdirs()
+        icon.get().asFile.copyTo(out.resolve("mipmap-xxxhdpi/ic_launcher.png"))
+    }
+}
+
+val gameRes = tasks.register<GameRes>("gameRes") {
+    appName.set(setting("APP_NAME"))
+    manifest.set(folder.resolve("web/manifest.webmanifest"))
+    icon.set(folder.resolve("web/icon-512.png"))
+    maskable.set(folder.resolve("web/icon-maskable-512.png"))
+    outputDir.set(layout.buildDirectory.dir("generated/gameRes"))
+}
+
+val checkBundle = tasks.register("checkBundle") {
+    val index = bundle.resolve("www/index.html")
+    val engine = bundle.resolve("www/engine.wasm")
+    doLast {
+        if (!index.isFile || !engine.isFile) throw GradleException("no bundle in $bundle: run scripts/app-bundle $game first")
+    }
+}
+
+androidComponents {
+    onVariants { v ->
+        v.sources.res?.addGeneratedSourceDirectory(gameRes, GameRes::outputDir)
+        v.sources.assets?.addStaticSourceDirectory(bundle.path)
+    }
+}
+tasks.named("preBuild") { dependsOn(checkBundle) }

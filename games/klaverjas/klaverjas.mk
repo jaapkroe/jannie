@@ -25,3 +25,7 @@ E2E_SIM = test/e2e/sim.mjs
 # Android and iOS, which can never change after the first upload to a store.
 APP_NAME = Klaverjannie
 APP_ID = nl.juffrouwjannie.klaverjannie
+# Its release: the version people see, and the build number, which each upload to a
+# store raises by one (Android's versionCode, iOS's build).
+APP_VERSION = 0.1.0
+APP_BUILD = 1

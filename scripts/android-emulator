@@ -1,0 +1,30 @@
+#!/bin/sh
+# Starts a headless Android emulator in podman, the emulator target of
+# platform/app/android/Containerfile, for the app's checks
+# (docs/app.md#android), and waits until it has booted. It needs /dev/kvm and
+# runs on the host's network, so a forward of adb (the WebView's DevTools)
+# reaches the host; the repository is mounted read-only at /src.
+#   scripts/android-emulator
+#   podman exec kj-android adb install -r /src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
+#   podman stop kj-android
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir=$root/platform/app/android
+name=kj-android
+img=localhost/jannie-android-emulator:$(sha256sum "$dir/Containerfile" | cut -c1-12)
+[ -e /dev/kvm ] || { echo "android-emulator: no /dev/kvm" >&2; exit 1; }
+podman image exists "$img" || podman build --target emulator -t "$img" -f "$dir/Containerfile" "$dir" >&2
+podman rm -f "$name" >/dev/null 2>&1 || true
+podman run -d --rm --name "$name" --device /dev/kvm --network host -v "$root":/src:ro "$img" \
+  emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+  -camera-back none -camera-front none >/dev/null
+i=0
+until [ "$(podman exec "$name" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+  i=$((i + 1))
+  if [ $i -ge 150 ] || ! podman container exists "$name"; then
+    echo "android-emulator: $name did not boot; podman logs $name" >&2
+    exit 1
+  fi
+  sleep 2
+done
+echo "$name booted (adb: podman exec $name adb ...; podman stop $name)"

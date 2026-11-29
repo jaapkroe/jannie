@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs Gradle for the apps' Android project, platform/app/android, in podman
+# with the JDK, Gradle and Android SDK of its Containerfile, so the host needs
+# only podman (docs/app.md#android). The image is built when its tag, a hash
+# of the Containerfile, is missing; Gradle's caches and the debug signing key
+# (~/.android, so a debug build installs over the last one) live in volumes.
+#   scripts/gradle -Pgame=klaverjas assembleFdroidDebug
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir=$root/platform/app/android
+img=localhost/jannie-android:$(sha256sum "$dir/Containerfile" | cut -c1-12)
+podman image exists "$img" || podman build --target sdk -t "$img" -f "$dir/Containerfile" "$dir" >&2
+tty=
+[ ! -t 0 ] || tty=-t
+exec podman run --rm -i $tty -v "$root":/src -v jannie-gradle:/root/.gradle -v jannie-android-home:/root/.android \
+  -w /src/platform/app/android "$img" gradle --no-daemon --console=plain "$@"

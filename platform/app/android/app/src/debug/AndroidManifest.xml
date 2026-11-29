@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: plain http and ws to the development machine as the
+     emulator sees it (10.0.2.2), for the checks against a server from source
+     (docs/app.md#android). A release build allows no cleartext at all. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

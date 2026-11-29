@@ -154,6 +154,23 @@ function workerConnect(recv, closed) {
   });
 }
 
+// The native shell's side (docs/app.md#android): KJNative, a web message
+// listener the Android shell gives the app's origin alone.
+const bridge = globalThis.KJNative;
+function post(m) {
+  try { bridge?.postMessage(JSON.stringify(m)); } catch { /* no shell */ }
+}
+if (bridge) {
+  // Android's WebView has no Web Share: the shell's share sheet instead.
+  if (!navigator.share) navigator.share = async ({ title = '', text = '', url = '' } = {}) => post({ op: 'share', text: text || title, url });
+  // The screen stays on at a table (main.js sets in-room on the body).
+  let awake = false;
+  new MutationObserver(() => {
+    const on = document.body.classList.contains('in-room');
+    if (on !== awake) post({ op: 'awake', on: (awake = on) });
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+
 // The socket for a game on the engine ('engine') or the server ('server').
 export function socket(where) {
   if (where === 'engine') return new EngineSocket(workerConnect);

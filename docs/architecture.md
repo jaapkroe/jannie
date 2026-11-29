@@ -111,9 +111,11 @@ platform/                    what every game shares
     js/chart.js              the course of a match as a line chart, loaded with the first chart shown
     js/mobile.js             the app's part: games against bots on the engine, loaded only in an app
   app/web/                   what only an app's bundle has: the engine's worker (docs/app.md)
+  app/android/               the Android shell of every game's app: one Gradle project (docs/app.md#android)
 games/<game>/                one game, one folder (docs/adding-a-game.md#the-folder): README.md (its design
                              and contracts), <game>.mk (its settings: TITLE, VERB, SITE, ADDR, DEV_PORT,
-                             E2E_PORT, E2E_SIM, and APP_NAME, APP_ID for a game with an app), web/ (its site, served with platform/web, no path in both),
+                             E2E_PORT, E2E_SIM, and APP_NAME, APP_ID, APP_VERSION, APP_BUILD for a game
+                             with an app), app/ (its app's store material), web/ (its site, served with platform/web, no path in both),
                              its Go packages, a later game's main package cmd/<game>/, and test/ (its JS
                              tests and simulation, and facts.mjs, what the shared tests need to know of it)
 extra/<game>/                a game of the overlay: a checkout of a repository of private games, which git
@@ -157,7 +159,8 @@ test/e2e/                    node scripts that play full games over the websocke
                              (test/e2e/README.md)
 test/ui/                     puppeteer-core browser checks (`npm ci` there first; node_modules is ignored):
                              app-checks.mjs, behaviour checks on klaverjas's site; app-mobile.mjs, klaverjas
-                             as in its app (docs/app.md#checks); app-screens.mjs and
+                             as in its app, and app-android.mjs, its Android app in the emulator
+                             (docs/app.md#checks); app-screens.mjs and
                              toepen-screens.mjs, every screen of a site at six sizes; app-perf.mjs, a
                              benchmark of the frontend on two emulated phones; admin-screens.mjs, every
                              screen of the admin at two sizes, light and dark; css-same.mjs, which checks
@@ -168,6 +171,9 @@ test/ui/                     puppeteer-core browser checks (`npm ci` there first
                              (*.test.mjs)
 scripts/go                   Go toolchain in a container: `scripts/go test ./...`
 scripts/app-bundle GAME      a game's site and engine for its app, into build/app/GAME/www (docs/app.md#the-bundle)
+scripts/gradle               Gradle and the Android SDK in a container, for platform/app/android
+scripts/android-emulator     a headless Android emulator in a container, for test/ui/app-android.mjs
+.github/workflows/           the apps' builds on the public mirror (docs/app.md)
 GAME=<game> scripts/dev-server PORT  run the game's server from source on 127.0.0.1:PORT, serving
                              platform/web and the game's web/ (flags after PORT)
 scripts/chrome PORT          headless Chromium with CDP on 127.0.0.1:PORT, with a fake camera and microphone

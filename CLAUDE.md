@@ -223,8 +223,19 @@ GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
 cd test/ui && node app-mobile.mjs
 ```
 
-`app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs` and
-`app-mobile.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
+`app-android.mjs` checks klaverjas's Android app in an emulator
+(docs/app.md#android); it needs `/dev/kvm`, about six minutes:
+
+```sh
+APP_SERVER=http://10.0.2.2:18300 scripts/app-bundle klaverjas
+scripts/gradle -Pgame=klaverjas assembleFdroidDebug   # Gradle and the Android SDK in podman
+GAME=klaverjas scripts/dev-server 18300 -fast -origin appassets.androidplatform.net
+scripts/android-emulator                               # podman stop kj-android
+cd test/ui && node app-android.mjs
+```
+
+`app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs`,
+`app-mobile.mjs` and `app-android.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
 shares (pages and viewports, presses and waits, `holdHook`, screenshots,
 a script's flows per viewport) and `site.mjs` a static server of one
 game's site; a new script uses them and keeps only its own flows. The

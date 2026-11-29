@@ -1,0 +1,146 @@
+// Klaverjas's Android app in the emulator (docs/app.md#android): the debug
+// build of the fdroid flavor, driven over the WebView's DevTools. Checks that
+//   - the shell shows the page from its assets, with KJ_APP and its bridge
+//     (share through the shell);
+//   - in flight mode, Snel spelen plays a whole match (4 potjes) on the engine;
+//   - Back closes a sheet;
+//   - with the network back, Nieuw spel makes a table on the server, where a
+//     guest on the website joins it by its code.
+//
+//   APP_SERVER=http://10.0.2.2:18300 scripts/app-bundle klaverjas
+//   scripts/gradle -Pgame=klaverjas assembleFdroidDebug
+//   GAME=klaverjas scripts/dev-server 18300 -fast -origin appassets.androidplatform.net
+//   scripts/android-emulator && scripts/chrome 9301
+//   cd test/ui && node app-android.mjs [--url http://127.0.0.1:18300] [--cdp URL]
+//
+// The emulator reaches the development machine at 10.0.2.2; --url is the
+// same server as the host sees it, for the guest. The emulator's test image
+// composes no frames to capture, so there are no screenshots. About six
+// minutes, most of it the match drawn without a GPU.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish } from './app-lib.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const A = args();
+const APP_ID = fs.readFileSync(path.join(HERE, '../../games/klaverjas/klaverjas.mk'), 'utf8').match(/^APP_ID = (.+)$/m)[1];
+const APK = '/src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk';
+const DEVTOOLS_PORT = 9351;
+
+const adb = (...a) => execFileSync('podman', ['exec', 'kj-android', 'adb', ...a], { encoding: 'utf8' });
+
+// Starts the app afresh, on a screen that is on, and connects to its WebView.
+async function startApp() {
+  adb('shell', 'svc', 'power', 'stayon', 'true');
+  adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+  adb('shell', 'wm', 'dismiss-keyguard');
+  adb('shell', 'am', 'force-stop', APP_ID);
+  adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/jannie.app.MainActivity`);
+  let sock = '';
+  for (let i = 0; i < 50 && !sock; i++) {
+    const pid = adb('shell', 'pidof', APP_ID).trim();
+    if (pid && adb('shell', 'cat', '/proc/net/unix').includes(`webview_devtools_remote_${pid}`)) sock = `webview_devtools_remote_${pid}`;
+    else await sleep(200);
+  }
+  if (!sock) throw new Error('the app\'s WebView has no DevTools socket (a debug build?)');
+  adb('forward', `tcp:${DEVTOOLS_PORT}`, `localabstract:${sock}`);
+  const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${DEVTOOLS_PORT}`, defaultViewport: null, protocolTimeout: 120000 });
+  let page;
+  for (let i = 0; i < 50 && !page; i++) {
+    page = (await browser.pages()).find(p => p.url().startsWith('https://appassets.androidplatform.net/'));
+    if (!page) await sleep(200);
+  }
+  if (!page) throw new Error('no page of the app');
+  const P = { page, errors: [], name: 'android', touch: true };
+  page.on('pageerror', e => P.errors.push(`[android] pageerror: ${e.message}`));
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
+  return { browser, P };
+}
+
+async function playToEnd(P) {
+  const deadline = Date.now() + 6 * 60000;
+  for (;;) {
+    if (Date.now() > deadline) throw new Error('the match did not finish in time');
+    const st = await P.page.evaluate(() => ({
+      over: !!document.querySelector('.m-over.open'),
+      trump: !!document.querySelector('.panel-trump .suit-btn:not(:disabled)'),
+      bid: !!document.querySelector('.panel-bid .btn-go:not(:disabled)'),
+      play: !!document.querySelector('.hand.my-turn .card.legal'),
+      summary: !!document.querySelector('.m-summary.open .btn-go:not(:disabled)'),
+    }));
+    if (st.over) return;
+    if (st.trump) await press(P, '.panel-trump .suit-btn.advised:not(:disabled), .panel-trump .suit-btn:not(:disabled)');
+    else if (st.bid) await press(P, '.panel-bid .btn-pass');
+    else if (st.play) await playLegal(P);
+    else if (st.summary) await press(P, '.m-summary .btn-go:not(:disabled)', { timeout: 1500 }).catch(() => null);
+    await sleep(200);
+  }
+}
+
+const airplane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+
+const errors = [];
+try { adb('uninstall', APP_ID); } catch { /* not installed */ }
+adb('install', APK);
+let app = await startApp();
+let { P } = app;
+try {
+  const env = await P.page.evaluate(() => ({ app: globalThis.KJ_APP, share: typeof navigator.share, bridge: typeof globalThis.KJNative }));
+  if (!env.app?.server) throw new Error(`no KJ_APP in the page: ${JSON.stringify(env)}`);
+  if (env.share !== 'function' || env.bridge !== 'object') throw new Error(`no bridge or share: ${JSON.stringify(env)}`);
+  console.log(`  android: the page with KJ_APP (server ${env.app.server}), KJNative and share`);
+
+  // Short matches, as the player last chose them.
+  await P.page.evaluate(() => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })));
+  airplane(true);
+  await P.page.reload({ waitUntil: 'load' });
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
+  // The engine at the test pace (the worker starts with the first game).
+  await P.page.evaluate(() => { globalThis.KJ_APP.fast = true; });
+  await press(P, '#btn-quick');
+  await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.hand .card'), { label: 'the table' });
+  await playToEnd(P);
+  const score = await P.page.$$eval('.os b', els => els.map(e => e.textContent).join('-'));
+  console.log(`  android: in flight mode, Snel spelen played to game over (${score})`);
+  await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
+  airplane(false);
+
+  // Back closes a sheet (Nieuw spel's, which asks for a name first).
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home again' });
+  await P.page.evaluate(() => localStorage.setItem('kj.name', 'App'));
+  await P.page.reload({ waitUntil: 'load' });
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
+  await press(P, '#btn-new');
+  await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
+  await sleep(400);
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  await waitFor(P, () => !document.querySelector('.m-new.open'), { label: 'the sheet closed by Back' });
+  console.log('  android: Back closed the sheet');
+
+  // A table on the server, joined from the website.
+  await press(P, '#btn-new');
+  await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'new game sheet' });
+  await sleep(400);
+  await press(P, '#btn-create');
+  await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'lobby on the server', timeout: 30000 });
+  const code = await P.page.evaluate(() => location.pathname.slice(1));
+  const desktop = await connect(A.cdp);
+  const G = await openPage(desktop, VIEWPORTS.desktop, 'guest');
+  await G.page.evaluateOnNewDocument(() => localStorage.setItem('kj.name', 'Gast'));
+  await G.page.goto(`${A.url}/${code}`, { waitUntil: 'networkidle0' });
+  await waitFor(P, () => [...document.querySelectorAll('.lb-seats .ls-name')].some(e => e.textContent.includes('Gast')), { label: 'the guest at the app\'s table' });
+  console.log(`  android: Nieuw spel made ${code} on the server, a guest on the website joined it`);
+  errors.push(...G.errors);
+  await G.ctx.close();
+  await desktop.disconnect();
+} catch (e) {
+  errors.push(`[android] ${e.message || e}`);
+} finally {
+  try { airplane(false); } catch { /* the emulator is gone */ }
+  errors.push(...P.errors);
+  await app.browser.disconnect();
+}
+finish(errors, 'app-android: ok');
