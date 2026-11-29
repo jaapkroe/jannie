@@ -1,52 +1,94 @@
 // Drives the admin's page (docs/admin.md#screens) through every screen at
 // phone and desktop size, light and dark, against `make admin-dev` (the
-// synthetic logs of admin/testdata), and saves screenshots to
+// synthetic logs of admin/testdata), and saves screenshots of whole pages to
 // test/ui/out/admin-<viewport>-<scheme>-<label>.png. Fails on console
 // errors, failed requests, a page wider than the screen and a screen
-// without its content. About 20 s.
+// without its content. About 40 s.
 //
 //   make admin-dev & scripts/chrome 9301
 //   cd test/ui && node admin-screens.mjs [--url http://127.0.0.1:18099] [--cdp http://127.0.0.1:9301] [--only phone,desktop]
-import { VIEWPORTS, args, finish, openPage, perViewport, press, shot, sleep, waitFor } from './app-lib.mjs';
+//     [--span 2026-10-01..2026-11-30] [--month 2026-11]
+import fs from 'node:fs';
+import path from 'node:path';
+import { OUT, VIEWPORTS, args, finish, openPage, perViewport, press, sleep, waitFor } from './app-lib.mjs';
 
 const A = args();
 const BASE = process.argv.includes('--url') ? A.url : 'http://127.0.0.1:18099';
 const names = A.only ? A.only.split(',') : ['phone', 'desktop'];
+// The days and the month of admin/testdata's matches.
+const SPAN = A.span || '2026-10-01..2026-11-30';
+const MONTH = A.month || '2026-11';
 
-// The page at fragment hash, once cond holds, then its screenshot; the
-// page may be no wider than the screen (a wide table scrolls in its box).
+// The page at fragment hash, once cond holds, then its screenshot.
 async function screen(P, hash, cond, label) {
   await P.page.goto(`${BASE}/${hash}`, { waitUntil: 'networkidle0' });
   await waitFor(P, cond, { label });
   await snapshot(P, label);
 }
 
+// A screenshot of the whole page; the page may be no wider than the
+// screen (a wide table scrolls in its box).
 async function snapshot(P, label) {
-  await sleep(150);
+  await P.page.evaluate(() => scrollTo(0, 0));
+  await sleep(500);
   const wide = await P.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wide > 1) throw new Error(`[${P.name}] ${label}: the page is ${wide} px wider than the screen`);
-  await shot(P, label);
+  fs.mkdirSync(OUT, { recursive: true });
+  // The whole page in a screen as tall as it, so that the phone's tab bar
+  // ends it; a long list cut at 3200 px.
+  const height = await P.page.evaluate(() => Math.min(document.documentElement.scrollHeight, 3200));
+  await P.page.setViewport({ ...P.vp, height: Math.max(P.vp.height, height) });
+  await sleep(400);
+  await P.page.screenshot({ path: path.join(OUT, `${P.name}-${label}.png`) });
+  await P.page.setViewport(P.vp);
   console.log(`  ${P.name}: ${label}`);
 }
 
+// Presses selector's first match from the middle of the screen, clear of
+// the phone's tab bar.
+async function tap(P, selector) {
+  await P.page.$eval(selector, el => el.scrollIntoView({ block: 'center' }));
+  await sleep(200);
+  await press(P, selector);
+}
+
 async function flows(P) {
-  await screen(P, '#overzicht?p=2026-11', () => document.querySelectorAll('.game .chart').length === 3, 'overzicht');
-  await screen(P, '#overzicht?spel=klaverjas&p=2026-10', () => document.querySelector('.game .chart rect.s0'), 'overzicht-klaverjas-okt');
-  await screen(P, '#partijen?p=2026-11', () => document.querySelectorAll('tbody tr').length > 40, 'partijen');
+  await screen(P, '#start', () => document.querySelectorAll('.game-card').length >= 1 && document.querySelector('.machine .gauge'), 'start');
+  // The crosshair's tip over the chart first: after a full-page screenshot
+  // headless Chromium sends the page no pointer events.
+  await P.page.goto(`${BASE}/#statistieken?p=${SPAN}`, { waitUntil: 'networkidle0' });
+  await waitFor(P, () => document.querySelector('.chart .line') && document.querySelectorAll('.donut').length >= 1, { label: 'statistieken' });
+  await P.page.$eval('.chart', el => el.scrollIntoView({ block: 'center' }));
+  await sleep(400);
+  const hit = await P.page.$eval('.chart .hit', el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width * 0.62, y: r.y + r.height / 2 }; });
+  await P.page.mouse.move(hit.x, hit.y, { steps: 4 });
+  await waitFor(P, () => document.querySelector('.tip:not([hidden])'), { label: 'tooltip' });
+  await P.page.screenshot({ path: path.join(OUT, `${P.name}-statistieken-tip.png`) });
+  console.log(`  ${P.name}: statistieken-tip`);
+  await P.page.mouse.move(2, 2);
+  await P.page.evaluate(() => scrollTo(0, 0));
+  await snapshot(P, 'statistieken');
+  await tap(P, '.card-head .toggle');
+  await waitFor(P, () => document.querySelector('.card .tbl'), { label: 'table view' });
+  await snapshot(P, 'statistieken-tabel');
+  await screen(P, `#statistieken?spel=klaverjas&p=alles`, () => document.querySelector('.chart .line'), 'statistieken-klaverjas-alles');
+  await screen(P, '#statistieken?p=2020-01-01..2020-01-31', () => document.querySelector('.empty'), 'statistieken-leeg');
+  await screen(P, `#klassement?spel=klaverjas&p=${MONTH}&min=1`, () => document.querySelector('.tbl.rank tbody tr'), 'klassement-klaverjas');
+  await tap(P, '.tbl.rank th:nth-child(3) button');
+  await snapshot(P, 'klassement-klaverjas-verloren');
+  await screen(P, `#klassement?spel=toepen&p=${SPAN}&min=1`, () => document.querySelector('.tbl.rank tbody tr'), 'klassement-toepen');
+  await screen(P, `#klassement?spel=klaverjas&p=${MONTH}&min=1&tegen=ai`, () => document.querySelector('.tbl.rank tbody tr, .empty'), 'klassement-ai');
+  await screen(P, `#partijen?p=${SPAN}`, () => document.querySelectorAll('tbody tr').length > 20, 'partijen');
   await P.page.type('.search input', 'Anna');
   await P.page.keyboard.press('Enter');
-  await waitFor(P, () => /^Anna in nov 2026: \d+ partijen/.test(document.querySelector('.summary')?.textContent), { label: 'search' });
+  await waitFor(P, () => /^Anna van .*: \d+ partijen/.test(document.querySelector('.summary')?.textContent), { label: 'search' });
   await snapshot(P, 'partijen-anna');
   if (!(await P.page.evaluate(() => location.hash.includes('q=Anna')))) throw new Error('the search is not in the fragment');
-  // The newest match of October, which ended in November's file.
-  await screen(P, '#partijen?spel=klaverjas&p=2026-10', () => document.querySelector('tbody tr a'), 'partijen-okt');
-  await press(P, 'tbody tr a');
-  await waitFor(P, () => document.querySelectorAll('.timeline li').length > 5, { label: 'match' });
-  await press(P, '.timeline li:nth-child(2) summary');
+  await tap(P, 'tbody tr a');
+  await waitFor(P, () => document.querySelectorAll('.timeline li').length > 3, { label: 'match' });
+  await tap(P, '.timeline li:nth-child(2) summary');
   await snapshot(P, 'partij');
-  await press(P, 'h3 .more');
-  await snapshot(P, 'partij-ruw');
-  await screen(P, '#feedback?p=2026-11', () => document.querySelectorAll('.note').length === 3, 'feedback');
+  await screen(P, `#feedback?p=${SPAN}`, () => document.querySelectorAll('.note').length >= 1, 'feedback');
 }
 
 const errors = await perViewport(A.cdp, names, async (browser, vp) => {
@@ -54,11 +96,11 @@ const errors = await perViewport(A.cdp, names, async (browser, vp) => {
   for (const scheme of ['light', 'dark']) {
     const P = await openPage(browser, VIEWPORTS[vp], `admin-${vp}-${scheme}`);
     await P.page.authenticate({ username: 'beheer', password: 'dev' });
-    await P.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+    await P.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
     try {
       await flows(P);
     } catch (e) {
-      await shot(P, 'zz-failure').catch(() => {});
+      await P.page.screenshot({ path: path.join(OUT, `${P.name}-zz-failure.png`), fullPage: true }).catch(() => {});
       P.errors.push(`[${P.name}] ${e.message || e}`);
     } finally {
       await P.ctx.close().catch(() => {});
