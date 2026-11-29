@@ -35,7 +35,7 @@ export function optionsForm(opts, onChange, keys = rows().map(o => o.key), more 
         : panels.segmented(o.choices, opts[o.key] ?? defaults()[o.key], v => {
           onChange(o.key, v);
           if (o.key === 'players') showRows(form, v);
-        }, o.label))));
+        }, o.label, app.locked ? v => app.locked(o.key, v) : null))));
   showRows(form, opts.players ?? defaults().players);
   return form;
 }
@@ -134,7 +134,9 @@ export function init(g) {
         h('small', { class: 'home-ver' },
           h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
-        support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null)),
+        support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null,
+        // In an app from a store (no support button there): its free tier's sheet.
+        app.upsell ? h('button', { class: 'home-support', type: 'button', id: 'btn-plan', onclick: () => app.upsell('') }, icon('play'), 'Onbeperkt spelen') : null)),
   );
   E.lobby = document.getElementById('lobby');
   buildLobby();

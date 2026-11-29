@@ -146,6 +146,22 @@ names, with one build time in their tags, and stops at the first game that fails
 toepen (`make -n deploy GAME=all` shows the plan). A setting on the command
 line without one `GAME` is refused.
 
+
+### The apps' server and contact
+
+Two more settings in `local.mk` are the deployment's, for a game's app
+([app.md](app.md)): `APP_SERVER`, the origin of the server the app plays
+tables with other people on (default `https://` and the game's `SITE`), and
+`APP_CONTACT`, the address the app names for questions (none without it).
+`scripts/app-bundle` reads them there, so they are in no file of the
+repository; one in the environment wins (the checks against a server from
+source):
+
+```make
+APP_SERVER = https://…
+APP_CONTACT = …@…
+```
+
 ## Images
 
 The `Containerfile`'s stages:

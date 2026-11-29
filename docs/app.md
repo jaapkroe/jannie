@@ -89,6 +89,47 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
 
+## The free tier
+
+An app from Google Play or the App Store is free with limits, or unlimited
+with the subscription *Onbeperkt spelen* (€1 a month); the F-Droid build
+and the website have no limits. Without the subscription a player plays,
+each week from Monday to Sunday (the device's clock), one match, one lesson
+and one Oefenen match, each counted apart; a match at a table with other
+people counts as the week's match. AI-sterkte Sterk and *Analyse van de AI*
+(the robot at the table and in the replay) need the subscription; the
+Spelanalyse after a match and Terugkijken stay.
+
+- **Counting** (`plan.js`, kept in `kj.free`): a match counts when it starts,
+  seen to begin (from the lobby or the end of the last one) or found
+  running in a room other than the last one counted, so a rejoin counts
+  nothing. A new game (`create`), a table joined by its code and a new
+  match (`start`, `rematch`) wait for one to be left; else the sheet
+  *Onbeperkt spelen* opens and says what is used up. Clearing the app's
+  data resets the count; the website has no limits anyway.
+- **Locked choices** show a lock: Sterk in the options (a new game with a
+  remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
+  Instellingen opens with a line saying what is left this week, or that the
+  player plays unlimited, and opens the sheet, as does *Onbeperkt spelen*
+  on the home screen, where the website has *Support deze app*.
+- **The sheet** names the price the store gives, buys, restores a purchase
+  and says how the subscription renews and is cancelled; with
+  `APP_CONTACT` set, the address for questions.
+- **The stores.** The page asks the shell (`plan`, `buy`, `restore`, each
+  answered `{full, price}`); the shell asks its store for the product
+  `<APP_ID>.onbeperkt`, a subscription of one month. Google Play: Play
+  Billing in the `play` flavor (`Store.java`, the `fdroid` flavor has a
+  `Store` that is never asked); the App Store: StoreKit 2 (`Store.swift`).
+  The store signs its purchases and the app asks it at every start, and
+  shows the plan it last gave until the store answers (`kj.plan`). No
+  server of ours sees a purchase.
+- **Testing without paying.** A debug build of the `play` flavor has no
+  Google Play to ask: it plays with a test store, in which buying is a tap
+  and nothing is paid (`hello` answers `test`). An iOS build run from Xcode
+  buys from Xcode's local test store (`Store.storekit`, made by
+  `scripts/app-ios`), with a free Apple ID; TestFlight uses Apple's
+  sandbox, which needs the Developer Program.
+
 ## Tables from the app
 
 A table with other people is on the game's server, which every app talks
@@ -125,8 +166,8 @@ WebAssembly. A room's address (`/ABCD`) is the page too. Links elsewhere
 open in the browser.
 
 - **Flavors.** `fdroid` is the full app without any store's code;
-  `play` is the one for Google Play, which is to get the store's billing
-  with the free tier. Both are built from the same source.
+  `play` is the one for Google Play, with Play Billing and the free tier
+  ([The free tier](#the-free-tier)). Both are built from the same source.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
   no Web Share, so `navigator.share` goes to Android's share sheet),

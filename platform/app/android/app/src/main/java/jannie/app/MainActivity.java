@@ -46,8 +46,9 @@ import java.util.regex.Pattern;
  * bundle from the app's assets at {@link #ORIGIN}, which WebViewAssetLoader
  * serves as an https origin, so the page is a secure context with workers
  * and WebAssembly. The page talks to the shell through KJNative, a web
- * message listener for that origin alone: share, keep the screen on, and
- * what the shell is.
+ * message listener for that origin alone: share, keep the screen on, what
+ * the shell is, and the store's subscription (Store, a class per flavor).
+ * An answer carries the id of its question.
  */
 public final class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -63,6 +64,7 @@ public final class MainActivity extends Activity {
     static long lastGone;
 
     private WebView web;
+    private Store store;
     private boolean started;
     private boolean goneWhileStopped;
 
@@ -74,6 +76,7 @@ public final class MainActivity extends Activity {
             tooOld();
             return;
         }
+        store = new Store(this);
         web = new WebView(this);
         FrameLayout frame = new FrameLayout(this);
         frame.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -207,6 +210,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (store != null) store.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -219,19 +223,24 @@ public final class MainActivity extends Activity {
         } catch (JSONException e) {
             return;
         }
-        switch (m.optString("op")) {
+        Object id = m.opt("id");
+        String op = m.optString("op");
+        switch (op) {
             case "hello":
-                try {
-                    reply.postMessage(new JSONObject()
-                            .put("op", "hello")
-                            .put("platform", "android")
-                            .put("store", BuildConfig.FLAVOR)
-                            .put("version", BuildConfig.VERSION_NAME)
-                            .toString());
-                } catch (JSONException e) {
-                    // Not with these values.
-                }
+                // test: a build of the play flavor that has no Google Play to
+                // ask (a debug build); the page plays with a test store then.
+                answer(reply, id, op, new String[] {"platform", "android", "store", BuildConfig.FLAVOR, "version", BuildConfig.VERSION_NAME},
+                        BuildConfig.DEBUG && "play".equals(BuildConfig.FLAVOR));
                 break;
+            case "plan":
+            case "buy":
+            case "restore": {
+                Store.Result done = (full, price) -> answer(reply, id, op, new String[] {"price", price}, full);
+                if (op.equals("plan")) store.plan(done);
+                else if (op.equals("buy")) store.buy(done);
+                else store.restore(done);
+                break;
+            }
             case "share": {
                 String text = m.optString("text"), url = m.optString("url");
                 Intent send = new Intent(Intent.ACTION_SEND)
@@ -246,6 +255,18 @@ public final class MainActivity extends Activity {
                 break;
             default:
                 break;
+        }
+    }
+
+    // Answers the page's question id: the op, the pairs of strings, and the
+    // flag (test for hello, full for the store's questions). On the UI thread.
+    private static void answer(JavaScriptReplyProxy reply, Object id, String op, String[] pairs, boolean flag) {
+        try {
+            JSONObject a = new JSONObject().put("id", id).put("op", op).put(op.equals("hello") ? "test" : "full", flag);
+            for (int i = 0; i + 1 < pairs.length; i += 2) a.put(pairs[i], pairs[i + 1]);
+            reply.postMessage(a.toString());
+        } catch (JSONException e) {
+            // Not with these values.
         }
     }
 

@@ -2,7 +2,16 @@
 // main.js imports it only inside an app, whose native shell sets
 // globalThis.KJ_APP before the page's scripts run. A game against bots
 // that starts at once (Snel spelen, Oefenen, a lesson) plays on the engine
-// in a worker; a table with other people plays on the server.
+// in a worker; a table with other people plays on the server. An app from
+// a store has a free tier (plan.js, imported only then), whose checks
+// main.js asks here; without one they allow everything.
+let plan = null;
+export const allow = kind => !plan || plan.allow(kind);
+export const allowRoom = (code, kind) => !plan || plan.allowRoom(code, kind);
+export const kindOf = o => (plan ? plan.kindOf(o) : 'match');
+export const kindOfState = s => (plan ? plan.kindOfState(s) : 'match');
+export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
+export const seen = (prev, next) => plan?.seen(prev, next);
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -165,6 +174,55 @@ function post(m) {
     if (android) android.postMessage(JSON.stringify(m));
     else ios?.postMessage(m)?.catch?.(() => {});
   } catch { /* no shell */ }
+}
+
+// Asks the shell: a promise of its answer, {} without one within ms. On
+// Android the answer comes back as a message with the question's id; on
+// iOS as the promise of postMessage.
+let nextAsk = 1;
+const asked = new Map(); // id -> resolve
+if (android) {
+  android.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    asked.get(m?.id)?.(m);
+    asked.delete(m?.id);
+  };
+}
+function ask(m, ms = 5000) {
+  return new Promise(done => {
+    const timer = setTimeout(() => done({}), ms);
+    const answer = r => { clearTimeout(timer); done(r && typeof r === 'object' ? r : {}); };
+    try {
+      if (ios) ios.postMessage(m).then(answer, () => answer({}));
+      else if (android) {
+        const id = nextAsk++;
+        asked.set(id, answer);
+        android.postMessage(JSON.stringify({ ...m, id }));
+      } else answer({});
+    } catch {
+      answer({});
+    }
+  });
+}
+
+// The free tier, by the shell's store (hello): Google Play or the App
+// Store asked through the shell, a test store in a build with none to ask
+// (or KJ_APP.store 'test', a browser check), none for F-Droid.
+const STORE_NAMES = { play: 'Google Play', appstore: 'de App Store', test: 'de testwinkel' };
+{
+  const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
+  const which = globalThis.KJ_APP?.store || (hello.test ? 'test' : hello.store);
+  if (which in STORE_NAMES) plan = await import('./plan.js');
+  if (which === 'test') plan.init(plan.testShop(), STORE_NAMES.test);
+  else if (plan) {
+    plan.init({
+      test: false,
+      plan: () => ask({ op: 'plan' }),
+      buy: () => ask({ op: 'buy' }, 600000),
+      restore: () => ask({ op: 'restore' }, 60000),
+    }, STORE_NAMES[which]);
+  }
 }
 if (bridge) {
   // A webview without Web Share: the shell's share sheet instead.

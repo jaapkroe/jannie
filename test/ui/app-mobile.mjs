@@ -9,7 +9,10 @@
 //     back to the home screen saying the game is gone, still without the
 //     server;
 //   - Nieuw spel makes the table on the server, where a guest on the
-//     website joins it by its code.
+//     website joins it by its code;
+//   - with a store (the test store), the free tier: one match, one lesson and
+//     one Oefenen match, then the sheet Onbeperkt spelen saying which is
+//     used up; Sterk and Analyse van de AI locked; bought, all of it free.
 //
 //   APP_SERVER=http://127.0.0.1:18300 scripts/app-bundle klaverjas
 //   GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
@@ -17,12 +20,12 @@
 //   cd test/ui && node app-mobile.mjs [--url http://127.0.0.1:18300] [--cdp URL] [--bundle DIR]
 //
 // The bundle is served on 127.0.0.1:18131 (HTTP_PORT), the app's origin
-// for the server's websocket check (-origin). About two minutes.
+// for the server's websocket check (-origin). About three minutes.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, closeModal } from './app-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A = args();
@@ -55,8 +58,8 @@ function serveBundle() {
 // (fast for the tests), and a note of every websocket the
 // page opens (window.__ws), so a game on the engine can show it opened none;
 // and Snel spelen's options of 4 potjes at tempo snel.
-function shellInit(server) {
-  window.KJ_APP = { server, fast: true, platform: 'test' };
+function shellInit(server, store) {
+  window.KJ_APP = { server, fast: true, platform: 'test', ...(store ? { store } : {}) };
   // Snel spelen as the user last chose: short and quick.
   if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' }));
   window.__ws = [];
@@ -76,9 +79,9 @@ async function noServer(P, when) {
   if (ws.length) throw new Error(`${when}: the page connected to ${ws.join(', ')}`);
 }
 
-async function appPage(browser, label) {
+async function appPage(browser, label, store = '') {
   const P = await openPage(browser, VIEWPORTS.phone, label);
-  await P.page.evaluateOnNewDocument(shellInit, A.url);
+  await P.page.evaluateOnNewDocument(shellInit, A.url, store);
   await P.page.goto(`http://127.0.0.1:${HTTP_PORT}/`, { waitUntil: 'networkidle0' });
   await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
   return P;
@@ -189,6 +192,73 @@ async function table(browser) {
   return [...P.errors, ...G.errors];
 }
 
+// Starts a game of kind ('quick', 'vrij' or 'lesson'), then: at the table,
+// back home; or the sheet Onbeperkt spelen, whose reason it returns.
+async function startGame(P, kind) {
+  if (kind === 'quick') await press(P, '#btn-quick');
+  else {
+    await press(P, '#btn-train');
+    await waitFor(P, () => document.querySelector('.m-train.open #btn-train-go'), { label: 'training sheet' });
+    await sleep(300);
+    const id = kind === 'vrij' ? 'train-lesson-vrij' : await P.page.$eval('.m-train [id^="train-lesson-"]:not(#train-lesson-vrij)', e => e.id);
+    await press(P, '#' + id);
+    await press(P, '#btn-train-go');
+  }
+  await waitFor(P, () => document.querySelector('.m-plan.open') || (document.body.dataset.screen === 'game' && document.querySelector('.hand .card')),
+    { label: `${kind}: the table or the sheet` });
+  const why = await P.page.evaluate(() => document.querySelector('.m-plan.open .plan-why')?.textContent || '');
+  if (why) {
+    await closeModal(P);
+    return why;
+  }
+  await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home again' });
+  return '';
+}
+
+async function freeTier(browser) {
+  const P = await appPage(browser, 'free tier', 'test');
+  try {
+    await P.page.evaluate(() => localStorage.setItem('kj.name', 'App'));
+    await P.page.reload({ waitUntil: 'networkidle0' });
+    await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
+    // Sterk locked in Nieuw spel's options.
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
+    await sleep(300);
+    const sterk = await P.page.$$eval('.m-new .seg-btn', els => els.filter(e => e.textContent === 'Sterk').map(e => e.classList.contains('locked')));
+    if (String(sterk) !== 'true') throw new Error(`Sterk in Nieuw spel: locked ${sterk}`);
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-new .seg-btn')].find(e => e.textContent === 'Sterk').click());
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('Sterk'), { label: 'the sheet for Sterk' });
+    await closeModal(P);
+    await closeModal(P);
+    const why = await P.page.evaluate(() => Promise.all([import('/js/util.js'), import('/js/panels.js')]).then(([u, p]) => ({ locked: u.app.locked('why'), on: p.whyOn() })));
+    if (!why.locked || why.on) throw new Error(`Analyse van de AI: ${JSON.stringify(why)}`);
+    console.log('  free tier: Sterk and Analyse van de AI are locked; Sterk opens the sheet');
+    // One of each kind, then the sheet says it is used up.
+    for (const [kind, word] of [['quick', 'partij'], ['vrij', 'oefenpartij'], ['lesson', 'les']]) {
+      if (await startGame(P, kind)) throw new Error(`${kind}: the first one this week did not start`);
+      const why = await startGame(P, kind);
+      if (!why.includes(`gratis ${word} van deze week`)) throw new Error(`${kind}: the second one gave "${why}"`);
+    }
+    await noServer(P, 'the free tier');
+    console.log('  free tier: one match, one Oefenen match and one lesson, then the sheet for each');
+    // Instellingen at a table: what is left, and Analyse van de AI locked.
+    await press(P, '#btn-plan');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from home' });
+    const buy = await P.page.$eval('.m-plan .plan-act.btn-go', e => e.textContent);
+    if (!buy.includes('0,99 per maand')) throw new Error(`the buy button says "${buy}"`);
+    await press(P, '.m-plan .plan-act.btn-go');
+    await waitFor(P, () => !document.querySelector('.m-plan.open'), { label: 'the sheet closed after buying' });
+    if (await startGame(P, 'quick')) throw new Error('a match after buying did not start');
+    console.log(`  free tier: bought with "${buy}", a second match starts`);
+  } catch (e) {
+    P.errors.push(`[free tier] ${e.message || e}`);
+  }
+  await P.ctx.close();
+  return P.errors;
+}
+
 const A_URL_WS = A.url.replace(/^http/, 'ws');
 if (!fs.existsSync(path.join(BUNDLE, 'engine.wasm'))) {
   console.error(`no bundle in ${BUNDLE}: run APP_SERVER=${A.url} scripts/app-bundle klaverjas`);
@@ -198,7 +268,7 @@ const server = await serveBundle();
 const browser = await connect(A.cdp);
 const errors = [];
 try {
-  for (const flow of [quick, training, table]) errors.push(...(await flow(browser)));
+  for (const flow of [quick, training, table, freeTier]) errors.push(...(await flow(browser)));
 } finally {
   await browser.disconnect();
   server.close();

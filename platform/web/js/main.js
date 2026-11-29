@@ -255,6 +255,8 @@ function screen(name) {
 // to a dead socket (a phone that slept, a switch from wifi to 4G): the
 // reconnect and its resync then give the table back.
 function send(m) {
+  // In an app's free tier a new match starts only while one is left.
+  if ((m.t === 'rematch' || m.t === 'start') && mobile && !mobile.allow(mobile.kindOfState(app.s))) return false;
   const sent = net.send(m);
   if (sent && ACKED.has(m.t)) {
     clearTimeout(ackTimer);
@@ -272,6 +274,10 @@ function send(m) {
 // needs none typed; otherwise the home screen asks for it.
 function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
+  if (mobile) {
+    if (!mobile.allow(mobile.kindOf({ training, lesson: opts.lesson || '' }))) return;
+    opts = mobile.fixOpts(opts);
+  }
   // A game that starts at once has only bots: in an app it plays on the engine.
   net.use(mobile && start ? 'engine' : 'server');
   enterRoom('');
@@ -282,6 +288,7 @@ function create({ opts = {}, training = false, start = false, name = home.curren
 
 function join(code) {
   code = code.toUpperCase();
+  if (mobile && !mobile.allowRoom(code, 'match')) return;
   const name = store.get('name', '') || DEFAULT_NAME;
   if (leaveLater?.code === code) leaveLater = null; // back to that seat after all
   // In an app, the last game on the engine (after a reload it is gone with
@@ -615,6 +622,9 @@ async function applyUpdate(u) {
     setStarting(false);
     home.setBusy(false);
   }
+  // An app's free tier counts a match as it starts: as the update comes,
+  // before its animation, which the player may leave.
+  mobile?.seen(prev, next);
   screen('game');
   const gen = roomGen;
   if (ev && prev) await table.animate(ev, prev, next);

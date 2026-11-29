@@ -6,9 +6,12 @@
 #   scripts/app-bundle GAME [OUT]        OUT defaults to build/app/GAME/www
 # APP_SERVER is the origin of the server for tables with other people
 # (default https:// and the game's SITE); it goes into the page's CSP, its
-# link preview and app-config.js, which sets KJ_APP for the page. Go comes
-# from the PATH when there is one (F-Droid's build), from scripts/go
-# otherwise.
+# link preview and app-config.js, which sets KJ_APP for the page. APP_CONTACT
+# is the address the app names for questions. Both are the deployment's,
+# from local.mk next to the Makefile, which git ignores
+# (docs/deployment.md#the-apps-server-and-contact); one in the environment
+# wins. Go comes from the PATH when there is one (F-Droid's build), from
+# scripts/go otherwise.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 game=${1:?usage: app-bundle GAME [OUT]}
@@ -26,7 +29,15 @@ done
 out=${2:-$root/build/app/$game/www}
 case $out in /*) ;; *) out=$PWD/$out ;; esac
 site=$(sed -n 's/^SITE *= *//p' "$root/$folder/$game.mk")
-server=${APP_SERVER:-https://$site}
+local_mk() { [ ! -f "$root/local.mk" ] || sed -n "s/^$1 *= *//p" "$root/local.mk" | tail -n 1; }
+server=${APP_SERVER:-$(local_mk APP_SERVER)}
+server=${server:-https://$site}
+contact=${APP_CONTACT:-$(local_mk APP_CONTACT)}
+case $contact in
+  '' | [A-Za-z0-9._%+-]*@[A-Za-z0-9.-]*.[a-z]*) ;;
+  *) echo "app-bundle: APP_CONTACT=$contact is not an email address" >&2; exit 2 ;;
+esac
+case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
 case $server in
   http://* | https://*) ;;
   *) echo "app-bundle: APP_SERVER=$server is not an http(s) origin" >&2; exit 2 ;;
@@ -47,7 +58,8 @@ cp -R "$root/platform/web/." "$root/$folder/web/." "$root/platform/app/web/." "$
 # page's module, app-config.js. KJ_APP set before it (a test) keeps its
 # values.
 csp="default-src 'self'; connect-src 'self' $server $(echo "$server" | sed 's|^http|ws|'); img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
-printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s" }, window.KJ_APP);\n' "$server" "$version" > "$out/app-config.js"
+printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s"%s }, window.KJ_APP);\n' "$server" "$version" \
+  "${contact:+, contact: \"$contact\"}" > "$out/app-config.js"
 sed -e "s|@SITE@|$host|g" -e "s|@VERSION@|$version|g" -e "s|@SUPPORT_URL@||g" "$root/$folder/web/index.html" |
   awk -v meta="<meta http-equiv=\"Content-Security-Policy\" content=\"$csp\">" '
     { print }

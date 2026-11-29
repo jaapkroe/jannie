@@ -2606,7 +2606,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
     // verbeterpunt) or a strong move, with the robot where it shows; one
     // that did neither says nothing, and without the robot has no box.
     const rated = d => !!momentKind(d);
-    const robot = d => (owner === 'review' || s.phase === 'gameOver' || panels.whyOn(s)) && d.options?.length > 0;
+    const robot = d => !app.locked?.('why') && (owner === 'review' || s.phase === 'gameOver' || panels.whyOn(s)) && d.options?.length > 0;
     const choice = d => {
       const where = momentWhere({ hand: rh.hand, trick: d.trick });
       return h('div', { class: `rp-moment now ${momentKind(d)}` + (robot(d) ? ' has-why' : '') },

@@ -1267,6 +1267,19 @@ body.busy::after {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
+/* A choice of an app's free tier that needs the subscription (plan.js). */
+.seg-btn.locked {
+  color: var(--ink-3);
+}
+
+.seg-btn.locked .icon,
+.set-locked .icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 /* Agreements that combine (Seinen): two per line. */
 .seg-multi {
   display: grid;
@@ -2033,6 +2046,25 @@ body.busy::after {
   gap: 14px;
   min-height: 52px;
   padding: 4px 0;
+}
+
+/* A setting of an app's free tier that needs the subscription. */
+.set-locked {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* The sheet Onbeperkt spelen (plan.js): why it opened, first. */
+.plan-why {
+  font-weight: 800;
+}
+
+.plan-body .btn {
+  margin-top: 10px;
 }
 
 .set-row.col {
