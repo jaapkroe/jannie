@@ -77,10 +77,13 @@ export class EngineSocket {
 // again after it failed or the engine stopped. The page fetches Go's
 // wasm_exec.js, the worker's script and the engine itself, and starts the
 // worker from a blob of the two scripts, so the worker loads nothing (an
-// app's custom scheme need not serve a worker). Its messages are {op, id,
+// app's custom scheme need not serve a worker). One that fails before any
+// game opened on it (a WebView that cannot run the engine) is not started
+// again: each try would fetch the engine anew. Its messages are {op, id,
 // data}: boot (the engine's bytes) and open, send and close to it; open
 // (data: whether it opened), msg and close from it.
 let worker = null; // a promise of it
+let broken = false; // a worker failed before any game opened on it: this device runs no engine
 let nextId = 1;
 const conns = new Map(); // id -> {recv, closed, opened}
 
@@ -105,7 +108,9 @@ function startWorker() {
   ]).then(([go, own, wasm]) => {
     const url = URL.createObjectURL(new Blob([go, '\n', own], { type: 'text/javascript' }));
     const w = new Worker(url);
+    let used = false;
     const fail = () => {
+      if (!used) broken = true;
       if (worker === mine) worker = null;
       w.terminate();
       URL.revokeObjectURL(url);
@@ -116,7 +121,8 @@ function startWorker() {
       const c = conns.get(id);
       if (!c) return;
       if (op === 'open') {
-        if (!data) conns.delete(id);
+        if (data) used = true;
+        else conns.delete(id);
         c.opened(data ? {
           send: text => w.postMessage({ op: 'send', id, data: text }),
           close: () => w.postMessage({ op: 'close', id }),
@@ -135,12 +141,14 @@ function startWorker() {
 }
 
 function workerConnect(recv, closed) {
+  if (broken) return null;
   worker ??= startWorker();
   const id = nextId++;
   return new Promise(opened => {
     conns.set(id, { recv, closed, opened });
     worker.then(w => w.postMessage({ op: 'open', id }), () => {
       worker = null;
+      broken = true;
       failAll();
     });
   });

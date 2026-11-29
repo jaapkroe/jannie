@@ -13,6 +13,9 @@ other people plays on the game's server, shared with the website.
 | A game against bots that starts at once: Snel spelen, Oefenen, a lesson | On the device: the game's server in a worker ([The engine](#the-engine)) |
 | A table with other people: *Nieuw spel*, *Meedoen*, an invite link | On the game's server, over the websocket ([The page in the app](#the-page-in-the-app)) |
 
+The app needs Android's WebView 111 or later (the shell checks it) or
+iOS 16 or later (WebAssembly under the app's CSP, `'wasm-unsafe-eval'`).
+
 A game has an app when its `<game>.mk` sets `APP_ID`, the app's ID on both
 platforms (permanent after the first upload to a store), and `APP_NAME`,
 its name under the icon and in the stores.
@@ -39,7 +42,9 @@ bytes: the worker loads nothing itself, which a shell's custom scheme
 `{op, id, data}` (`open`, `send`, `close`); it answers `open` (with
 whether it opened), `msg` and `close`. Everything the engine computes runs
 there, so the page never waits for it. A worker that fails, or an engine
-that stops, ends every connection on it; the next game starts a new one.
+that stops, ends every connection on it; the next game starts a new one,
+unless no game ever opened on the failed one: then the device cannot run
+the engine, and the page stops trying.
 `KJ_APP.fast` runs the engine at the test pace (`-fast`).
 
 Measured on the development machine in November 2026, the engine is about 2.7 times slower
