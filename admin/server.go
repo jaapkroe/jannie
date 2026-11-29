@@ -72,6 +72,10 @@ func (a *app) handler() http.Handler {
 	})
 	mux.Handle("GET /", http.FileServerFS(a.files))
 	guarded := http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := query(r); err != nil && strings.HasPrefix(r.URL.Path, "/api/") {
+			http.Error(w, "Onbekende vraag.", http.StatusBadRequest)
+			return
+		}
 		if r.Method == http.MethodPost {
 			if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/json" {
 				http.Error(w, "Alleen JSON.", http.StatusUnsupportedMediaType)
@@ -129,9 +133,10 @@ type filter struct {
 	Q      string    `json:"q"`
 }
 
-// query reads a GET's filter. A GET takes only these keys, so a name or
-// an address can never travel in a URL, which the proxy logs
-// (docs/admin.md#protection); a search is a POST.
+// query reads a request's filter from its URL. Every API request is
+// refused with another key (handler), so a name or an address can never
+// travel in a URL, which the proxy logs (docs/admin.md#protection); a
+// search is a POST.
 func query(r *http.Request) (filter, error) {
 	var f filter
 	var err error
@@ -183,11 +188,7 @@ func (a *app) serveGames(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) serveOverview(w http.ResponseWriter, r *http.Request) {
-	f, err := query(r)
-	if err != nil {
-		http.Error(w, "Onbekende vraag.", http.StatusBadRequest)
-		return
-	}
+	f, _ := query(r) // handler refused a bad one
 	games, ok := a.games(w, f)
 	if !ok {
 		return
@@ -200,11 +201,7 @@ func (a *app) serveOverview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) serveMatches(w http.ResponseWriter, r *http.Request) {
-	f, err := query(r)
-	if err != nil {
-		http.Error(w, "Onbekende vraag.", http.StatusBadRequest)
-		return
-	}
+	f, _ := query(r) // handler refused a bad one
 	a.list(w, f)
 }
 
@@ -238,11 +235,7 @@ func (a *app) serveMatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) serveFeedback(w http.ResponseWriter, r *http.Request) {
-	f, err := query(r)
-	if err != nil {
-		http.Error(w, "Onbekende vraag.", http.StatusBadRequest)
-		return
-	}
+	f, _ := query(r) // handler refused a bad one
 	games, ok := a.games(w, f)
 	if !ok {
 		return

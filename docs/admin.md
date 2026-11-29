@@ -85,10 +85,10 @@ itself.
   does yet). A POST must come from the page itself
   (`http.CrossOriginProtection`) with a JSON body of at most 64 KiB (`415`
   otherwise), which a form of another site cannot send.
-- **No names or addresses in URLs**, which the proxy logs. A GET takes
-  only `game`, `from`, `to` and `offset` (`400` otherwise); a search for a
-  name or an address is a POST, and the page keeps it in the URL's
-  fragment, which the browser never sends. Game names, months and match
+- **No names or addresses in URLs**, which the proxy logs. The API's URLs
+  take only `game`, `from`, `to` and `offset` in their query (`400`
+  otherwise); a search for a name or an address is a POST, and the page
+  keeps it in the URL's fragment, which the browser never sends. Game names, months and match
   ids in a URL are fine.
 - **Headers**: `Content-Security-Policy: default-src 'none'; script-src
   'self'; style-src 'self'; img-src 'self'; connect-src 'self';

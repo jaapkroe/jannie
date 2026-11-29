@@ -117,16 +117,23 @@ func TestPost(t *testing.T) {
 	}
 }
 
-// A GET takes only game, from, to and offset: a name or an address in its
-// query is refused, so none can end up in a URL.
+// The API's URLs take only game, from, to and offset: a name or an
+// address in a query is refused on every route, so none can end up in a
+// URL.
 func TestNoNameInQuery(t *testing.T) {
 	h := testApp(t, "testdata")
-	for _, path := range []string{"/api/overview", "/api/matches", "/api/feedback"} {
+	for _, rt := range routes {
+		if !strings.HasPrefix(rt[1], "/api/") {
+			continue
+		}
+		path, _, _ := strings.Cut(rt[1], "?")
 		for _, q := range []string{"q=Anna", "name=Anna", "ip=192.0.2.10", "game=klaverjas&naam=Anna"} {
-			if w := do(h, "GET", path+"?"+q, token, ""); w.Code != http.StatusBadRequest {
-				t.Errorf("%s?%s: %d", path, q, w.Code)
+			if w := do(h, rt[0], path+"?"+q, token, rt[2]); w.Code != http.StatusBadRequest {
+				t.Errorf("%s %s?%s: %d", rt[0], path, q, w.Code)
 			}
 		}
+	}
+	for _, path := range []string{"/api/overview", "/api/matches", "/api/feedback"} {
 		if w := do(h, "GET", path+"?game=klaverjas&"+nov+"&offset=0", token, ""); w.Code != 200 {
 			t.Errorf("%s with the filters: %d", path, w.Code)
 		}
