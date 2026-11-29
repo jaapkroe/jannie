@@ -2,10 +2,11 @@
 # Makes a game's iOS project on a Mac with XcodeGen (docs/app.md#ios): the
 # bundle (scripts/app-bundle), the game's asset catalog (its icon,
 # <folder>/app/icon-1024.png, and its background_color for the launch screen)
-# and build/app/GAME/ios/Shell.xcodeproj from platform/app/ios/project.yml
-# with the game's settings from its <game>.mk.
+# in build/app/GAME/ios, and platform/app/ios/Shell.xcodeproj (next to its
+# spec, project.yml, so both resolve its paths alike; git ignores it) with
+# the game's settings from its <game>.mk.
 #   scripts/app-ios GAME
-#   xcodebuild -project build/app/GAME/ios/Shell.xcodeproj -scheme Shell ...
+#   xcodebuild -project platform/app/ios/Shell.xcodeproj -scheme Shell ...
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 game=${1:?usage: app-ios GAME}
@@ -41,5 +42,5 @@ printf '{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.000",
   "$r" "$g" "$b" "$info" > "$cat/LaunchBackground.colorset/Contents.json"
 
 export GAME="$game" APP_ID APP_NAME APP_VERSION APP_BUILD APP_BG
-xcodegen generate --spec "$root/platform/app/ios/project.yml" --project "$out"
-echo "app-ios: $out/Shell.xcodeproj ($APP_NAME, $APP_ID $APP_VERSION ($APP_BUILD))"
+xcodegen generate --spec "$root/platform/app/ios/project.yml"
+echo "app-ios: platform/app/ios/Shell.xcodeproj for $game ($APP_NAME, $APP_ID $APP_VERSION ($APP_BUILD))"

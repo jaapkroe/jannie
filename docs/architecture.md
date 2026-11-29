@@ -173,7 +173,7 @@ test/ui/                     puppeteer-core browser checks (`npm ci` there first
 scripts/go                   Go toolchain in a container: `scripts/go test ./...`
 scripts/app-bundle GAME      a game's site and engine for its app, into build/app/GAME/www (docs/app.md#the-bundle)
 scripts/gradle               Gradle and the Android SDK in a container, for platform/app/android
-scripts/app-ios GAME         on a Mac: a game's iOS project, build/app/GAME/ios/Shell.xcodeproj
+scripts/app-ios GAME         on a Mac: a game's iOS project, platform/app/ios/Shell.xcodeproj
 scripts/android-emulator     a headless Android emulator in a container, for test/ui/app-android.mjs
 .github/workflows/           the apps' builds on the public mirror (docs/app.md)
 GAME=<game> scripts/dev-server PORT  run the game's server from source on 127.0.0.1:PORT, serving

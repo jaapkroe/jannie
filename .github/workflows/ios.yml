@@ -17,6 +17,9 @@ on:
       - 'platform/web/**'
       - 'platform/serve/**'
       - 'platform/server/**'
+      - 'cmd/**'
+      - 'games/**/*.go'
+      - 'go.mod'
       - 'scripts/app-bundle'
       - 'scripts/app-ios'
       - 'games/*/*.mk'
@@ -47,18 +50,22 @@ jobs:
           scripts/app-ios ${{ matrix.game }}
       - name: Build and probe on a simulator
         run: |
-          udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          # An iPhone of the newest runtime the selected Xcode's SDK supports.
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          udid=$(xcrun simctl list devices available -j | SDK=$sdk python3 -c '
+          import json, os, sys
+          v = lambda s: [int(x) for x in s.split(".")]
           d = json.load(sys.stdin)["devices"]
-          ios = sorted((r for r in d if "iOS" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")])
-          print(next(x["udid"] for x in d[ios[-1]] if x["name"].startswith("iPhone")))')
+          ios = [r for r in d if "iOS-" in r and v(r.rsplit("iOS-", 1)[1].replace("-", ".")) <= v(os.environ["SDK"])]
+          ios.sort(key=lambda r: v(r.rsplit("iOS-", 1)[1].replace("-", ".")))
+          print(next(x["udid"] for r in reversed(ios) for x in d[r] if x["name"].startswith("iPhone")))')
           set -o pipefail
-          xcodebuild test -project build/app/${{ matrix.game }}/ios/Shell.xcodeproj -scheme Shell \
+          xcodebuild test -project platform/app/ios/Shell.xcodeproj -scheme Shell \
             -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
             grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
       - name: Archive for a device, unsigned
         run: |
           set -o pipefail
-          xcodebuild archive -project build/app/${{ matrix.game }}/ios/Shell.xcodeproj -scheme Shell \
+          xcodebuild archive -project platform/app/ios/Shell.xcodeproj -scheme Shell \
             -destination 'generic/platform=iOS' -archivePath build/Shell.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }

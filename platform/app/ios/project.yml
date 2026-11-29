@@ -1,6 +1,6 @@
 # The apps' iOS project (docs/app.md#ios), for XcodeGen on a Mac: scripts/app-ios
 # GAME sets the environment (GAME, APP_ID, APP_NAME, APP_VERSION, APP_BUILD,
-# APP_BG) and writes build/app/GAME/ios/Shell.xcodeproj from this file. The
+# APP_BG) and writes Shell.xcodeproj next to this file, for that game. The
 # bundle (scripts/app-bundle) and the game's asset catalog come from build/.
 name: Shell
 options:

@@ -8,12 +8,16 @@ import WebKit
 // shell is (its replies come back as the promise of postMessage).
 final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     static let scheme = "jannie"
+    // The page's process may end once more within this long of the last
+    // start before the app gives up (a page that crashes at every load).
+    static let crashWindow: TimeInterval = 10
     private var web: WKWebView!
+    private var lastGone: Date?
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleFiles(), forURLScheme: Self.scheme)
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "kj")
+        config.userContentController.addScriptMessageHandler(WeakHandler(self), contentWorld: .page, name: "kj")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         web = WKWebView(frame: .zero, configuration: config)
@@ -72,9 +76,28 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
     }
 
     // The page's process ended (memory, or iOS reclaimed it in the
-    // background): start again, as after a reload.
+    // background): start again at its address, as after a reload, with the
+    // screen free to sleep until the page asks again. A page whose process
+    // ends again at once gets a message instead (an app does not quit
+    // itself on iOS).
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        UIApplication.shared.isIdleTimerDisabled = false
+        savePath()
+        if let last = lastGone, Date().timeIntervalSince(last) < Self.crashWindow {
+            let label = UILabel()
+            label.text = "De app kan het spel nu niet laden. Sluit de app en open hem opnieuw."
+            label.textColor = .white
+            label.backgroundColor = Shell.background
+            label.numberOfLines = 0
+            label.textAlignment = .center
+            label.font = .preferredFont(forTextStyle: .title3)
+            view = label
+            return
+        }
+        lastGone = Date()
+        if let url = URL(string: "\(Self.scheme)://\(Shell.game)\(savedPath())") {
+            webView.load(URLRequest(url: url))
+        }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
@@ -100,6 +123,19 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         default:
             replyHandler(nil, nil)
         }
+    }
+}
+
+// The message handler as WebKit holds it: weakly, so the controller and its
+// page go when SwiftUI lets go of them.
+final class WeakHandler: NSObject, WKScriptMessageHandlerWithReply {
+    weak var target: WKScriptMessageHandlerWithReply?
+    init(_ target: WKScriptMessageHandlerWithReply) { self.target = target }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let target else { return replyHandler(nil, nil) }
+        target.userContentController(controller, didReceive: message, replyHandler: replyHandler)
     }
 }
 
