@@ -207,6 +207,9 @@ start-up error; the same `/^[A-Za-z]{4}$/` → index.html rule as nginx,
 `-fast`, `-origin PATTERN` (repeatable), `-healthcheck` (GET
 `http://127.0.0.1:8081/api/health`, exit 0/1; the scratch image has no
 curl). Logs with `log/slog` to stdout. Never log chat text or tokens.
+Built for js/wasm, `serve.Main` is the engine of a game's app instead: the
+same server without HTTP, its connections offered to the page in the same
+process ([docs/app.md, "The engine"](app.md#the-engine)).
 
 ### platform/cards
 

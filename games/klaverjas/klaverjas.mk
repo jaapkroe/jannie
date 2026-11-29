@@ -21,3 +21,7 @@ DEV_PORT = 18093
 E2E_PORT = 18094
 # What `make e2e` plays against it, given the server's http://127.0.0.1:E2E_PORT.
 E2E_SIM = test/e2e/sim.mjs
+# The app (docs/app.md): its name under the icon and in the stores, and its ID on
+# Android and iOS, which can never change after the first upload to a store.
+APP_NAME = Klaverjannie
+APP_ID = nl.juffrouwjannie.klaverjannie

@@ -9,6 +9,9 @@ import * as home from './home.js';
 // The game of this site (its game.js, docs/frontend.md#the-game-module): its
 // table and what differs per game. The shell reaches the game only here.
 const { table } = game;
+// Inside an app (its shell sets KJ_APP): the app's part, which plays a game
+// against bots on the engine in a worker (docs/app.md#the-page-in-the-app).
+const mobile = globalThis.KJ_APP ? await import('./mobile.js') : null;
 const ROUTE = /^\/([A-Za-z]{4})\/?$/;
 // Moves the server answers at once; silence after one means a dead socket.
 // A vote is only sent when it changes the answer, so an update follows it too.
@@ -38,6 +41,10 @@ const PING_MS = 20000;   // client keepalive
 const OUTBOX_MAX = 8;    // messages kept while (re)connecting
 
 function createNet({ onMessage, onOpen, onClose, onVersion }) {
+  let where = 'server'; // in an app, 'engine' while a game against bots plays on the engine
+  // In an app nothing connects before the first message: a game against
+  // bots needs no server.
+  let idle = !!mobile;
   let ws = null;
   let delay = 500;
   let timer = 0;
@@ -45,15 +52,17 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   let outbox = [];
 
   const url = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  const open = (at = where) => (mobile ? mobile.socket(at) : new WebSocket(url()));
   const isOpen = () => ws?.readyState === WebSocket.OPEN;
 
   function connect() {
     clearTimeout(timer);
     timer = 0;
+    if (idle) return;
     if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
     let sock;
     try {
-      sock = new WebSocket(url());
+      sock = open();
     } catch {
       schedule();
       return;
@@ -75,7 +84,7 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
       lastRx = Date.now();
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
-      if (m?.t === 'pong') onVersion(m.v);
+      if (m?.t === 'pong') onVersion(m.v, where);
       else if (m) onMessage(m);
     };
     sock.onclose = () => {
@@ -102,6 +111,7 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   // and the server allows 20 messages per second.
   function send(m) {
     if (isOpen()) return raw(m);
+    idle = false;
     outbox.push(m);
     if (outbox.length > OUTBOX_MAX) outbox.shift();
     connect();
@@ -117,7 +127,7 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   function oneShot(msgs, done) {
     let sock;
     try {
-      sock = new WebSocket(url());
+      sock = open('server');
     } catch {
       done(false);
       return;
@@ -193,7 +203,15 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   addEventListener('online', wake);
   addEventListener('pageshow', wake);
 
-  return { connect, send, reconnect, isOpen, flushOutbox, oneShot, raw: m => isOpen() && raw(m) };
+  // In an app: moves the connection to the engine or to the server; a room
+  // on the other one is left behind.
+  function use(at) {
+    if (at === where) return;
+    where = at;
+    if (ws) reconnect();
+  }
+
+  return { connect, send, reconnect, isOpen, flushOutbox, oneShot, use, where: () => where, raw: m => isOpen() && raw(m) };
 }
 
 // The server's version, from the first pong this page got. A pong with
@@ -204,12 +222,13 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
 // Until the page goes, it reads nothing more: the answer to the rejoin sent
 // with the ping would take the room out of the address and drop its seat
 // token, and the page loaded anew could no longer say the game is gone.
-let serverVersion = '';
+// In an app the engine has a version of its own (where).
+const versions = {};
 let reloading = false;
-function onVersion(v) {
+function onVersion(v, where) {
   if (typeof v !== 'string' || !v) return;
-  if (!serverVersion) serverVersion = v;
-  else if (v !== serverVersion && !reloading) {
+  if (!versions[where]) versions[where] = v;
+  else if (v !== versions[where] && !reloading) {
     reloading = true;
     location.reload();
   }
@@ -252,6 +271,8 @@ function send(m) {
 // needs none typed; otherwise the home screen asks for it.
 function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
+  // A game that starts at once has only bots: in an app it plays on the engine.
+  net.use(mobile && start ? 'engine' : 'server');
   enterRoom('');
   setStarting(start);
   startJoining();
@@ -262,6 +283,9 @@ function join(code) {
   code = code.toUpperCase();
   const name = store.get('name', '') || DEFAULT_NAME;
   if (leaveLater?.code === code) leaveLater = null; // back to that seat after all
+  // In an app, the last game on the engine (after a reload it is gone with
+  // the old worker, and the engine says so); any other code is the server's.
+  net.use(mobile && store.get('engine', '') === code ? 'engine' : 'server');
   if (code !== app.code) enterRoom(code);
   setStarting(false);
   startJoining();
@@ -289,7 +313,7 @@ function leave() {
   if (code && net.isOpen()) {
     net.send({ t: 'leave' });
     store.del('token.' + code);
-  } else if (code) {
+  } else if (code && net.where() === 'server') {
     // Offline: a leave in the outbox would be dropped with the room, and a
     // later connection has no room to leave. It goes out over a connection
     // of its own once the network is back, rejoining with the seat token
@@ -411,6 +435,7 @@ function onJoined(m) {
   clearTimeout(joinTimer);
   if (!starting) home.setBusy(false);
   if (m.token) store.set('token.' + code, m.token);
+  if (net.where() === 'engine') store.set('engine', code);
   if (location.pathname !== '/' + code) history.replaceState(history.state, '', '/' + code);
   titleCue();
 }
@@ -430,7 +455,10 @@ function onError(m) {
         goHome();
         // A full table may get a free seat: trying again is one tap on Meedoen.
         if (m.code !== 'onbekend' && code) home.setCode(code);
-        toast(msg, { kind: 'error', ms: m.code === 'onbekend' ? 4000 : 7000 });
+        // In an app a game on the engine ends with the app: the engine that
+        // answers after a reload is a new one (docs/app.md#the-page-in-the-app).
+        const text = m.code === 'onbekend' && net.where() === 'engine' ? 'Dit spel is gestopt: de app was afgesloten.' : msg;
+        toast(text, { kind: 'error', ms: m.code === 'onbekend' ? 4000 : 7000 });
         return;
       }
       break;

@@ -1,0 +1,99 @@
+# The apps
+
+A game can be an app as well as a site: klaverjas is the app
+**Klaverjannie**, for Android and iOS. The app is the game itself, not a
+window on the website. Its screens are the site's own files inside the
+app, and its game is the game's server built for WebAssembly, running on
+the device. A game against bots plays without a connection; a table with
+other people plays on the game's server, shared with the website.
+
+| Part | Where it runs |
+|---|---|
+| The screens: `platform/web` and the game's `web/` | Inside the app ([The bundle](#the-bundle)). Nothing is loaded from the web when it starts. |
+| A game against bots that starts at once: Snel spelen, Oefenen, a lesson | On the device: the game's server in a worker ([The engine](#the-engine)) |
+| A table with other people: *Nieuw spel*, *Meedoen*, an invite link | On the game's server, over the websocket ([The page in the app](#the-page-in-the-app)) |
+
+A game has an app when its `<game>.mk` sets `APP_ID`, the app's ID on both
+platforms (permanent after the first upload to a store), and `APP_NAME`,
+its name under the icon and in the stores.
+
+## The engine
+
+The engine is the game's server binary, `cmd/<game>` (or
+`<folder>/cmd/<game>`), built with `GOOS=js GOARCH=wasm`: the same rooms,
+bots, lessons, hints and Spelanalyse as on the server, from the same code.
+Built for js/wasm, `serve.Main` serves no HTTP. It makes the server and
+offers its connections to JavaScript as `globalThis.engine`, `{version,
+connect(recv, closed)}`. `connect` opens a connection like a websocket's,
+`server.Server.Connect` (`platform/server/local.go`): the client
+reads and writes the protocol as over a websocket, and pings are answered
+at once. Each such connection counts as an address of its own, so the
+limits per address, made for a public server, do not add up on one
+device. The engine keeps no game log; it logs warnings to the console.
+
+The engine runs in a worker, `platform/app/web/engine-worker.js`, beside
+Go's `wasm_exec.js`. The page opens connections to it with messages
+`{op, id, data}` (`open`, `send`, `close`); it answers `open` (with
+whether it opened), `msg` and `close`. Everything the engine computes
+runs there, so the page never waits for it. `?fast` in the worker's
+address runs it at the test pace (`-fast`).
+
+Measured on the development machine in November 2026, the engine is about 2.7 times slower
+than the server natively: sterk takes 30 ms for the first lead of a hand.
+The file is 9.4 MB, 2.6 MB compressed in the app's package.
+
+## The page in the app
+
+The app's shell sets `globalThis.KJ_APP` before the page's scripts run:
+`server`, the origin of the game's server, and for the browser checks
+`fast`. With it, `main.js` imports `mobile.js`; the website never loads it
+(`KJ_APP` is not set there), so the site's request budget holds
+([docs/frontend.md, "Request budget"](frontend.md#request-budget)).
+
+- **Which game plays where.** A game created to start at once
+  (`create` with `start`) has only bots: it plays on the engine. Every
+  other `create` and every `join` goes to the server. The connection
+  moves between the two (`net.use`); a room on the other one is left
+  behind. The page remembers the code of its last game on the engine
+  (`kj.engine`), so a reload sends that code to the engine and never to
+  the server, where the same four letters may be a stranger's table.
+- **A game on the engine ends with the app.** A reload (the app was
+  closed, or its webview restarted) starts a new engine, which answers
+  the old code with `onbekend`: the page goes home and says "Dit spel is
+  gestopt: de app was afgesloten."
+- **No connection before it is needed.** The website connects when the
+  page loads; the app connects to the server only for the first message
+  to it, so a game against bots never contacts the server.
+- **Versions.** The engine and the server each have a version. The page
+  reloads only when the one it is talking to changes
+  ([docs/frontend.md, "Connection"](frontend.md#connection)).
+- **Invite links** are the server's address with the code
+  (`KJ_APP.server`/`ABCD`): the website opens them for someone without
+  the app.
+- **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
+  no payment outside its store.
+
+## The bundle
+
+`scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
+`build/app/GAME/www`: `platform/web`, the game's `web/`,
+`platform/app/web`, the engine as `engine.wasm` and the toolchain's
+`wasm_exec.js`. It fills in `index.html` as the web image does, with no
+support link, and adds the site's CSP as a `meta` tag: the app's files come
+from the device, which sends no headers. `connect-src` allows the server
+named by `APP_SERVER` (default `https://` and the game's `SITE`). The
+script uses Go from the `PATH` when there is one (a store's build
+machine), `scripts/go` otherwise.
+
+## Checks
+
+- `TestLocalConn` (`platform/server`): a connection in the same process
+  speaks the protocol and ends cleanly from either side.
+- `make e2e`, for a game with an app: after the games against its server,
+  `test/e2e/engine.mjs` plays the same suite against its engine in Node,
+  through the page's own `EngineSocket`.
+- `test/ui/app-mobile.mjs`: the bundle in Chromium with `KJ_APP` set as a
+  shell sets it. Snel spelen plays a match with no connection to the
+  server, Oefenen and a lesson start on the engine, a reload comes home
+  with the toast above, and *Nieuw spel* makes a table on the server that
+  a guest on the website joins.

@@ -25,11 +25,22 @@ const (
 	pingTimeout = 20 * time.Second
 )
 
-// client is one websocket connection. The reader goroutine decodes and
-// dispatches messages; the writer goroutine owns all writes and pings.
+// wsConn is what a client needs of its connection: a websocket, or a page
+// in the same process (LocalConn).
+type wsConn interface {
+	Read(ctx context.Context) (websocket.MessageType, []byte, error)
+	Write(ctx context.Context, typ websocket.MessageType, b []byte) error
+	Ping(ctx context.Context) error
+	Close(code websocket.StatusCode, reason string) error
+	CloseNow() error
+	SetReadLimit(n int64)
+}
+
+// client is one connection. The reader goroutine decodes and dispatches
+// messages; the writer goroutine owns all writes and pings.
 type client struct {
 	srv    *Server
-	conn   *websocket.Conn
+	conn   wsConn
 	ip     string
 	device string // the browser's User-Agent, cut short (game log)
 
@@ -50,7 +61,7 @@ type client struct {
 	joinBucket tokenBucket // reader only: joins
 }
 
-func newClient(s *Server, conn *websocket.Conn, ip, device string) *client {
+func newClient(s *Server, conn wsConn, ip, device string) *client {
 	c := &client{
 		srv:        s,
 		conn:       conn,

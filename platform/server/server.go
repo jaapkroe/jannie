@@ -245,17 +245,29 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := newClient(s, conn, ip, deviceOf(r.Header.Get("User-Agent")))
-	s.mu.Lock()
-	if s.closing {
-		s.mu.Unlock()
+	if !s.register(c) {
 		s.releaseIP(ip)
 		c.conn.Close(websocket.StatusGoingAway, errRestarting)
 		return
 	}
+	s.serve(c)
+	s.releaseIP(ip)
+}
+
+// register adds a new connection, unless the server is shutting down.
+func (s *Server) register(c *client) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closing {
+		return false
+	}
 	s.clients[c] = struct{}{}
 	s.wg.Add(1)
-	s.mu.Unlock()
+	return true
+}
 
+// serve runs a registered connection until it ends.
+func (s *Server) serve(c *client) {
 	go c.writeLoop(s.ctx)
 	c.readLoop(s.ctx)
 
@@ -267,7 +279,6 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	delete(s.clients, c)
 	s.mu.Unlock()
-	s.releaseIP(ip)
 	s.wg.Done()
 }
 

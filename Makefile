@@ -8,7 +8,7 @@
 #
 # GAME, from make's command line only (one left in the shell's environment is
 # ignored, so that it never picks what is deployed), is one game or `all`:
-#   install deploy uninstall dev image image-server image-web   need it
+#   install deploy uninstall dev image image-server image-web app-bundle   need it
 #   status check playing logs quadlet e2e dev-stop              every game without it
 #   help test test-all                                          do not take it
 # GAME=all goes through the games one after another, in the order of their names,
@@ -31,7 +31,7 @@ GAME_MKS := $(wildcard games/*/*.mk extra/*/*.mk)
 GAMES := $(sort $(basename $(notdir $(GAME_MKS))))
 folder = $(patsubst %/$(1).mk,%,$(filter %/$(1)/$(1).mk,$(GAME_MKS)))
 SETTINGS := TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM
-NEED_GAME := install deploy uninstall dev image image-server image-web
+NEED_GAME := install deploy uninstall dev image image-server image-web app-bundle
 EVERY_GAME := status check quadlet e2e dev-stop
 ifeq ($(GAMES),)
 $(error no game: games/*/*.mk and extra/*/*.mk are missing)
@@ -106,7 +106,7 @@ REFUSE_DIRTY = case "$(1)" in *-dirty*) [ "$(ALLOW_DIRTY)" = 1 ] || { \
 # Stops the development server on port $(1), if it is still there.
 STOP_DEV = podman stop -t 3 kj-dev-$(1) >/dev/null 2>&1 || true
 
-.PHONY: help test test-all e2e dev dev-up dev-stop image image-server image-web quadlet \
+.PHONY: help test test-all e2e app-bundle dev dev-up dev-stop image image-server image-web quadlet \
 	install deploy check playing status logs uninstall
 
 help:      ## list targets
@@ -145,12 +145,18 @@ RENDER = sed -e 's|@GAME@|$(GAME)|g' -e 's|@TITLE@|$(TITLE)|g' -e 's|@SITE@|$(SI
 WEB_ARGS = --build-arg GAME=$(GAME) --build-arg GAME_DIR=$(GAME_DIR) --build-arg SITE=$(SITE) --build-arg 'TITLE=$(TITLE)' --build-arg 'VERB=$(VERB)' \
 	--build-arg 'SUPPORT_URL=$(SUPPORT_URL)'
 
-e2e:       ## play full games over the websocket against GAME's server from source (every game's without GAME), at -fast pacing
+e2e:       ## play full games over the websocket against GAME's server from source (every game's without GAME), at -fast pacing, and against its app's engine
 	@test -f $(E2E_SIM) || { echo "$(E2E_SIM) not found" >&2; exit 1; }
 	GAME=$(GAME) scripts/dev-server $(E2E_PORT) -fast
 	@trap '$(call STOP_DEV,$(E2E_PORT))' EXIT INT TERM; \
 	  addr=127.0.0.1:$(E2E_PORT); tries=180; $(WAIT_HEALTH); \
 	  node $(E2E_SIM) "http://$$addr"
+ifneq ($(APP_ID),)
+	scripts/app-bundle $(GAME)
+	node test/e2e/engine.mjs build/app/$(GAME)/www $(E2E_SIM)
+endif
+app-bundle: ## put GAME's site and its engine into build/app/GAME/www for its app (docs/app.md#the-bundle)
+	scripts/app-bundle $(GAME)
 # Starts the server from source and waits for it; `make dev`, also for GAME=all.
 dev-up:
 	GAME=$(GAME) scripts/dev-server $(DEV_PORT)

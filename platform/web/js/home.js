@@ -289,7 +289,8 @@ function buildLobby() {
     h('div', { class: 'lb-col' }, E.lbOpts)), E.lbFoot);
 }
 
-const link = () => `${location.origin}/${app.code}`;
+// In an app the link is the server's (KJ_APP.server), whose site opens the table.
+const link = () => `${globalThis.KJ_APP?.server || location.origin}/${app.code}`;
 
 async function copyLink() {
   sound.play('click');

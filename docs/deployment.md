@@ -81,6 +81,9 @@ game takes its ports ([admin.md, "Deployment"](admin.md#deployment)).
 `scripts/deploy-test` (in `make test`) checks it, that every `ADDR` is on
 loopback, and that no two games share a host name or a port.
 
+A game with an app also sets `APP_NAME` and `APP_ID`
+([app.md](app.md)); a game without them has no app.
+
 The settings are plain `=`: a `SITE` in the shell's environment changes
 nothing; one on make's command line does, for the one game named (`make
 quadlet GAME=toepen ADDR=127.0.0.1:9001`). `make install GAME=<game>` writes

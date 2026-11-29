@@ -99,7 +99,8 @@ platform/                    what every game shares
                              Game API for the games (api.go, ext.go; docs/server.md)
   server/servertest/         a test kit for any game's server tests
   serve/                     what every binary shares: flags, HTTP server, graceful shutdown, -healthcheck,
-                             the dev static handler (platform/web ∪ the game's web/) and the game's 404 page
+                             the dev static handler (platform/web ∪ the game's web/) and the game's 404 page;
+                             built for js/wasm, the engine of a game's app (docs/app.md#the-engine)
   persona/                   the personas' identities, shared by every game (bios per game)
   cards/                     the seats and the 32-card deck that klaverjas and toepen share
   web/                       the shell every game's site uses, vanilla ES modules (docs/frontend.md)
@@ -108,9 +109,11 @@ platform/                    what every game shares
     js/cards.js  js/sound.js
     js/call.js               the call with the others at the table, loaded once another person sits there
     js/chart.js              the course of a match as a line chart, loaded with the first chart shown
+    js/mobile.js             the app's part: games against bots on the engine, loaded only in an app
+  app/web/                   what only an app's bundle has: the engine's worker (docs/app.md)
 games/<game>/                one game, one folder (docs/adding-a-game.md#the-folder): README.md (its design
                              and contracts), <game>.mk (its settings: TITLE, VERB, SITE, ADDR, DEV_PORT,
-                             E2E_PORT, E2E_SIM), web/ (its site, served with platform/web, no path in both),
+                             E2E_PORT, E2E_SIM, and APP_NAME, APP_ID for a game with an app), web/ (its site, served with platform/web, no path in both),
                              its Go packages, a later game's main package cmd/<game>/, and test/ (its JS
                              tests and simulation, and facts.mjs, what the shared tests need to know of it)
 extra/<game>/                a game of the overlay: a checkout of a repository of private games, which git
@@ -150,9 +153,11 @@ test/manual.test.mjs         klaverjas's manual: its sections, and its examples 
                              rules checker
 test/sound.test.mjs          the shell's sound palette
 test/e2e/                    node scripts that play full games over the websocket: sim.mjs (klaverjas),
-                             toepen.mjs (test/e2e/README.md)
+                             toepen.mjs, and engine.mjs, a simulation against a game's app engine
+                             (test/e2e/README.md)
 test/ui/                     puppeteer-core browser checks (`npm ci` there first; node_modules is ignored):
-                             app-checks.mjs, behaviour checks on klaverjas's site; app-screens.mjs and
+                             app-checks.mjs, behaviour checks on klaverjas's site; app-mobile.mjs, klaverjas
+                             as in its app (docs/app.md#checks); app-screens.mjs and
                              toepen-screens.mjs, every screen of a site at six sizes; app-perf.mjs, a
                              benchmark of the frontend on two emulated phones; admin-screens.mjs, every
                              screen of the admin at two sizes, light and dark; css-same.mjs, which checks
@@ -162,6 +167,7 @@ test/ui/                     puppeteer-core browser checks (`npm ci` there first
                              and node tests of the sites' icons and of the shell's and the games' pure modules
                              (*.test.mjs)
 scripts/go                   Go toolchain in a container: `scripts/go test ./...`
+scripts/app-bundle GAME      a game's site and engine for its app, into build/app/GAME/www (docs/app.md#the-bundle)
 GAME=<game> scripts/dev-server PORT  run the game's server from source on 127.0.0.1:PORT, serving
                              platform/web and the game's web/ (flags after PORT)
 scripts/chrome PORT          headless Chromium with CDP on 127.0.0.1:PORT, with a fake camera and microphone
