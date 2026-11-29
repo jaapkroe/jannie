@@ -76,7 +76,8 @@ func scan(dir string, from, to time.Time, fn func([]byte)) error {
 	}
 	lo, hi := from.UTC().Format("2006-01"), "9999-12"
 	if !to.IsZero() {
-		hi = to.UTC().AddDate(0, 1, 0).Format("2006-01")
+		u := to.UTC()
+		hi = time.Date(u.Year(), u.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01")
 	}
 	for _, m := range files {
 		if m < lo || m > hi {

@@ -117,7 +117,7 @@ a.kpi:hover { border-color: var(--accent); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--ink-2); font-size: 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 24px; }
+.tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 24px; }
 .counts table { width: 100%; }
 .counts td { padding: 1px 4px; }
 .counts td:first-child { overflow-wrap: anywhere; }

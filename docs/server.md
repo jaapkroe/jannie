@@ -564,6 +564,10 @@ A game on the Game API adds its own records with `Table.Log` (toepen:
 `round`); klaverjas writes `hand`, `review` and `feedback`
 ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
 
+The admin reads these files as this section describes them, so a change
+to a record's shape is one to what it shows
+([admin.md, "The data"](admin.md#the-data)).
+
 ## Pacing
 
 The table's pace of a tempo (`Table.Pace`), in ms, scaled by tempo;

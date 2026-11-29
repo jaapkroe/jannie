@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // admin/testdata holds synthetic logs of klaverjas (October and November
@@ -98,8 +100,8 @@ func TestHeaders(t *testing.T) {
 	}
 }
 
-// A POST from another site is refused, and so is one that is not JSON;
-// the same POST from the page itself is answered.
+// A POST from another site is refused, and so is one that is not JSON or
+// longer than 64 KiB; the same POST from the page itself is answered.
 func TestPost(t *testing.T) {
 	h := testApp(t, "testdata")
 	body := `{"q":"Anna","from":"2026-11-01T00:00:00Z","to":"2026-12-01T00:00:00Z"}`
@@ -112,14 +114,17 @@ func TestPost(t *testing.T) {
 	if w := do(h, "POST", "/api/search", token, body, "Sec-Fetch-Site", "same-origin"); w.Code != 200 {
 		t.Errorf("same-origin: %d %s", w.Code, w.Body)
 	}
+	if w := do(h, "POST", "/api/search", token, `{"q":"`+strings.Repeat("a", 64<<10)+`"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("over 64 KiB: %d", w.Code)
+	}
 	if w := do(h, "GET", "/api/search?q=Anna", token, ""); w.Code == 200 {
 		t.Errorf("GET /api/search: %d", w.Code)
 	}
 }
 
-// The API's URLs take only game, from, to and offset: a name or an
-// address in a query is refused on every route, so none can end up in a
-// URL.
+// The API's URLs take only game, from, to and offset, each once: a name
+// or an address in a query is refused on every route, so none can end up
+// in a URL.
 func TestNoNameInQuery(t *testing.T) {
 	h := testApp(t, "testdata")
 	for _, rt := range routes {
@@ -127,7 +132,7 @@ func TestNoNameInQuery(t *testing.T) {
 			continue
 		}
 		path, _, _ := strings.Cut(rt[1], "?")
-		for _, q := range []string{"q=Anna", "name=Anna", "ip=192.0.2.10", "game=klaverjas&naam=Anna"} {
+		for _, q := range []string{"q=Anna", "name=Anna", "ip=192.0.2.10", "game=klaverjas&naam=Anna", "game=klaverjas&game=Anna"} {
 			if w := do(h, rt[0], path+"?"+q, token, rt[2]); w.Code != http.StatusBadRequest {
 				t.Errorf("%s %s?%s: %d", rt[0], path, q, w.Code)
 			}
@@ -193,8 +198,8 @@ func getJSON(t *testing.T, h http.Handler, url string, v any) {
 	}
 }
 
-// The statistics of the test data, per game and month, against what the
-// generator wrote: matches by how they ended, the owner's left out, the
+// The statistics per game and month against the counts of
+// admin/testdata: matches by how they ended, the owner's left out, the
 // feedback, and a match of 31 October whose end is in November's file.
 func TestOverview(t *testing.T) {
 	h := testApp(t, "testdata")
@@ -257,6 +262,24 @@ func TestSearch(t *testing.T) {
 	}
 	if shared := search("198.51.100.25"); shared.Summary.Others != 2 {
 		t.Errorf("198.51.100.25, two names: %+v", shared.Summary)
+	}
+	// Piet's seat went to a stand-in AI and back: the row counts the AIs
+	// of the match record, two, and Kees, who took a seat later.
+	for _, m := range search("Piet").Matches {
+		if m.ID != "64484fa2b006" {
+			continue
+		}
+		bots, names := 0, []string{}
+		for _, p := range m.Players {
+			if p.Bot != "" {
+				bots++
+			} else {
+				names = append(names, p.Name)
+			}
+		}
+		if bots != 2 || strings.Join(names, ",") != "Anna,Piet,Kees,Piet" {
+			t.Errorf("row of 64484fa2b006: %d AIs, people %v", bots, names)
+		}
 	}
 	for _, m := range ip.Matches {
 		for _, p := range m.Players {
@@ -330,6 +353,8 @@ func TestOnlyMonthFiles(t *testing.T) {
 	}
 }
 
+// deviceFamily names the browser and the system of the common
+// User-Agents, iPadOS's "Macintosh" as Mac/iPad, and others as overig.
 func TestDeviceFamily(t *testing.T) {
 	for ua, want := range map[string]string{
 		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1": "Safari · iPhone",
@@ -343,5 +368,53 @@ func TestDeviceFamily(t *testing.T) {
 		if got := deviceFamily(ua); got != want {
 			t.Errorf("%q: %q, want %q", ua, got, want)
 		}
+	}
+}
+
+// The list pages by a hundred, newest first, from any offset, a huge or a
+// negative one included; it leaves out and counts the owner's matches,
+// and so does Overzicht with their feedback. 150 matches; milliseconds.
+func TestPaging(t *testing.T) {
+	root := t.TempDir()
+	var b strings.Builder
+	for i := range 150 {
+		name := "Anna"
+		if i%50 == 7 {
+			name = "Eigenaar"
+		}
+		at := time.Date(2026, 11, 1, 0, i, 0, 0, time.UTC).Format(time.RFC3339)
+		fmt.Fprintf(&b, `{"t":"match","match":"%04d","room":"ABCD","at":"%s","players":[{"seat":0,"name":"%s"}]}`+"\n", i, at, name)
+		if i%50 == 7 {
+			fmt.Fprintf(&b, `{"t":"feedback","match":"%04d","at":"%s","name":"Eigenaar","text":"proef"}`+"\n", i, at)
+		}
+	}
+	os.MkdirAll(filepath.Join(root, "proef"), 0o755)
+	os.WriteFile(filepath.Join(root, "proef", "games-2026-11.jsonl"), []byte(b.String()), 0o644)
+	h := testApp(t, root)
+	for _, c := range []struct {
+		offset      string
+		rows        int
+		first, last string
+	}{
+		{"0", 100, "0149", "0048"}, {"100", 47, "0047", "0000"}, {"146", 1, "0000", "0000"},
+		{"147", 0, "", ""}, {"9223372036854775807", 0, "", ""}, {"-5", 100, "0149", "0048"},
+	} {
+		var out struct {
+			Total, Own int
+			Matches    []row
+		}
+		getJSON(t, h, "/api/matches?offset="+c.offset, &out)
+		first, last := "", ""
+		if n := len(out.Matches); n > 0 {
+			first, last = out.Matches[0].ID, out.Matches[n-1].ID
+		}
+		if out.Total != 147 || out.Own != 3 || len(out.Matches) != c.rows || first != c.first || last != c.last {
+			t.Errorf("offset %s: total %d, own %d, %d rows %s..%s", c.offset, out.Total, out.Own, len(out.Matches), first, last)
+		}
+	}
+	var out struct{ Games []stats }
+	getJSON(t, h, "/api/overview", &out)
+	if g := out.Games[0]; g.Matches != 147 || g.Own != 3 || g.Feedback != 0 {
+		t.Errorf("overview: %d matches, %d own, %d feedback", g.Matches, g.Own, g.Feedback)
 	}
 }

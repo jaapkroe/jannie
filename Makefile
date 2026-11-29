@@ -364,6 +364,8 @@ admin-quadlet:   ## show the admin's unit with its settings filled in
 	@$(ADMIN_RENDER)
 admin-install:   ## install the admin's unit for your user; needs ADMIN_AUTH in local.mk
 	@$(ADMIN_REFUSE)
+	@$(if $(filter extra/%,$(GAME_MKS)),:,echo "make admin-install: no game of extra/ (the overlay) in this checkout, so the admin" \
+	  "mounts the logs of $(GAMES) only (docs/admin.md#deployment)." >&2)
 	install -d $(QUADLET_DIR)
 	@f=$(QUADLET_DIR)/jannie-admin.container; $(ADMIN_RENDER) > "$$f.new" || exit 1; \
 	  if cmp -s "$$f.new" "$$f"; then rm -f "$$f.new"; echo "$$f (unchanged)"; else mv "$$f.new" "$$f" && echo "$$f"; fi

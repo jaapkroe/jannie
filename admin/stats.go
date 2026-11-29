@@ -30,7 +30,7 @@ type stats struct {
 	Closed    map[string]int     `json:"closed"`    // abandoned matches per hand they were left in
 	Names     int                `json:"names"`     // different names of people
 	Addresses int                `json:"addresses"` // different addresses
-	Feedback  int                `json:"feedback"`  // written in the period
+	Feedback  int                `json:"feedback"`  // on the matches counted
 }
 
 // own reports whether people are all the owner's names (and there is one).
@@ -46,12 +46,11 @@ func (a *app) own(people []player) bool {
 func (a *app) overview(game string, f filter) *stats {
 	s := &stats{Game: game, Hours: map[string]*[3]int{}, People: map[string]int{}, Options: map[string]int{},
 		Extra: map[string]int{}, Devices: map[string]int{}, Versions: map[string]int{}, Closed: map[string]int{}}
-	ms, notes, err := load(a.dir(game), game, f.From, f.To)
+	ms, _, err := load(a.dir(game), game, f.From, f.To)
 	if err != nil {
 		s.Error = "Het logboek is niet leesbaar: " + err.Error()
 		return s
 	}
-	s.Feedback = len(notes)
 	names, addrs := map[string]bool{}, map[string]bool{}
 	var secs []int
 	for _, m := range ms {
@@ -61,6 +60,7 @@ func (a *app) overview(game string, f filter) *stats {
 			continue
 		}
 		s.Matches++
+		s.Feedback += m.feedback
 		st := m.status()
 		k := m.rec.At.UTC().Format("2006-01-02T15")
 		if s.Hours[k] == nil {
@@ -124,7 +124,9 @@ func scalar(v any) string {
 	return string(b)
 }
 
-// row is a match in a list: its players without address and device.
+// row is a match in a list: the players of its match record and the
+// people who took a seat later, without address and device. The AIs that
+// stood in for someone are left out, so the AIs count once per seat.
 type row struct {
 	Game     string    `json:"game"`
 	ID       string    `json:"id"`
@@ -221,11 +223,14 @@ func (a *app) list(w http.ResponseWriter, f filter) {
 	sum.Others = len(others)
 	slices.SortStableFunc(hits, func(x, y *match) int { return y.rec.At.Compare(x.rec.At) })
 	rows := []row{}
-	for _, m := range hits[min(max(f.Offset, 0), len(hits)):min(max(f.Offset, 0)+pageSize, len(hits))] {
+	off := min(max(f.Offset, 0), len(hits))
+	for _, m := range hits[off : off+min(pageSize, len(hits)-off)] {
 		r := row{Game: m.game, ID: m.rec.Match, At: m.rec.At, Room: m.rec.Room, Hands: m.hands,
 			Status: statusNames[m.status()], Secs: m.secs(), Feedback: m.feedback}
-		for _, p := range slices.Concat(m.rec.Players, m.seats) {
-			r.Players = append(r.Players, player{Seat: p.Seat, Name: p.Name, Bot: p.Bot, Level: p.Level})
+		for i, p := range slices.Concat(m.rec.Players, m.seats) {
+			if p.Bot == "" || i < len(m.rec.Players) {
+				r.Players = append(r.Players, player{Seat: p.Seat, Name: p.Name, Bot: p.Bot, Level: p.Level})
+			}
 		}
 		if m.end != nil {
 			r.Total = m.end.Total

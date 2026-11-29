@@ -60,8 +60,9 @@ one match's records and the feedback. It is a program of its own in
   *adressen*, never users: a name is typed at will, and an address is
   shared by a club's wifi or changes on a phone.
 - `ADMIN_EXCLUDE`, the owner's own names: a match whose people all have
-  one of them is left out of Overzicht and of the match list, and the
-  page says how many; a search finds it all the same.
+  one of them is left out of Overzicht (its feedback included) and of the
+  match list, and the page says how many; a search and the Feedback
+  screen show it all the same.
 - A device is its browser and system, from the User-Agent ("Safari ·
   iPhone"; iPadOS says Macintosh, hence "Mac/iPad").
 
@@ -83,13 +84,13 @@ itself.
   health check.
 - **Requests that change nothing.** No GET changes anything (nothing
   does yet). A POST must come from the page itself
-  (`http.CrossOriginProtection`) with a JSON body of at most 64 KiB (`415`
-  otherwise), which a form of another site cannot send.
+  (`http.CrossOriginProtection`) with a JSON body (`415` otherwise), which
+  a form of another site cannot send, of at most 64 KiB (`400` beyond).
 - **No names or addresses in URLs**, which the proxy logs. The API's URLs
-  take only `game`, `from`, `to` and `offset` in their query (`400`
-  otherwise); a search for a name or an address is a POST, and the page
-  keeps it in the URL's fragment, which the browser never sends. Game names, months and match
-  ids in a URL are fine.
+  take only `game`, `from`, `to` and `offset` in their query, each once
+  (`400` otherwise); a search for a name or an address is a POST, and the
+  page keeps it in the URL's fragment, which the browser never sends. Game
+  names, months and match ids in a URL are fine.
 - **Headers**: `Content-Security-Policy: default-src 'none'; script-src
   'self'; style-src 'self'; img-src 'self'; connect-src 'self';
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, `nosniff`,
@@ -99,8 +100,8 @@ itself.
 - **Text as text.** Names, feedback and User-Agents are typed by players
   (the User-Agent is not cleaned): the page builds its DOM with
   `createElement` and `textContent` only (`admin/test/web.test.mjs`).
-- **Full addresses** show in a match's players only, never in a list or
-  a URL. The admin's own log holds its start and failures, never a
+- **Full addresses** show in a match's detail only (its players and its
+  records), never in a list or a URL. The admin's own log holds its start and failures, never a
   request's body, a search or a name.
 
 ## Screens
@@ -120,7 +121,8 @@ whose log cannot be read shows that in its own block.
 ### Overzicht
 
 Per game: the matches, the share *uitgespeeld*, the median duration of
-those, the names, the addresses and the feedback; the matches per hour
+those, the names, the addresses and the feedback on those matches; the
+matches per hour
 (*vandaag*), day or month (*12 mnd*) as stacked bars, *uitgespeeld*,
 *verlaten* and *afgebroken of bezig*; then tables of counts: *Afloop*,
 *Mensen aan tafel*, *Verlaten in potje* (`close`'s hand), *Apparaten*,
@@ -129,13 +131,17 @@ own keys, nested ones as `signals.aas`.
 
 ### Partijen
 
-The matches, newest first, a hundred at a time (*Meer laden*): start,
-game, room, players (people by name, bots counted with their level),
-hands, duration and outcome, tagged when it has feedback. A search for a
-name (exact, case aside) or an address (an IP address in any notation)
-lists that person's matches with a summary line: the matches per game,
-the first and last start, the share *uitgespeeld*, and the addresses of
-that name or the names of that address.
+The matches, newest first, a hundred at a time (*Meer laden*; it pages
+by position, so a match that starts between two pages repeats one row):
+start, game, room, players (the people by name, those who took a seat
+later included, and the match record's AIs counted with their level, an
+AI that stood in for someone left out), hands, duration and outcome,
+tagged when it has feedback. A search for a name (exact, case aside) or
+an address (an IP address in any notation) lists that person's matches
+in the chosen game and period, with a summary line that names the
+period: the matches per game, the first and last start, the share
+*uitgespeeld*, and the addresses of that name or the names of that
+address.
 
 ### Partij
 
@@ -168,15 +174,17 @@ port rule ([deployment.md, "Settings"](deployment.md#settings));
 `make admin-install` renders `admin/admin.container.in`:
 `PublishPort=127.0.0.1:8099:8080`, `ReadOnly`, `NoNewPrivileges`,
 `DropCapability=ALL`, `Pull=never`, the health check
-(`/admin -healthcheck`), `ADMIN_AUTH` and `ADMIN_EXCLUDE` as `Environment=`
-(not on the command line, which every local user can read), and
-`Volume=<game>-games:/games/<game>:ro` for every game of the `Makefile`,
-the overlay's included. The admin runs as uid 65532, the games' servers'
+(`/admin -healthcheck`), `ADMIN_AUTH` and `ADMIN_EXCLUDE` as
+`Environment=`, and `Volume=<game>-games:/games/<game>:ro` for every game
+of the `Makefile`, the overlay's included. Quadlet turns `Environment=`
+into `--env` arguments of `podman run`, which local users can see while
+it starts the container: hence the token's hash there, never the token.
+The admin runs as uid 65532, the games' servers'
 user, so it reads what they write; it never writes there.
 
 | Target | Does |
 |---|---|
-| `admin-install` | writes the unit, when its text changed, and reloads systemd; refuses without `ADMIN_AUTH` |
+| `admin-install` | writes the unit, when its text changed, and reloads systemd; refuses without `ADMIN_AUTH`, warns without a game of `extra/` |
 | `admin-deploy` | builds the image, points `:current` at it, restarts the admin and waits for its health; a committed tree only, as `make deploy` |
 | `admin-image` | builds the image alone; `go vet` and the admin's tests run inside the build |
 | `admin-quadlet` | shows the rendered unit |
@@ -185,8 +193,10 @@ user, so it reads what they write; it never writes there.
 | `admin-dev` | the admin from source, below |
 
 No `GAME` and no game target touches the admin, and an admin change
-restarts no game. After a new game, run `make admin-install` again (the
-unit lists the volumes) and restart it:
+restarts no game. Install from the checkout with `extra/`, the overlay:
+the unit lists the volumes of the games that checkout has, and
+`make admin-install` warns when it finds no game of `extra/`. After a new
+game, run `make admin-install` again and restart the admin:
 `systemctl --user restart jannie-admin`.
 
 The first time:

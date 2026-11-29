@@ -6,6 +6,8 @@ const TZ = 'Europe/Amsterdam';
 const NUM = new Intl.NumberFormat('nl-NL');
 export const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
+const two = v => String(v).padStart(2, '0');
+
 // 1.234
 export const num = n => NUM.format(n);
 
@@ -16,7 +18,6 @@ export const pct = (part, whole) => (whole ? `${Math.round((100 * part) / whole)
 export function duration(secs) {
   if (!(secs >= 0)) return '–';
   const s = Math.round(secs);
-  const two = v => String(v).padStart(2, '0');
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
@@ -44,9 +45,6 @@ export function midnight(y, m, d) {
   return t;
 }
 
-const two = v => String(v).padStart(2, '0');
-// The Amsterdam day of t, "2026-10-25".
-export const dayKey = t => { const w = wall(t); return `${w.y}-${two(w.m)}-${two(w.d)}`; };
 // "29 nov 13:58" in Amsterdam.
 export const dateTime = t => { const w = wall(t); return `${w.d} ${MONTHS[w.m - 1]} ${w.H}:${two(w.M)}`; };
 // "29 nov 2026" in Amsterdam.
@@ -76,11 +74,21 @@ export function periodRange(p, now = Date.now()) {
   return { from: midnight(w.y, w.m, w.d - 29), to: midnight(w.y, w.m, w.d + 1), unit: 'day' };
 }
 
-// The bucket of instant t: its Amsterdam hour, day or month.
+// The bucket of instant t: its Amsterdam day ("2026-10-25") or month
+// ("2026-10"), or its hour, as UTC's ("2026-10-25T00"), since the
+// Amsterdam clock shows 2:00 twice on the day summer time ends.
 export function bucketOf(t, unit) {
+  if (unit === 'hour') return new Date(t).toISOString().slice(0, 13);
   const w = wall(t), month = `${w.y}-${two(w.m)}`;
-  if (unit === 'month') return month;
-  return unit === 'hour' ? `${month}-${two(w.d)} ${two(w.H)}` : `${month}-${two(w.d)}`;
+  return unit === 'month' ? month : `${month}-${two(w.d)}`;
+}
+
+// Period p in words, after a name: "vandaag", "in de laatste 30 dagen",
+// "in nov 2026".
+export function periodWords(p) {
+  const m = /^(\d{4})-(\d{2})$/.exec(p);
+  if (m) return `in ${MONTHS[+m[2] - 1]} ${m[1]}`;
+  return { vandaag: 'vandaag', '7d': 'in de laatste 7 dagen', '12m': 'in de laatste 12 maanden' }[p] || 'in de laatste 30 dagen';
 }
 
 // The buckets of range r, in order: {key, label}.

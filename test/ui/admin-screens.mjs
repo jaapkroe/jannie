@@ -35,7 +35,7 @@ async function flows(P) {
   await screen(P, '#partijen?p=2026-11', () => document.querySelectorAll('tbody tr').length > 40, 'partijen');
   await P.page.type('.search input', 'Anna');
   await P.page.keyboard.press('Enter');
-  await waitFor(P, () => /^Anna: \d+ partijen/.test(document.querySelector('.summary')?.textContent), { label: 'search' });
+  await waitFor(P, () => /^Anna in nov 2026: \d+ partijen/.test(document.querySelector('.summary')?.textContent), { label: 'search' });
   await snapshot(P, 'partijen-anna');
   if (!(await P.page.evaluate(() => location.hash.includes('q=Anna')))) throw new Error('the search is not in the fragment');
   // The newest match of October, which ended in November's file.

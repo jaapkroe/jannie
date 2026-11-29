@@ -142,6 +142,9 @@ func query(r *http.Request) (filter, error) {
 	var err error
 	for k, v := range r.URL.Query() {
 		s := v[0]
+		if len(v) != 1 {
+			return f, errors.New(k)
+		}
 		switch k {
 		case "game":
 			f.Game = s

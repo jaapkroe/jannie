@@ -28,7 +28,7 @@ function block(g, ctx) {
     return sec;
   }
   sec.append(chart(bars(ctx.range, g.hours), ctx.width),
-    h('div', { class: 'grid' },
+    h('div', { class: 'tables' },
       barTable('Afloop', Object.fromEntries(STATUS.map((s, k) => [s, [g.finished, g.abandoned, g.open][k]]))),
       barTable('Mensen aan tafel', g.people),
       barTable('Verlaten in potje', g.closed),

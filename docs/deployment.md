@@ -112,12 +112,8 @@ server run from source has none either.
 
 ### ADMIN_AUTH and ADMIN_EXCLUDE
 
-Two more settings in `local.mk` (or on make's command line, not from the
-environment) belong to the admin ([admin.md](admin.md)): `ADMIN_AUTH`, the
-hex SHA-256 of the admin's token, without which `make admin-install`
-refuses, and `ADMIN_EXCLUDE`, the owner's own names, comma-separated,
-which the admin leaves out of its statistics. They reach the admin's unit
-as `Environment=`; the token itself is in no file.
+Two more settings of `local.mk` belong to the admin, the hash of its token
+and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)).
 
 ### The source link
 

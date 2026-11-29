@@ -238,7 +238,8 @@ and desktop size, light and dark, into `test/ui/out/`, against the admin
 from source over the synthetic logs of `admin/testdata` (password `dev`):
 
 ```sh
-make admin-dev                             # 127.0.0.1:18099; Ctrl-C or podman stop kj-dev-18099
+make admin-dev                             # 127.0.0.1:18099, in the foreground: Ctrl-C stops it
+scripts/chrome 9301                        # in another terminal; podman stop kj-chrome-9301
 cd test/ui && node admin-screens.mjs [--only phone]
 ```
 

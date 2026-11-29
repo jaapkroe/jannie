@@ -45,8 +45,9 @@
 #   mounts every game's log read-only (never :U) and holds the hash of its
 #   token, without which make admin-install refuses; its port follows the
 #   port rule and is no game's; its Containerfile uses the root's golang
-#   image; make admin-deploy and admin-dev touch nothing of a game, and no
-#   game target touches the admin;
+#   image; admin-install warns without a game of the overlay; make
+#   admin-deploy and admin-dev touch nothing of a game, and no game target
+#   touches the admin;
 # - scripts/dev-server runs a game's main package, cmd/<game> or
 #   <folder>/cmd/<game>, and refuses a GAME that is no game, a game in two
 #   folders and a game with no main package or two.
@@ -371,6 +372,7 @@ run admin-install QUADLET_DIR="$admin" ADMIN_AUTH="$hash" 'ADMIN_EXCLUDE=Eigen N
 expect "make admin-install, exit status" 0 "$status"
 expect "make admin-install: its unit alone" jannie-admin.container "$(ls "$admin")"
 expect "make admin-install: systemd reloaded" 1 "$(has 'systemctl --user daemon-reload' "$calls")"
+expect "make admin-install with a game of the overlay: no warning" 0 "$(has 'no game of extra/' "$tmp/out")"
 f=$admin/jannie-admin.container
 for l in 'Image=localhost/jannie-admin:current' 'ContainerName=jannie-admin' 'Pull=never' 'ReadOnly=true' 'NoNewPrivileges=true' \
          'DropCapability=ALL' "PublishPort=$aaddr:8080" "Environment=ADMIN_AUTH=$hash" 'Environment="ADMIN_EXCLUDE=Eigen Naam,Ander"' \
@@ -998,6 +1000,10 @@ rm "$repo/extra"
 run quadlet
 expect "make quadlet without the overlay, exit status" 0 "$status"
 expect "make quadlet without the overlay: no game of it" 0 "$(has 'proef' "$tmp/out")"
+run admin-install ADMIN_AUTH="$hash" QUADLET_DIR="$admin"
+expect "make admin-install without the overlay: installs" 0 "$status"
+expect "make admin-install without the overlay: warns that the overlay's logs are missing" 1 \
+  "$(has 'no game of extra/ (the overlay) in this checkout' "$tmp/out")"
 for t in image-server image-web; do
   rm -rf "$repo/extra"
   run $t GAME=klaverjas

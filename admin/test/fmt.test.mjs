@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  actsText, bars, bucketOf, buckets, cardText, dateTime, dayKey, duration, flat, formatHash, midnight, num, parseHash,
-  pct, periodRange, recentMonths, scale, valueText,
+  actsText, bars, bucketOf, buckets, cardText, dateTime, duration, flat, formatHash, midnight, num, parseHash,
+  pct, periodRange, periodWords, recentMonths, scale, valueText,
 } from '../web/js/fmt.js';
 
 const at = s => Date.parse(s);
@@ -30,13 +30,15 @@ test('Amsterdam days and times, summer and winter time', () => {
   assert.equal(midnight(2026, 3, 29), at('2026-03-28T23:00:00Z'));
   assert.equal(midnight(2026, 3, 30), at('2026-03-29T22:00:00Z'));
   assert.equal(midnight(2026, 13, 1), at('2026-12-31T23:00:00Z'));
-  assert.equal(dayKey(at('2026-10-24T21:59:00Z')), '2026-10-24');
-  assert.equal(dayKey(at('2026-10-24T22:00:00Z')), '2026-10-25');
-  assert.equal(dayKey(at('2026-10-25T22:59:00Z')), '2026-10-25');
-  assert.equal(dayKey(at('2026-10-25T23:00:00Z')), '2026-10-26');
+  assert.equal(bucketOf(at('2026-10-24T21:59:00Z'), 'day'), '2026-10-24');
+  assert.equal(bucketOf(at('2026-10-24T22:00:00Z'), 'day'), '2026-10-25');
+  assert.equal(bucketOf(at('2026-10-25T22:59:00Z'), 'day'), '2026-10-25');
+  assert.equal(bucketOf(at('2026-10-25T23:00:00Z'), 'day'), '2026-10-26');
+  assert.equal(bucketOf(at('2026-10-31T23:30:00Z'), 'month'), '2026-11');
   assert.equal(dateTime(at('2026-11-29T12:58:00Z')), '29 nov 13:58');
-  assert.equal(bucketOf(at('2026-10-25T01:30:00Z'), 'hour'), '2026-10-25 02');
-  assert.equal(bucketOf(at('2026-10-25T00:30:00Z'), 'hour'), '2026-10-25 02');
+  // 2:00 twice in Amsterdam: two buckets.
+  assert.equal(bucketOf(at('2026-10-25T00:30:00Z'), 'hour'), '2026-10-25T00');
+  assert.equal(bucketOf(at('2026-10-25T01:30:00Z'), 'hour'), '2026-10-25T01');
 });
 
 test('periods: today, days, twelve months and a month, in Amsterdam', () => {
@@ -50,6 +52,8 @@ test('periods: today, days, twelve months and a month, in Amsterdam', () => {
   assert.equal(buckets(periodRange('vandaag', now)).length, 25);
   assert.equal(buckets(periodRange('12m', now)).length, 12);
   assert.deepEqual(recentMonths(at('2026-01-15T12:00:00Z')).slice(0, 2), [['2026-01', 'jan 2026'], ['2025-12', 'dec 2025']]);
+  assert.deepEqual(['vandaag', '7d', '30d', '12m', '2026-11', 'onzin'].map(periodWords),
+    ['vandaag', 'in de laatste 7 dagen', 'in de laatste 30 dagen', 'in de laatste 12 maanden', 'in nov 2026', 'in de laatste 30 dagen']);
 });
 
 test('bars: the server\'s UTC hours into Amsterdam days', () => {
@@ -60,6 +64,10 @@ test('bars: the server\'s UTC hours into Amsterdam days', () => {
   assert.deepEqual(b[24], { label: '25 okt', vals: [0, 1, 1] });
   assert.deepEqual(b[25], { label: '26 okt', vals: [2, 0, 0] });
   assert.equal(b.reduce((t, x) => t + x.vals[0] + x.vals[1] + x.vals[2], 0), 5);
+  // Today, 25 October: 25 hours, the two at 2:00 apart.
+  const today = bars(periodRange('vandaag', at('2026-10-25T12:00:00Z')), { '2026-10-25T00': [1, 0, 0], '2026-10-25T01': [0, 1, 0] });
+  assert.equal(today.length, 25);
+  assert.deepEqual(today.slice(2, 4), [{ label: '2:00', vals: [1, 0, 0] }, { label: '2:00', vals: [0, 1, 0] }]);
 });
 
 test('the chart\'s scale: 1, 2 or 5 times a power of ten, at most four steps', () => {
