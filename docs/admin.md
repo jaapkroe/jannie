@@ -8,8 +8,10 @@ one match's records and the feedback. It is a program of its own in
 ## Shape
 
 - **`admin/`, a top-level folder**: a Go program with the standard library
-  only, its page in `admin/web/` embedded with `go:embed`, synthetic logs
-  in `admin/testdata/` and its JS tests in `admin/test/`.
+  only, its page in `admin/web/` embedded with `go:embed`, its settings
+  `admin/admin.mk`, its image `admin/Containerfile`, its unit template
+  `admin/admin.container.in`, synthetic logs in `admin/testdata/` and its
+  JS tests in `admin/test/`.
   - Not under `platform/`: that is part of every game's server code, so
     an admin change would restart every game's pod at deploy.
   - Not under `games/` or `extra/`: an `.mk` there makes a game. Its main
@@ -153,13 +155,65 @@ decision), everything else as text. A record opens to its JSON, and
 What players wrote, newest first, in full: date, game, name, the hand and
 trick it is about if any, and a link to its match.
 
+## Deployment
+
+The admin's names are production names, as the games' are: the unit
+`jannie-admin.container` (service `jannie-admin`), the container
+`jannie-admin`, the image `localhost/jannie-admin` (`:current` is what the
+unit runs, each build also `<commit>-<time>`) and the port `8099` on
+loopback. `admin/admin.mk` holds `ADDR` and `DEV_PORT` under the games'
+port rule ([deployment.md, "Settings"](deployment.md#settings));
+`scripts/deploy-test` checks it.
+
+`make admin-install` renders `admin/admin.container.in`:
+`PublishPort=127.0.0.1:8099:8080`, `ReadOnly`, `NoNewPrivileges`,
+`DropCapability=ALL`, `Pull=never`, the health check
+(`/admin -healthcheck`), `ADMIN_AUTH` and `ADMIN_EXCLUDE` as `Environment=`
+(not on the command line, which every local user can read), and
+`Volume=<game>-games:/games/<game>:ro` for every game of the `Makefile`,
+the overlay's included. The admin runs as uid 65532, the games' servers'
+user, so it reads what they write; it never writes there.
+
+| Target | Does |
+|---|---|
+| `admin-install` | writes the unit, when its text changed, and reloads systemd; refuses without `ADMIN_AUTH` |
+| `admin-deploy` | builds the image, points `:current` at it, restarts the admin and waits for its health; a committed tree only, as `make deploy` |
+| `admin-image` | builds the image alone; `go vet` and the admin's tests run inside the build |
+| `admin-quadlet` | shows the rendered unit |
+| `admin-status` | the service, the image's revision, the health check and `/api/health` |
+| `admin-uninstall` | stops the admin and removes its unit; keeps its images |
+| `admin-dev` | the admin from source, below |
+
+No `GAME` and no game target touches the admin, and an admin change
+restarts no game. After a new game, run `make admin-install` again (the
+unit lists the volumes) and restart it:
+`systemctl --user restart jannie-admin`.
+
+The first time:
+
+```sh
+token=$(head -c 24 /dev/urandom | base64)   # keep it in a password manager
+printf %s "$token" | sha256sum | cut -d' ' -f1   # its hash
+# in local.mk:  ADMIN_AUTH = <the hash>   and, if wanted, ADMIN_EXCLUDE = <your names, comma-separated>
+make admin-install && make admin-deploy
+```
+
+Then a host in the reverse proxy for the admin, forwarding to
+`http://127.0.0.1:8099`, with an access list that admits only your own
+networks, and TLS. The browser asks for the password once; any user name
+will do.
+
 ## Development
 
-The tests: `scripts/go test ./admin/` and `node --test
-admin/test/*.test.mjs`, both in `make test`. The test data in
-`admin/testdata/` are synthetic: made-up names, documentation addresses
-(192.0.2.x, 198.51.100.x, 2001:db8::) and generic User-Agents; never real
-log lines, in the repository, a pull request or a screenshot.
+`make admin-dev` runs the admin from source on `127.0.0.1:18099` over
+`admin/testdata`, serving the page from `admin/web/` as it is on disk,
+with the password `dev` and "Eigenaar" as the owner's name. The test data
+are synthetic: made-up names, documentation addresses (192.0.2.x,
+198.51.100.x, 2001:db8::) and generic User-Agents; never real log lines,
+in the repository, a pull request or a screenshot. The tests:
+`scripts/go test ./admin/`, `node --test admin/test/*.test.mjs` (both in
+`make test`) and the screenshots of `test/ui/admin-screens.mjs` against
+`make admin-dev`.
 
 ## What comes next
 

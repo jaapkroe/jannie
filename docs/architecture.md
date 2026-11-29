@@ -135,7 +135,8 @@ games/toepen/
   web/                       toepen's site
 admin/                       the admin (docs/admin.md): no game, but one program for the owner over every
                              game's log, read-only; a Go main package that imports nothing of the module,
-                             its page (web/, embedded), synthetic logs (testdata/) and JS tests (test/)
+                             its page (web/, embedded), its settings (admin.mk), image (Containerfile) and
+                             unit (admin.container.in), synthetic logs (testdata/) and JS tests (test/)
 deploy/                      the templates every game renders (game.pod.in, game-web.container.in,
                              game-server.container.in) and nginx.conf (docs/deployment.md)
 docs/                        the platform's docs
@@ -153,7 +154,8 @@ test/e2e/                    node scripts that play full games over the websocke
 test/ui/                     puppeteer-core browser checks (`npm ci` there first; node_modules is ignored):
                              app-checks.mjs, behaviour checks on klaverjas's site; app-screens.mjs and
                              toepen-screens.mjs, every screen of a site at six sizes; app-perf.mjs, a
-                             benchmark of the frontend on two emulated phones; css-same.mjs, which checks
+                             benchmark of the frontend on two emulated phones; admin-screens.mjs, every
+                             screen of the admin at two sizes, light and dark; css-same.mjs, which checks
                              along any of them that a change of stylesheets changes nothing on screen;
                              og-image.mjs, which renders a site's og.png; site.mjs, the games (their
                              folders in games/ and extra/), their sites' files and their test/facts.mjs;
@@ -205,7 +207,10 @@ Containerfile: Go is vetted and tested once, every binary built; one
 `server` target and one `web` target, each with `ARG GAME`. Everything
 finds the games by their folders, so a game is added in its folder alone
 ([adding-a-game.md, "The folder"](adding-a-game.md#the-folder)).
-[deployment.md](deployment.md) has the rest.
+[deployment.md](deployment.md) has the rest. The admin stands apart: a
+program of its own in `admin/`, with its own image, unit and targets,
+that reads every game's log through a read-only mount and imports nothing
+of the module ([admin.md](admin.md)).
 
 ## What is not generic yet
 

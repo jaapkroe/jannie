@@ -4,7 +4,8 @@
 # Host networking, so `scripts/go run ./cmd/klaverjas -addr 127.0.0.1:18200` is
 # reachable from the host. Module and build caches live in two podman volumes.
 # KJ_GO_NAME names the container; KJ_GO_DETACH=1 runs it in the background
-# (scripts/dev-server).
+# (scripts/dev-server); KJ_GO_ENV names variables of the environment to pass
+# in (make admin-dev).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "$PWD/" in
@@ -14,9 +15,11 @@ esac
 # The Containerfile's build image, so that a bump there applies here too.
 img=$(sed -n 's/^FROM \([^ ]*golang[^ ]*\) AS build$/\1/p' "$root/Containerfile")
 [ -n "$img" ] || { echo "scripts/go: no 'FROM ...golang... AS build' line in $root/Containerfile" >&2; exit 1; }
-mode=-i tty=
+mode=-i tty= env=
 if [ -n "${KJ_GO_DETACH:-}" ]; then mode=-d; elif [ -t 0 ]; then tty=-t; fi
-exec podman run --rm "$mode" ${tty:+"$tty"} --network host \
+# $env unquoted: -e and a variable's name, each a word.
+for v in ${KJ_GO_ENV:-}; do env="$env -e $v"; done
+exec podman run --rm "$mode" ${tty:+"$tty"} $env --network host \
   -v "$root":/src -v klaverjas-gocache:/go -v klaverjas-gobuild:/root/.cache \
   -e GOFLAGS=-buildvcs=false -e GOTOOLCHAIN=local -e CGO_ENABLED=0 \
   -w "/src$rel" ${KJ_GO_NAME:+--name "$KJ_GO_NAME"} \
