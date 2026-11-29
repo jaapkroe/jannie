@@ -221,7 +221,7 @@ const STORE_NAMES = { play: 'Google Play', appstore: 'de App Store', test: 'de t
       plan: () => ask({ op: 'plan' }),
       buy: () => ask({ op: 'buy' }, 600000),
       restore: () => ask({ op: 'restore' }, 60000),
-    }, STORE_NAMES[which]);
+    }, STORE_NAMES[which], which === 'appstore');
   }
 }
 if (bridge) {

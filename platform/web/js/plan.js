@@ -9,10 +9,13 @@ import * as panels from './panels.js';
 
 // What a week allows without a subscription, by kind of game.
 const KINDS = {
-  match: { one: 'partij', used: 'Je gratis partij van deze week is gespeeld.' },
-  lesson: { one: 'les', used: 'Je gratis les van deze week is gespeeld.' },
-  train: { one: 'oefenpartij', used: 'Je gratis oefenpartij van deze week is gespeeld.' },
+  match: { one: 'partij', many: 'partijen', used: 'Je gratis partij van deze week is gespeeld.' },
+  lesson: { one: 'les', many: 'lessen', used: 'Je gratis les van deze week is gespeeld.' },
+  train: { one: 'oefenpartij', many: 'oefenpartijen', used: 'Je gratis oefenpartij van deze week is gespeeld.' },
 };
+// Apple's standard terms of use for an app, which a subscription in the App
+// Store links to (guideline 3.1.2), with the privacy policy (APP_PRIVACY).
+const APPLE_TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const LOCKED = {
   sterk: 'AI-sterkte Sterk hoort bij Onbeperkt spelen.',
   why: 'Analyse van de AI hoort bij Onbeperkt spelen.',
@@ -22,6 +25,8 @@ let shop = null;   // {test, plan(), buy(), restore()}: each a promise of {full,
 let full = true;   // a subscription (or no store at all)
 let price = '';    // the store's price a month, as it shows it ("€ 0,99")
 let storeName = '';
+let apple = false;
+const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 // The kind of a game: a lesson, an Oefenen match or a match.
 export const kindOf = ({ training, lesson }) => (training ? (lesson ? 'lesson' : 'train') : 'match');
@@ -42,11 +47,14 @@ function counts() {
 const left = kind => Math.max(0, 1 - (counts()[kind] || 0));
 
 // Starts the free tier with the shell's store: shop as above, name the
-// store's name for the texts. Until the store answers, the plan is the one
-// it gave last (kj.plan), so a slow store keeps nobody waiting.
-export function init(s, name) {
+// store's name for the texts, appStore whether it is Apple's. Until the store
+// answers, the plan is the one it gave last (kj.plan), so a slow store keeps
+// nobody waiting; an answer without full (the store could not be asked) is
+// none.
+export function init(s, name, appStore = false) {
   shop = s;
   storeName = name;
+  apple = appStore;
   const last = store.json('plan', {});
   full = last.full === true;
   price = last.price || '';
@@ -99,7 +107,7 @@ export function seen(prev, next) {
 // The line of Instellingen: what is left this week, or the subscription.
 function planRow() {
   if (!shop) return null;
-  const free = Object.entries(KINDS).map(([k, v]) => `${left(k)} ${v.one}`).join(', ');
+  const free = Object.entries(KINDS).map(([k, v]) => `${left(k)} ${left(k) === 1 ? v.one : v.many}`).join(', ');
   return h('section', { class: 'set-group' },
     h('h3', { text: 'Onbeperkt spelen' }),
     h('div', { class: 'set-row col' },
@@ -124,6 +132,7 @@ function open(reason) {
     } else render();
   };
   const contact = globalThis.KJ_APP?.contact;
+  const privacy = globalThis.KJ_APP?.privacy;
   const render = () => body.replaceChildren(...[
     why && !full ? h('p', { class: 'plan-why', text: why }) : null,
     full
@@ -134,12 +143,15 @@ function open(reason) {
       class: 'btn btn-go btn-big btn-block btn-start plan-act', type: 'button', disabled: !price,
       onclick: () => act(() => shop.buy(), 'Je speelt nu onbeperkt.'),
     }, icon('play'), h('span', {}, h('b', { text: 'Onbeperkt spelen' }), price ? h('small', { text: `${price} per maand` }) : null)),
-    full || price ? null : h('p', { class: 'sheet-note', text: `${storeName} is nu niet bereikbaar.` }),
+    full || price ? null : h('p', { class: 'sheet-note', text: `${capital(storeName)} is nu niet bereikbaar.` }),
     full ? null : h('p', { class: 'sheet-note', text: `Het abonnement loopt per maand en verlengt zich vanzelf; opzeggen kan altijd in ${storeName}.` }),
     h('button', { class: 'btn btn-ghost btn-block plan-act', type: 'button', onclick: () => act(() => shop.restore(), 'Je abonnement is hersteld.') }, 'Aankopen herstellen'),
     shop.test ? h('p', { class: 'sheet-note', text: 'Testwinkel: er wordt niets betaald.' }) : null,
     shop.test && full ? h('button', { class: 'btn btn-ghost btn-block plan-act', type: 'button', onclick: () => { shop.stop(); full = false; refresh().then(render); } }, 'Testabonnement stoppen') : null,
     contact ? h('p', { class: 'sheet-note' }, 'Vragen? ', h('a', { href: `mailto:${contact}`, text: contact })) : null,
+    privacy || apple ? h('p', { class: 'sheet-note plan-links' },
+      privacy ? h('a', { href: privacy, text: 'Privacy' }) : null, privacy && apple ? ' · ' : null,
+      apple ? h('a', { href: APPLE_TERMS, text: 'Gebruiksvoorwaarden' }) : null) : null,
   ].filter(Boolean));
   const body = h('div', { class: 'plan-body' });
   render();

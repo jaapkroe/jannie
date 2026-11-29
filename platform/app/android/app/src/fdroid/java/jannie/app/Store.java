@@ -8,7 +8,7 @@ import android.app.Activity;
  */
 final class Store {
     interface Result {
-        void done(boolean full, String price);
+        void done(Boolean full, String price);
     }
 
     Store(Activity activity) {

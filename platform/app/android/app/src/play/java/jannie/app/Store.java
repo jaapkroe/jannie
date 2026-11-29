@@ -24,11 +24,12 @@ import java.util.function.Consumer;
  * {@code <applicationId>.onbeperkt} (docs/app.md#the-free-tier). The app asks
  * Google Play at every start and after a purchase; Google Play keeps the
  * subscription with the player's account, so asking again restores it. The
- * results come back on the UI thread.
+ * results come back on the UI thread; full is null when Google Play could not
+ * be asked (the page keeps the plan it had).
  */
 final class Store implements PurchasesUpdatedListener {
     interface Result {
-        void done(boolean full, String price);
+        void done(Boolean full, String price);
     }
 
     private final Activity activity;
@@ -78,12 +79,12 @@ final class Store implements PurchasesUpdatedListener {
         });
     }
 
-    private void ui(Result r, boolean full) {
+    private void ui(Result r, Boolean full) {
         activity.runOnUiThread(() -> r.done(full, price));
     }
 
     void plan(Result r) {
-        connected(() -> details(() -> owned(full -> ui(r, full))), () -> ui(r, false));
+        connected(() -> details(() -> owned(full -> ui(r, full))), () -> ui(r, null));
     }
 
     void restore(Result r) {
@@ -91,13 +92,13 @@ final class Store implements PurchasesUpdatedListener {
     }
 
     void buy(Result r) {
-        connected(() -> details(() -> activity.runOnUiThread(() -> launch(r))), () -> ui(r, false));
+        connected(() -> details(() -> activity.runOnUiThread(() -> launch(r))), () -> ui(r, null));
     }
 
     private void launch(Result r) {
         List<ProductDetails.SubscriptionOfferDetails> offers = details == null ? null : details.getSubscriptionOfferDetails();
         if (offers == null || offers.isEmpty()) {
-            ui(r, false);
+            owned(full -> ui(r, full));
             return;
         }
         BillingFlowParams flow = BillingFlowParams.newBuilder()
@@ -109,7 +110,7 @@ final class Store implements PurchasesUpdatedListener {
         buying = r;
         if (client.launchBillingFlow(activity, flow).getResponseCode() != BillingClient.BillingResponseCode.OK) {
             buying = null;
-            ui(r, false);
+            owned(full -> ui(r, full));
         }
     }
 
@@ -149,9 +150,11 @@ final class Store implements PurchasesUpdatedListener {
         return phases.isEmpty() ? "" : phases.get(phases.size() - 1).getFormattedPrice();
     }
 
+    // Whether the player has the subscription; null when Google Play did
+    // not say.
     private void owned(Consumer<Boolean> then) {
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
-                (result, purchases) -> then.accept(result.getResponseCode() == BillingClient.BillingResponseCode.OK && take(purchases)));
+                (result, purchases) -> then.accept(result.getResponseCode() == BillingClient.BillingResponseCode.OK ? take(purchases) : null));
     }
 
     // Whether purchases hold the subscription; each is acknowledged, or

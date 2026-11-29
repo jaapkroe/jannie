@@ -105,24 +105,32 @@ Spelanalyse after a match and Terugkijken stay.
   running in a room other than the last one counted, so a rejoin counts
   nothing. A new game (`create`), a table joined by its code and a new
   match (`start`, `rematch`) wait for one to be left; else the sheet
-  *Onbeperkt spelen* opens and says what is used up. Clearing the app's
-  data resets the count; the website has no limits anyway.
+  *Onbeperkt spelen* opens and says what is used up, and a refused start
+  frees its button. A match someone else starts (a host on the website)
+  is counted and played; only the last counted room is remembered, so
+  coming back to an earlier table by its code counts as a new one.
+  Clearing the app's data resets the count, and a shell that does not
+  answer at the start leaves that page load without limits; the website
+  has no limits anyway.
 - **Locked choices** show a lock: Sterk in the options (a new game with a
   remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
   Instellingen opens with a line saying what is left this week, or that the
   player plays unlimited, and opens the sheet, as does *Onbeperkt spelen*
   on the home screen, where the website has *Support deze app*.
 - **The sheet** names the price the store gives, buys, restores a purchase
-  and says how the subscription renews and is cancelled; with
-  `APP_CONTACT` set, the address for questions.
+  and says how the subscription renews and is cancelled; it links to the
+  privacy policy (`APP_PRIVACY`) and, in the App Store, to Apple's
+  standard terms of use, which Apple wants for a subscription; with
+  `APP_CONTACT` set, it names the address for questions.
 - **The stores.** The page asks the shell (`plan`, `buy`, `restore`, each
   answered `{full, price}`); the shell asks its store for the product
   `<APP_ID>.onbeperkt`, a subscription of one month. Google Play: Play
   Billing in the `play` flavor (`Store.java`, the `fdroid` flavor has a
   `Store` that is never asked); the App Store: StoreKit 2 (`Store.swift`).
   The store signs its purchases and the app asks it at every start, and
-  shows the plan it last gave until the store answers (`kj.plan`). No
-  server of ours sees a purchase.
+  shows the plan it last gave until the store answers (`kj.plan`); a
+  store that cannot be asked (Google Play updating, no network) gives no
+  answer, so the last plan stays. No server of ours sees a purchase.
 - **Testing without paying.** A debug build of the `play` flavor has no
   Google Play to ask: it plays with a test store, in which buying is a tap
   and nothing is paid (`hello` answers `test`). An iOS build run from Xcode
@@ -171,8 +179,10 @@ open in the browser.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
   no Web Share, so `navigator.share` goes to Android's share sheet),
-  `awake` (the screen stays on while the page is at a table) and `hello`
-  (the shell's platform, flavor and version).
+  `awake` (the screen stays on while the page is at a table), `hello`
+  (the shell's platform, flavor and version) and the store's `plan`,
+  `buy` and `restore` ([The free tier](#the-free-tier)). A question
+  carries an id, which its answer carries back.
 - **Bars and keyboard.** The window is edge to edge (Android 15 and later);
   the system bars, the display cutout and the keyboard are padding of the
   frame around the WebView (padding on a WebView does not move its page),
@@ -239,8 +249,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
 - **Calls** have no camera or microphone in the app yet, as on Android.
 - **iOS 16.0 to 16.3** lack two CSS features the site uses (`color-mix`,
   `@property`): some colours and transitions look plainer there.
-- **The bridge** is the message handler `kj`: the same `share`, `awake` and
-  `hello` as on Android, its replies the promise of `postMessage`.
+- **The bridge** is the message handler `kj`: the same `share`, `awake`,
+  `hello`, `plan`, `buy` and `restore` as on Android, its answers the
+  promise of `postMessage`.
 - **The probe** (`UITests/`) runs on a simulator: the page comes up from the
   bundle, and Snel spelen deals a hand, which takes the engine in its
   worker.

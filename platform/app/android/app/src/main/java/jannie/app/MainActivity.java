@@ -230,12 +230,12 @@ public final class MainActivity extends Activity {
                 // test: a build of the play flavor that has no Google Play to
                 // ask (a debug build); the page plays with a test store then.
                 answer(reply, id, op, new String[] {"platform", "android", "store", BuildConfig.FLAVOR, "version", BuildConfig.VERSION_NAME},
-                        BuildConfig.DEBUG && "play".equals(BuildConfig.FLAVOR));
+                        "test", BuildConfig.DEBUG && "play".equals(BuildConfig.FLAVOR));
                 break;
             case "plan":
             case "buy":
             case "restore": {
-                Store.Result done = (full, price) -> answer(reply, id, op, new String[] {"price", price}, full);
+                Store.Result done = (full, price) -> answer(reply, id, op, new String[] {"price", price}, "full", full);
                 if (op.equals("plan")) store.plan(done);
                 else if (op.equals("buy")) store.buy(done);
                 else store.restore(done);
@@ -259,10 +259,11 @@ public final class MainActivity extends Activity {
     }
 
     // Answers the page's question id: the op, the pairs of strings, and the
-    // flag (test for hello, full for the store's questions). On the UI thread.
-    private static void answer(JavaScriptReplyProxy reply, Object id, String op, String[] pairs, boolean flag) {
+    // flag under its name (left out when null). On the UI thread.
+    private static void answer(JavaScriptReplyProxy reply, Object id, String op, String[] pairs, String flagName, Boolean flag) {
         try {
-            JSONObject a = new JSONObject().put("id", id).put("op", op).put(op.equals("hello") ? "test" : "full", flag);
+            JSONObject a = new JSONObject().put("id", id).put("op", op);
+            if (flag != null) a.put(flagName, flag.booleanValue());
             for (int i = 0; i + 1 < pairs.length; i += 2) a.put(pairs[i], pairs[i + 1]);
             reply.postMessage(a.toString());
         } catch (JSONException e) {

@@ -255,8 +255,16 @@ function screen(name) {
 // to a dead socket (a phone that slept, a switch from wifi to 4G): the
 // reconnect and its resync then give the table back.
 function send(m) {
-  // In an app's free tier a new match starts only while one is left.
-  if ((m.t === 'rematch' || m.t === 'start') && mobile && !mobile.allow(mobile.kindOfState(app.s))) return false;
+  // In an app's free tier a new match starts only while one is left; a
+  // refused one frees its button, as a refusal of the server does.
+  if ((m.t === 'rematch' || m.t === 'start') && mobile && !mobile.allow(mobile.kindOfState(app.s))) {
+    game.onError?.();
+    if (app.s?.phase === 'lobby') {
+      home.resetLobby();
+      home.renderLobby(app.s);
+    }
+    return false;
+  }
   const sent = net.send(m);
   if (sent && ACKED.has(m.t)) {
     clearTimeout(ackTimer);
