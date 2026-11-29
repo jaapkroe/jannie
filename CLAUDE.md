@@ -40,7 +40,10 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   no `style` attributes (setting `el.style.x` from JS is fine). Build DOM
   with `createElement`/`textContent`, never `innerHTML` with user or server
   text. Use `store` from `platform/web/js/util.js` for localStorage: it
-  adds the prefix and survives storage that throws.
+  adds the prefix and survives storage that throws. The admin's page,
+  `admin/web`, keeps these rules but is no game's site: it imports nothing
+  of `platform/web` (no `store`), and the request budget below is not
+  its.
 
 ## Constraints
 
@@ -55,7 +58,9 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   find it there, so adding a game touches its folder alone
   ([docs/adding-a-game.md, "The folder"](docs/adding-a-game.md#the-folder)).
   What a shared test needs to know of a game goes in the folder's
-  `test/facts.mjs`, not into the shared test.
+  `test/facts.mjs`, not into the shared test. `admin/` is a top-level
+  folder that is no game: the owner's page over every game's log
+  ([docs/admin.md](docs/admin.md)).
 - **One site per game.** A site is `platform/web` plus the `web/` of the
   game's folder; the two trees share no path, and nothing on a site names
   another game (`test/sites.test.mjs`).
@@ -64,7 +69,8 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
   imports a package of a game, its tests included; no game imports
   another game's packages; a game's server, `cmd/<g>` or
   `<folder>/cmd/<g>`, imports only `platform/` and the game's folder;
-  `platform/cards` imports no package of the module; and a game with an
+  `platform/cards` imports no package of the module; `admin/` imports no
+  package of the module, and nothing imports it; and a game with an
   import table in its `test/facts.mjs` keeps to it. A new import must pass
   it.
 - **Production names never change**: per game the unit names
@@ -150,8 +156,8 @@ before and after and compare. `TestTranscript` does the same for what a
 klaverjas client receives: seeded matches with one person at each table,
 every message of that connection, the bots' chat events and the game log,
 with codes, tokens and clocks normalised. `make test`'s JS part runs
-`test/*.test.mjs`, `test/ui/*.test.mjs` and every game's
-`<folder>/test/*.test.mjs`.
+`test/*.test.mjs`, `test/ui/*.test.mjs`, every game's
+`<folder>/test/*.test.mjs` and the admin's `admin/test/*.test.mjs`.
 The server tests (`platform/server`'s and klaverjas's in
 `games/klaverjas/klaverjasserver`) run in parallel: each builds its own
 server (`newTestServer`, `servertest.Start`) and starts with

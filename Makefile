@@ -89,8 +89,8 @@ BUILD_TAG = $(GIT_SHA)-$(STAMP)
 BUILD_ARGS = --pull=newer --build-arg GIT_SHA=$(GIT_SHA)
 QUADLET_DIR ?= $(HOME)/.config/containers/systemd
 GO = scripts/go
-# The JS tests: the shared ones and each game's, <folder>/test/*.test.mjs.
-JS_TESTS = $(wildcard test/*.test.mjs test/ui/*.test.mjs $(foreach g,$(GAMES),$(call folder,$(g))/test/*.test.mjs))
+# The JS tests: the shared ones, each game's, <folder>/test/*.test.mjs, and the admin's.
+JS_TESTS = $(wildcard test/*.test.mjs test/ui/*.test.mjs $(foreach g,$(GAMES),$(call folder,$(g))/test/*.test.mjs) admin/test/*.test.mjs)
 # Polls the health endpoint at $$addr for up to $$tries seconds; exits 1 if it never answers.
 WAIT_HEALTH = i=0; until curl -fs -o /dev/null "http://$$addr/api/health"; do i=$$((i + 1)); \
 	if [ $$i -ge $$tries ]; then echo "no answer from http://$$addr/api/health" >&2; exit 1; fi; sleep 1; done
