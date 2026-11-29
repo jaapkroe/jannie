@@ -230,9 +230,10 @@ for g in $games; do
   expect "$g: E2E_SIM a path" 1 "$(val "$g" E2E_SIM | grep -c '^[A-Za-z0-9_./-]*$' || true)"
   an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID)
   expect "$g: APP_NAME and APP_ID both or neither" 1 "$(holds [ "${an:+set}" = "${ai:+set}" ])"
-  # The ID of an app on Android and iOS: what both take, no hyphen (Android).
+  # The ID of an app on Android and iOS: what both take, no hyphen (Android)
+  # and no underscore (iOS).
   [ -z "$(val "$g" APP_ID)" ] ||
-    expect "$g: APP_ID an app ID, as a.b.c in lower case" 1 "$(val "$g" APP_ID | grep -c -E '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' || true)"
+    expect "$g: APP_ID an app ID, as a.b.c in lower case" 1 "$(val "$g" APP_ID | grep -c -E '^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$' || true)"
   # Only the reverse proxy, on the same machine, may reach a pod.
   addr=$(val "$g" ADDR) p=${addr##*:}
   case $p in '' | *[!0-9]*) p=0 ;; esac

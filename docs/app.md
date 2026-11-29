@@ -31,12 +31,16 @@ at once. Each such connection counts as an address of its own, so the
 limits per address, made for a public server, do not add up on one
 device. The engine keeps no game log; it logs warnings to the console.
 
-The engine runs in a worker, `platform/app/web/engine-worker.js`, beside
-Go's `wasm_exec.js`. The page opens connections to it with messages
+The engine runs in a worker. The page fetches Go's `wasm_exec.js`, the
+worker's script (`platform/app/web/engine-worker.js`) and the engine, and
+starts the worker from a blob of the two scripts, handing it the engine's
+bytes: the worker loads nothing itself, which a shell's custom scheme
+(iOS) need not support. The page opens connections to it with messages
 `{op, id, data}` (`open`, `send`, `close`); it answers `open` (with
-whether it opened), `msg` and `close`. Everything the engine computes
-runs there, so the page never waits for it. `?fast` in the worker's
-address runs it at the test pace (`-fast`).
+whether it opened), `msg` and `close`. Everything the engine computes runs
+there, so the page never waits for it. A worker that fails, or an engine
+that stops, ends every connection on it; the next game starts a new one.
+`KJ_APP.fast` runs the engine at the test pace (`-fast`).
 
 Measured on the development machine in November 2026, the engine is about 2.7 times slower
 than the server natively: sterk takes 30 ms for the first lead of a hand.
@@ -44,9 +48,10 @@ The file is 9.4 MB, 2.6 MB compressed in the app's package.
 
 ## The page in the app
 
-The app's shell sets `globalThis.KJ_APP` before the page's scripts run:
-`server`, the origin of the game's server, and for the browser checks
-`fast`. With it, `main.js` imports `mobile.js`; the website never loads it
+The bundle's `app-config.js`, loaded before the page's module, sets
+`globalThis.KJ_APP`: `server`, the origin of the game's server, and the
+bundle's `version`; values set before it (`fast`, for the browser checks)
+stay. With it, `main.js` imports `mobile.js`; the website never loads it
 (`KJ_APP` is not set there), so the site's request budget holds
 ([docs/frontend.md, "Request budget"](frontend.md#request-budget)).
 
@@ -54,9 +59,12 @@ The app's shell sets `globalThis.KJ_APP` before the page's scripts run:
   (`create` with `start`) has only bots: it plays on the engine. Every
   other `create` and every `join` goes to the server. The connection
   moves between the two (`net.use`); a room on the other one is left
-  behind. The page remembers the code of its last game on the engine
-  (`kj.engine`), so a reload sends that code to the engine and never to
-  the server, where the same four letters may be a stranger's table.
+  behind. The page remembers the code of its game on the engine
+  (`kj.engine`, until it leaves it or the engine has it no more), so a
+  reload sends that code to the engine and never to the server, where the
+  same four letters may be a stranger's table. For the same reason a
+  room on the engine has no code to pass on: its lobby (*Spelers of
+  regels wijzigen* after a match) shows no code card.
 - **A game on the engine ends with the app.** A reload (the app was
   closed, or its webview restarted) starts a new engine, which answers
   the old code with `onbekend`: the page goes home and says "Dit spel is
@@ -77,13 +85,15 @@ The app's shell sets `globalThis.KJ_APP` before the page's scripts run:
 
 `scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
-`platform/app/web`, the engine as `engine.wasm` and the toolchain's
-`wasm_exec.js`. It fills in `index.html` as the web image does, with no
-support link, and adds the site's CSP as a `meta` tag: the app's files come
-from the device, which sends no headers. `connect-src` allows the server
-named by `APP_SERVER` (default `https://` and the game's `SITE`). The
-script uses Go from the `PATH` when there is one (a store's build
-machine), `scripts/go` otherwise.
+`platform/app/web`, the engine as `engine.wasm`, the toolchain's
+`wasm_exec.js` and `app-config.js`. It fills in `index.html` as the web
+image does, with no support link, and adds the site's CSP as a `meta` tag,
+the app's files coming from the device, which sends no headers; besides
+the site's, it allows the engine's worker (`worker-src blob:`, and
+`'wasm-unsafe-eval'` for its WebAssembly) and the server named by
+`APP_SERVER` (an origin; default `https://` and the game's `SITE`) in
+`connect-src`. The script uses Go from the `PATH` when there is one (a
+store's build machine), `scripts/go` otherwise.
 
 ## Checks
 
@@ -94,6 +104,6 @@ machine), `scripts/go` otherwise.
   through the page's own `EngineSocket`.
 - `test/ui/app-mobile.mjs`: the bundle in Chromium with `KJ_APP` set as a
   shell sets it. Snel spelen plays a match with no connection to the
-  server, Oefenen and a lesson start on the engine, a reload comes home
-  with the toast above, and *Nieuw spel* makes a table on the server that
-  a guest on the website joins.
+  server and its lobby shows no code, Oefenen and a lesson start on the
+  engine, a reload comes home with the toast above, and *Nieuw spel*
+  makes a table on the server that a guest on the website joins.

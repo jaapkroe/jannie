@@ -74,40 +74,64 @@ export class EngineSocket {
 }
 
 // The worker that runs the engine, started with the first game on it and
-// again after it failed. Its messages are {op, id, data}: open, send and
-// close to it; open (data: whether it opened), msg and close from it.
-let worker = null;
+// again after it failed or the engine stopped. The page fetches Go's
+// wasm_exec.js, the worker's script and the engine itself, and starts the
+// worker from a blob of the two scripts, so the worker loads nothing (an
+// app's custom scheme need not serve a worker). Its messages are {op, id,
+// data}: boot (the engine's bytes) and open, send and close to it; open
+// (data: whether it opened), msg and close from it.
+let worker = null; // a promise of it
 let nextId = 1;
 const conns = new Map(); // id -> {recv, closed, opened}
 
+function failAll() {
+  const all = [...conns.values()];
+  conns.clear();
+  for (const c of all) {
+    c.opened(null);
+    c.closed();
+  }
+}
+
 function startWorker() {
-  const w = new Worker('engine-worker.js' + (globalThis.KJ_APP?.fast ? '?fast' : ''));
-  w.onmessage = ({ data: { op, id, data } }) => {
-    const c = conns.get(id);
-    if (!c) return;
-    if (op === 'open') {
-      if (!data) conns.delete(id);
-      c.opened(data ? {
-        send: text => w.postMessage({ op: 'send', id, data: text }),
-        close: () => w.postMessage({ op: 'close', id }),
-      } : null);
-    } else if (op === 'msg') c.recv(data);
-    else if (op === 'close') {
-      conns.delete(id);
-      c.closed();
-    }
-  };
-  w.onerror = () => {
-    if (worker === w) worker = null;
-    w.terminate();
-    const all = [...conns.values()];
-    conns.clear();
-    for (const c of all) {
-      c.opened(null);
-      c.closed();
-    }
-  };
-  return w;
+  const get = f => fetch(new URL('../' + f, import.meta.url)).then(r => {
+    if (!r.ok) throw new Error(`${f}: ${r.status}`);
+    return r;
+  });
+  const mine = Promise.all([
+    get('wasm_exec.js').then(r => r.text()),
+    get('engine-worker.js').then(r => r.text()),
+    get('engine.wasm').then(r => r.arrayBuffer()),
+  ]).then(([go, own, wasm]) => {
+    const url = URL.createObjectURL(new Blob([go, '\n', own], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    const fail = () => {
+      if (worker === mine) worker = null;
+      w.terminate();
+      URL.revokeObjectURL(url);
+      failAll();
+    };
+    w.onmessage = ({ data: { op, id, data } }) => {
+      if (op === 'stopped') return fail();
+      const c = conns.get(id);
+      if (!c) return;
+      if (op === 'open') {
+        if (!data) conns.delete(id);
+        c.opened(data ? {
+          send: text => w.postMessage({ op: 'send', id, data: text }),
+          close: () => w.postMessage({ op: 'close', id }),
+        } : null);
+      } else if (op === 'msg') c.recv(data);
+      else if (op === 'close') {
+        conns.delete(id);
+        c.closed();
+      }
+    };
+    w.onerror = fail;
+    w.postMessage({ op: 'boot', wasm, fast: !!globalThis.KJ_APP?.fast }, [wasm]);
+    return w;
+  });
+  return mine;
 }
 
 function workerConnect(recv, closed) {
@@ -115,7 +139,10 @@ function workerConnect(recv, closed) {
   const id = nextId++;
   return new Promise(opened => {
     conns.set(id, { recv, closed, opened });
-    worker.postMessage({ op: 'open', id });
+    worker.then(w => w.postMessage({ op: 'open', id }), () => {
+      worker = null;
+      failAll();
+    });
   });
 }
 

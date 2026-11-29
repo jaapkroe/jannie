@@ -352,6 +352,8 @@ export function renderLobby(s, fresh = false) {
     : (free ? 'tik op een lege plaats om daar te gaan zitten' : 'de tafel is vol');
   E.lbCount.textContent = `${taken} van de ${n} plaatsen bezet · ${tip}`;
   E.lbHint.textContent = codeHint(s, host, free, bots);
+  // A room on an app's engine is on this device alone: no code to pass on.
+  E.lbCodeCard.hidden = app.engine;
 
   const key = JSON.stringify([s.opts, host]);
   if (key !== lastOptsKey) {

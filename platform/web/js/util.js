@@ -14,6 +14,7 @@ export const app = {
   send: () => false,
   leave: () => {},
   call: null,     // call.js once loaded (main.js): the call with the others at the table
+  engine: false,  // in an app: the room plays on the engine, where nobody else can join
 };
 
 // ---------- DOM ----------

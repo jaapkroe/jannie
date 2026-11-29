@@ -156,7 +156,7 @@ ifneq ($(APP_ID),)
 	node test/e2e/engine.mjs build/app/$(GAME)/www $(E2E_SIM)
 endif
 app-bundle: ## put GAME's site and its engine into build/app/GAME/www for its app (docs/app.md#the-bundle)
-	scripts/app-bundle $(GAME)
+	$(if $(APP_ID),scripts/app-bundle $(GAME),@echo "$(GAME) has no app (no APP_ID in its $(GAME).mk)")
 # Starts the server from source and waits for it; `make dev`, also for GAME=all.
 dev-up:
 	GAME=$(GAME) scripts/dev-server $(DEV_PORT)

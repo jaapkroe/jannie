@@ -206,6 +206,7 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   // In an app: moves the connection to the engine or to the server; a room
   // on the other one is left behind.
   function use(at) {
+    app.engine = at === 'engine';
     if (at === where) return;
     where = at;
     if (ws) reconnect();
@@ -310,6 +311,7 @@ function startJoining() {
 
 function leave() {
   const code = app.code;
+  if (net.where() === 'engine') store.del('engine'); // its code is no longer a game of this page
   if (code && net.isOpen()) {
     net.send({ t: 'leave' });
     store.del('token.' + code);
@@ -457,7 +459,9 @@ function onError(m) {
         if (m.code !== 'onbekend' && code) home.setCode(code);
         // In an app a game on the engine ends with the app: the engine that
         // answers after a reload is a new one (docs/app.md#the-page-in-the-app).
-        const text = m.code === 'onbekend' && net.where() === 'engine' ? 'Dit spel is gestopt: de app was afgesloten.' : msg;
+        const gone = m.code === 'onbekend' && net.where() === 'engine';
+        if (gone) store.del('engine');
+        const text = gone ? 'Dit spel is gestopt: de app was afgesloten.' : msg;
         toast(text, { kind: 'error', ms: m.code === 'onbekend' ? 4000 : 7000 });
         return;
       }

@@ -2,7 +2,8 @@
 // scripts/app-bundle served as the app's own files, with KJ_APP set as a
 // native shell sets it, on a phone. Checks that
 //   - Snel spelen plays a whole match (4 potjes) on the engine, with no
-//     connection to the server at all;
+//     connection to the server at all, and its lobby (Spelers of regels
+//     wijzigen) offers no code to pass on;
 //   - Oefenen and a lesson start on the engine too;
 //   - a reload in a match on the engine (the app's process ended) comes
 //     back to the home screen saying the game is gone, still without the
@@ -50,7 +51,8 @@ function serveBundle() {
   return new Promise(ok => server.listen(HTTP_PORT, '127.0.0.1', () => ok(server)));
 }
 
-// Before the page: the shell's KJ_APP, and a note of every websocket the
+// Before the page: KJ_APP as a shell may add to the bundle's app-config.js
+// (fast for the tests), and a note of every websocket the
 // page opens (window.__ws), so a game on the engine can show it opened none;
 // and Snel spelen's options of 4 potjes at tempo snel.
 function shellInit(server) {
@@ -113,6 +115,11 @@ async function quick(browser) {
     const score = await P.page.$$eval('.os b', els => els.map(e => e.textContent).join('-'));
     await noServer(P, 'Snel spelen');
     console.log(`  engine: Snel spelen played to game over (${score}), no server connection`);
+    await press(P, '.m-over .btn-setup');
+    await waitFor(P, () => document.body.dataset.screen === 'lobby', { label: 'the lobby after the match' });
+    if (!(await P.page.$eval('.lb-code', e => e.hidden))) throw new Error('the lobby of a game on the engine shows its code');
+    await noServer(P, 'the lobby');
+    console.log('  engine: its lobby shows no code to pass on');
   } catch (e) {
     P.errors.push(`[engine] ${e.message || e}`);
   }
