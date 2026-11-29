@@ -64,17 +64,20 @@ export function wall(t) {
   return { y: o.year, m: o.month, d: o.day, H: o.hour, M: o.minute };
 }
 
-// The instant Amsterdam's day y-m-d starts; m and d may run over, as in
-// Date.UTC.
-export function midnight(y, m, d) {
-  const day = Date.UTC(y, m - 1, d);
-  let t = day;
+// The instant Amsterdam's clock shows H:M on day y-m-d; m and d may run
+// over, as in Date.UTC.
+export function instant(y, m, d, H = 0, M = 0) {
+  const want = Date.UTC(y, m - 1, d, H, M);
+  let t = want;
   for (let i = 0; i < 2; i++) {
     const w = wall(t);
-    t = day - (Date.UTC(w.y, w.m - 1, w.d, w.H, w.M) - t);
+    t = want - (Date.UTC(w.y, w.m - 1, w.d, w.H, w.M) - t);
   }
   return t;
 }
+
+// The instant Amsterdam's day y-m-d starts.
+export const midnight = (y, m, d) => instant(y, m, d);
 
 // "29 nov 13:58" in Amsterdam.
 export const dateTime = t => { const w = wall(t); return `${w.d} ${MONTHS[w.m - 1]} ${w.H}:${two(w.M)}`; };
@@ -158,8 +161,8 @@ export function previousRange(p, now = Date.now()) {
   const [days, months] = month ? [0, 1] : p === '12m' ? [0, 12] : [Math.round((r.to - r.from) / 864e5), 0];
   const prev = { from: midnight(a.y, a.m - months, a.d - days), to: r.from };
   if (SPAN.test(p) || now >= r.to) return prev;
-  const w = wall(now), clockTime = (w.H * 60 + w.M) * 60e3 + (now % 60e3);
-  return { from: prev.from, to: Math.min(prev.to, midnight(w.y, w.m - months, w.d - days) + clockTime) };
+  const w = wall(now);
+  return { from: prev.from, to: Math.min(prev.to, instant(w.y, w.m - months, w.d - days, w.H, w.M) + (now % 60e3)) };
 }
 
 // Period p in words, after a count: "vandaag", "in de laatste 7 dagen",

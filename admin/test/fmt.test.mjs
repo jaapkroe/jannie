@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  actsText, bucketOf, buckets, bytes, byHue, cardText, dateTime, delta, duration, flat, formatHash, hoursSpan, hues, midnight,
+  actsText, bucketOf, buckets, bytes, byHue, cardText, dateTime, delta, duration, flat, formatHash, hoursSpan, hues, instant, midnight,
   minutes, monthName, monthStep, num, parseHash, pct, periodKind, periodRange, periodWords, previousRange, previousWords, rankOrder,
   scale, series, slices, spanDays, thisMonth, unitFor, uptime, valueText, when,
 } from '../web/js/fmt.js';
@@ -33,6 +33,8 @@ test('Amsterdam days and times, summer and winter time', () => {
   assert.equal(midnight(2026, 10, 26), at('2026-10-25T23:00:00Z'));
   assert.equal(midnight(2026, 3, 30), at('2026-03-29T22:00:00Z'));
   assert.equal(midnight(2026, 13, 1), at('2026-12-31T23:00:00Z'));
+  assert.equal(instant(2026, 10, 25, 10, 0), at('2026-10-25T09:00:00Z'));
+  assert.equal(instant(2026, 3, 29, 10, 0), at('2026-03-29T08:00:00Z'));
   assert.equal(bucketOf(at('2026-10-24T21:59:00Z'), 'day'), '2026-10-24');
   assert.equal(bucketOf(at('2026-10-24T22:00:00Z'), 'day'), '2026-10-25');
   assert.equal(bucketOf(at('2026-10-25T22:59:00Z'), 'day'), '2026-10-25');
@@ -75,6 +77,17 @@ test('the period before: up to the same moment for a period that runs to now, wh
   assert.deepEqual(previousRange('2026-11-01..2026-11-14', now), { from: at('2026-10-17T22:00:00Z'), to: at('2026-10-31T23:00:00Z') });
   // On the day summer time ends, 13:00 against 13:00 of the day before.
   assert.deepEqual(previousRange('vandaag', at('2026-10-25T12:00:00Z')), { from: at('2026-10-23T22:00:00Z'), to: at('2026-10-24T11:00:00Z') });
+  // The day after each change, 10:00 against 10:00 on the earlier clock:
+  // 25 October 10:00 is winter time, 19 October and 23 March 10:00 are
+  // not, 29 March 10:00 is summer time.
+  assert.deepEqual(previousRange('vandaag', at('2026-10-26T09:00:00Z')), { from: at('2026-10-24T22:00:00Z'), to: at('2026-10-25T09:00:00Z') });
+  assert.deepEqual(previousRange('7d', at('2026-10-26T09:00:00Z')), { from: at('2026-10-12T22:00:00Z'), to: at('2026-10-19T08:00:00Z') });
+  assert.deepEqual(previousRange('vandaag', at('2026-03-30T08:00:00Z')), { from: at('2026-03-28T23:00:00Z'), to: at('2026-03-29T08:00:00Z') });
+  assert.deepEqual(previousRange('7d', at('2026-03-30T08:00:00Z')), { from: at('2026-03-16T23:00:00Z'), to: at('2026-03-23T09:00:00Z') });
+  // A week after each change, 7 dagen ends on the change day: 1 November
+  // 10:00 against 25 October 10:00 (winter), 5 April against 29 March (summer).
+  assert.deepEqual(previousRange('7d', at('2026-11-01T09:00:00Z')).to, at('2026-10-25T09:00:00Z'));
+  assert.deepEqual(previousRange('7d', at('2026-04-05T08:00:00Z')).to, at('2026-03-29T08:00:00Z'));
   assert.deepEqual(['vandaag', '7d', '12m', 'alles', '2026-11', '2026-10', '2026-11-01..2026-11-14'].map(p => previousWords(p, now)),
     ['gisteren tot 9:41', 'de 7 dagen ervoor, tot hetzelfde moment', 'de 12 maanden ervoor, tot hetzelfde moment', null,
       'oktober 2026, tot hetzelfde moment', 'september 2026', 'de 14 dagen ervoor']);

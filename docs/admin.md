@@ -29,8 +29,9 @@ only reads: it touches no running game and changes no log
   files it needs. A month of one game is about 0.5 MB, a year of three
   games about 20 MB; a game's own records are read only as far as their
   first fields, except the rounds the Klassement counts.
-- **Unreadable.** A game whose log cannot be read says so, in Dutch; the
-  system's own words go to the admin's log, never to the page.
+- **Unreadable.** A game whose log cannot be read says so once, in Dutch,
+  with a short reason (no permission, not found); the system's own words
+  go to the admin's log, never to the page.
 
 ## The data
 
@@ -207,7 +208,8 @@ Over the period and the chosen games:
   *Feedback* (what was written in the period, as the Feedback screen
   lists it, the owner's too), each with its change against the period
   before of the same length: yesterday, the 7 or 30 days before, the 12
-  months before, as many days before a span; none for *Alles*. A period
+  months before, the month before a month (one reached from the
+  Klassement), as many days before a span; none for *Alles*. A period
   that runs to now is set against the one before up to the same moment,
   its span moved back by its length, so that today until 9:41 meets
   yesterday until 9:41 ("t.o.v. gisteren tot 9:41", "tot hetzelfde

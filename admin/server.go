@@ -126,17 +126,24 @@ func (a *app) authorized(r *http.Request) bool {
 	return ok && subtle.ConstantTimeCompare(sum[:], a.auth[:]) == 1
 }
 
-// unreadable says in Dutch that game's log cannot be read, and why in
-// short, and writes the OS's own words to the admin's log.
+// unreadable writes why game's log cannot be read, the OS's own words,
+// to the admin's log, and gives the reason in short and in Dutch, for the
+// page to put under or after the game's name: "Geen leesrecht.".
 func (a *app) unreadable(game string, err error) string {
 	a.log.Warn("a game's log cannot be read", "game", game, "err", err.Error())
 	switch {
 	case errors.Is(err, fs.ErrPermission):
-		return "Het logboek van " + game + " is niet leesbaar: geen leesrecht."
+		return "Geen leesrecht."
 	case errors.Is(err, fs.ErrNotExist):
-		return "Het logboek van " + game + " is niet gevonden."
+		return "Niet gevonden."
 	}
-	return "Het logboek van " + game + " is niet leesbaar."
+	return "De reden staat in het log van de beheerpagina."
+}
+
+// unreadableLine is the whole sentence, for an answer that is nothing
+// else: "Het logboek van Klaverjas is niet leesbaar. Geen leesrecht."
+func (a *app) unreadableLine(game string, err error) string {
+	return "Het logboek van " + strings.ToUpper(game[:1]) + game[1:] + " is niet leesbaar. " + a.unreadable(game, err)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -253,7 +260,7 @@ func (a *app) serveRanking(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.ranking(f.Game, f)
 	if err != nil {
-		http.Error(w, a.unreadable(f.Game, err), http.StatusInternalServerError)
+		http.Error(w, a.unreadableLine(f.Game, err), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]any{"game": f.Game, "low": lowScores[f.Game], "rows": rows})
@@ -285,7 +292,7 @@ func (a *app) serveMatch(w http.ResponseWriter, r *http.Request) {
 	d, err := matchDetail(a.dir(game), game, id)
 	switch {
 	case err != nil:
-		http.Error(w, a.unreadable(game, err), http.StatusInternalServerError)
+		http.Error(w, a.unreadableLine(game, err), http.StatusInternalServerError)
 	case d == nil:
 		http.Error(w, "Geen partij met die id.", http.StatusNotFound)
 	default:

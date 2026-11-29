@@ -48,7 +48,7 @@ export async function render(ctx) {
     out = await ctx.api(`/api/ranking/${encodeURIComponent(game)}?${ctx.query(periodRange(p), { against: { mensen: 'people', ai: 'ai' }[tegen] })}`);
   } catch (e) {
     return h('div', {}, top, filters(ctx, { month: true, all: false }),
-      h('div', { class: 'grid' }, card(12, null, {}, failed(`Het logboek van ${title(game)} is niet leesbaar`, e.message))));
+      h('div', { class: 'grid' }, card(12, null, {}, failed('Geen klassement', e.message))));
   }
   const rows = out.rows.filter(r => r.matches >= min);
   const cols = columns(game, out.low, rows.some(r => r.tied));

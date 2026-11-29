@@ -11,7 +11,7 @@ export async function render(ctx) {
   const n = out.feedback.length;
   return h('div', {}, head(headArt('feedback'), 'Feedback', 'Wat spelers schreven, de nieuwste eerst, met de partij erbij.'), filters(ctx),
     h('div', { class: 'grid' },
-      Object.entries(out.errors || {}).map(([g, e]) => card(12, null, {}, h('p', { class: 'error-line', text: `${title(g)}: ${e}` }))),
+      Object.entries(out.errors || {}).map(([g, e]) => card(12, null, {}, h('p', { class: 'error-line', text: `Het logboek van ${title(g)} is niet leesbaar. ${e}` }))),
       n ? h('p', { class: 'summary span12', text: out.total > n ? `De nieuwste ${num(n)} van ${num(out.total)} keer feedback ${periodWords(p)}.`
         : `${num(n)} keer feedback ${periodWords(p)}.` }) : null,
       n ? out.feedback.map(f => card(12, null, { cls: `note h-${ctx.hue[f.game] || 'slate'}` },

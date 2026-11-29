@@ -364,7 +364,7 @@ func TestOnlyMonthFiles(t *testing.T) {
 	if len(out.Games) != 1 || out.Games[0].Game != "toepen" || out.Games[0].Matches != 1 {
 		t.Errorf("games: %+v", out.Games)
 	}
-	if e := newTestApp(t, root).overview([]string{"weg"}, filter{}).Games[0].Error; e != "Het logboek van weg is niet gevonden." {
+	if e := newTestApp(t, root).overview([]string{"weg"}, filter{}).Games[0].Error; e != "Niet gevonden." {
 		t.Errorf("an unreadable game: %q", e)
 	}
 }

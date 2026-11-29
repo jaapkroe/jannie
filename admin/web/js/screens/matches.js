@@ -23,7 +23,7 @@ export async function render(ctx) {
   const top = h('div', {}, head(headArt('partijen'), 'Partijen', 'Elke partij uit het logboek, de nieuwste eerst. Zoek op een naam of een IP-adres.'),
     filters(ctx));
   const box = card(12, null, {}, form,
-    Object.entries(out.errors || {}).map(([g, e]) => h('p', { class: 'error-line', text: `${title(g)}: ${e}` })),
+    Object.entries(out.errors || {}).map(([g, e]) => h('p', { class: 'error-line', text: `Het logboek van ${title(g)} is niet leesbaar. ${e}` })),
     h('p', { class: 'summary', text: q ? summary(q, periodWords(p), out) : `${num(out.total)} ${out.total === 1 ? 'partij' : 'partijen'} ${periodWords(p)}` +
       (out.own ? `; ${num(out.own)} met alleen eigen namen niet getoond.` : '.') }));
   if (!out.total) {
