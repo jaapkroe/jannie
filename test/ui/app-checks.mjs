@@ -1424,12 +1424,14 @@ CHECKS.prefs = async browser => {
       coach: document.querySelectorAll('.chat-list .msg.coach-msg').length,
     }));
     const say = text => P.page.evaluate(async t => (await import('/js/panels.js')).chatAdd({ seat: 1, name: 'Bot', text: t, bot: true, ts: Date.now() }, true), text);
-    // Flips the switch named label and reports whether it was on.
+    // Flips the switch named label and reports whether it was on. The
+    // sheet closed before stays in the page for its fade, so the switch is
+    // looked for in the open one.
     const flip = async label => {
       await press(P, '.topbar .tb-settings');
       await waitFor(P, () => document.querySelector('.m-settings.open .set-row input'), { label: 'settings' });
       const was = await P.page.evaluate(l => {
-        const row = [...document.querySelectorAll('.m-settings .set-row')].find(r => r.querySelector('b')?.textContent === l);
+        const row = [...document.querySelectorAll('.m-settings.open .set-row')].find(r => r.querySelector('b')?.textContent === l);
         if (!row) return null;
         const on = row.querySelector('input').checked;
         row.querySelector('input').click();
@@ -1506,9 +1508,9 @@ CHECKS.sound = async browser => {
     const toggle = async where => {
       await press(P, `${where} .tb-settings`);
       await waitFor(P, () => document.querySelector('.m-settings.open .set-row input'), { label: 'settings' });
-      const label = await P.page.$eval('.m-settings .set-row b', e => e.textContent);
+      const label = await P.page.$eval('.m-settings.open .set-row b', e => e.textContent);
       if (label !== 'Geluidseffecten') throw new Error(`the first switch of Instellingen: ${label}`);
-      await press(P, '.m-settings .set-row .switch');
+      await press(P, '.m-settings.open .set-row .switch');
       await P.page.keyboard.press('Escape');
       await waitFor(P, () => !document.querySelector('.m-settings.open'), { label: 'settings closed' });
     };
@@ -1610,7 +1612,7 @@ CHECKS.support = async browser => {
       }
       await press(P, '#btn-support');
       await waitFor(P, () => document.querySelector('.m-info.open a.btn-go'), { label: 'support sheet' });
-      const a = await P.page.$eval('.m-info a.btn-go', e => ({ href: e.href, target: e.target, rel: e.rel, text: e.textContent }));
+      const a = await P.page.$eval('.m-info.open a.btn-go', e => ({ href: e.href, target: e.target, rel: e.rel, text: e.textContent }));
       if (a.href !== SUPPORT_LINK || a.target !== '_blank' || !a.rel.includes('noopener') || a.text !== 'Bijdragen met iDEAL') throw new Error(`support link ${JSON.stringify(a)}`);
       await shot(P, 'sheet');
     });
