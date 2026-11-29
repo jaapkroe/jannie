@@ -52,18 +52,32 @@ test('periods in Amsterdam, and the period of equal length before', () => {
   assert.deepEqual(periodRange('alles', now), { from: null, to: null });
   assert.deepEqual(periodRange('2026-11-01..2026-11-14'), { from: at('2026-10-31T23:00:00Z'), to: at('2026-11-14T23:00:00Z') });
   assert.deepEqual(periodRange('2026-11-14..2026-11-01'), periodRange('2026-11-01..2026-11-14'));
-  assert.deepEqual(previousRange('vandaag', now), { from: at('2026-10-23T22:00:00Z'), to: at('2026-10-24T22:00:00Z') });
-  assert.deepEqual(previousRange('7d', now), { from: at('2026-10-11T22:00:00Z'), to: at('2026-10-18T22:00:00Z') });
-  assert.deepEqual(previousRange('12m', now), { from: at('2024-10-31T23:00:00Z'), to: at('2025-10-31T23:00:00Z') });
-  assert.deepEqual(previousRange('2026-11-01..2026-11-14'), { from: at('2026-10-17T22:00:00Z'), to: at('2026-10-31T23:00:00Z') });
   assert.equal(previousRange('alles', now), null);
   assert.deepEqual(['vandaag', '7d', '30d', '12m', 'alles', '2026-11', '2026-11-01..2026-11-14', '2025-12-30..2026-01-02'].map(periodWords),
     ['vandaag', 'in de laatste 7 dagen', 'in de laatste 30 dagen', 'in de laatste 12 maanden', 'in alle logboeken', 'in november 2026',
       'van 1 nov tot en met 14 nov 2026', 'van 30 dec 2025 tot en met 2 jan 2026']);
-  assert.deepEqual(['vandaag', '7d', '12m', 'alles', '2026-01', '2026-11-01..2026-11-14'].map(p => previousWords(p)),
-    ['gisteren', 'de 7 dagen ervoor', 'de 12 maanden ervoor', null, 'december 2025', 'de 14 dagen ervoor']);
+
   assert.deepEqual(['2026-11', '2026-11-01..2026-11-14', 'alles', 'aangepast', 'x'].map(periodKind), ['maand', 'aangepast', 'alles', '30d', '30d']);
   assert.deepEqual(spanDays('x', at('2026-11-29T12:00:00Z')), ['2026-11-23', '2026-11-29']);
+});
+
+test('the period before: up to the same moment for a period that runs to now, whole otherwise', () => {
+  // Sunday 29 November 2026, 9:41 in Amsterdam.
+  const now = at('2026-11-29T08:41:00Z');
+  assert.deepEqual(previousRange('vandaag', now), { from: at('2026-11-27T23:00:00Z'), to: at('2026-11-28T08:41:00Z') });
+  assert.deepEqual(previousRange('7d', now), { from: at('2026-11-15T23:00:00Z'), to: at('2026-11-22T08:41:00Z') });
+  assert.deepEqual(previousRange('30d', now), { from: at('2026-09-30T22:00:00Z'), to: at('2026-10-30T08:41:00Z') });
+  assert.deepEqual(previousRange('12m', now), { from: at('2024-11-30T23:00:00Z'), to: at('2025-11-29T08:41:00Z') });
+  assert.deepEqual(previousRange('2026-11', now), { from: at('2026-09-30T22:00:00Z'), to: at('2026-10-29T08:41:00Z') });
+  // Closed: a month gone by, and a span of days, even one that ends today.
+  assert.deepEqual(previousRange('2026-10', now), { from: at('2026-08-31T22:00:00Z'), to: at('2026-09-30T22:00:00Z') });
+  assert.deepEqual(previousRange('2026-11-23..2026-11-29', now), { from: at('2026-11-15T23:00:00Z'), to: at('2026-11-22T23:00:00Z') });
+  assert.deepEqual(previousRange('2026-11-01..2026-11-14', now), { from: at('2026-10-17T22:00:00Z'), to: at('2026-10-31T23:00:00Z') });
+  // On the day summer time ends, 13:00 against 13:00 of the day before.
+  assert.deepEqual(previousRange('vandaag', at('2026-10-25T12:00:00Z')), { from: at('2026-10-23T22:00:00Z'), to: at('2026-10-24T11:00:00Z') });
+  assert.deepEqual(['vandaag', '7d', '12m', 'alles', '2026-11', '2026-10', '2026-11-01..2026-11-14'].map(p => previousWords(p, now)),
+    ['gisteren tot 9:41', 'de 7 dagen ervoor, tot hetzelfde moment', 'de 12 maanden ervoor, tot hetzelfde moment', null,
+      'oktober 2026, tot hetzelfde moment', 'september 2026', 'de 14 dagen ervoor']);
 });
 
 test('the month picker: Amsterdam months across DST and the year\'s end', () => {
@@ -78,8 +92,7 @@ test('the month picker: Amsterdam months across DST and the year\'s end', () => 
   assert.deepEqual(periodRange('2026-10'), { from: at('2026-09-30T22:00:00Z'), to: at('2026-10-31T23:00:00Z') });
   assert.deepEqual(periodRange('2026-03'), { from: at('2026-02-28T23:00:00Z'), to: at('2026-03-31T22:00:00Z') });
   assert.deepEqual(periodRange('2027-01'), { from: at('2026-12-31T23:00:00Z'), to: at('2027-01-31T23:00:00Z') });
-  assert.deepEqual(previousRange('2027-01'), periodRange('2026-12'));
-  assert.deepEqual(previousRange('2026-11'), periodRange('2026-10'));
+  assert.deepEqual(previousRange('2027-01', at('2027-03-01T12:00:00Z')), periodRange('2026-12'));
 });
 
 test('a chart\'s buckets: hours, days, then weeks from their Monday', () => {

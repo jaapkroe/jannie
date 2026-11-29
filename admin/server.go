@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -30,13 +31,14 @@ type app struct {
 	exclude map[string]bool // fold()ed names (ADMIN_EXCLUDE)
 	now     func() time.Time
 	proc    string // /proc
+	log     *slog.Logger
 }
 
 // newApp is the admin over root's games; auth is the hex SHA-256 of the
 // token, exclude a comma-separated list of the owner's own names, and web
 // a directory to serve the page from instead of the embedded one.
 func newApp(root, web, auth, exclude string) (*app, error) {
-	a := &app{root: root, exclude: map[string]bool{}, now: time.Now, proc: "/proc"}
+	a := &app{root: root, exclude: map[string]bool{}, now: time.Now, proc: "/proc", log: slog.New(slog.DiscardHandler)}
 	b, err := hex.DecodeString(strings.TrimSpace(auth))
 	if err != nil || len(b) != sha256.Size {
 		return nil, errors.New("ADMIN_AUTH must be the hex SHA-256 of the token (docs/admin.md#protection)")
@@ -124,6 +126,19 @@ func (a *app) authorized(r *http.Request) bool {
 	return ok && subtle.ConstantTimeCompare(sum[:], a.auth[:]) == 1
 }
 
+// unreadable says in Dutch that game's log cannot be read, and why in
+// short, and writes the OS's own words to the admin's log.
+func (a *app) unreadable(game string, err error) string {
+	a.log.Warn("a game's log cannot be read", "game", game, "err", err.Error())
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return "Het logboek van " + game + " is niet leesbaar: geen leesrecht."
+	case errors.Is(err, fs.ErrNotExist):
+		return "Het logboek van " + game + " is niet gevonden."
+	}
+	return "Het logboek van " + game + " is niet leesbaar."
+}
+
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
@@ -184,6 +199,7 @@ func query(r *http.Request) (filter, error) {
 func (a *app) games(w http.ResponseWriter, f filter) ([]string, bool) {
 	all, err := gameDirs(a.root)
 	if err != nil {
+		a.log.Warn("the games' directory cannot be read", "err", err.Error())
 		http.Error(w, "De map met de logboeken is niet leesbaar.", http.StatusInternalServerError)
 		return nil, false
 	}
@@ -237,7 +253,7 @@ func (a *app) serveRanking(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.ranking(f.Game, f)
 	if err != nil {
-		http.Error(w, "Het logboek van "+f.Game+" is niet leesbaar.", http.StatusInternalServerError)
+		http.Error(w, a.unreadable(f.Game, err), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]any{"game": f.Game, "low": lowScores[f.Game], "rows": rows})
@@ -269,7 +285,7 @@ func (a *app) serveMatch(w http.ResponseWriter, r *http.Request) {
 	d, err := matchDetail(a.dir(game), game, id)
 	switch {
 	case err != nil:
-		http.Error(w, "Het logboek van "+game+" is niet leesbaar.", http.StatusInternalServerError)
+		http.Error(w, a.unreadable(game, err), http.StatusInternalServerError)
 	case d == nil:
 		http.Error(w, "Geen partij met die id.", http.StatusNotFound)
 	default:

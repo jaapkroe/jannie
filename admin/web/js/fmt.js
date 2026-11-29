@@ -146,15 +146,20 @@ export function periodRange(p, now = Date.now()) {
 }
 
 // The period before p of its length, for the comparisons: yesterday, the
-// days or months before, the month before; null for Alles.
+// days or months before, the month before; null for Alles. A period that
+// runs to now (Vandaag, 7 dagen, 30 dagen, 12 maanden, this month) is
+// set against the one before up to the same moment, its span moved back
+// by its length: today until 9:41 against yesterday until 9:41. A span of
+// days (Aangepast) and a month gone by keep the whole period before.
 export function previousRange(p, now = Date.now()) {
   const r = periodRange(p, now);
   if (r.from == null) return null;
   const a = wall(r.from + 3600e3), month = MONTH.exec(p);
-  if (month) return { from: midnight(+month[1], +month[2] - 1, 1), to: r.from };
-  if (p === '12m') return { from: midnight(a.y, a.m - 12, 1), to: r.from };
-  const days = Math.round((r.to - r.from) / 864e5);
-  return { from: midnight(a.y, a.m, a.d - days), to: r.from };
+  const [days, months] = month ? [0, 1] : p === '12m' ? [0, 12] : [Math.round((r.to - r.from) / 864e5), 0];
+  const prev = { from: midnight(a.y, a.m - months, a.d - days), to: r.from };
+  if (SPAN.test(p) || now >= r.to) return prev;
+  const w = wall(now), clockTime = (w.H * 60 + w.M) * 60e3 + (now % 60e3);
+  return { from: prev.from, to: Math.min(prev.to, midnight(w.y, w.m - months, w.d - days) + clockTime) };
 }
 
 // Period p in words, after a count: "vandaag", "in de laatste 7 dagen",
@@ -172,17 +177,18 @@ export function periodWords(p) {
     || 'in de laatste 30 dagen';
 }
 
-// What the comparisons compare with: "gisteren", "de 7 dagen ervoor",
-// "oktober 2026"; null for Alles.
-export function previousWords(p) {
-  const month = MONTH.exec(p);
-  if (month) return monthName(monthStep(p, -1));
+// What the comparisons compare with (previousRange): "gisteren tot
+// 9:41", "de 7 dagen ervoor, tot hetzelfde moment", "oktober 2026"; null
+// for Alles.
+export function previousWords(p, now = Date.now()) {
   if (p === 'alles') return null;
-  if (p === 'vandaag') return 'gisteren';
-  if (p === '12m') return 'de 12 maanden ervoor';
-  const r = periodRange(p);
+  const r = periodRange(p, now), open = !SPAN.test(p) && now < r.to;
+  const upTo = open ? ', tot hetzelfde moment' : '';
+  if (MONTH.test(p)) return monthName(monthStep(p, -1)) + upTo;
+  if (p === 'vandaag') return `gisteren tot ${clock(now)}`;
+  if (p === '12m') return `de 12 maanden ervoor${upTo}`;
   const days = Math.round((r.to - r.from) / 864e5);
-  return days === 1 ? 'de dag ervoor' : `de ${days} dagen ervoor`;
+  return (days === 1 ? 'de dag ervoor' : `de ${days} dagen ervoor`) + upTo;
 }
 
 // The change of value against before: up, down or level, and its text,

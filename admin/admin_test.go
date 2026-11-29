@@ -335,7 +335,9 @@ func TestMatchDetail(t *testing.T) {
 
 // The admin reads only a game's month files: never toepen's scores/,
 // whose sheets hold the hosts' tokens, nor a file linked from the
-// directory. A game whose directory cannot be read fails its own block.
+// directory, nor a game's directory that is a link. A game whose
+// directory cannot be read says so in Dutch in its own block; the OS's
+// words go to the admin's log only.
 func TestOnlyMonthFiles(t *testing.T) {
 	root := t.TempDir()
 	game := filepath.Join(root, "toepen")
@@ -347,7 +349,7 @@ func TestOnlyMonthFiles(t *testing.T) {
 		os.WriteFile(filepath.Join(game, name), []byte(text), 0o644)
 	}
 	os.Symlink(filepath.Join(game, "elders/x.jsonl"), filepath.Join(game, "games-2026-10.jsonl"))
-	os.Symlink(filepath.Join(root, "nergens"), filepath.Join(root, "kwijt"))
+	os.Symlink(game, filepath.Join(root, "kwijt"))
 	h := testApp(t, root)
 	all := ""
 	for _, rt := range append(routes, [3]string{"POST", "/api/search", `{"q":"geheim-token"}`},
@@ -359,14 +361,19 @@ func TestOnlyMonthFiles(t *testing.T) {
 	}
 	var out overview
 	getJSON(t, h, "/api/stats", &out)
-	if len(out.Games) != 2 || out.Games[0].Game != "kwijt" || out.Games[0].Error == "" || out.Games[1].Matches != 1 {
+	if len(out.Games) != 1 || out.Games[0].Game != "toepen" || out.Games[0].Matches != 1 {
 		t.Errorf("games: %+v", out.Games)
+	}
+	if e := newTestApp(t, root).overview([]string{"weg"}, filter{}).Games[0].Error; e != "Het logboek van weg is niet gevonden." {
+		t.Errorf("an unreadable game: %q", e)
 	}
 }
 
 // The list pages by a hundred, newest first, from any offset, a huge or a
 // negative one included; it leaves out and counts the owner's matches,
-// and so do the statistics with their feedback. 150 matches; milliseconds.
+// and so do the statistics, whose Feedback counts all feedback written
+// in the period, the owner's too, as the Feedback screen lists it. 150
+// matches; milliseconds.
 func TestPaging(t *testing.T) {
 	root := t.TempDir()
 	var b strings.Builder
@@ -407,7 +414,7 @@ func TestPaging(t *testing.T) {
 	}
 	var out overview
 	getJSON(t, h, "/api/stats", &out)
-	if out.Matches != 147 || out.Own != 3 || out.Feedback != 0 {
+	if out.Matches != 147 || out.Own != 3 || out.Feedback != 3 {
 		t.Errorf("stats: %d matches, %d own, %d feedback", out.Matches, out.Own, out.Feedback)
 	}
 }

@@ -18,7 +18,7 @@ type overview struct {
 	Finished int            `json:"finished"`
 	Players  int            `json:"players"`  // different names of people
 	Median   int            `json:"median"`   // seconds, of the finished matches
-	Feedback int            `json:"feedback"` // on the matches counted
+	Feedback int            `json:"feedback"` // written in the period, as the Feedback screen lists it
 	Own      int            `json:"own"`      // left out: only the owner's names at the table
 	Devices  map[string]int `json:"devices"`  // people per device type, once per match
 	Games    []*gameStats   `json:"games"`
@@ -59,11 +59,12 @@ func (a *app) overview(games []string, f filter) *overview {
 	for _, g := range games {
 		gs := &gameStats{Game: g, Hours: map[string]int{}, Low: lowScores[g], Top: []score{}, Leaders: []standing{}}
 		o.Games = append(o.Games, gs)
-		ms, _, err := load(a.dir(g), g, f.From, f.To, "")
+		ms, notes, err := load(a.dir(g), g, f.From, f.To, "")
 		if err != nil {
-			gs.Error = "Het logboek is niet leesbaar: " + err.Error()
+			gs.Error = a.unreadable(g, err)
 			continue
 		}
+		o.Feedback += len(notes)
 		var top []score
 		for _, m := range ms {
 			people := m.people()
@@ -73,7 +74,6 @@ func (a *app) overview(games []string, f filter) *overview {
 			}
 			o.Matches++
 			gs.Matches++
-			o.Feedback += m.feedback
 			gs.Hours[m.rec.At.UTC().Format("2006-01-02T15")]++
 			for _, p := range people {
 				if k := fold(p.Name); !a.exclude[k] {

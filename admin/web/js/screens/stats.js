@@ -89,7 +89,7 @@ function scoresCard(games, ctx) {
     body.replaceChildren(h('ol', { class: `ranks two h-${ctx.hue[g.game]}` }, g.top.map((s, i) => h('li', {},
       h('span', { class: 'pos', text: i + 1 }),
       h('a', { class: 'who', href: ctx.link({ screen: 'partij', args: [g.game, s.id] }) },
-        h('b', { text: s.winners.map(w => (w.bot ? `${title(w.bot)} (AI)` : w.name || '–')).join(', ') }),
+        h('b', { text: s.winners.map(w => (w.bot ? w.name || `${title(w.bot)} (AI)` : w.name || '–')).join(', ') }),
         h('span', { text: [s.rounds ? `${num(s.rounds)} ${roundWord(g.game, s.rounds)}` : null, dateLong(Date.parse(s.at))].filter(Boolean).join(' · ') })),
       h('span', { class: 'val' }, h('b', { text: num(s.score) }), h('span', { text: g.low ? 'strafpunten' : 'punten' }))))),
     ...(g.low ? [h('p', { class: 'card-foot', text: `${title(g.game)} telt strafpunten: wie er het minst heeft, wint. Hier dus de laagste.` })] : []));

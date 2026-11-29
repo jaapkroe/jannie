@@ -2,7 +2,7 @@
 // address and device, its options, seed and outcome, then every record
 // as a timeline, and the lines as written.
 import { gameArt, icon } from '../art.js';
-import { clock, dateLong, duration, flat, roundWord, title, valueText } from '../fmt.js';
+import { clock, dateLong, duration, flat, num, roundWord, title, valueText } from '../fmt.js';
 import { card, h, table } from '../ui.js';
 
 export async function render(ctx) {
@@ -32,13 +32,14 @@ export async function render(ctx) {
       card(12, null, {}, h('dl', { class: 'facts' }, facts.map(([k, v]) => h('div', {}, h('dt', { text: k }), h('dd', { text: String(v) }))))),
       card(12, 'Spelers', { sub: 'Met het volledige adres en apparaat; alleen hier te zien.' },
         table([{ label: 'Plaats', n: true }, { label: 'Naam' }, { label: 'Soort' }, { label: 'Adres' }, { label: 'Apparaat' }, { label: 'Vanaf' }],
-          d.players.map(p => [String(p.seat), p.bot ? title(p.bot) : p.name || '–',
-            p.bot ? ['AI', p.level, p.name ? `voor ${p.name}` : ''].filter(Boolean).join(', ') : 'mens', p.ip || '',
+          d.players.map(p => [String(p.seat), p.bot === STAND_IN ? 'Invaller' : p.name || (p.bot ? title(p.bot) : '–'),
+            p.bot ? ['AI', p.level, p.bot === STAND_IN && p.name ? `voor ${p.name}` : ''].filter(Boolean).join(', ') : 'mens', p.ip || '',
             p.device ? h('details', {}, h('summary', { text: p.family }), h('code', { text: p.device })) : '',
             p.hand ? `${roundWord(d.game)} ${p.hand}` : 'begin']))),
       card(12, 'Opties', {}, h('div', { class: 'opts' }, [...flat(m.opts || {}), ...Object.entries(m).filter(([k, v]) => !KNOWN.has(k) && typeof v !== 'object')]
         .map(([k, v]) => h('span', { class: 'tag', text: `${k}=${v}` })))),
-      card(12, 'Tijdlijn', { tools: [toggle], sub: 'Elk record van de partij; tik er een aan voor alle velden.' }, raw,
+      card(12, 'Tijdlijn', { tools: [toggle], sub: d.cut ? `De eerste ${num(d.lines.length)} regels van deze partij; tik er een aan voor alle velden.`
+        : 'Elk record van de partij; tik er een aan voor alle velden.' }, raw,
         h('ol', { class: `timeline h-${hue}` }, recs.map(r => h('li', {}, h('details', {},
           h('summary', {}, h('span', { class: 'n', text: `+${duration((Date.parse(r.at) - t0) / 1000)}` }), h('b', { text: r.t }),
             h('span', { text: brief(r, d) })),
@@ -55,7 +56,7 @@ function winners(end, seated, changes) {
   for (const p of changes) atEnd.set(p.seat, p);
   const n = seated.length;
   const of = s => (total.length === n ? s : total.length === 2 && n === 4 ? s % 2 : -1);
-  const names = [...atEnd.values()].filter(p => of(p.seat) === end.winner).map(p => (p.bot ? `${title(p.bot)} (AI)` : p.name || '–'));
+  const names = [...atEnd.values()].filter(p => of(p.seat) === end.winner).map(who);
   return names.length ? `gewonnen door ${names.join(' en ')}` : `winnaar ${end.winner}`;
 }
 
@@ -88,5 +89,13 @@ function brief(r, d) {
 // then the seat records', each from its round) for that seat by then.
 function holder(players, seat, hand) {
   const p = players.filter(x => x.seat === seat && (x.hand || 0) <= hand).at(-1);
-  return !p ? `plaats ${seat}` : p.bot ? `${title(p.bot)} (AI)` : p.name || '–';
+  return p ? who(p) : `plaats ${seat}`;
 }
+
+// The bot of a seat record that an AI plays for an absent person, who
+// keeps the seat (docs/admin.md#the-data).
+const STAND_IN = 'invaller';
+
+// A player's name in a sentence: an AI by the name the log gives it ("Opa
+// Dirk (AI)"), a stand-in by the person it plays for.
+const who = p => (p.bot && p.bot !== STAND_IN ? p.name || `${title(p.bot)} (AI)` : p.name || '–');

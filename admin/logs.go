@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,8 +26,7 @@ const maxLine = 1 << 20
 var gameName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 // gameDirs lists the games under root, in the order of their names: its
-// entries with a game's name that are directories, or links that may
-// lead to one (a link that does not shows as a game whose log fails).
+// entries with a game's name that are directories; a link is none.
 func gameDirs(root string) ([]string, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -36,7 +34,7 @@ func gameDirs(root string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		if gameName.MatchString(e.Name()) && (e.IsDir() || e.Type()&fs.ModeSymlink != 0) {
+		if gameName.MatchString(e.Name()) && e.IsDir() {
 			out = append(out, e.Name())
 		}
 	}
@@ -268,6 +266,7 @@ type round struct {
 		Pit     bool  `json:"pit"`
 		PitTeam int   `json:"pitTeam"`
 		Winner  int   `json:"winner"`
+		Points  []int `json:"points"` // toepen's, after the round
 	} `json:"result"`
 }
 
@@ -318,16 +317,25 @@ func (m *match) people() []player {
 func (m *match) atEnd() []player { return m.seatsAt(len(m.seats)) }
 
 // seatsAt is who held each seat after m's first k seat records: its
-// match record's players with those applied in order.
+// match record's players with those applied in order. A stand-in (bot
+// "invaller") plays for the person it names, who keeps the seat: the log
+// writes no record when that person comes back (docs/admin.md#the-data).
 func (m *match) seatsAt(k int) []player {
 	out := slices.Clone(m.rec.Players)
 	for _, p := range m.seats[:k] {
+		if p.Bot == standIn {
+			p = player{Seat: p.Seat, Name: p.Name}
+		}
 		if i := slices.IndexFunc(out, func(x player) bool { return x.Seat == p.Seat }); i >= 0 {
 			out[i] = p
 		}
 	}
 	return out
 }
+
+// standIn is the bot of a seat record that an AI plays for an absent
+// person (docs/server.md#game-log).
+const standIn = "invaller"
 
 // fold is a name as names are compared: without case or surrounding space.
 func fold(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -395,13 +403,18 @@ func load(dir, game string, from, to time.Time, rounds string) ([]*match, []reco
 }
 
 // detail is one match: its players, from its match and seat records (hand
-// 0 and the hand of the change), and every line of it as written.
+// 0 and the hand of the change), and its lines as written, the first
+// maxLines of them (cut when there are more).
 type detail struct {
 	Game    string   `json:"game"`
 	ID      string   `json:"id"`
 	Players []seated `json:"players"`
 	Lines   []string `json:"lines"`
+	Cut     bool     `json:"cut,omitempty"`
 }
+
+// maxLines caps a match's lines in its detail.
+const maxLines = 10000
 
 type seated struct {
 	player
@@ -427,7 +440,11 @@ func matchDetail(dir, game, id string) (*detail, error) {
 		if !ok || r.Match != id {
 			return
 		}
-		d.Lines = append(d.Lines, string(b))
+		if len(d.Lines) < maxLines {
+			d.Lines = append(d.Lines, string(b))
+		} else {
+			d.Cut = true
+		}
 		switch r.T {
 		case "match":
 			for _, p := range r.Players {

@@ -39,6 +39,7 @@ func main() {
 		log.Error("admin: " + err.Error())
 		os.Exit(2)
 	}
+	a.log = log
 	hs := &http.Server{
 		Addr:              *addr,
 		Handler:           a.handler(),

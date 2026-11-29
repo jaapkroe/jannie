@@ -29,12 +29,14 @@ only reads: it touches no running game and changes no log
   files it needs. A month of one game is about 0.5 MB, a year of three
   games about 20 MB; a game's own records are read only as far as their
   first fields, except the rounds the Klassement counts.
+- **Unreadable.** A game whose log cannot be read says so, in Dutch; the
+  system's own words go to the admin's log, never to the page.
 
 ## The data
 
 - Every game's volume, `<game>-games`, is mounted read-only at
   `/games/<game>`. The games are the directories under `-games` with a
-  game's name.
+  game's name; a link is none.
 - The admin reads only the regular files `games-YYYY-MM.jsonl` directly in
   a game's directory: no subdirectory (toepen's `scores/` holds the hosts'
   tokens) and no link.
@@ -65,9 +67,15 @@ only reads: it touches no running game and changes no log
   page counts names, never users: a name is typed at will.
 - **Seats.** Who held the seats at the end is the match record's players
   with its seat records applied in order; who held them in a round, the
-  same with the seat records written before that round's record.
+  same with the seat records written before that round's record. A seat
+  record of a stand-in (`bot` `invaller`, the AI that plays for a person
+  who dropped out, under that person's name) leaves the seat with that
+  person: the log writes no record when they come back, so the person
+  keeps the seat's results, the match's and every round's from then on,
+  whether they came back or not.
 - **Totals and winners.** `end` has a `total` per scorer and the `winner`
-  among them, -1 for a shared top. A seat plays for its own total when
+  among them, -1 for a shared top: then the scorers on the top total drew,
+  and any below it lost. A seat plays for its own total when
   there is one per seat, and four seats with two totals play in pairs,
   seat % 2: klaverjas's teams, and the pairs of a four-handed game whose
   seats 0 and 2 sit opposite. A match of another shape, or whose winner
@@ -196,11 +204,15 @@ Over the period and the chosen games:
 
 - five figures: *Partijen*, *Spelers* (the different names of people),
   *Uitgespeeld* (the share with `end`), *Mediaan duur* (of those) and
-  *Feedback*, each with its change against the period before of the
-  same length: yesterday, the 7 or 30 days before, the 12 months before,
-  the month before a month, as many days before a span; none for
-  *Alles*. A count changes in percent ("nieuw" from nothing), the share
-  in points;
+  *Feedback* (what was written in the period, as the Feedback screen
+  lists it, the owner's too), each with its change against the period
+  before of the same length: yesterday, the 7 or 30 days before, the 12
+  months before, as many days before a span; none for *Alles*. A period
+  that runs to now is set against the one before up to the same moment,
+  its span moved back by its length, so that today until 9:41 meets
+  yesterday until 9:41 ("t.o.v. gisteren tot 9:41", "tot hetzelfde
+  moment"); a span of days keeps the whole period before. A count
+  changes in percent ("nieuw" from nothing), the share in points;
 - the matches over time, a line per game over a wash of its tint, with a
   legend, the games' names at the lines' ends where they do not run into
   each other, a crosshair with every game's count and their sum, and a
@@ -235,14 +247,16 @@ On a phone the table keeps *Naam*, *Partijen*, *Gewonnen* and *Winst %*;
 a tap on a row opens the rest of it under the row.
 
 A finished match counts for whoever held a seat at its end, a round for
-whoever held the seat in it ([The data](#the-data)). Only people, by
+whoever held the seat in it, a person replaced by a stand-in included
+([The data](#the-data)). Only people, by
 name, case and surrounding space aside, shown in the spelling they used
 most; the owner's names are left out. The API sends the 500 names with
 the most matches; the page applies the minimum.
 
 - *Partijen*: their finished matches; *Gewonnen*, *Verloren* and, when
   someone in the list drew, *Gelijk*: by the total their seat played for
-  against `winner`, -1 a draw. *Winst %* is *Gewonnen* of *Partijen*.
+  against `winner`; with `winner` -1 the seats on the top total drew and
+  any below it lost. *Winst %* is *Gewonnen* of *Partijen*.
 - *Hoogste score*: their own seat's total at the end, the highest; for
   toepen *Laagste score*, the fewest penalty points.
 - Klaverjas (`hand`'s `result`,
@@ -262,14 +276,22 @@ the most matches; the page applies the minimum.
     toeped, the act `t` of their seat; an overtoep, `o`, is no toep.
   - *Was niet gecontroleerd*: their claims of a vuile was, the act `w`,
     that nobody checked. The claims of a time for a was are settled one
-    by one from voorhand, whatever the order they were made in: the
-    others still in are asked in turn from the claimant's left, each
-    checking (`c1`) or not (`c0`), until one checks. A claim all the
-    others let pass counts. An asking runs clockwise from its claimant
-    and never reaches it, so the next asking starts at a seat no further
-    from the claimant than the last one asked, and its claimant is the
-    nearest claim before its first seat. A claim on armoede is shown
-    without asking anyone, and does not count.
+    by one from voorhand, whatever the order they were made in. A claim
+    on armoede (a seat on limit − 1 at the round's start, by the round
+    before's `result.points`, with the option `armoede` on) is shown
+    without asking anyone, and does not count. Any other claim is put to
+    the others still in, in turn from the claimant's left, each checking
+    (`c1`) or not (`c0`) until one checks; a claim all of them let pass
+    counts. A claimant that went out meanwhile is skipped, which only a
+    seat can whose points at the start and checks since reach the limit
+    (checking a real one costs the checker a point). An asking runs
+    clockwise from its claimant and never reaches it, so the next asking
+    starts at a seat no further from the claimant than the last one
+    asked. Its claimant is the first claim still to settle that cannot
+    have gone out, or, before that, one with no seat between it and the
+    first seat asked that acts later in the round; the claims before it
+    were skipped. `admin/testdata/claims.jsonl` holds rounds the toepen
+    engine played, with its own answers, as the check.
 - Any other game: the columns above the games' own.
 
 ### Partijen
@@ -291,8 +313,9 @@ that name used or how many names that address.
 One match: start, duration, outcome (the totals, and who held the
 winning seats at the end, or *gelijkspel*), version, seed (to deal the same
 cards again, [server.md, "The seed"](server.md#the-seed)) and id; the
-players, with seat, name (an AI's own), person or AI and its level (and
-for whom it stood in), full address, device
+players, with seat, name (an AI by the name the log gives it, a stand-in
+as *Invaller*), person or AI and its level (and for whom a stand-in
+played), full address, device
 with its raw User-Agent folded away, and the round a seat changed hands;
 the options and the match record's other fields; then every record as a
 timeline, with its time since the start, its type and its plain fields
@@ -302,12 +325,14 @@ leads with its outcome, *gehaald*, *nat* or *pit* and the score
 ("gewonnen door Anna, inzet 2"). Cards show as suit glyphs under the keys
 that hold cards (`cards`, `talon`, `discards`, `card`, `turned`, `trump`,
 and in `acts` per decision), everything else as text. A record opens to
-its JSON, and *Ruwe regels* shows the lines as written.
+its JSON, and *Ruwe regels* shows the lines as written: the first 10,000
+of a match, said so when it has more.
 
 ### Feedback
 
 What players wrote, newest first, in full: name, game, date, the round
-and trick it is about if any, and a link to its match.
+and trick it is about if any, and a link to its match; the newest 1,000,
+said so when there is more.
 
 ## Deployment
 

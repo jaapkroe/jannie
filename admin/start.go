@@ -47,7 +47,7 @@ func (a *app) start(game string, f filter, now time.Time) gameStart {
 		ms, _, err = load(dir, game, f.From, f.To, "")
 	}
 	if err != nil {
-		gs.Error = "Het logboek is niet leesbaar: " + err.Error()
+		gs.Error = a.unreadable(game, err)
 		return gs
 	}
 	for _, m := range ms {
@@ -178,9 +178,8 @@ type disk struct {
 func (a *app) machine(games []string) machine {
 	m := machine{CPUs: runtime.NumCPU(), Disks: []disk{}}
 	fail := func(err error) {
-		if m.Error == "" {
-			m.Error = "Niet alles van de machine is leesbaar: " + err.Error()
-		}
+		a.log.Warn("the machine's numbers cannot be read", "err", err.Error())
+		m.Error = "Niet alles van de machine is leesbaar."
 	}
 	if b, err := os.ReadFile(filepath.Join(a.proc, "uptime")); err != nil {
 		fail(err)

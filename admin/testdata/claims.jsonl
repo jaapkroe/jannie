@@ -1,0 +1,363 @@
+{"dealer":5,"cards":["QSJCKH7H","7DQC8S9D","JH7SJDQH","ACKD7CADAD","","AHTSKS8H"],"acts":"1w 2w 0w 2c0 3c0 5c0 0c1 3c0 5c0 0c0 2a0 3a1 5a0 0KC 3AC 3KD 0TC 37C 09C 0TH 3AD","start":[14,13,9,11,15,12],"limit":15,"armoede":true,"want":[2]}
+{"dealer":5,"cards":["","8HADJCQSQS","","AHJHKD7H","","TS9HJSKS"],"acts":"3w 5w 1c0 3c1 18H 3QH 1AD 37D 38C 1JC 39C 1QS","start":[16,14,16,14,15,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["9H8CJCAH","","TSQH8H7C","7HTDAS8D","ADJDJS7D"],"acts":"4w 0w 2c0 3c0 4c1 2a0 3a0","start":[12,16,11,10,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["JDQC8DQH","JC9CQD7C","7HQSKHAH"],"acts":"2w 0w 1w 2c0 0c0 1c0 2c1 1a1 2KS 1AS 1AC 28C 29H 1TD 29S 1TS","start":[7,9,14],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["8C9HAHJD","AC8H9CQC","9D7CKS9S9S","7DQD7SKH","JCKCQSAS"],"acts":"0w 4w 1w 1c0 2c0 3c0 4c1 2c0 3c0 4c0 1w 2c1 3a0 4KD 29D 27C 4JH 2KS 4JS 29S 4TD","start":[8,7,14,11,14],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["","7H8D9DTC","","ASQDQHKS","7CADQSJD","JS8C9S8S"],"acts":"5w 1w 4w 1c0 3c0 4c1 3c0 4c0 1a1 3a0 47D 1KD 4KH 18H 1TS 4KC 19C 4TD","start":[16,10,15,12,14,10],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["9D8STDTS","KD9HJSQSQS","","","JHACKSAH"],"acts":"4w 0w 1c0 4c1 47D 1KD 47C 19H 4TH 1JS 48C 1QS","start":[12,14,16,16,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8CAHJD7H","KD8HQSTSTS","KSACADQH","TD8SKC9H"],"acts":"0w 3w 2w 0c0 1c0 2c1 1c1 1a1 2JC 1KD 2TH 18H 2QD 1QS 28D 1TS","start":[8,13,14,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["","7STSAC9D","QC9CQSTC","AHQDQHJH"],"acts":"2w 1w 3w 2c0 3c1 3c0 2a1 3TH 28H 39S 2TD 3JD 27D 27C 38S","start":[16,9,13,14],"limit":15,"armoede":true,"want":[2]}
+{"dealer":1,"cards":["9H9C9DTC","AHKCADAC","QC8CQDTDTD","","QSKSJCKD",""],"acts":"4w 1w 0w 1c0 2c0 4c1 2QC 4QH 18D 28C 4KH 18H 2QD 4JH 17S 2TD 4TS 19S","start":[13,14,14,15,14,15],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["JS9D8DJDJD","7SQDKCAS","KSQSTH7C"],"acts":"2w 1w 0c0 1c0 1w 2w 0c0 1c1 0a1 18H 0JS 1AC 09D 18C 08D 1AH 0JD","start":[7,14,12],"limit":15,"armoede":true,"want":[2]}
+{"dealer":0,"cards":["9C8HJS7S","JHADJC8S8S","QHKS7DQD"],"acts":"0w 2w 1c0 2c1 1a1 2KH 1JH 29D 1AD 29H 1JC 2AH 18S","start":[9,4,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["JD7C8DQHQH","","ADTCTDQDQD","8STSACKC","ASJHKHAH","9S7DJC9H"],"acts":"3w 5w 4w 0c0 2c0 3c0 4c1 4c1 2a1 4QS 0JD 2AD 4QC 07C 2TC 2TD 49D 08D 2QD 47H 0QH","start":[14,15,13,6,14,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QCQDTC8D","JSQHKCJCJC","ACKD9DQS","7SAHTSKS","JDJHASKH","8H9C7C8C"],"acts":"5w 4w 0c0 1c0 2c0 3c0 4c1 0a1 1a1 2a0 3a0 49S 08D 1t 4a1 0a0 1JS 49H 1QH 48S 1KC 4TD 1JC","start":[4,12,8,13,14,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["KHTD9CACAC","","","JCQC7HJS","9DJDQDKS"],"acts":"3w 4w 0c0 3c1 0a1 38H 0KH 3KD 0TD 09C 37C 0AC 38S","start":[13,15,17,14,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["QSJDKCKH","","","KDTC9SAC","KS7HJHASAS"],"acts":"3w 0w 4c0 0c1 4a1 07D 4KS 0TH 47H 09C 4JH 08S 4AS","start":[14,15,18,13,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["7SKSACAH","THQC9DTC","","8HTDQDKD","8DAD8CQH","9SQS7HJSJS"],"acts":"0w 1w 3w 3c0 4c0 5c0 0c1 4c0 5c0 0c1 4a1 5a1 0AS 4QH 5t 0a1 4a0 59S 5QS 0TS 0JC 57H 0JH 5JS","start":[14,13,17,11,12,7],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["ADQC7SJC","TD9HQSAH","TSQDAS7D"],"acts":"0w 1w 2c0 0c1 2a0","start":[14,4,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["KDTDJS9D","AC7HADTS","TC9HJH8S8S","KHAHASKC"],"acts":"1w 3w 0w 1c0 2c0 3c1 2c0 3c1 2a1 39C 2TC 29H 3TH 37C 2JH 38C 28S","start":[6,11,9,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["QS8CQH9H9H","KCKSKDKH","JSQDTS8S"],"acts":"1w 2w 0c0 1c1 0a1 1AS 0QS 1JD 08C 17D 0QH 1TH 09H","start":[11,14,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QH9DTSJC","KHKC7STH","AHKDQCJD"],"acts":"0w 2w 1w 2c0 0c0 1c0 2c1 1w 2c1","start":[9,5,14],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["QD7CQSJH","8D9S7DAH","KC7STDADAD"],"acts":"0w 1w 2c0 0c1 2a1 0TC 2KC 0QC 27S 0KS 2TD 0QH 2AD","start":[14,7,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","9DTCKS9C9C","AHJD7DTSTS","QH8H7C8S8S","KCACASKD","9SJSAD8C"],"acts":"4w 5w 1c0 2c0 3c0 4c1 2a1 3a1 49H 19D 2AH 3QH 4QD 1TC 2JD 38H 4TD 1KS 27D 37C 4TH 19C 2TS 38S","start":[15,14,9,13,14,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["7HQDKDQS","","","TH7SQH9H","8SKS8CQC",""],"acts":"4w 0w 3w 0c0 3c0 4c0 0c1 4a1 0TD 49D 0AC 49C 4JD 0TC 4JH 07C","start":[14,16,15,13,11,15],"limit":15,"armoede":true,"want":[4]}
+{"dealer":4,"cards":["","","","QS9C7DQD","JHKS8HTDTD","QHADKC7C"],"acts":"5w 3w 4c0 5c1 59H 4JH 5AS 4KS 59S 48H 58C 4TD","start":[16,16,15,10,14,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["8HJHKS7S","9SACADKD","QC7CJSAH"],"acts":"1w 0w 2w 1c0 2c0 2c0 0c0 2w 0w 1c0 2c1 1a1 2TD 1QD 28C 1JC 28D 1TH 2TC 1TS","start":[8,8,14],"limit":15,"armoede":true,"want":[0,1]}
+{"dealer":2,"cards":["9D7H9H8C8C","7DQSJCQC","AHAS8DKH"],"acts":"2w 1w 0c0 1c1 0a1 1KS 09D 1TS 07H 1TH 09H 1JD 08C","start":[5,14,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["ASJC7HQD","8S7DKHJS","THADJDJH","9D9S9H8D"],"acts":"2w 1w 0w 3c1 3c0 0c1 3a0","start":[14,12,7,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9CKDKCQHQH","","JCAHJS7D","9DJHTSQS","KS9STCQDQD"],"acts":"3w 2w 4c0 0c0 2c1 4a1 28S 4KS 09C 27S 49S 0KD 4TC 0KC 2AC 4QD 0QH 28H","start":[14,15,14,13,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["7HKS8STH","QSQHJHQC","9C8C9DQD","AC9SKH8H8H","KDASAH9H9H",""],"acts":"2w 1w 3c0 4c0 0c0 1c1 3a1 4a1 0a0 1KC 3AC 4KD 39S 4AS 1JS 3KH 4AH 1TD 49H 18D 38H","start":[9,14,9,9,13,19],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["KCTD8CQD","","9SQH7HKHKH","QS8HTCADAD","8S9H9CQC","JHKDASAH"],"acts":"4w 0w 5w 5c1 2c0 3c0 5c1 3QS 5KS 29S 2QH 38H 57D 3TC 5JD 27H 3AD 58D 2KH","start":[5,15,14,14,10,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["QHAHJD7C","8H9H7STH","9C8CKCASAS"],"acts":"1w 0w 2c0 0c1 2a1 0AC 29C 28C 08S 2KC 09S 2AS 08D","start":[14,12,11],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","9STC7CJS","JD7DADKH","QD7HKC8H"],"acts":"3w 2w 1w 1c0 2c1 2c1","start":[16,10,14,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["QD9S8DQS","7H7SAHTD","KH9HJHTC","AS9CKD8S","8CJCJSTH"],"acts":"3w 0w 1w 4c1 1c0 2c1 2c0 3c0 4c1 2t 3a1 4a0 0a1 1a0 29H 3t 0a0 2a1 39C 2JH 3KD 2TC 38S 2t 3a0","start":[0,0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["KSTHQDTD","JS8D8HAD"],"acts":"0w 1w 1c1","start":[11,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["ADQCQD9S9S","9CAC8CAHAH","7H8DAS7C"],"acts":"2w 0c0 1c0 2a1 0AD 19C 27D 2KC 0QC 1AC 18C 2TS 0QD 1AH 28H 09S","start":[14,14,10],"limit":15,"armoede":true,"want":[2]}
+{"dealer":2,"cards":["QHJCKH7D","8DTC8S9D","7SACKD7C7C","AD9CKSTD"],"acts":"3w 1w 0c1 2c0 0c0 0t 1o 2a1 0a0 19S 27S 1KC 2AC 2KD 1QS 2t 1a1 27C 1AH","start":[0,0,0,0],"limit":15,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["7C8DTHQDQD","","JCADAC7S7S","8CJD9SQS"],"acts":"3w 0c1 2t 0a1 2JC 07C 08D 2AD 0TH 2AC 0t 2a1 0QD 27S","start":[11,15,8,7],"limit":15,"armoede":true,"want":[]}
+{"dealer":5,"cards":["7DQHJCQDQD","QS9D8CAH","8DTHTSKDKD","9CJS7S7H","TDKS9H8H","AC9SKC8S"],"acts":"1w 2c0 3c1 07D 2t 3a1 4a0 5a1 0a1 28D 3t 5a0 0a1 2o 3a0 0a1 2TH 0QH 2TS 0JC 2KD 0QD","start":[10,9,11,6,7,12],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8S7HTHTC","KH8C8HASAS","QDJH7C9C","9HADTDJSJS"],"acts":"1w 3w 2w 0w 2c0 3c1 3c0 0c1 0c1 1c0 2c1 1t 2a0 3a1 0a0 1KH 39H 3AD 18C 3TD 18H 3JS 1AS","start":[0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":0,"cards":["ADKS7SKC","TDKD7C7D"],"acts":"0w 1w 0c0 1c0 0w 1w 0c1","start":[0,0],"limit":15,"armoede":true,"want":[1,0]}
+{"dealer":0,"cards":["QHQCKHJS","9C8CKSQSQS","7CKC8STDTD","9HKDAHJH","JD7H7SAS","7D9DQDJC"],"acts":"4w 2w 3c0 4c0 5c1 5c0 0c0 1c0 2c0 3c1 19C 27C 3AH 4AS 5JC 0QC 18C 2KC 3JH 4t 5a1 0a1 1o 2a1 3a0 4a1 5a1 0o 1a1 2a1 4a0 5a0 0KH 1KS 28S 0JS 2t 0a0 1a1 2TD 1QS","start":[3,1,3,2,1,1],"limit":10,"armoede":true,"want":[]}
+{"dealer":3,"cards":["","","9DAH7S8C","AS7CQD7D"],"acts":"2w 3c1","start":[16,15,13,11],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["9CJS9DJC","8CTCQC8S8S"],"acts":"0w 1c0 18C 0t 1a1 0AC 1TC 0TH 1QC 0AS 18S 0KD","start":[0,3],"limit":15,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["9HTCQHAHAH","KCJD7DTDTD","8HJC9CASAS","KDTSQCAD","KSQSQD8S","KH8D7CJH"],"acts":"5w 4w 5c1 0c1 28H 3TS 09H 1KC 0t 1a1 2a1 3a1 0TC 1t 2o 3a1 0a1 1a1 1JD 2JC 3QC 0QH 17D 29C 3AD 0AH 1t 2a1 3a1 0a1 1TD 2t 3a1 0o 1a0 2a1 3a0 2AS","start":[0,2,1,2,1,1],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["KS7CQDTC","AH7H9D9C","8DQS8H8S","TD9HJHKD"],"acts":"2w 3w 0c0 1c0 2c0 3c0 0c1 3w 0c1 0QD 19D 19C 0TC 0t 1a0","start":[8,10,13,10],"limit":15,"armoede":true,"want":[3]}
+{"dealer":1,"cards":["KHTHKCKD","8DJCJD8S8S","9HADQHJHJH","TSTDAH7C","JS7DQCAC"],"acts":"0w 1w 4w 0c1 1c1 2c1 29H 3AH 48H 0TH 18D 0KC 1JC 2AD 37C 48C 4t 0a1 1a1 2o 3a0 4a1 0a1 1a1 4QD 0KD 1JD 2QH 0t 1a1 2o 4a0 0a0 1a1 18S 2JH","start":[0,0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":2,"cards":["QHQCQDAH","8CAS9D8H","KDJHKSTH","7HQS7C7D"],"acts":"2w 0w 1c0 2c0 3c0 3c0 0c0 1c0 2w 0w 1c1 3c0 1c0 2w 3c1 37D 19D 2AD 18H 29H 3t 1a0 2o 3a0","start":[9,4,11,4],"limit":15,"armoede":true,"want":[0,2,2]}
+{"dealer":0,"cards":["ADTSJHKSKS","TDJC7D9D9D","KD7S7HQC",""],"acts":"1w 2w 2c0 0c1 0c0 1c0 2w 0c0 1c0 2w 0c1 1TD 2QD 0AD 1JC 28C 0TS 29H 0JH 17D 2t 0a1 1a1 2JS 0t 2a1 1a1 0KS 19D","start":[2,3,7,10],"limit":10,"armoede":true,"want":[2,2]}
+{"dealer":2,"cards":["AHJSAS9D9D","KH7H8HKC","QHTCKSQSQS","8D8STH7C","KDTS8CQC","JDACQDADAD"],"acts":"0w 1w 1c0 2c1 2c0 3c0 4c0 5c0 0c0 1w 2c0 3c0 4c0 5c1 3TH 48C 5JD 0AH 19H 2QH 37C 4QC 5AC 0JS 1t 2o 3a0 4a0 5a1 0a1 1a1 1JC 2TC 2KS 5QD 0AS 1TD 09D 19C 2QS 5AD","start":[0,0,0,0,0,0],"limit":10,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["QS9S8SQD","JHKC9CJC","9DTDQC7H","JDAHAC8H","TH7D8CJSJS","8DKS7CTCTC"],"acts":"2w 1w 2c1 3c1 38H 4TH 5t 0a1 3o 4a1 5o 0a0 3a0 4o 5a1 5t 4o 5a1 58D 47D 5KS 48C 57C 4JS 5TC","start":[0,0,0,0,0,0],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["KDJCQS8S","QDTSJD7H"],"acts":"1w 0w 0c0 1c0 1w 0c0 1w 0c0 1AH 0KH 1JS 0KS 0QC 19C 17C 0TH","start":[8,3],"limit":15,"armoede":true,"want":[1,0,1,1]}
+{"dealer":3,"cards":["QCTHKHAH","QD9STCJH","8CADKS7C","TSJDASQS"],"acts":"1w 0w 2w 1c0 2c1 2c0 3c0 0c0 3c1 1w 2c0 3c0 0c0 0t 1a0 2a0 3a0","start":[4,6,0,2],"limit":10,"armoede":true,"want":[1,1]}
+{"dealer":0,"cards":["8H9HTDJD","7SKDQC7H"],"acts":"1w 0c0 18C 0TD 1AC 0JD 1t 0o 1o 0o 1o 0a0","start":[4,7],"limit":15,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["8C7H9STH","JS7DJDQSQS"],"acts":"0w 1c0 1JS 08S 08D 17D 0QC 1JD 0KH 1QS","start":[9,1],"limit":15,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["","7CKH7HKDKD","AS7DQCJS","7S9H9CTDTD","",""],"acts":"2w 3c1 2w 3c1 2QS 37S 17C 3t 1a1 2a0 39H 1KH 39C 17H 3TD 1KD","start":[10,4,1,7,11,10],"limit":10,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9SKSQS9H","TSKHQC7S","JS8STCKC"],"acts":"0w 1w 2c0 0c0 1c0 2c0 1w 0w 2c1 2c1","start":[1,3,0],"limit":15,"armoede":false,"want":[1,0]}
+{"dealer":0,"cards":["QDJDKHASAS","TDTHJH9S","AC7DAHADAD",""],"acts":"1w 2c0 0c0 1JC 2AC 0QD 27D 0t 1a0 2a1 0JD 2AH 0KH 2AD 0AS","start":[11,11,13,15],"limit":15,"armoede":false,"want":[1]}
+{"dealer":0,"cards":["QS9CJCAH","7CTC7DASAS"],"acts":"0w 1c0 0w 1c1 0w 1c0 17C 0QH 1TC 0TS 17D 0KD 1t 0a1 1AS 0JH","start":[0,5],"limit":10,"armoede":false,"want":[0,0]}
+{"dealer":2,"cards":["QC9DJSAHAH","","TSKHQH9C"],"acts":"2w 0c0 2w 0c0 0QC 2QD 09D 2t 0a1 28D 0JS 2AS 2TD 0AH","start":[9,16,7],"limit":15,"armoede":true,"want":[2,2]}
+{"dealer":1,"cards":["JHQDTD9S","8C8D7SQSQS","TC7D9CTHTH","JSADQC8H"],"acts":"3w 0c0 1c1 2t 0a0 1a1 2TC 18C 27D 18D 17S 29C 1QS 2TH","start":[9,9,13,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["","7HJHADKS","JCKD8DQC"],"acts":"2w 1c1","start":[15,12,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QDJH9C8H8H","KSJD8D7H7H","TCASTD9S","9H7C7DQS"],"acts":"2w 3w 3c1 0c1 1KS 0QD 1JD 0JH 18D 09C 17H 08H","start":[6,14,9,8],"limit":15,"armoede":false,"want":[]}
+{"dealer":1,"cards":["TCKD9C7D","JDQDTS9S","7S8SJHJCJC","KSQSQH8C8C"],"acts":"1w 2c1 2t 3a1 0a1 27S 3KS 0t 2a1 3a1 0KD 28S 3QS 09C 2t 3a1 0a1 2JH 3t 0o 2a1 3a1 3QH 07D 3t 0a0 2a1 38C 2JC","start":[7,6,8,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["9C9SJHAHAH","TD7STH8C8C","8D7CKHKC"],"acts":"1w 2w 0c0 1c0 2c0 0c1 2t 0a1 1a1 2QD 09C 1TD 17S 27H 09S 0t 1a1 2a0 0JH 1TH 18C 0AH","start":[7,5,1],"limit":10,"armoede":true,"want":[2]}
+{"dealer":2,"cards":["7DJHTHAD","8CQH7H9H9H","7S9DKS8H","7C9C9STCTC","QCKH8DTDTD","JCJD8STSTS"],"acts":"5w 4w 5c1 0c0 1c1 3t 5a1 4a1 0a1 1a1 2a0 37C 4QC 5JC 0AD 1t 4a1 5a1 3a1 0a0 18C 1QH 39C 4KH 5JD 48D 58S 17H 39S 4TD 5TS 19H 3TC","start":[7,7,8,3,7,8],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["8D8C9HJD","KS9CKC7H","7CTHASJC","AC7D9DAH"],"acts":"3w 2w 0w 1w 3c0 0c0 1c1 0c0 1c1 1c1","start":[0,0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","AHADKCKS","","7SKHTSQD"],"acts":"3w 1c0 3JD 1t 3a0","start":[15,9,15,9],"limit":15,"armoede":false,"want":[3]}
+{"dealer":1,"cards":["","TCJH9SQC","7H7CKSJD","QHKCASJS","THTS8SAC"],"acts":"3w 2w 3c0 4c0 1c0 4c1 3w 2w 3c1 4c0 1c0 2c0 3w 4c0 1c0 2c1 2KD 3KH 48S 19S 28D 38C 4AC 1t 2o 3a0 4a1 1a1 1QC 27S 4t 1a0 2o 4a0","start":[10,6,3,5,4],"limit":10,"armoede":true,"want":[2,3]}
+{"dealer":0,"cards":["QDQH9CKDKD","8STH8CKCKC","QSASJC7C"],"acts":"2w 0c0 1c0 18S 29D 0QD 1TH 2t 0a1 1a1 29H 0QH 18C 2TC 09C 2JD 0KD 1KC","start":[1,12,13],"limit":15,"armoede":true,"want":[2]}
+{"dealer":1,"cards":["JSQHTSKH","7HTCQCQD"],"acts":"1w 0w 1c0 0c1","start":[0,1],"limit":15,"armoede":true,"want":[0]}
+{"dealer":3,"cards":["","","9H8S7DTD","JSJDQCKC",""],"acts":"3w 2c1 3w 2c1","start":[15,16,10,7,16],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["9S8H7HAC","AHQSJCTD"],"acts":"1w 0c1","start":[3,3],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["TH9D8D9H","TDACKDAD","AS9SQSJH","7SKCQD7D"],"acts":"2w 3c0 0c1 3QD 09D 1KD 08D 1AD 37D 09H 1t 3a0 0a0","start":[6,9,7,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["7CAH8DQSQS","ASKH8SQH","7STDQCAD"],"acts":"1w 2c0 0c0 1w 2c0 0c0 07C 1AC 2QC 0AH 17H 2AD 17D 2t 0a1 1o 2a1 0o 1a1 2o 0o 1a1 2a0 08D 0QS 1JD","start":[0,0,0],"limit":10,"armoede":true,"want":[1,1]}
+{"dealer":2,"cards":["TD8CKD7D","9H7SKCTCTC","AS8DQH7C","QD8HQCKS","KHJDQS7H","9SJSJCADAD"],"acts":"3w 4w 4c0 5c0 0c0 1c0 2c0 5c0 0c1 3AH 4t 5o 0a1 1o 2a0 3a0 4a0 5o 0o 1a1 5a1 59S 0KD 19H 17S 5JS 07D 1KC 5t 0a0 1a1 5JC 1TC 5AD","start":[0,0,0,0,0,0],"limit":15,"armoede":true,"want":[3]}
+{"dealer":1,"cards":["AHJH7SJCJC","7CTC9SAD"],"acts":"1w 0c0 1w 0c0 0AH 19H 17D 0JH 1QS 07S 0JC 1QH","start":[14,10],"limit":15,"armoede":false,"want":[1,1]}
+{"dealer":4,"cards":["ASJSKHKSKS","8HKC9SAD","","","JH8DQCTCTC"],"acts":"4w 1w 4c1 0c0 1c1 0AS 19S 4JH 1AD 4t 0a1 1a0 48D 0JS 4QC 0KH 4TC 0KS","start":[4,5,12,12,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["7SACQC9S","8S7DQSKS"],"acts":"1w 0w 1c0 0c0 1w 0c0 1w 0c0 0AH 19H 1t 0o 1a0","start":[11,9],"limit":15,"armoede":true,"want":[0,1,1,1]}
+{"dealer":0,"cards":["QS8CQCAS","9HTHQD9C"],"acts":"0w 1c1","start":[8,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["ACAS8HTD","THJC8SADAD","","",""],"acts":"0w 1c0 0w 1c0 0a1 1TH 07C 1JC 0TC 09S 18S 0JS 1AD","start":[7,9,10,10,11],"limit":10,"armoede":true,"want":[0,0]}
+{"dealer":2,"cards":["9C7HKCAD","TCTH8HJD","KHQDQHKD"],"acts":"2w 0c1 2a0","start":[14,14,5],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9DQSADKC","AHJDTH8H"],"acts":"0w 1w 0c0 1c1 1w 0c0 1w 0c0 1w 0c0 1w 0c0 1w 0c0 1AC 0KC 1t 0a0","start":[4,2],"limit":10,"armoede":true,"want":[1,1,1,1,1,1]}
+{"dealer":1,"cards":["8D7CQHASAS","KCADJD7S","TD9CKDAHAH","9DQCQSJSJS",""],"acts":"1w 2c0 3c1 1w 2c0 3c0 0c0 3a1 0a1 1a1 2TD 3t 2a1 0a1 1a1 39D 08D 17D 29C 3QC 07C 1JC 2KD 3QS 0QH 18S 2AH 3JS 0AS 18H","start":[12,5,14,11,15],"limit":15,"armoede":true,"want":[1]}
+{"dealer":5,"cards":["9S8C9C8D","","JHKDJDTH","","","QSQDTDAC"],"acts":"5w 0w 2c0 5c1 2c0 5w 2c0 5w 2c0 5w 2c0 2TH 5t 2a0","start":[13,18,7,15,15,12],"limit":15,"armoede":false,"want":[5,5,5,5]}
+{"dealer":0,"cards":["KD9S8D9D","TD8CAD9C"],"acts":"0w 1w 0c0 1c0 1QD 0JD 17D 08S 1KS 07S 08H 1t 0a1 1JS","start":[1,4],"limit":15,"armoede":true,"want":[1,0]}
+{"dealer":2,"cards":["9D7SQDTS","TCJHJSKH","7HTHAHKD","KCASQHQS","KS8DJD8C8C"],"acts":"1w 0w 1c0 2c1 2c0 3c0 4c0 3AS 4KS 18S 2TH 18H 2AH 3QH 48D 19S 2KD 3QS 4t 1a1 2a0 3a0 4JD 17D 48C","start":[0,0,0,0,0],"limit":15,"armoede":true,"want":[1]}
+{"dealer":3,"cards":["","","","KD8S7STSTS","ADKHQS8C",""],"acts":"4w 3c0 4TD 3KD 47D 38S 4TC 37S 4QH 3TS","start":[15,16,16,12,9,17],"limit":15,"armoede":true,"want":[4]}
+{"dealer":3,"cards":["JCJHKSTC","TS9DJSTD","7S7DAD8S","9HAHQS8C"],"acts":"0w 2w 1w 1c1 2c0 3c0 3c0 1c0 1w 2w 2c0 3c1 3c1 17H 3AH 19S 3QS 1QC 38C 3t 1a0","start":[4,11,5,12],"limit":15,"armoede":false,"want":[1,2]}
+{"dealer":1,"cards":["7SQHAH8C","8DTDKSAS","9S8HKDJH","7CJCJSJDJD","QDQCTS9D","ADACQS8S8S"],"acts":"0w 4w 5c0 0c0 1c0 2c1 1c0 2c1 2JH 3t 4a1 5a1 0o 1o 2a1 3a1 4o 5a1 0a0 1a0 2a1 3a1 37C 49D 5t 2o 3a1 4a0 5o 2a0 3o 5a1 5t 3a1 5AD 3JC 5AC 5QS 3JS 58S 3JD","start":[0,0,0,0,0,0],"limit":10,"armoede":true,"want":[]}
+{"dealer":1,"cards":["JSKD7C8D","ADQC9H7H","JCKSJH8C8C","","9CJDKHTSTS",""],"acts":"0w 1w 1c1 2c1 2JC 4t 2a1 49C 4JD 2KS 4KH 2JH 4TS 28C","start":[12,5,6,16,12,15],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["7HJHJCKH","7SQDKDJD","8HQS7DQC"],"acts":"2w 1w 2c0 0c1 0c0 1c1 1w 0c1","start":[0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["7HQCQHJH","KSJCKDAS","JSACTCAHAH","","QSJDQD9H9H"],"acts":"0w 1w 1c0 2c0 4c0 2c0 4c0 0c0 0w 1c0 2c1 2JS 4t 0a1 1a1 2o 1a1 4a1 0a1 4QS 07S 19D 08C 18H 2AC 4JD 0KC 17D 2TC 4QD 2AH 49H 08D 1TD","start":[5,8,1,11,4],"limit":10,"armoede":true,"want":[0,1]}
+{"dealer":0,"cards":["TDJCTHTSTS","QDAC9DAS","8S7HQHQC","","","8D9SJHQSQS"],"acts":"1w 2w 2c0 5c0 0c1 5c0 0c1 58D 0TD 0t 5o 0a1 0t 5a1 0JC 59S 0TH 5t 0a1 5JH 0TS 5QS","start":[4,2,11,16,16,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["AS8DTCKC","8C7STS8H8H","7CQSJC7H7H","9H8SQHQD","JDTDTHJS"],"acts":"4w 0w 1c1 1c0 2c0 3c0 4w 1c0 2c0 3c1 18C 27C 38S 17S 2QS 3QH 1TS 2JC 3QD 18H 27H 3t 1o 2a1 3a0","start":[4,5,9,2,3],"limit":15,"armoede":false,"want":[4]}
+{"dealer":2,"cards":["9HQSJCKSKS","ACQC8HKHKH","7DAS7STD","8DKDJDJSJS"],"acts":"2w 3c1 38D 0t 1a1 3a1 09H 1AC 3KD 0QS 1QC 3t 0a1 1a1 3JD 0JC 18H 3JS 0KS 1KH","start":[2,4,5,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["KS9H8C9S","QH7H7D8D","AD9CAHTS"],"acts":"2w 1w 0c0 1c0 2c0 0c0 1w 2w 0c0 1c0 2c1 2w 0c0 1c1 2JH 09H 1TH 1QC 2TC 08C 2t 0a1 1a0 2KH 09S 2AC 0t 2a0","start":[7,4,6],"limit":10,"armoede":true,"want":[2,1,2]}
+{"dealer":4,"cards":["TS7DAH7H","AS9HTHQDQD","AD8HQH7S","JCKHJHJS","QC9D7CACAC","QS9C8D8S8S"],"acts":"0w 2w 1c0 2c0 3c1 3c0 4c0 5c1 5QS 1AS 3JS 4QC 1t 3a0 4a1 5a1 19H 49D 59C 1TH 47C 58D 1QD 4AC 5t 1a1 4o 5o 1a0 4a1 58S","start":[3,7,8,7,7,2],"limit":15,"armoede":true,"want":[]}
+{"dealer":5,"cards":["7CTDJCJS","8H9DKH8D8D","8S7DQCAS","QSJD7HTS","9HADTHACAC","QH9CAH7S"],"acts":"2w 0w 1c1 3c1 1t 3a1 4o 5a0 1a1 3a0 1t 4a1 18H 49H 4AD 19D 1KH 4TH 4AC 18D","start":[0,11,2,8,5,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["JDKC8C7C","QC8H7HTHTH","8DAC9DJS"],"acts":"0w 1c0 2c0 0w 1c0 2c0 0w 1c0 2c1 0AS 1QC 2JS 09H 1t 2o 0o 1o 2a0 0o 1o 0a1 18H 07S 17H 0QS 1TH","start":[0,0,0],"limit":15,"armoede":true,"want":[0,0]}
+{"dealer":3,"cards":["7DKHAH8H8H","KDASJC8D8D","9DJSJHTHTH","TS9CADKC","QC8SQDJD","TD7S9STCTC"],"acts":"0w 1w 1c0 2c0 3c0 4c1 2c0 3c1 4JD 5TD 0t 1a1 2a1 3a0 4a0 5a1 07D 1KD 2t 5o 0o 1a1 2a1 5a1 29D 57S 0KH 1AS 2JS 59S 0AH 1JC 2JH 5TC 08H 18D 2TH","start":[1,2,2,0,1,1],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["7DKCACQDQD","TSTD9DTH","KHQHQCQS"],"acts":"2w 1w 2c1 0c1 07D 2JD 0KC 29C 2JC 0AC 0QD 29S","start":[5,13,7],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["KS7HJC7D7D","7S8HQCAC"],"acts":"1w 0c0 1QS 0KS 07H 1QH 0JC 1JH 07D 1JS","start":[1,3],"limit":15,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["7CASKS9S","","","QD7STS8C"],"acts":"3w 0c1","start":[7,17,17,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["AH7D8H7S","ASJC9D8C","8STSQHAD","KCKD9STCTC","KHJH7CKS","7H9CACTHTH"],"acts":"1w 4w 2c0 3c0 4c1 5c0 0c1 4w 5c0 0c0 2c0 3c0 5t 0a0 2o 3o 4a1 5a1 2a1 57H 2QH 3KC 49H 48D 59C 2AD 3KD 4t 5a1 2a1 3a1 4QD 5t 3a1 2a0 4o 3a1 5o 3a1 4o 3a1 5a1 5AC 39S 4QC 5TH 3TC","start":[12,7,8,10,5,1],"limit":15,"armoede":false,"want":[4]}
+{"dealer":0,"cards":["8DADJCACAC","KSTCJH8C"],"acts":"1w 0c0 1w 0c0 1w 0c0 1w 0c0 17S 08D 1QD 0t 1a1 0AD 0JC 1TH 0AC 17H","start":[11,10],"limit":15,"armoede":false,"want":[1,1,1,1]}
+{"dealer":2,"cards":["9HTDKSJHJH","8H8DACQD","AS9DTC7D"],"acts":"1w 2w 2c0 0c0 0c0 1c0 1w 2c0 0c0 1w 2c1 1a1 2a1 09H 1AH 2QH 0TD 1KD 2JD 0KS 18S 28C 17C 2JC 0JH","start":[9,3,4],"limit":10,"armoede":true,"want":[1,2,1]}
+{"dealer":1,"cards":["9CJCTHQH","JDADTSAS"],"acts":"0w 1c1","start":[0,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["KHKDQC8S","9SASJC7C7C","8DTSQSTHTH","AH8HQHJS",""],"acts":"3w 0c0 1c0 2c0 3w 0c0 1c0 2c0 3w 0c0 1c0 2c0 3a1 0a0 1a1 28D 3QD 1t 2a1 3a1 19S 2TS 3KC 1AS 2QS 3TC 1JC 2TH 3t 2a1 1a1 39C 17C","start":[8,6,9,5,10],"limit":10,"armoede":true,"want":[3,3,3]}
+{"dealer":1,"cards":["7D8CJHQD","QHKS9CTS"],"acts":"1w 0c0 1w 0c1","start":[4,4],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["QD7S9CQCQC","8CTHKSAC","JSASAH9H9H","KCKHJCKD","7DTCJH8H","7H8S9S7C"],"acts":"3w 5w 4c0 5c1 0c1 1a1 2a1 3a1 4a0 0QD 1TH 2JS 3AD 3QS 07S 1KS 2AS 09C 1AC 2AH 3t 0a1 1a0 2a1 3JD 0QC 29H 3TS","start":[14,10,5,8,10,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["7SJHJDQC","JC8SJSASAS"],"acts":"0w 1c0 0w 1c0 0w 1c0 0w 1c0 1JC 0TC 0t 1a1 0AC 1t 0a1 18S 0QS 1JS 0KD 1AS","start":[1,0],"limit":10,"armoede":true,"want":[0,0,0,0]}
+{"dealer":0,"cards":["JHQHKCTH","8C7HAS9C","",""],"acts":"1w 0c1","start":[14,12,16,15],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["8C9C8S7H","","8DASQSJDJD","KDACKHQHQH"],"acts":"0w 2c0 3c0 0w 2c0 3c0 0w 2c1 3KD 09D 28D 0JC 2AS 3t 2a1 0a0 3AC 3KH 2QS 3QH 2JD","start":[7,16,13,8],"limit":15,"armoede":true,"want":[0,0]}
+{"dealer":3,"cards":["KCKHKDAD","QDQS7CAH","AS8C7DQC","KS9SAC9D"],"acts":"0w 2w 3w 1w 1c1 2c0 3c1 3c0 0c0 1c0 0c0 1c1 1w 2c0 3c0 0c0 07S 1JH 2t 3o 0o 1o 2o 3a0 0a1 1a0 2JS 0t 2a1 09H 2t 0a1 28H 07H 28D 0JD 29C","start":[1,2,0,3],"limit":10,"armoede":false,"want":[2,1]}
+{"dealer":1,"cards":["JD8S9S7C7C","KDJSADKS"],"acts":"1w 0c1 0JD 17D 18D 08S 19D 0t 1a1 09S 1JC 07C","start":[0,4],"limit":10,"armoede":false,"want":[]}
+{"dealer":0,"cards":["JCTC9SQD","7CTHKHQC"],"acts":"1w 0c0 1w 0c0 1t 0a1 18C 0TC 09S 18S 0QD 19C 0t 1a0","start":[3,3],"limit":10,"armoede":true,"want":[1,1]}
+{"dealer":0,"cards":["8CASAD9C","","8DTDKH7D7D","TH9S7H9D","JH8HTCACAC"],"acts":"0w 3w 4c0 0c1 2c0 4c1 28D 4JH 2t 4a1 2TD 48H 2KH 4TC 27D 4AC","start":[12,15,10,8,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["JDAC9HTS","QDQHQSAS","7SKDKCKHKH","KS7D8C8S8S"],"acts":"0w 1w 1c0 2c0 3c1 2c0 3c0 1w 2c0 3c0 1w 2c1 27S 3KS 2KD 37D 38C 2KC 38S 2t 3a1 2KH","start":[9,4,2,11],"limit":15,"armoede":true,"want":[1,1]}
+{"dealer":1,"cards":["ASKHQD8D","KD9CTDTC",""],"acts":"0w 1w 1c1","start":[2,10,15],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["TSJC8HAS","TCADQD9S","QHQCKD7C","9HKCJDTD","THJHKS8S","7H9D7SAH"],"acts":"3w 0w 4c1 1c0 2c0 4c1 2QC 48S 5t 1o 2a1 4a0 5a1 59D 1TC 1AD 2KD 57S 1QD 27C 5AH 19S 2t 5o 1a0 2a0","start":[1,0,3,1,4,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8HACJCTSTS","","TD9CKC7C","AHAD8D7D7D","8S9S7STH","QHJHJSJDJD"],"acts":"2w 0w 3c0 4c0 5c0 0c0 2c0 3c1 27H 3AH 4t 5a1 0a1 2a1 3a1 4TH 5QH 0t 5a1 2a0 3o 5a1 4a0 0a1 08H 0AC 3AD 5JH 0JC 38D 5JS 0TS 37D 5JD","start":[5,10,6,1,7,9],"limit":10,"armoede":false,"want":[2]}
+{"dealer":2,"cards":["TC8HKC8C8C","8SASJHJD","KSAD9D9S"],"acts":"1w 2w 2c0 0c0 0c0 1c1 0t 1o 0a1 0t 1a1 0TC 17H 08H 1TS 0KC 1QS 08C 1QD","start":[6,11,3],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["8STD9CAD","7DKSTCKD","KCQH7S9S9S","JC8DAC8C","QC9H7HAHAH","JDKHJHQDQD"],"acts":"1w 0w 1c1 2c0 3c0 4c0 5c1 38C 4QC 5t 2a1 3a0 4a1 5JD 2KC 2QH 49H 5KH 47H 5JH 27S 4AH 5QD 29S","start":[6,9,9,3,4,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["JDADKSQC","9D9CKH8H","ACKCTS7D"],"acts":"1w 0w 1c0 2c0 2c0 0c0 1w 0w 1c0 2c0 2c0 0c1 0w 1c0 2c1 0JS 17S 2TS 27D 0QD 1t 2a1 0o 1a1 2a0 1t 0a0","start":[1,2,2],"limit":10,"armoede":true,"want":[0,1,0]}
+{"dealer":1,"cards":["TH7SKCJH","JD8SQDKSKS"],"acts":"0w 1w 1c0 0c1 0AH 1JD 0TS 18S 08D 1t 0o 1a1 1QD 0JC 1KS","start":[2,3],"limit":10,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["9HQSQCKSKS","9DTD8DAD","QHTH7DAH"],"acts":"2w 0c0 1c0 2w 0c0 1c1 27H 09H 18D 0QS 1AD 2t 0a1 1a0 2TC 0QC 2AC 2JC 0t 2o 0a1 0KS","start":[0,0,0],"limit":10,"armoede":false,"want":[2]}
+{"dealer":2,"cards":["9D9SKSQH","8CKH8H7S","7HACTDKCKC","AHTS8SASAS","JH7CQSJDJD","8DJCJSKDKD"],"acts":"1w 0w 1c1 2c1 3t 4o 3a1 5a1 2a1 3AH 4JH 58D 27H 2AC 3TS 47C 5JC 4QS 5JS 2TD 38S 3AS 4JD 5KD 2KC","start":[4,0,10,13,8,12],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","QHJDAC8C","TCTDQS7S","7H8S9CASAS","AHKD7CKHKH","JHQDKCJCJC"],"acts":"2w 3c1 37H 4AH 5JH 1t 3a1 4a1 5o 1a0 3a1 4a1 38S 4KD 5QD 39C 47C 5KC 3AS 4KH 5JC","start":[15,11,10,11,11,8],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TSJHJSQCQC","QSKH7HACAC","AHJD7CTC","8S9CQD9D9D"],"acts":"2w 3c1 1QS 38S 0TS 0JH 1KH 39C 17H 3QD 0JS 1AC 39D 0QC","start":[5,1,5,5],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["ASTD8HQC","KC7DKHAC"],"acts":"0w 1w 0c1 1c0 0w 1w 0c0 1c0 1w 0c0 1w 0c0 1KS 0JS 17C 09C 0AD 1t 0o 1a0","start":[1,5],"limit":15,"armoede":true,"want":[0,1,0,1,1]}
+{"dealer":1,"cards":["9HAD8DQH","8HACJSTSTS"],"acts":"1w 0w 1c0 0c1 0TH 18H 07D 1AC 09D 1JS 08C 1t 0a1 1TS","start":[1,6],"limit":10,"armoede":false,"want":[0]}
+{"dealer":0,"cards":["TSQDJCJS","","QS8HQC7S7S","THJH7DAHAH","AC9D7CJDJD","ADKHKCKDKD"],"acts":"4w 5c1 4a1 0a0 2QS 3TH 4AC 5AD 28H 3JH 49D 5KH 2QC 37D 47C 5KC 4JD 5KD 27S 3AH","start":[7,12,9,9,7,9],"limit":10,"armoede":true,"want":[]}
+{"dealer":1,"cards":["AHACTD8D","9CQHKHKDKD","TCQS7CQCQC","9H9D8S8C","JCTSKC7D",""],"acts":"0w 4w 3w 4c0 0c0 1c0 2c0 0c0 1c0 2c0 3c1 1c0 2c0 3c0 3w 0c0 1c0 2c1 2t 3a1 0a0 1o 2a1 3a1 2TC 39S 19C 2QS 3AS 1QH 38H 1KH 27C 37H 1KD 2QC","start":[9,8,12,4,4,16],"limit":15,"armoede":true,"want":[3,0]}
+{"dealer":1,"cards":["KCKDAD7S","JDJSQH8D8D"],"acts":"0w 1c1 0QC 1JD 0t 1a1 07C 1JS 08H 1QH 09D 18D","start":[0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","8DJS8SAHAH","9STC9CJD",""],"acts":"2w 1c0 2a1 18D 2QH 1JS 2AS 2TS 18S 2KS 1AH","start":[10,9,5,11],"limit":10,"armoede":true,"want":[2]}
+{"dealer":0,"cards":["7D9DJHTD","KS7S9HAH"],"acts":"1w 0c1","start":[6,9],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["7HJDKD9C9C","AC8H9D9H","8C9SJCTH","TS7DTDJHJH","7SQDASQCQC"],"acts":"1w 2w 2c1 3c0 4c0 0c0 2w 3c1 3TS 47S 07H 37D 4QD 0JD 3TD 4AS 0KD 3JH 4QC 09C","start":[6,1,0,1,5],"limit":15,"armoede":true,"want":[2]}
+{"dealer":1,"cards":["JHTSTH8S","TCKS8HJC"],"acts":"0w 1c1","start":[0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","JDQS7S8C","8H9DTCJC"],"acts":"2w 1w 1c1 2c1 2JC 18C 1t 2a0","start":[10,6,6],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["9D7CAC8H","JSTH8CJC","9HKC8DQCQC","TDTCJD7S7S"],"acts":"0w 1c0 2c0 3c0 0w 1c0 2c0 3c0 29H 3TD 0QH 1TH 1t 2a1 3a1 0a1 18C 2KC 3TC 09C 3JD 0KD 1JC 28D 2QC 37S 0t 1a0 2a1 3a0 0KH","start":[0,3,1,1],"limit":15,"armoede":true,"want":[0,0]}
+{"dealer":1,"cards":["QD7DJSAD","9CKHTHKS"],"acts":"0w 1w 1c0 0c0 0w 1c0 0w 1c1 08D 1t 0a0","start":[4,6],"limit":10,"armoede":false,"want":[0,1,0]}
+{"dealer":1,"cards":["QSTS9DKH","JHJS9HAH","KCTCQDAS","7CKD8HAD","QHQCKSTH"],"acts":"3w 4w 4c1 0c0 1c0 2c0 3c0 4w 0c1 2QD 3KD 4JD 09D 19H 0KH 1AH 2AS 38H 47H 3AD 47S 0t 1a0 2a0 3a0 4a0","start":[0,0,0,0,0],"limit":10,"armoede":false,"want":[4]}
+{"dealer":2,"cards":["","TDKHJHTC","9HQH8CKS","",""],"acts":"1w 2c0 1w 2c1 1w 2c0 1w 2c1","start":[15,13,12,16,16],"limit":15,"armoede":true,"want":[1,1]}
+{"dealer":0,"cards":["QSJC8S9S","QC9C8CQHQH","7HJHJS7D","TSTHKDAS","AH8H9D8D8D"],"acts":"1w 0w 2c1 1c0 2c1 1QC 2t 3o 4o 0a0 1o 2a1 3a0 4a1 27D 4t 1a1 2a0 4AH 19C 48H 18C 49D 1QH 48D","start":[3,4,3,1,2],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["7CQH7S8H","","9D8CJHAHAH","8DKCQS9C9C","QDQCASKDKD"],"acts":"0w 2c0 3c0 4c0 0w 2c1 2a1 3a1 4QD 29D 38D 28C 3KC 4QC 2JH 3QS 4AS 2AH 3t 4a1 2a1 39C 4KD","start":[6,17,11,7,14],"limit":15,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["7H9HQDAS","7S8CTSJH"],"acts":"1w 0c0 1w 0c0 0QD 19C 0AS 1KS 0t 1o 0a1 0t 1a0","start":[9,11],"limit":15,"armoede":true,"want":[1,1]}
+{"dealer":1,"cards":["8D9S9D7D7D","THTCADJD","QCKHTD8S","QDJHQHJS"],"acts":"2w 3w 3c1 0c0 1c0 2c1 3w 0c0 1c1 2TD 3TS 08D 1JD 28S 3QS 0t 1a0 2a0 3a1 09S 09D 3t 0a1 39H 07D 37H","start":[0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":3,"cards":["7S7DJDAHAH","9HTSQDKH","QHQC9CJS","8CAC9D7H","9SASKCKDKD"],"acts":"1w 2c1 49S 07S 2JS 37H 4t 0o 2a1 3a1 4a1 4AS 07D 2t 3o 4a1 0o 2a0 3a0 4a1 4KC 0JD 4t 0a1 4KD 0AH","start":[4,5,9,5,5],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["TS9S8H8S","KS9C9DKHKH"],"acts":"0w 1c0 0w 1c1 0JS 1KS 1t 0a1 19C 07D 19D 08D 1KH 0QD","start":[5,1],"limit":10,"armoede":true,"want":[0]}
+{"dealer":3,"cards":["8CKS7DKC","JHAD8STS","7SASKHJS","7HTDAC8H"],"acts":"1w 2w 0w 1c0 2c0 3c0 2c0 3c0 0c0 3c0 0c0 1c0 1w 2c0 3c1 07C 2t 3a1 0a1 2QH 3AC 0t 2a0 3a1 0TH 38H 0JD 3t 0a0","start":[1,3,5,2],"limit":15,"armoede":true,"want":[0,1,2]}
+{"dealer":0,"cards":["QHTC8HACAC","","TH7SJH8S","KHQCTD7C7C","8CAD7HJD","9C7D9HAH"],"acts":"2w 4w 5w 3c0 4c1 5c0 0c0 3c0 0c0 3c0 4c1 4w 0c0 3c1 3a1 0QH 3KH 3QC 0TC 08H 3TD 0AC 37C","start":[14,15,5,11,12,10],"limit":15,"armoede":true,"want":[4]}
+{"dealer":1,"cards":["9CQSQD7H","8SQH8CKH","TD7C9D8H"],"acts":"1w 2w 0w 0c0 1c0 1c0 2c0 2c0 0c1 0w 2w 0c0 2c0 2w 0c0 2JC 09H 28D 0AD 27S 0t 2a1 0JS 2TS 0KD","start":[9,11,3],"limit":15,"armoede":false,"want":[2,0,2,0,2]}
+{"dealer":1,"cards":["7DJDKSJH","TDACQSKC"],"acts":"1w 0w 1c1 0c0 1w 0c1","start":[3,4],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["","ADTCJC9S9S","ASJHQS7C","",""],"acts":"2w 1c0 1AD 27D 28C 1TC 1JC 2TS 19S 28D","start":[15,12,14,17,16],"limit":15,"armoede":false,"want":[2]}
+{"dealer":4,"cards":["ACQD8CQC","QHKDTCKHKH","AS8S9D9C","9S8DQS9H9H","ADKCTHJC","KSTS7DJD"],"acts":"1w 5w 0c0 1c0 2c1 2c1 5TS 0QC 1t 2a1 3a1 4a1 5a1 0a0 1QH 2t 3a1 4a0 5a1 1a1 28S 39S 57D 1KD 29D 38D 29C 3QS 5t 3a1 1a1 2a0 5JD 1t 3a1 5a0 1TC 1KH 39H","start":[8,4,3,8,2,4],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["","ADQCJHQD","7C9H7D9S9S","8DJCTHJD","7H8SJSTC","AS8H7SKSKS"],"acts":"4w 5c0 1c1 3JC 5AS 1QC 27C 29H 3TH 5t 1a1 2a1 3a1 58H 1JH 3JD 57S 1QD 27D 2t 3a0 5a1 1a0 29S 5KS","start":[15,12,10,7,12,12],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["TC8STS9S","KDKSAC7H7H","9HADJS8H","JD8DQC7C","9DQSQHKHKH"],"acts":"2w 3c0 4c0 0c0 1c0 2w 3c0 4c0 0c0 1c1 38D 4t 0a1 1a1 2o 3o 4o 0o 1a1 2a1 3a1 4a1 49D 09S 1t 2a0 3a1 4o 0a0 1a1 3a1 1KD 4QS 1KS 3QC 1AC 37C 4QH 3t 4o 1a1 3a0 4KH 17H","start":[0,0,0,0,0],"limit":10,"armoede":true,"want":[2]}
+{"dealer":5,"cards":["KH7SAS8C","8DQCQSQH","TSJCACJS","9SADTHJD","QD7D9CKS","9H7C9DKC"],"acts":"4w 1w 2c1 5c0 0c0 2c0 3c0 4w 5c1 08C 2t 3a1 5a0 0o 2a0 3o 0a0","start":[7,7,3,5,7,1],"limit":15,"armoede":true,"want":[4]}
+{"dealer":0,"cards":["AD8CTH9H9H","QS7D8HJC"],"acts":"1w 0c0 1AS 0t 1a1 0AD 1TC 08C 1t 0a1 1JS 0TH 1KH 09H","start":[5,5],"limit":10,"armoede":false,"want":[1]}
+{"dealer":4,"cards":["9C8DKC7C","8C9DKSQH","","","8HJSQDQS"],"acts":"4w 0w 1c1 1c0 4w 1c1","start":[7,14,15,15,13],"limit":15,"armoede":false,"want":[4]}
+{"dealer":3,"cards":["9DADTC7D","QC7H8DAS","9C9SKDJDJD","KHAH8C7S7S","QS8SQH9H"],"acts":"4w 0w 1w 0c1 1c0 2c0 3c0 2c0 3c0 0c0 0w 1c0 2c0 3c0 08H 1AC 29C 3KH 0TH 1KS 29S 3AH 0KC 17C 2KD 38C 37S 0t 1a0 2o 3a1 0a0 2JD","start":[1,0,3,3,1],"limit":15,"armoede":false,"want":[0,1,0]}
+{"dealer":0,"cards":["TDJSQCKD","9DJC8D7C","KHTC7D9S"],"acts":"0w 2w 0c0 1c0 1c0 2c0 2w 0c1 18D 2AS 0QD 17C 2QH 0t 1a0 2a1 09C 09H 27H 0TS 2t 0a1 28S","start":[3,0,1],"limit":10,"armoede":true,"want":[2,0]}
+{"dealer":2,"cards":["AD9DAS8D","KSJDAC9H","7DTHKH8C"],"acts":"2w 0w 1c0 2c1 1c1","start":[7,8,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["ASKCJDQH","KSQDADAH","JHTHKHQS","KDTD7CTC","8STS7S9D9D",""],"acts":"0w 3w 1w 4c0 0c0 1c0 2c0 1c1 2c0 3c1 2QS 39S 48S 0t 3a1 4a1 1a1 2a0 09H 18C 38H 4TS 09C 1t 3a1 4a1 0a1 17H 3JS 47S 07D 1QC 49D 0JC 1AC 38D","start":[8,10,8,13,14,16],"limit":15,"armoede":false,"want":[3]}
+{"dealer":0,"cards":["KHTSKC7S","9HJCJDTDTD","7CJH8HAD","AHQC8D9S9S","QHTCQD8S8S"],"acts":"2w 3c0 4c1 4a1 0a0 1a1 2a0 3AH 4QH 19H 1t 3a1 4a1 1JC 3QC 4TC 4t 3a1 1a1 4QD 1JD 38D 39S 48S 1TD","start":[2,2,0,9,4],"limit":10,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QCJS7DKD","KH8S8CQS"],"acts":"1w 0w 0c1","start":[12,12],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["TDKSKDJC","9H7SAC7D","QD7C9DTC","8SAHQC8C","AS8D7HAD"],"acts":"0w 1w 1c1 2c1 3AH 47H 27C 4t 2o 3a1 4o 2a1 3a1 4AD 29D 3QC 2t 3a1 4a1 2TC 38C 4t 2a1 3o 4a1 2a0 4t 3a0","start":[2,2,2,2,1],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["QS7D7C9S","TCTHASAD"],"acts":"1w 0w 0c0 1c0 1w 0c0 1w 0c1 1AC 0QH 18C 0QD 1t 0o 1a0","start":[5,1],"limit":10,"armoede":true,"want":[1,0,1]}
+{"dealer":0,"cards":["7HKD9HKSKS","TSKH9DQS"],"acts":"1w 0c0 1w 0c1 1JH 0t 1o 0a1 07H 0KD 1JD 09H 18S 0KS 19S","start":[7,6],"limit":10,"armoede":true,"want":[1]}
+{"dealer":3,"cards":["THKHJCJH","8H7SAH7C7C","QCKC8DQDQD","AC9HTC7D","TD9S8SQS"],"acts":"4w 3w 0w 0c1 1c1 1c0 2c1 18H 2QC 17S 2KC 1AH 28D 17C 2QD","start":[5,4,4,4,7],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QSKCJSJD","9C8C8DJH"],"acts":"1w 0c1","start":[8,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QHJSKC7C","","8D7DKH9S"],"acts":"2w 0w 0c0 2c1 2w 0c1","start":[10,15,11],"limit":15,"armoede":true,"want":[2]}
+{"dealer":2,"cards":["8C8STCQH","8DQC9H9S9S","JSAC8HKHKH"],"acts":"0w 1c0 2c0 0JD 18D 2JS 1QC 2AC 0KC 28H 0JC 19H 19S 2t 0a1 1a0 2KH 0t 2a1 0TD","start":[3,2,5],"limit":15,"armoede":false,"want":[0]}
+{"dealer":0,"cards":["9H9D9S8C8C","","THADASTDTD","8SKC7HAH",""],"acts":"3w 0c0 2c1 2TH 09H 2AD 09D 09S 2t 0a1 2AS 08C 2TD","start":[4,15,5,10,16],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["7DQCTDJD","","KDQD7SKS"],"acts":"2w 0w 0c1 2c0 2w 0c0 2w 0c1","start":[13,16,11],"limit":15,"armoede":true,"want":[0,2]}
+{"dealer":1,"cards":["7C7DQHQD","9CJHTHKD"],"acts":"1w 0w 1c1","start":[2,5],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["8DKDJCTC","","","","JS9SQH9D9D",""],"acts":"0w 4c0 0w 4c0 4JS 0AS 0t 4a1 0KC 49S 0AC 4QH 07H 49D","start":[13,16,15,16,13,16],"limit":15,"armoede":true,"want":[0,0]}
+{"dealer":2,"cards":["7DAH8HQSQS","","THQC8S9D"],"acts":"2w 0c0 07D 2AD 0AH 2t 0o 2a1 2QD 08H 29C 0QS 27S","start":[12,15,7],"limit":15,"armoede":true,"want":[2]}
+{"dealer":0,"cards":["QSAHKHJDJD","9S8H7HTHTH","JSAD8CASAS","JH9CJCKCKC","9DKS7DTD","QCKDQDAC"],"acts":"4w 5w 5c1 0c0 1c0 2c1 5w 0c1 19S 2JS 3JH 0QS 18H 2AD 39C 0t 1a1 2o 1a1 3a1 0a1 0AH 17H 28C 3JC 0KH 1TH 2AS 3KC 0JD","start":[4,14,6,6,5,9],"limit":15,"armoede":false,"want":[]}
+{"dealer":1,"cards":["","KS9H9C7D","KC8H8SQC","KD7HKHQH",""],"acts":"3w 2w 1w 3c0 1c0 1c0 2c1 2c0 3c0 1w 2c0 3c0 27C 39S 1JD 2JH 3AS 1t 2a1 3a1 1AH 1QD 2AC 39D 3TS 1JS 2TC","start":[18,7,13,11,16],"limit":15,"armoede":true,"want":[2,1,1]}
+{"dealer":2,"cards":["QHAC8C7H7H","9C9DJC8H","KSJHASQC","9STHJDQS",""],"acts":"2w 3w 0c1 0c0 1c1 2w 0c1 0QH 29H 2TS 0AC 27C 08C 07H 2KC","start":[10,14,13,14,16],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["7H7CAH7D","QD7SJC9D9D","TS9SKDAC"],"acts":"2w 0w 0c0 1c0 1c0 2c1 1t 2a1 1QD 2JD 17S 2QS 1JC 2QC 2TH 19D","start":[8,7,1],"limit":15,"armoede":true,"want":[2]}
+{"dealer":1,"cards":["","8C8H7DQSQS","QC7H8S9C9C","KHAD8DJS"],"acts":"3w 2w 3c1 1c0 2c0 3w 1c0 2c1 2QC 3KC 18C 18H 27H 39H 3KD 17D 28S 1QS 29C 39S","start":[10,9,6,8],"limit":10,"armoede":false,"want":[3]}
+{"dealer":5,"cards":["","","QSJSQH8S8S","KS8CTDTSTS","","7C9CQDKHKH"],"acts":"2w 3c0 5c1 2QS 3t 5a1 2a1 3KS 57C 38C 59C 2JS 5QD 2QH 3TD 3TS 5KH 28S","start":[10,12,4,3,10,4],"limit":10,"armoede":true,"want":[]}
+{"dealer":5,"cards":["8SQS8D9D9D","AS7C9CTCTC","8C8H7SKS","KCADTD7D","TSTHKHKD","JCQHQDQCQC"],"acts":"2w 3w 3c0 4c0 5c0 0c0 1c0 4c1 2w 4c0 5c0 0c1 08S 1t 4a0 5o 0a1 1a1 1AS 5JC 0QS 17C 5QH 0t 1a1 5a1 08D 19C 5QD 09D 1TC 5QC","start":[3,12,8,13,5,10],"limit":15,"armoede":true,"want":[2]}
+{"dealer":4,"cards":["7S7H9D8C","7DKH8DQDQD","TSTDASJH","","QCTHQHKDKD"],"acts":"0w 1c0 2c0 4c0 0AC 17D 2AS 4t 0a0 1a1 2o 4a1 1a1 4QC 4TH 1KH 2JH 4QH 1t 2a0 4a1 18D 4t 1a1 4KD 1QD","start":[12,7,8,19,4],"limit":15,"armoede":false,"want":[0]}
+{"dealer":4,"cards":["QDAHAC8H","7H7C7STSTS","ADJSTH8D","TDKH8C9H","QHJCTC9C9C","KCKS9S8S"],"acts":"5w 2w 0c1 3c0 4c0 0c0 1c0 0AH 17H 2JH 3KH 4QH 17C 2JD 38C 4JC 0AC 39H 4TC 08H 1t 2a1 3a0 4a1 0a0 17S 29D 49C 1TS 2AS","start":[0,0,0,0,0,0],"limit":15,"armoede":true,"want":[2]}
+{"dealer":1,"cards":["TSQS9DQC","JD8C9S7C"],"acts":"1w 0c1","start":[11,11],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["JD7C8HQD","TC9CAS9D"],"acts":"0w 1c0 19D 0t 1o 0a0","start":[4,5],"limit":15,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["8HJD7S9D9D","8C7DQSADAD","KD9STHTD","7HAHTSKS","JCQHQDJS"],"acts":"2w 3c0 4c1 3t 4a1 0a1 1a1 3AH 4QH 08H 18C 0JD 17D 3TS 4QD 1QS 3KS 4JS 0t 1a1 3a0 4o 0a1 1a1 0t 1a1 4a0 07S 09D 1AD","start":[1,4,1,0,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9HJCKHTC","KD9SQHAS","QC8HJH7H7H"],"acts":"1w 2c0 0c0 1AC 2t 0a0 1a1 2QC 1JS 28H 1TS 2JH 1QS 27H","start":[1,5,7],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["","JCQH9D8S","JS8DKSKHKH","","ADKD9SQS","TDTHAHJH"],"acts":"5w 1w 4w 5c0 1c0 2c0 1c0 2c0 4c0 2c0 4c0 5c0 1w 2c0 4c0 5c0 2JS 49H 57S 1TC 58C 1AC 28D 4QC 5KC 1t 2a1 4o 5a1 1a1 2o 4a1 5a0 1a1 17D 2KS 48H 1QD 2KH 47H","start":[15,11,9,16,9,9],"limit":15,"armoede":true,"want":[4,5,1,1]}
+{"dealer":0,"cards":["9H7CKSQC","","7D7S9SQD","","",""],"acts":"2w 0c1 2a0","start":[9,10,6,13,10,11],"limit":10,"armoede":true,"want":[]}
+{"dealer":4,"cards":["JCASTC7C","TDKC7D9S","9CQD7H9D","JDKS8DKD","TH8HJHQS","TSQCACKH"],"acts":"4w 1w 2c0 3c0 4c0 5c1 5c0 0c0 2c0 3c0 4w 5c0 0c0 2c0 3c0 5QC 0TC 29C 3KD 48C 07C 2t 3a0 4a0 5o 0a1 2a1 2t 5a1 0a0 2QD 5AC 5KH 27H 29D 5t 2a0","start":[4,3,4,3,8,8],"limit":15,"armoede":true,"want":[4,4]}
+{"dealer":2,"cards":["9H9C8H9D","KSAHJS9S","QCKDQHKH"],"acts":"1w 0w 1c1 2c0 1w 2c0 1w 2c0 1w 2c1","start":[3,7,11],"limit":15,"armoede":false,"want":[1,1,1]}
+{"dealer":5,"cards":["AC7SKH8D8D","TCASAHQDQD","TDTS7CJS","9HKS8C8S","QCJCJD9D","9CQSTH8H8H"],"acts":"4w 3w 4c0 5c0 0c0 1c1 5c1 0AC 1TC 27C 59C 1AS 2t 5a1 0a1 1a1 2JS 5QS 07S 0KH 1t 2a0 5a1 0a1 1AH 5TH 58H 08D 1QD","start":[1,1,1,1,2,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9S7C8CJHJH","THJDQSJS"],"acts":"1w 0c0 1TS 09S 1KC 07C 08C 1JC 0JH 17S","start":[1,13],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["9H9D7HKH","THASQDQC","JC9CJHQH"],"acts":"1w 2c0 0c1 0KH 2QH 0t 2a0","start":[12,5,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["QC9D8HJDJD","QSAHKD8C"],"acts":"1w 0c0 0QC 19C 1TD 09D 19S 08H 18S 0JD","start":[4,4],"limit":10,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["8D9CKHAC","THTSKCJD"],"acts":"0w 1w 1c0 0c0 0w 1w 1c1","start":[4,4],"limit":15,"armoede":true,"want":[0,1]}
+{"dealer":5,"cards":["7D8H9H9D","JCQSJDQDQD","THAS7SJH","8CKS8D9C9C","7CTCTSAC","KC8SADAHAH"],"acts":"0w 4w 1c0 2c1 5c1 1JC 2AS 38C 5KC 3KS 58S 1QS 27S 5AD 1JD 2JH 38D 39C 5AH 1t 2a0 3a0 5a1 1QD","start":[1,1,1,0,1,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["JCQHADQD","9H9S7DJS","7HASJDKD","JHTC8D9D"],"acts":"3w 0c0 1c1 38D 0AD 17D 2JD 39D 0QD 1t 2a1 3a0 0a0 1JS 2KD 2t 1o 2a0","start":[4,1,5,4],"limit":10,"armoede":true,"want":[]}
+{"dealer":4,"cards":["ASAHJD7C7C","","","","KC9C7DACAC"],"acts":"4w 0c1 4a1 0AS 4KC 0AH 49C 0JD 47D 4AC 07C","start":[9,11,11,10,8],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["","ACKCKDJC","7D7CASTC"],"acts":"1w 2c1","start":[15,9,14],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["8D9HKHJSJS","9DQHADKCKC"],"acts":"0w 1c1 0a1 19D 08D 1QH 09H 0KH 1AD 0JS 1KC","start":[2,9],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["","8HQD9H8C","JHQHJCTS","AD9D7C7D","7HKD8D7S"],"acts":"4w 2w 1c1 3c1 37D 1t 3a0","start":[15,3,4,9,13],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["JHACKD8S","7HQD8CTD","KSKCQHAD"],"acts":"2w 1w 0c0 1c1 2c1 2w 0c0 2w 0c0 2w 0c1","start":[11,11,11],"limit":15,"armoede":true,"want":[2,2]}
+{"dealer":1,"cards":["QSQDAHJHJH","KDKSJSKC","","","",""],"acts":"1w 0c0 0QS 17S 19C 0QD 1TD 0AH 1KH 0JH","start":[12,14,16,15,15,18],"limit":15,"armoede":false,"want":[1]}
+{"dealer":4,"cards":["9STHJCKS","","","","7CTSAH8S8S"],"acts":"4w 0w 4c0 0c1 08C 47C 0KC 4TS 07H 4AH 08D 48S","start":[5,12,10,10,8],"limit":10,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["KC9CKH7D","TCQS9HAC","KS8CTD8S","JDTHJHQC"],"acts":"3w 2w 0w 3c0 0c1 0c0 1c0 1c0 3c0 3w 0w 0c0 1c0 1c0 3c0 3t 0a1 1a1 38H 09S 19H 1AC 3QH 0t 1a0 3a0","start":[0,0,0,0],"limit":15,"armoede":false,"want":[3,0,3,0]}
+{"dealer":1,"cards":["","7H9HQSKDKD","8HQCKSQD"],"acts":"2w 1c0 2w 1c0 2t 1a1 28C 17H 2AC 19H 2JC 1QS 28S 1KD","start":[15,11,12],"limit":15,"armoede":true,"want":[2,2]}
+{"dealer":5,"cards":["KHAH8SKC","JDTH8DAC","7CTCJC9S9S","9C9DQCADAD","TD8C7HKS","ASQH9HQD"],"acts":"5w 3w 4c0 5c0 0c1 0c0 1c1 0KC 1AC 2t 3a1 4a0 5a1 0a0 1a0 27C 39C 5QD 3t 5a0 2a1 39D 2t 3a1 2TC 3QC 2JC 3AD 29S","start":[0,2,2,2,2,2],"limit":10,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TSJCQSAC","TCKS9D9H9H","QD7DTDTHTH","8DJSQHJHJH"],"acts":"0w 1c0 2c1 1TC 2QD 38D 1KS 27D 3t 1o 2a1 3a1 3JS 19D 2TD 3QH 2TH 3t 1o 2a0 3o 1o 3a1 3JH 19H","start":[3,4,1,4],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["AS9HQS7D","9C9DJSTC"],"acts":"1w 0c1","start":[8,3],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TSJS8SQSQS","AHJC9S9C","QD8DKD7H7H"],"acts":"1w 2c0 0c1 2QD 0TS 28D 0JS 2KD 0t 2a1 08S 27H 0QS","start":[5,4,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8HTSKHTH","7C7HQCAS"],"acts":"0w 1c0 0w 1c0 0w 1c1","start":[4,3],"limit":15,"armoede":false,"want":[0,0]}
+{"dealer":1,"cards":["QH7S8CJD","JCQD9C7C"],"acts":"1w 0w 1c0 0c0 0w 1c0 09H 1t 0a0","start":[0,0],"limit":15,"armoede":true,"want":[0,1,0]}
+{"dealer":1,"cards":["8HKSTH8C","JC9HAC7S","7D9S7CTC","TSQDKDJS","AHASJH9D","7HTDADQS"],"acts":"0w 3w 4c1 1c1 27C 49D 5t 1a0 2o 4a1 5a1 5QS 2TC 4t 5a0 2a0","start":[0,0,0,0,0,0],"limit":15,"armoede":false,"want":[]}
+{"dealer":5,"cards":["7DKCJHQSQS","ADACTHQDQD","9SKD8CJS","","TD9DTS7C","QCKSJCKH"],"acts":"4w 5w 2w 4c0 5c0 0c1 5c1 0c0 1c0 5a0 0a1 1AD 07D 0KC 1AC 1TH 0JH 1QD 0QS","start":[8,14,5,16,13,5],"limit":15,"armoede":true,"want":[5]}
+{"dealer":0,"cards":["QCKCQSAC","KHJHTH8H","7D9D8SJCJC","7HJSTSAD","QH9HTDKSKS"],"acts":"3w 0w 4c0 0c0 1c0 2c0 1c0 2c0 3c0 4c0 3w 4c1 1TH 27D 4QH 0AH 18H 29D 49H 08D 4t 0a1 1o 2a1 4o 0a1 1a0 2a1 4TD 0KD 28S 4KS 07S 2JC","start":[1,1,1,0,1],"limit":15,"armoede":true,"want":[3,0]}
+{"dealer":5,"cards":["8DQCAHAC","","","KS8SAD9S9S","QSQH9H7H","QDTD7D9C"],"acts":"0w 4w 5w 3c0 4c0 5c0 5c1 0c1 0a1 3KS 07S 0JS 38S 3AD 07C 39S 0KH","start":[11,16,16,14,9,7],"limit":15,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["9CAS7DJD","8S8CKC9H"],"acts":"1w 0c0 1w 0c0 07D 1AD 0JD 1t 0a0","start":[13,10],"limit":15,"armoede":false,"want":[1,1]}
+{"dealer":0,"cards":["ADKSKC7D","","JH9DTDTS"],"acts":"0w 2c0 0w 2c0 0w 2c1","start":[7,15,14],"limit":15,"armoede":false,"want":[0,0]}
+{"dealer":2,"cards":["JSJH7HAH","QS9D9C7S","TDADTS9S","QHASQDKH","8SAC7C9H"],"acts":"4w 1w 0w 0c0 1c0 2c1 1c1 2c0 3c1 0w 2c0 3c0 3KH 08D 2t 3a0 0a0","start":[1,0,2,2,4],"limit":15,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["KD7H7CAC","TS8H9S9H"],"acts":"1w 0c0 07H 1TH 1QC 07C 0AC 1TC 17D 0t 1a0","start":[6,4],"limit":15,"armoede":false,"want":[1]}
+{"dealer":1,"cards":["9S8DJSQDQD","QCKD8HAH","","","","KSTHTSJCJC"],"acts":"5w 1w 0c0 1c1 5c0 0c0 1w 5c0 0c0 1a1 5a1 09S 17S 5KS 08D 1TD 5TH 18S 5TS 0JS 5JC 0QD 1QH","start":[9,7,11,11,10,8],"limit":10,"armoede":true,"want":[1,1]}
+{"dealer":2,"cards":["8HKS7CQH","7SKHTCJD","9SJSQCTS","7D7H8SAC","KDTDAHJH"],"acts":"2w 3c0 4c0 0c1 3AC 4JH 0t 1o 3a0 4a1 0o 1a0 4o 0a0","start":[0,0,0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8CKD9CQD","KHTS9D9H","JS8D7D7H","8HTHQSQC","JH7C9SAD","8STDKCJD"],"acts":"5w 0w 0c0 1c1 1c0 2c0 3c1 1t 2o 3o 4o 5a1 0a0 1a1 2a0 3a0 19D 4AD 5TD 5KC 1t 4a0 5a1 19H 5t 1a1 5JD 1t 5o 1a0","start":[0,0,0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["ASKD9STHTH","QDJD9DQC","","7D7C9CJCJC","ACTDADJH"],"acts":"1w 4w 0c0 1c1 3c0 0c0 1w 3c0 0c1 3a1 0AS 37D 0KD 37C 09S 39C 0TH 3JC","start":[14,9,15,4,6],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["","","KH8H7D7S","QDKDADJC","",""],"acts":"3w 2c1","start":[16,15,14,12,15,17],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["KCJHADJD","9C7H9STHTH","8SKH8C7D","JS8H7CTSTS","QDJCASQSQS"],"acts":"0w 2w 1c1 3c0 4c0 0c0 1c1 0KD 19C 3JS 4QD 0QH 17H 38H 4JC 37C 4AS 0AC 19S 3TS 4QS 0KS 1TH","start":[0,0,0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["QS8H8C9S","TS8DQCKHKH","JSTD9C7C7C","KS7DADTH","TCKD9HKC"],"acts":"0w 4w 3w 4c0 0c0 1c0 2c1 0c0 1c1 1c0 2c1 1TS 2JS 18D 2TD 29C 1QC 27C 1KH","start":[8,10,10,8,11],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["ACQDKS8S","TDJSAD9H9H"],"acts":"0w 1c0 0w 1c1 0t 1a1 08C 1TD 07S 1JS 09D 1AD 0TS 19H","start":[5,8],"limit":10,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["7CKDAC7D","9C9STDTH"],"acts":"1w 0c1 07D 1t 0a0","start":[3,0],"limit":10,"armoede":true,"want":[]}
+{"dealer":4,"cards":["KS8S7DJSJS","ASTDTCJCJC","7SQHKD8H8H","THJH7CQCQC","KC9HAH9C","QDKH8DJD"],"acts":"5w 4w 0c0 1c1 0c1 0KS 1AS 27S 3TH 2QH 3JH 08S 1TD 2KD 37C 07D 1TC 0JS 1t 2a1 3o 0a0 1a1 2a1 1JC 28H 3QC","start":[2,5,1,7,8,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["TS8S9CKC","QH8H7C9S","KDKS9DJD"],"acts":"2w 0c0 1c0 0KC 17C 2TD 19S 2t 0o 1a1 2a1 2t 0a0 1o 2o 1o 2a0","start":[2,2,2],"limit":10,"armoede":true,"want":[2]}
+{"dealer":2,"cards":["JCADTSKH","","9STH9DTDTD","",""],"acts":"0w 2c0 0KC 29S 07H 2TH 29D 0AC 2TD 07C","start":[9,11,5,11,10],"limit":10,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["QHAD8DKS","TSACAHQS",""],"acts":"1w 0c0 1w 0c0 0AD 1KD 08D 19C 0KS 17C 0t 1a0","start":[6,6,11],"limit":10,"armoede":true,"want":[1,1]}
+{"dealer":1,"cards":["8C7H7DTH","JHQC9DQS","AH7CTSJC"],"acts":"0w 1w 1c0 2c0 2c0 0c0 1w 0w 1c0 2c1 2c0 0c0 1w 2c0 0c1 2TS 0AS 17S 2JC 09C 1KC 0t 1a0 2a0","start":[0,0,0],"limit":10,"armoede":false,"want":[0,1,1]}
+{"dealer":2,"cards":["9D9HTD9C","9S8SQSKC","7CKH7HJS","THJH8CQH","QC8H8DAC","KSAHTC7D"],"acts":"5w 0w 0c0 1c0 2c0 3c0 4c0 1c0 2c1 5w 1c0 2c1 3t 4a1 1a1 2a0 3JH 48H 18S 48D 1QS 38C 4AC 1KC 3QH 4t 1a0 3a0","start":[5,2,1,1,6,0],"limit":15,"armoede":true,"want":[5]}
+{"dealer":3,"cards":["8C9DAHKS","KDTDADJCJC","7STHASQSQS","TC7D8S9C"],"acts":"0w 3w 1c1 1c1 1KD 2t 1a1 27S 1TD 2TH 1AD 2AS 1JC 2QS","start":[4,6,3,1],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["KHJS9C9S","JCQS9HQH"],"acts":"1w 0w 0c1","start":[7,3],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["QDKS7HAHAH","8CTDQHJSJS","TCADAC7D7D","JD9CJHKD","7C9SASQS","KC8DQC8S8S"],"acts":"4w 3w 5c0 0c0 1c0 2c1 5c0 0c1 5t 0o 1o 2a1 5a1 0a1 5KC 0QD 18C 2TC 2AD 58D 0KS 1TD 1QH 2AC 5QC 07H 0AH 1JS 27D 5t 2a1 0o 2a1 1a1 5a1 58S","start":[7,9,11,8,5,6],"limit":15,"armoede":false,"want":[]}
+{"dealer":4,"cards":["","JD7HQDASAS","KDTD8CTS","8DKH8HJSJS","9DQCTCADAD",""],"acts":"2w 3c0 4c0 1c1 1a1 3a1 49D 1JD 38D 4QC 17H 3KH 4TC 1QD 38H 4AD 1AS 3JS","start":[17,13,13,10,14,16],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["JDTDAC8D","9C7S8CKC","AH8SQHTC"],"acts":"1w 0w 2w 2c0 0c0 0c1 1c0 1w 0w 0c0 1c0 1w 0c1","start":[5,4,4],"limit":15,"armoede":true,"want":[1,0,1,0]}
+{"dealer":3,"cards":["7SAD7DQDQD","9CKSQSKC","9STS8HJH","7HTH8S8C"],"acts":"2w 1w 2c0 3c0 0c0 3c0 0c0 1c0 1w 2c1 07S 2TD 38S 38C 0AD 2t 3a0 0a1 2JC 29D 0t 2o 0a1 07D 2KD 0QD","start":[2,3,1,3],"limit":15,"armoede":false,"want":[1,2]}
+{"dealer":2,"cards":["","JD8DASTSTS","9C7C7SQHQH","9DKH7HAH","9HTHKCKS"],"acts":"3w 4w 4c0 1c1 1c0 2c0 4QD 1JD 29C 47D 18D 27C 1AS 27S 48S 4JH 1TS 2QH","start":[16,9,14,10,14],"limit":15,"armoede":false,"want":[4]}
+{"dealer":0,"cards":["KS9C8C7S7S","AHJDKHAS","9H8SQHQS"],"acts":"2w 1w 2c1 0c0 1c1 18D 0KS 1JC 09C 08C 1t 0a1 1TC 1AC 07S","start":[7,12,12],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["8STSQCJS","KD9DKSASAS","7SAD7H8C"],"acts":"2w 0w 1c0 2c0 0c0 1c0 2w 0c1 0QH 1KD 0JD 19D 1KS 08H 1AS 0JC","start":[4,14,1],"limit":15,"armoede":false,"want":[0,2]}
+{"dealer":3,"cards":["8H9S9DKHKH","KCJC7HQD","AHTSKD7C7C","8DAC7D8C8C"],"acts":"1w 2c0 3c1 1w 2c1 08H 2AH 38D 09S 2TS 3t 0a1 2a1 3AC 2KD 37D 09D 0KH 27C 38C","start":[5,2,4,6],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["9CTCQH8D","7HTSKDKC","8H9SQC8S8S","JD7SACJH","QSJSKH7D",""],"acts":"3w 1w 4w 4c0 0c1 0c1 2c0 3c1 3w 4c1 4TH 0QH 28H 4TD 08D 29S 47C 0t 2o 4a1 0a0 2QC 4KS 28S","start":[9,14,12,4,6,15],"limit":15,"armoede":false,"want":[]}
+{"dealer":3,"cards":["8DKHAS9S9S","9H8HJS7S7S","JHJCAHQD","ACTCKSTH","7D9D7CJDJD"],"acts":"3w 4w 1w 0c0 1c1 2c1 4c0 0c0 1c0 2c0 3w 4c0 0c1 47D 08D 1t 2a1 3a1 4a1 0o 1o 2a0 3o 4o 0o 1a1 3o 1a1 4a1 0a1 19H 3AD 0KH 18H 3QH 49D 1JS 39C 47C 0AS 09S 17S 3QC 4JD","start":[2,2,2,0,2],"limit":10,"armoede":true,"want":[3]}
+{"dealer":3,"cards":["","","","8CKD9HTH","7HJDQD8S",""],"acts":"4w 3w 3c1","start":[16,15,16,10,14,15],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["8SKHAHTS","ASQHQCJS","7S8C9C7D","8HQDACKSKS","QSKC8DAD","9HTDTCJDJD"],"acts":"2w 1w 2c1 3c1 17H 29C 3t 4a1 5a1 0a1 1a1 2a1 38H 48D 59H 0AH 5TD 0TS 17C 27D 3QD 4t 1a1 5a1 0a1 2a0 3a1 4AD 5TC 0t 1a1 3a1 4a1 5o 1a1 0a0 3a1 4a0 19S 3AC 5JD 1TH 3KS","start":[2,8,4,5,4,5],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["7SQD9C9H","KCTCJCJD","JHQSTH8C8C","9D8SASACAC","TDJS9SQCQC","KDTSKHKSKS"],"acts":"1w 0w 1c0 2c1 2c1 39D 4t 5a1 2a1 3a1 4TD 5KD 2JH 4JS 5TS 2t 3a1 4a1 5a1 2QS 38S 5KH 2TH 3AS 49S 28C 3AC 4QC 5KS","start":[6,6,8,5,11,5],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["KDTCKH9D9D","7HAS8D8C","9SJDTDQD","QS8HAH8S8S"],"acts":"2w 3c0 0c0 1c0 0KD 18D 27D 3QS 18C 2t 3a1 0a1 1a0 29C 38H 0t 2a1 3a1 0TC 0KH 2JS 3t 2a1 0a1 3AH 38S 09D 27C","start":[5,6,12,3],"limit":15,"armoede":false,"want":[2]}
+{"dealer":0,"cards":["8SJH9C7C","QHQD9S9H"],"acts":"0w 1w 0c1 1c1","start":[9,4],"limit":10,"armoede":false,"want":[]}
+{"dealer":2,"cards":["JHTDQH7H7H","","AH7SKDJDJD",""],"acts":"0w 2c1 0JH 2AH 27S 0TD 2KD 0QH 2JD 07H","start":[5,10,9,10],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["7D9SASQHQH","ADJCQSQC"],"acts":"1w 0c0 1w 0c0 1w 0c0 07D 1QD 09S 17H 0AS 17C 0QH 1t 0a1 1AH","start":[5,3],"limit":15,"armoede":true,"want":[1,1,1]}
+{"dealer":1,"cards":["KHTC7SADAD","9HKD9SKS"],"acts":"1w 0w 1c1 0c0 0t 1o 0a1 0KH 1QC 0TC 1TS 07S 1JS 0AD 17D","start":[6,5],"limit":10,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["KSADJSQS","QDJH9SAS","9C8HTD9H"],"acts":"0w 1c0 2c0 07S 1AS 28H 0t 1a0 2o 0a1 07D 2TD 29H 0t 2a0","start":[1,10,9],"limit":15,"armoede":false,"want":[0]}
+{"dealer":2,"cards":["AC7CKH8C","9D9H7SQCQC","TD8DJSKD"],"acts":"2w 0w 1c1 1c0 2w 1c0 2w 1c0 1t 2o 1a1 19D 28S 19H 2KS 17S 2TS 2TC 1QC","start":[6,12,7],"limit":15,"armoede":true,"want":[2,2,2]}
+{"dealer":5,"cards":["","","QDKHTDKD","","","ASQSTC8D"],"acts":"2w 5w 5c0 2c1","start":[15,16,10,16,18,12],"limit":15,"armoede":true,"want":[2]}
+{"dealer":5,"cards":["","QDACAHQH","KHKSQC8H","JCQS9H7C","KCADTSASAS","TC9C8D9S9S"],"acts":"5w 2w 1w 2c0 3c1 4c1 1c1 18C 2QC 4KC 5TC 59C 1JD 28H 4t 5a1 1o 5a1 2a0 4a1 4AD 58D 17S 4TS 59S 18S 4AS","start":[13,5,6,9,6,8],"limit":10,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8CJD7CJH","ASQC9SKH"],"acts":"0w 1w 0c0 1c1","start":[0,0],"limit":15,"armoede":false,"want":[1]}
+{"dealer":2,"cards":["7DKSQDKD","9CTHJDKH","AD7C8H7S7S"],"acts":"1w 0w 1c0 2c0 2c1 0TD 2AD 08D 27C 0t 2a1 0KC 28H 0QC 27S","start":[0,0,0],"limit":15,"armoede":false,"want":[0]}
+{"dealer":2,"cards":["QHJH9S7C","8C7SACKC","ADQSTCJC"],"acts":"1w 2w 0w 1c0 2c0 2c1 0c1","start":[10,6,12],"limit":15,"armoede":false,"want":[0]}
+{"dealer":2,"cards":["","","JS7SJD7D","TC7HQCTHTH"],"acts":"2w 3c0 3TC 28D 37H 2QH 3t 2a1 3QC 2KD 3TH 2TD","start":[15,15,8,13],"limit":15,"armoede":false,"want":[2]}
+{"dealer":3,"cards":["QHQDTS9H9H","JSJDASTD","KCADJCQS","TH8D9C7D7D","JH7CAH8H"],"acts":"1w 2w 4w 0c0 1c0 2c0 3c1 2c0 3c0 0c0 3c0 0c1 2w 3c0 0c1 0QH 1KH 3TH 3t 0a1 1a0 38D 0QD 39C 0t 3o 0a1 0TS 37D 09H","start":[10,9,12,8,8],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["7D8HTHTC","TSQH7HAHAH","9SJHJSQDQD"],"acts":"0w 1c0 2c0 0w 1c1 1TS 29S 1QH 2t 1a1 2JH 17H 2JS 1AH 2QD","start":[2,3,1],"limit":15,"armoede":true,"want":[0]}
+{"dealer":3,"cards":["KCACQS8S8S","7CJDTSJCJC","QCKSKDJS","AS7H9D9H"],"acts":"1w 0w 2w 1c1 2c1 3c0 0c0 1c1 0KC 17C 2t 3a1 0a1 1o 2a1 3a0 0a1 2TC 2AD 0AC 1JD 27S 0QS 1TS 1JC 2t 0o 1o 2a1 0a1 2AH 08S","start":[0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["9D7D9HJH","JC8SQC7S","","AD9CKHQS"],"acts":"1w 3w 0w 0c0 1c0 1c1 3c1","start":[7,9,17,13],"limit":15,"armoede":true,"want":[3]}
+{"dealer":1,"cards":["8S9SKHTH","JD9DTDAC"],"acts":"1w 0c0 1w 0c1","start":[0,0],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["JCJS9DTSTS","7DJDAH8D","7C7HKD9C9C","ACKSTDJHJH","TC8SQD8H8H","ASTHQSQH"],"acts":"5w 1w 0c0 1c0 2c0 3c0 4c0 2c0 3c0 4c1 5w 0c0 2c1 27C 3AC 4TC 0JC 48S 0JS 27H 3KS 4t 0a1 2a1 3a1 4QD 09D 2KD 3TD 3JH 48H 0TS 29C","start":[2,5,4,3,9,5],"limit":15,"armoede":false,"want":[5]}
+{"dealer":4,"cards":["QD7DJSKD","KCQHJCKS","7HTCJH8D8D","QC7CAS7S7S","9S9D9H9C"],"acts":"1w 0w 4w 1c1 2c0 3c0 4c0 0c0 0c0 1c1 0w 1c0 2c1 1KH 27H 3QC 2TC 37C 1AC 2t 3o 1a1 2a1 2t 3a1 1a1 2JH 3AS 18S 28D 37S 1TD","start":[8,6,11,12,12],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["8S9CADQSQS","8HACJH7H","KCQDJSAH"],"acts":"2w 1w 2c0 0c0 0c0 1c0 2w 1w 2c0 0c0 0c1 1w 0c0 1w 0c1 0t 1o 0a1 08S 17S 09C 1TH 0AD 1KH 0QS 19H","start":[11,11,7],"limit":15,"armoede":true,"want":[1,2,1,1]}
+{"dealer":2,"cards":["","JHQH7S7H","8CTHKDJC","",""],"acts":"1w 2c1","start":[16,13,9,16,15],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["TCTSQHKS","AS7CJDAD","7H9S8S7D","9DTD8DAH"],"acts":"1w 3w 2w 0w 2c0 3c0 0c0 3c1 0c1 1c0 1w 0c0 1t 0a1 1KH 08H 0AC 19H 07S 1QS 0JS 1JH","start":[7,9,3,6],"limit":15,"armoede":true,"want":[1,0,1]}
+{"dealer":0,"cards":["JSQSKD9S9S","TH8C7SQC","AH7HKSTD","9CJCQD8H8H","AS9DACTS","KH9H7DJD"],"acts":"2w 3c1 1a0 3a1 4a0 5a0 0JS 39C 0QS 3JC 0KD 3QD 09S 38H","start":[14,10,8,8,9,3],"limit":15,"armoede":true,"want":[]}
+{"dealer":2,"cards":["KHTCTH7S","7DJS7HAHAH","7CJDQD9C","JCTSAC9H9H","QCTD8HKC","8C9S8DQSQS"],"acts":"4w 5c0 0c0 1c0 2c0 3c0 4w 5c0 0c0 1c1 3JC 49D 5t 1a1 0a0 2a0 3o 1a1 4o 1a1 5a1 3a1 58C 17D 59S 1JS 3TS 48S 3AC 4JH 58D 17H 39H 4AD 5QS 1AH","start":[4,9,4,5,4,0],"limit":10,"armoede":false,"want":[4]}
+{"dealer":3,"cards":["","","","KDKH8HJDJD","ADKCACQDQD","QS9CQH8S8S"],"acts":"5w 3c0 4c1 4t 5a1 3a1 4AD 5QS 3KD 4KC 59C 3KH 5QH 38H 4AC 3JD 4QD 58S","start":[11,11,12,8,5,8],"limit":10,"armoede":true,"want":[]}
+{"dealer":3,"cards":["8H8CTCJD","QDTD7DTS","9S8S7S9D9D","7HQH9C7C","AHJS8D9H9H"],"acts":"3w 0w 1c1 4c0 1c0 2c0 3w 4c1 4AH 1TS 2t 4a1 1a0 29S 4JS 28S 27S 48D 29D 49H","start":[5,10,7,13,13],"limit":15,"armoede":false,"want":[3]}
+{"dealer":4,"cards":["9DQDTSJC","","7HASJDAH","TC9SACTHTH","KC8STDKS"],"acts":"2w 3c0 4c1 0JC 2t 3a1 0a0 2JH 3TC 39S 27S 3AC 28H 3TH 28D","start":[1,10,8,7,9],"limit":10,"armoede":false,"want":[]}
+{"dealer":4,"cards":["QS9SJCTC","","9C8HJD7S7S","","8CASTDJSJS",""],"acts":"0w 2c0 4c1 2a1 48C 29C 28H 4AS 2JD 4TD 4JS 27S","start":[9,16,13,16,14,16],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["JHKD8CQH","7CTDQS8D","KC9DKHJDJD","TS7H9H9S","QCAD8SJC"],"acts":"0w 1w 3w 1c1 2c0 3c1 4c0 2c0 4JC 2KC 3t 4a0 2o 3o 2a1 3AC 3TC 29D 3TH 2KH 3QD 2JD","start":[7,3,4,3,2],"limit":15,"armoede":true,"want":[3]}
+{"dealer":0,"cards":["TDQSKHQCQC","KDAS8H8C8C","TS8D9STC"],"acts":"2w 0c0 1c1 1KD 0TD 0t 1a1 0QS 1AS 18H 0KH 18C 0QC","start":[4,5,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["9HQDAHKSKS","9SJDJC8S"],"acts":"1w 0c0 1w 0c0 1w 0c0 1w 0c1 1KH 09H 0QD 1AC 0AH 17S 0KS 1TC","start":[5,7],"limit":10,"armoede":true,"want":[1,1,1]}
+{"dealer":1,"cards":["7DADJC9S9S","JH8S7HJSJS"],"acts":"1w 0c1 07D 1JH 0t 1a1 0AD 18S 0JC 17H 09S 1JS","start":[0,3],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["7H7D9CAS","JSKD7CTH"],"acts":"1w 0w 1c0 0c0 1w 0c1","start":[4,4],"limit":15,"armoede":true,"want":[0,1]}
+{"dealer":2,"cards":["7H9HAS9C","","9SJD8HJH"],"acts":"0w 2w 2c0 0c0 2w 0c0 07S 2QD 0QC 27C 2QH 0KS 28D 0AD","start":[5,11,1],"limit":10,"armoede":true,"want":[0,2,2]}
+{"dealer":3,"cards":["TSASKS9S","JDAD9C7S7S","JCQHJH8D","8HJSKC9H9H","TH7CQCQS","TCKHTD7H"],"acts":"5w 4w 5c1 0c1 2a0 3a1 0a0 1JD 38H 1AD 3JS 19C 3KC 17S 39H","start":[8,14,6,10,12,12],"limit":15,"armoede":true,"want":[]}
+{"dealer":1,"cards":["8CTH9DJS","8H9C7SJC","KDKSAH7D7D","TDQHJDTC"],"acts":"1w 3w 0c1 2c0 0c0 2KD 09D 1t 2a1 0a1 18D 0JS 18S 2t 0a1 1a1 2KS 1t 2a1 0a0 1KH 2AH 27D 19H","start":[3,2,8,6],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["","QSASTD9S","","KSJH8H8C",""],"acts":"1w 3w 1c0 3c0 37S 19D 37D 1KD 3KC 17C 1t 3a1 1AD 3QH","start":[15,12,16,13,15],"limit":15,"armoede":false,"want":[3,1]}
+{"dealer":1,"cards":["THJS9CKD","QDQSQCTS","",""],"acts":"1w 0c1","start":[10,14,15,15],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["ASKCQCAH","","8SQDKHAC"],"acts":"2w 0w 2c0 0c1","start":[7,16,13],"limit":15,"armoede":true,"want":[0]}
+{"dealer":0,"cards":["JD8SAS9S","JHAD9HTDTD","QHTCTS7S","QD9CKHKS"],"acts":"3w 0w 2w 3c0 0c1 0c0 1c0 1c1 1JH 37H 38D 1AD 3AH 19H 1TD 39D","start":[5,3,3,5],"limit":15,"armoede":true,"want":[3]}
+{"dealer":4,"cards":["8H8CAD8S8S","9C7C7S7D","JS8DQH9H","AHACJDAS","QD9DKDQS"],"acts":"2w 1w 3w 2c0 3c0 4c0 0c0 3c0 4c0 0c1 4c0 0c0 1c0 2c1 3w 4c1 08H 1JH 29H 3KH 4t 3a1 0o 3a1 1a1 2a0 4o 3a1 0o 3a1 1a1 4a0 08C 1QC 3JC 0AD 1TC 3TD 3TH 08S 19S","start":[5,4,5,8,4],"limit":10,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["JH8CAD8D8D","TH9HTCJD","8SJCASQSQS","7HTSQDKS","AC7S7C7D"],"acts":"4w 3w 4c1 0c1 19H 28S 0JH 1t 2o 0a1 1o 2a1 0a1 1TC 2JC 08C 1JD 2AS 0t 1a0 2a1 0AD 08D 2QS","start":[0,0,0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["8S8DAD7C7C","KS9DTDQCQC","JHJCAHKC"],"acts":"2w 0c1 2w 0c1 0a1 1KS 08S 08D 19D 1TD 0AD 1QC 07C","start":[4,14,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TSAC9CJS","7H8D7S8S"],"acts":"1w 0c1","start":[8,10],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["THQSQHTS","ACJC8C8H","TD7CTCKH","7H8DJS7D7D","JH7SASQCQC"],"acts":"2w 0w 1w 1c1 2c0 3c0 4c1 3c0 4c1 4t 3a1 4JH 37H 38D 47S 3JS 4AS 4QC 37D","start":[8,12,10,13,12],"limit":15,"armoede":false,"want":[]}
+{"dealer":1,"cards":["ADJHQSJS","TCKC7C9D"],"acts":"1w 0w 1c1 0c0 0w 1w 1c0 0c1","start":[5,3],"limit":15,"armoede":true,"want":[1,0]}
+{"dealer":2,"cards":["TSADQHAS","","7DAH7STH","KD8S9H9S","8HKH7H7C7C","JHKS8DQCQC"],"acts":"3w 0w 2w 4c1 2c0 4c1 4c1 4t 5a1 48H 5JH 4KH 5KS 47H 58D 47C 5QC","start":[14,16,6,14,6,9],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["AC7DKD8S","QDKC8CKHKH"],"acts":"0w 1c0 1QD 0JD 1KC 0KS 18C 0QH 1KH 09D","start":[1,9],"limit":10,"armoede":false,"want":[0]}
+{"dealer":0,"cards":["TDJH9CTC","KS7SAH8H"],"acts":"0w 1w 0c0 1c0 0w 1c0 0w 1c0 1KC 0t 1a1 0AC 07H 1QC 0JS 1AS 1t 0a0","start":[7,7],"limit":10,"armoede":false,"want":[1,0,0,0]}
+{"dealer":1,"cards":["","AC7DJS8C8C","","","7CKCTSJDJD","TCQHQSJHJH"],"acts":"5w 1c0 4c1 47C 5TC 1AC 5QH 17D 4KC 5QS 1JS 4TS 4JD 5JH 18C","start":[12,6,10,10,6,4],"limit":10,"armoede":true,"want":[]}
+{"dealer":2,"cards":["9SJDKH7C","8HTHKC8C","QDQC8SKD","ADQH7DJC"],"acts":"2w 1w 3w 0c0 1c0 2c0 2c1 3c1 3w 0c0 3AH 0KH 39C 07C 3QS 0t 3a0","start":[4,1,1,4],"limit":15,"armoede":true,"want":[3,3]}
+{"dealer":0,"cards":["8D7CJSTH","7HQSKC7D7D","QHKHJCQDQD"],"acts":"0w 1c1 17H 2QH 1QS 2KH 1KC 2JC 17D 2QD","start":[14,7,12],"limit":15,"armoede":false,"want":[]}
+{"dealer":2,"cards":["QCQSJDQH","7HJC8CQD","8DKS7CAH","7DJSKCTC","9S9C7S9H"],"acts":"2w 3w 4c0 0c1 4c1 49H 0QH 1t 4o 0o 1a0 4a0","start":[6,4,2,7,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["AC7CQS8D","","AHKSJHKC","9CTSQCQHQH","7D9H7H9D9D"],"acts":"2w 3w 4c0 0c1 3a1 4a1 0a0 28C 39C 47D 3TS 49H 28S 3QC 47H 2KH 3QH 49D 2JS","start":[2,10,9,7,8],"limit":10,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TS9S7CAC","7DAHQH8H","7H8SKCQS"],"acts":"0w 2w 1w 2c1 0c0 2c0 28C 0JC 2KS 0AS 0JD 2AD 29C 0KH","start":[8,1,3],"limit":15,"armoede":false,"want":[2,0]}
+{"dealer":0,"cards":["QSADQH9D","TD9HTCJD"],"acts":"0w 1c0 1JD 0KD 0JC 1t 0a0","start":[7,6],"limit":15,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["9DTD8SKDKD","8HQCQH9H9H"],"acts":"1w 0c1 09D 18H 0TD 1QC 08S 1QH 0KD 19H","start":[0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["KS9DAH9H","AS7H9S8D8D","","",""],"acts":"0w 1c0 07C 1AS 0JC 17H 08S 19S 18D 08C","start":[13,12,16,17,15],"limit":15,"armoede":false,"want":[0]}
+{"dealer":1,"cards":["TD8DQCQD","9CASKDJC","QHTS7S9H"],"acts":"1w 0w 1c1 2c0 1w 2c0 1w 2c1","start":[10,8,13],"limit":15,"armoede":false,"want":[1,1]}
+{"dealer":1,"cards":["9DKCJH7D","9SQDTHKS","JCQS9C9H","AHTCKD8C"],"acts":"0w 1c0 2c0 3c0 0w 1c0 2c0 3c1 2JC 3TC 1QD 3KD 1TH 2QS 38C 1KS 29C 29H 3t 1a0 2o 3a0","start":[7,4,11,4],"limit":15,"armoede":true,"want":[0]}
+{"dealer":1,"cards":["ADTSTHAS","7CKHJH7S7S","TCKDQCQH"],"acts":"0w 2w 0c0 1c0 1c0 2c1 2w 1c0 2KC 17C 1t 2a1 1KH 27H 2JC 1JH 29S 17S","start":[10,7,11],"limit":15,"armoede":true,"want":[2,2]}
+{"dealer":0,"cards":["TC9DAHASAS","TSJD9C8C","",""],"acts":"1w 0c0 1AC 0TC 09D 18D 0AH 1QS 0AS 17S","start":[13,11,15,15],"limit":15,"armoede":true,"want":[1]}
+{"dealer":1,"cards":["ADTCJHTH","QCTD7CAS"],"acts":"1w 0c1","start":[10,4],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["","","","QHKDJS9C","QC8H8CTS"],"acts":"4w 3w 3c1 4c1","start":[11,10,11,9,8],"limit":10,"armoede":false,"want":[]}
+{"dealer":1,"cards":["9H8CKSTS","8SAHTCAS","9S7CQDTH","ACJS7S7H"],"acts":"3w 0c1 2t 0a1 1a0 2TH 0t 2a0","start":[7,3,4,2],"limit":15,"armoede":true,"want":[]}
+{"dealer":5,"cards":["ASJHQC8H","KC7SACKD","7C8SJDKSKS","TC8CTSQD","JCQS8DTH","9HAH9C7H7H"],"acts":"5w 4w 5c0 0c1 0c1 08H 1KD 27C 3t 4a0 5a1 0a0 1a0 2o 3a0 5a1 59H 5t 2a1 5AH 28S 59C 2JD 57H 2KS","start":[0,0,0,0,0,0],"limit":10,"armoede":false,"want":[]}
+{"dealer":0,"cards":["AHJDADAS","","","9HKCTDQHQH","QSKS8D7S7S"],"acts":"4w 0w 0c1 3a1 4a1 0TH 39H 4QS 0JS 3KC 4KS 48D 0JH 3TD 3QH 47S 0TS","start":[9,11,12,6,8],"limit":10,"armoede":true,"want":[]}
+{"dealer":1,"cards":["QCQHKC7C","9D7DAHKD","8HTSJH8S"],"acts":"1w 2c0 0c0 1w 2c0 0c0 1w 2c0 0c0 1w 2c0 0c0 1w 2c0 0c0 2TS 0QH 1AS 2JH 0KC 1QD 28S 07C 1t 2a0 0a0","start":[5,4,6],"limit":10,"armoede":true,"want":[1,1,1,1,1]}
+{"dealer":1,"cards":["","AH7DKDAC","8S9D8C7C","JSTCJDADAD"],"acts":"1w 2w 3c0 1c1 3c1 3JS 1TS 1QC 3TC 3t 1a1 3JD 1KH 3AD 17H","start":[15,11,11,5],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["8H7DKSJC","9D7STSJH"],"acts":"0w 1c0 0w 1c1 1t 0a1 17S 0JS 1TS 0TH 1JH 0t 1a0","start":[7,3],"limit":10,"armoede":false,"want":[0]}
+{"dealer":0,"cards":["KSKH8C7D","THQCADKCKC"],"acts":"0w 1c0 0w 1c0 1TH 09S 1QC 0t 1o 0o 1a1 0AS 1AD 0KD 1KC 07S","start":[1,2],"limit":15,"armoede":true,"want":[0,0]}
+{"dealer":2,"cards":["9D8HJS7D7D","QDTSKCJCJC","8SKHQH9H9H"],"acts":"0w 1c1 0t 1a1 2a1 09D 1QD 28S 08H 1TS 2KH 0JS 1KC 2QH 07D 1JC 29H","start":[7,6,8],"limit":10,"armoede":false,"want":[]}
+{"dealer":3,"cards":["JH8C8S7S","8DKC9D9H","7DQC7HQD","JSQHASACAC","QSTD8HJDJD","ADAHKHTC"],"acts":"0w 4w 5c1 1c0 2c0 3c1 4a1 5a0 0a0 1a0 2a1 3JS 4QS 2QD 4t 3a1 2a0 4TD 3QH 48H 3AS 4JD 3AC","start":[3,8,1,9,2,0],"limit":10,"armoede":true,"want":[]}
+{"dealer":1,"cards":["TSJD7SKS","8D8CTDJH"],"acts":"1w 0c0 1w 0c0 1w 0c0 1w 0c1","start":[6,11],"limit":15,"armoede":true,"want":[1,1,1]}
+{"dealer":2,"cards":["","ADQHJH8S","7CTHKDAC"],"acts":"1w 2c0 1w 2c1","start":[16,11,12],"limit":15,"armoede":true,"want":[1]}
+{"dealer":5,"cards":["KHAC7SKC","","","THASTDKS","KD8S8CQC","9CTCJD7H7H"],"acts":"3w 0w 4w 3c1 4c1 5c0 0c0 0w 4w 4c1 5c0 4w 5c0 47C 59C 5TC 47D 5JD 4QD 4AH 57H","start":[11,15,18,9,13,10],"limit":15,"armoede":true,"want":[4,4,4]}
+{"dealer":1,"cards":["AC7CADKH","KCAHAS7S","JSJCQSJH",""],"acts":"1w 2c0 0c0 1w 2c0 0c0 1w 2c0 0c0 1w 2c1 2JC 07C 0AD 2QS 0KH 2JH 0t 2o 0a0","start":[1,9,7,12],"limit":10,"armoede":false,"want":[1,1,1]}
+{"dealer":0,"cards":["KC8CQDQHQH","7D7CTCAC","TS7S8D9C","7H9HTDKH","JSKSADJD"],"acts":"2w 4w 3c0 4c1 0c1 1TC 3TD 4JC 0KC 1AC 3KH 4t 0a1 1o 3a1 4a1 0a1 4t 0a1 1a0 3a0 4TH 08C 0QD 49S 0QH 4AH","start":[4,7,11,7,9],"limit":15,"armoede":false,"want":[]}
+{"dealer":0,"cards":["ADKD7DKCKC","QH9S7S8C"],"acts":"1w 0c0 19D 0AD 18D 0t 1a1 0KD 1KS 07D 1QC 0KC","start":[4,10],"limit":15,"armoede":true,"want":[1]}
+{"dealer":0,"cards":["TCJH7D8D","","JSJDKDAHAH"],"acts":"0w 2c0 2JS 0AS 0t 2a1 0QS 2JD 0TD 2KD 0AD 2AH","start":[8,15,12],"limit":15,"armoede":true,"want":[0]}
+{"dealer":2,"cards":["KSJHQD7H","KCQC7CTSTS","JSJC9CJD","THAD9DKDKD"],"acts":"0w 1c0 2c1 3t 0a1 1a1 2a1 3TH 0t 1a1 2a0 3o 0a0 1a1 1t 3a1 1KC 3AD 1QC 39D 17C 3KD 1TS","start":[0,0,0,0],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["","8CQCQDJC","","","7DASTDTH"],"acts":"4w 1c0 4w 1c0 4w 1c0 4w 1c0 1QD 4AC 1t 4a1 1JC 4t 1a0","start":[15,11,17,15,11],"limit":15,"armoede":false,"want":[4,4,4,4]}
+{"dealer":2,"cards":["KHJCTH9D","ASADKCKD","8D9SAH8S","KS8HTC9H","QDQS9C7H"],"acts":"0w 3w 4w 4c0 0c0 1c1 0c1 1c0 2c0 0QH 1t 2o 0a1 1a1 1t 2a0 0a1 1KD 0t 1o 0a0","start":[0,0,0,0,0],"limit":15,"armoede":true,"want":[0]}
+{"dealer":0,"cards":["QS7HTCTH","","9C7SKSJS"],"acts":"0w 2w 0c0 2c0 0w 2w 0c0 2c0 2JC 07C 07D 2KH 08S 2QH 0AS 2JH","start":[13,15,14],"limit":15,"armoede":false,"want":[2,0,2,0]}
+{"dealer":1,"cards":["QCAHTC7D","JHJSKC8D","8SKDQD7C","7STS9SJC"],"acts":"1w 3w 0c0 1c1 2c0 0c1 2t 0a0","start":[2,5,1,9],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["JD8SQSQHQH","AHKH7CKC","7DQCJH7S","TDJSJC8C8C","9SAC8HTS","KDKS8D9H"],"acts":"5w 1w 2c1 0c0 1c0 2c0 3c1 1w 2c0 3c0 4c0 0c0 1t 2a0 3a1 4a1 0a1 1QD 3TD 4TS 0JD 3t 4a1 0a1 1o 3a1 4a0 0a1 3JS 08S 1TH 0QS 19D 3JC 0t 3a1 1a1 0QH 1TC 38C","start":[7,4,8,11,7,9],"limit":15,"armoede":false,"want":[1]}
+{"dealer":0,"cards":["8DJD8CJCJC","ASKC9DQS"],"acts":"1w 0c0 1KS 08D 19H 0JD 17H 08C 1QD 0JC","start":[11,9],"limit":15,"armoede":false,"want":[1]}
+{"dealer":0,"cards":["KCKDKHQDQD","JS8DKSAS","","9CJD7HJHJH","9SJCQHAD",""],"acts":"4w 1w 3c0 4c0 0c0 0c1 1w 3c1 3a1 0KC 39C 3JD 0KD 0KH 37H 3JH 0QD","start":[14,11,16,5,9,17],"limit":15,"armoede":true,"want":[1]}
+{"dealer":2,"cards":["KHKDTSQC","","KS9HJCQD"],"acts":"2w 0c0 2w 0c0 2w 0c0 2w 0c0 0KD 2JH 0TS 2AS 0t 2a1 0QC 2t 0a0","start":[11,16,9],"limit":15,"armoede":true,"want":[2,2,2,2]}
+{"dealer":5,"cards":["JDTCKD8C","","","","","7S9S8HKH"],"acts":"0w 5w 5c1","start":[10,17,15,17,17,11],"limit":15,"armoede":true,"want":[]}
+{"dealer":3,"cards":["KHAS7SKCKC","KSTS8SADAD","QHQSTD9H9H","8D7CJD7H"],"acts":"2w 3w 3c0 0c1 0c0 1c1 0t 1o 2a1 3a0 0a1 0KH 1KS 2QH 0AS 1TS 2QS 18S 2TD 07S 1AD 2t 0o 1a1 2a1 2t 0a1 1a1 29H 0KC","start":[0,0,0,0],"limit":10,"armoede":true,"want":[]}
+{"dealer":1,"cards":["","AHQDQC8C","ACJSQSKSKS"],"acts":"1w 2c0 2AC 1TC 19H 2JS 1TS 2QS 1AS 2KS","start":[12,5,5],"limit":10,"armoede":true,"want":[1]}
+{"dealer":3,"cards":["","","","TH8C7H9S","7DQCJCAD"],"acts":"3w 4w 3c0 4c0 3w 4w 3c0 4c0 48D 3TD 3AH 4t 3a1 4KH 3TS 4AS 3QD 48H","start":[11,10,10,8,5],"limit":10,"armoede":false,"want":[4,3,4,3]}
+{"dealer":0,"cards":["THQSTDQH","JCTSJSKHKH","",""],"acts":"0w 1c0 1JC 0AC 0QC 1TS 07D 1JS 0KS 1KH","start":[9,8,10,12],"limit":10,"armoede":false,"want":[0]}
+{"dealer":5,"cards":["TDJHAC8C8C","JS9D8HQC","TSKHTCJD","AH7DQHKD","QS9HTHAS","AD9CKS9S9S"],"acts":"2w 4w 3c1 5c1 0TD 19D 3KD 5AD 0JH 1t 3a0 5a1 0a1 18H 59C 1QC 5t 0a1 1a0 5KS 0AC 08C 59S","start":[4,10,2,8,8,7],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["TH7S9H8S8S","JC8C8D9D"],"acts":"1w 0c0 1t 0a1 19C 0TH 17C 07S 1TD 09H 17H 08S","start":[1,2],"limit":15,"armoede":false,"want":[1]}
+{"dealer":0,"cards":["KHJHKC9C","TC7S9DJD"],"acts":"0w 1c0 0w 1c0 1JD 0QS 1t 0a0","start":[0,1],"limit":10,"armoede":true,"want":[0,0]}
+{"dealer":3,"cards":["","7SJSKSQS","","JDJHASTD","QHKHACQD"],"acts":"4w 1w 3w 1c0 3c0 3c0 4c0 4c0 1c1 4TC 19C 48S 1TS 18D 4t 1o 4a1 4KD 1AH 48C","start":[16,11,15,14,12],"limit":15,"armoede":false,"want":[4,1]}
+{"dealer":3,"cards":["TCQDKHAD","7HJCJDJHJH","TSQS7C7S","TDKC9S9D9D"],"acts":"2w 0w 1c1 3c1 17H 3TD 1JC 3KC 39S 1JD 39D 1JH","start":[1,0,1,1],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["KDQD7HAC","JSAD7SAS","TDQS9STH"],"acts":"1w 2w 2c0 0c0 0c0 1c0 1KC 28S 0AC 0t 1a1 2o 0a0 1a0","start":[5,5,7],"limit":15,"armoede":true,"want":[1,2]}
+{"dealer":0,"cards":["JHTSQC7D","TD8CJCTH",""],"acts":"0w 1w 0c0 1c0 17C 0JD 1AS 0t 1a1 07H 1TC 0QD 19S 0KD","start":[12,10,15],"limit":15,"armoede":true,"want":[1,0]}
+{"dealer":1,"cards":["JC7S8DQCQC","TSKSJDKCKC","8C8HKDKH"],"acts":"2w 0c0 1c0 2JH 0JC 1TS 2QS 07S 1KS 08D 1t 2a0 0a1 1JD 0QC 1KC","start":[1,0,1],"limit":10,"armoede":false,"want":[2]}
+{"dealer":1,"cards":["AHTSQC7D","JDJH8CJC",""],"acts":"0w 1c1","start":[11,13,18],"limit":15,"armoede":true,"want":[]}
+{"dealer":4,"cards":["","QD8HQHKC","JH8S9SAS","JDQC8DTDTD","KD9C8C7C7C"],"acts":"1w 2w 2c0 3c0 4c1 3c0 4c0 2w 3c0 4c0 2w 3c1 3JD 4t 3a1 4KD 49C 3QC 48C 38D 47C 3TD","start":[15,8,14,9,13],"limit":15,"armoede":false,"want":[2,2]}
+{"dealer":3,"cards":["AD8H8SJSJS","KHQSKD8C","AH8DKS7S","TDJDAS7D7D","QC7C7H9S",""],"acts":"1w 2w 2c0 3c0 4c0 0c1 3c1 3a1 4a1 0AD 3t 0a1 4a0 3TD 3JD 08H 3AS 08S 0JS 37D","start":[14,12,13,9,7,15],"limit":15,"armoede":true,"want":[]}
+{"dealer":0,"cards":["JD7STC7C","7DJSKHAD"],"acts":"0w 1c1","start":[2,1],"limit":15,"armoede":true,"want":[]}

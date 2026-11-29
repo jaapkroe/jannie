@@ -29,7 +29,7 @@ func rec(t, id, at string, fields ...any) string {
 func person(seat int, name string) player {
 	return player{Seat: seat, Name: name, IP: "192.0.2.1", Device: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"}
 }
-func bot(seat int) player { return player{Seat: seat, Bot: "kees", Level: "normaal"} }
+func bot(seat int) player { return player{Seat: seat, Name: "Kees de Visser (AI)", Bot: "kees", Level: "normaal"} }
 
 // logs writes files ("game/games-2026-11.jsonl": lines) under a new root.
 func logs(t *testing.T, files map[string]string) string {
@@ -234,37 +234,138 @@ func TestKlassementToepen(t *testing.T) {
 	}
 }
 
+// A stand-in keeps the seat for the person it names, whether they came
+// back or not (the log writes no record on their return): Anna, replaced
+// at hand 2, has the match's win, the hands from then on, and the top
+// score. A shared top with three players is a draw for the seats at the
+// top and a loss for the one below. Milliseconds.
+func TestStandInAndSharedTop(t *testing.T) {
+	hand := func(id, at string, roem int) string {
+		return rec("hand", id, at, "hand", 1, "result", map[string]any{"players": 4, "trumpBy": 0, "roem": []int{roem, 0}})
+	}
+	log := rec("match", "a1", at("10:00"), "players", []player{person(0, "Anna"), person(1, "Bram"), bot(2), bot(3)}) +
+		hand("a1", at("10:05"), 20) +
+		rec("seat", "a1", at("10:06"), "hand", 2, "player", player{Seat: 0, Name: "Anna", Bot: "invaller", Level: "normaal"}) +
+		hand("a1", at("10:10"), 50) + hand("a1", at("10:15"), 100) +
+		rec("end", "a1", at("10:20"), "total", []int{900, 700}, "winner", 0) +
+		rec("match", "a2", at("11:00"), "players", []player{person(0, "Cor"), person(1, "Dina"), person(2, "Eva")}) +
+		rec("end", "a2", at("11:20"), "total", []int{500, 500, 300}, "winner", -1)
+	root := logs(t, map[string]string{"klaverjas/games-2026-11.jsonl": log})
+	r := ranking(t, root, "klaverjas", "")
+	if a := r["Anna"]; a.Matches != 1 || a.Won != 1 || a.Roem != 100 || a.Trumps != 3 {
+		t.Errorf("Anna: %+v", a)
+	}
+	if r["Cor"].Tied != 1 || r["Dina"].Tied != 1 || r["Eva"].Lost != 1 || r["Eva"].Tied != 0 {
+		t.Errorf("shared top: %+v %+v %+v", r["Cor"], r["Dina"], r["Eva"])
+	}
+	var o overview
+	getJSON(t, testApp(t, root), "/api/stats", &o)
+	if top := o.Games[0].Top; len(top) != 1 || top[0].Winners[0].Name != "Anna" || top[0].Winners[0].Bot != "" {
+		t.Errorf("top: %+v", top)
+	}
+}
+
+// The Feedback screen holds the newest 1,000 notes and says how many
+// there are, and a match's detail its first 10,000 lines, said to be cut.
+// 1,005 notes and 10,005 lines; milliseconds.
+func TestCaps(t *testing.T) {
+	var fb, long strings.Builder
+	fb.WriteString(rec("match", "f1", at("10:00"), "players", []player{person(0, "Anna")}))
+	for i := range 1005 {
+		fb.WriteString(rec("feedback", "f1", fmt.Sprintf("2026-11-10T10:%02d:%02dZ", i/60, i%60), "name", "Anna", "text", "proef"))
+	}
+	long.WriteString(rec("match", "abc1", at("10:00"), "players", []player{person(0, "Anna")}))
+	for i := range 10004 {
+		long.WriteString(rec("hand", "abc1", at("11:00"), "hand", i+1))
+	}
+	h := testApp(t, logs(t, map[string]string{"proef/games-2026-11.jsonl": fb.String(), "lang/games-2026-11.jsonl": long.String()}))
+	var notes struct {
+		Feedback []note
+		Total    int
+	}
+	getJSON(t, h, "/api/feedback?game=proef", &notes)
+	if len(notes.Feedback) != maxNotes || notes.Total != 1005 || notes.Feedback[0].At.Minute() != 16 {
+		t.Errorf("feedback: %d of %d, newest %v", len(notes.Feedback), notes.Total, notes.Feedback[0].At)
+	}
+	var d detail
+	getJSON(t, h, "/api/match/lang/abc1", &d)
+	if len(d.Lines) != maxLines || !d.Cut || !strings.Contains(d.Lines[0], `"t":"match"`) {
+		t.Errorf("lines: %d, cut %v", len(d.Lines), d.Cut)
+	}
+}
+
 // unchecked settles the claims from voorhand and tells each asking from
 // the next by the order of the seats: claims made out of that order;
-// another time for a was; a claim on armoede, shown and asked of nobody;
-// a checker of a real was who goes out, so is not asked again, beside a
-// claim on armoede; a seat out of the match, which voorhand skips. Four
-// seats, dealer 3, unless said.
+// another time for a was; a claim on armoede (a seat on limit − 1), shown
+// and asked of nobody; a checker of a real was who goes out, so is not
+// asked again, beside a claim on armoede; a seat out of the match, which
+// voorhand skips; the review's smallest case, where the claimant asked
+// next never acts again. Four seats, dealer 3, limit 10, unless said; the
+// engine's own answers are in TestUncheckedEngine.
 func TestUnchecked(t *testing.T) {
 	four, three := []string{"AS", "KS", "QS", "JS"}, []string{"AS", "KS", "QS"}
 	for _, c := range []struct {
-		acts   string
-		cards  []string
-		dealer int
-		want   []int
+		acts    string
+		cards   []string
+		dealer  int
+		start   []int
+		armoede bool
+		want    []int
 	}{
-		{"1w 2c0 3c0 0c0 1t", four, 3, []int{1}},
-		{"1w 2c0 3c1", four, 3, nil},
-		{"2w 0w 1c0 2c0 3c0 3c0 0c1", four, 3, []int{0}},
-		{"0w 1c0 2c0 3c0 0w 1c1", four, 3, []int{0}},
-		{"0w 2w 3c0 0c0 1c0 3t 0a1 1a1 2a1", four, 3, []int{2}},
-		// Seat 2 checks seat 0's real was and goes out; seat 1's claim is put to seat 0 alone.
-		{"0w 1w 2w 1c0 2c1 0c0", three, 2, []int{1}},
+		{"1w 2c0 3c0 0c0 1t", four, 3, nil, true, []int{1}},
+		{"1w 2c0 3c1", four, 3, nil, true, nil},
+		{"2w 0w 1c0 2c0 3c0 3c0 0c1", four, 3, nil, true, []int{0}},
+		{"0w 1c0 2c0 3c0 0w 1c1", four, 3, nil, true, []int{0}},
+		{"0w 2w 3c0 0c0 1c0 3t 0a1 1a1 2a1", four, 3, []int{9, 0, 0, 0}, true, []int{2}},
+		// Seat 2, on 9 without armoede, checks seat 0's real was and goes out; seat 1's claim is put to seat 0 alone.
+		{"0w 1w 2w 1c0 2c1 0c0", three, 2, []int{0, 0, 9}, false, []int{1}},
 		// Seat 0 is on armoede, then checks seat 1's real was and goes out; seat 2's claim is put to seat 1.
-		{"0w 1w 2w 2c0 0c1 1c0 1t 2a1", three, 2, []int{2}},
+		{"0w 1w 2w 2c0 0c1 1c0 1t 2a1", three, 2, []int{9, 0, 0}, true, []int{2}},
 		// Seat 2 is out of the match: voorhand is 3, and seat 2 is never asked.
-		{"0w 3w 0c0 1c0 1c0 3c0", []string{"AS", "KS", "", "JS"}, 1, []int{3, 0}},
-		{"0w 1c0 2c0", three, 2, []int{0}},
-		{"", four, 3, nil},
+		{"0w 3w 0c0 1c0 1c0 3c0", []string{"AS", "KS", "", "JS"}, 1, nil, true, []int{3, 0}},
+		// Claim 1 let through, seat 2's on armoede shown, claim 0 checked by seat 2 and caught.
+		{"2w 0w 1w 2c0 0c0 1c0 2c1 1a1 2KS 1AS", three, 0, []int{0, 0, 9}, true, []int{1}},
+		{"0w 1c0 2c0", three, 2, nil, true, []int{0}},
+		{"", four, 3, nil, true, nil},
 	} {
-		if got := unchecked(c.acts, c.cards, c.dealer); !slices.Equal(got, c.want) {
+		if got := unchecked(c.acts, c.cards, c.dealer, c.start, 10, c.armoede); !slices.Equal(got, c.want) {
 			t.Errorf("%q: %v, want %v", c.acts, got, c.want)
 		}
+	}
+}
+
+// unchecked against rounds the toepen engine played, written as the
+// server writes them (admin/testdata/claims.jsonl, made by a throwaway
+// program outside the admin): the 33 rounds of 170,741 that an earlier
+// rule got wrong, each with a claim on armoede, and 330 others with
+// claims, each with the claims the engine itself let pass. 363 rounds;
+// milliseconds.
+func TestUncheckedEngine(t *testing.T) {
+	b, err := os.ReadFile("testdata/claims.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var c struct {
+			Dealer  int
+			Cards   []string
+			Acts    string
+			Start   []int
+			Limit   int
+			Armoede bool
+			Want    []int
+		}
+		if err := json.Unmarshal([]byte(l), &c); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		if got := unchecked(c.Acts, c.Cards, c.Dealer, c.Start, c.Limit, c.Armoede); !slices.Equal(got, c.Want) && len(got)+len(c.Want) > 0 {
+			t.Errorf("%s: %v, want %v", l, got, c.Want)
+		}
+	}
+	if n < 300 {
+		t.Errorf("%d rounds", n)
 	}
 }
 
@@ -313,7 +414,7 @@ func TestRounds(t *testing.T) {
 	}
 }
 
-// Nu bezig: a match without end or close, a person at the table and a
+// Bezig: a match without end or close, a person at the table and a
 // line in the last 30 minutes, none after now. In the first 30 minutes
 // of December the month before is read; later only for a match that
 // started in it and still writes. The newest match record gives the

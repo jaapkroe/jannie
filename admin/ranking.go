@@ -75,7 +75,17 @@ func (a *app) standings(game string, ms []*match, against string) []standing {
 			}
 			return s
 		}
+		limit, _ := m.rec.Opts["limit"].(float64)
+		armoede, _ := m.rec.Opts["armoede"].(bool)
+		points := make([]int, len(m.rec.Players)) // toepen's at the start of a round
 		for _, rd := range m.played {
+			var washes []int
+			if game == "toepen" {
+				washes = unchecked(rd.Acts, rd.Cards, rd.Dealer, points, int(limit), armoede)
+				if len(rd.Result.Points) == len(points) {
+					points = rd.Result.Points
+				}
+			}
 			once := map[*standing]bool{}
 			for _, p := range m.seatsAt(rd.seats) {
 				if s := who(p); s != nil && !once[s] {
@@ -84,7 +94,7 @@ func (a *app) standings(game string, ms []*match, against string) []standing {
 					case "klaverjas":
 						s.klaverjasHand(rd, p.Seat)
 					case "toepen":
-						s.toepenRound(rd, p.Seat)
+						s.toepenRound(rd, p.Seat, washes)
 					}
 				}
 			}
@@ -109,7 +119,7 @@ func (a *app) standings(game string, ms []*match, against string) []standing {
 				s.Best = &own
 			}
 			switch {
-			case r.winner < 0:
+			case r.winner < 0 && own == slices.Max(r.total):
 				s.Tied++
 			case r.scorer[i] == r.winner:
 				s.Won++
@@ -192,12 +202,12 @@ func (s *standing) klaverjasHand(rd round, seat int) {
 
 // toepenRound counts a toepen round for the player at seat: a round won
 // in which it toeped (its act t; an overtoep, o, is no toep), and its
-// claims of a vuile was nobody checked.
-func (s *standing) toepenRound(rd round, seat int) {
+// claims of a vuile was nobody checked (washes, of unchecked).
+func (s *standing) toepenRound(rd round, seat int, washes []int) {
 	if rd.Result.Winner == seat && slices.Contains(strings.Fields(rd.Acts), strconv.Itoa(seat)+"t") {
 		s.Toeps++
 	}
-	for _, c := range unchecked(rd.Acts, rd.Cards, rd.Dealer) {
+	for _, c := range washes {
 		if c == seat {
 			s.Washes++
 		}
@@ -206,26 +216,37 @@ func (s *standing) toepenRound(rd round, seat int) {
 
 // unchecked is the seats of a toepen round whose claim of a vuile was
 // nobody checked, from its acts, the cards dealt per seat ("" for a seat
-// out of the match) and its dealer (games/toepen/README.md#server).
+// out of the match), its dealer, and each seat's points at its start
+// with the match's limit and armoede option (games/toepen/README.md#server).
+//
 // The claims of a time for a was (w) are settled one by one from
-// voorhand, whatever their order in the acts: the others still in are
-// asked in turn from the claimant's left, and each checks (c1) or lets
-// it pass (c0) until one checks. A claim on armoede is shown, asked of
-// nobody, and a claimant who went out of the round meanwhile (by
-// checking a real one) is skipped; neither counts. An asking runs
-// clockwise from its claimant and never reaches it, so the next asking
-// starts at a seat no further from the claimant than the last one asked.
-// Its claimant is the first claim still to settle, in voorhand's order,
-// with no seat between it and the first seat asked that acts later in the
-// round, so is still in; the claims before it were skipped.
-func unchecked(acts string, cards []string, dealer int) []int {
+// voorhand, whatever their order in the acts. A claim on armoede (a seat
+// on limit − 1 with armoede on) is shown and asked of nobody. Any other
+// claim is asked of the others still in, in turn from the claimant's
+// left, each checking (c1) or letting it pass (c0) until one checks; a
+// claim all of them let pass counts. A claimant that went out meanwhile
+// is skipped, which only a seat can whose points at the start and checks
+// since reach the limit (a check of a real one costs the checker a point).
+// An asking runs clockwise from its claimant and never reaches it, so the
+// next asking starts at a seat no further from the claimant than the last
+// one asked. Its claimant is the first claim still to settle that cannot
+// have gone out, or, before it, one with no seat between it and the first
+// seat asked that acts later in the round (so is still in); the claims
+// before it were skipped.
+func unchecked(acts string, cards []string, dealer int, start []int, limit int, armoede bool) []int {
 	n := len(cards)
 	toks := strings.Fields(acts)
-	last := make([]int, n) // the place of each seat's last act
+	last := make([]int, n) // the place of each seat's last act, from 1
 	for i, tok := range toks {
 		if s := int(tok[0]) - '0'; s >= 0 && s < n {
 			last[s] = i + 1
 		}
+	}
+	points := func(s int) int {
+		if s < len(start) {
+			return start[s]
+		}
+		return 0
 	}
 	voorhand := 0
 	for k := 1; k <= n; k++ {
@@ -235,6 +256,7 @@ func unchecked(acts string, cards []string, dealer int) []int {
 		}
 	}
 	dist := func(from, to int) int { return (to - from + n) % n }
+	checks := make([]int, n) // the checks each seat has made so far
 	var out []int
 	var claims []int       // of the present time for a was, still to settle, in voorhand's order
 	claimant, far := -1, 0 // the claim asked about, and its last seat asked, counted from it
@@ -256,23 +278,27 @@ func unchecked(acts string, cards []string, dealer int) []int {
 			if asked {
 				claims, asked = nil, false
 			}
-			if !slices.Contains(claims, s) {
-				claims = append(claims, s)
-				slices.SortFunc(claims, func(a, b int) int { return dist(voorhand, a) - dist(voorhand, b) })
+			if armoede && limit > 0 && points(s) == limit-1 || slices.Contains(claims, s) {
+				continue // shown, not asked about
 			}
+			claims = append(claims, s)
+			slices.SortFunc(claims, func(a, b int) int { return dist(voorhand, a) - dist(voorhand, b) })
 		case "c0", "c1":
 			asked = true
 			if claimant >= 0 && dist(claimant, s) <= far {
 				passed()
 			}
 			if claimant < 0 {
-				k := slices.IndexFunc(claims, func(c int) bool {
+				fits := func(c int) bool { // no seat still in between c and s
 					for b := (c + 1) % n; b != s; b = (b + 1) % n {
-						if b == c || last[b] > i {
+						if last[b] > i {
 							return false
 						}
 					}
 					return c != s
+				}
+				k := slices.IndexFunc(claims, func(c int) bool {
+					return limit > 0 && points(c)+checks[c] < limit || fits(c)
 				})
 				if k < 0 {
 					continue
@@ -281,6 +307,7 @@ func unchecked(acts string, cards []string, dealer int) []int {
 			}
 			far = dist(claimant, s)
 			if act == "c1" {
+				checks[s]++
 				claimant = -1
 			}
 		default:

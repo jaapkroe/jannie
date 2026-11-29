@@ -63,7 +63,7 @@ func (a *app) list(w http.ResponseWriter, f filter) {
 	for _, g := range games {
 		ms, _, err := load(a.dir(g), g, f.From, f.To, "")
 		if err != nil {
-			errs[g] = "Het logboek is niet leesbaar: " + err.Error()
+			errs[g] = a.unreadable(g, err)
 			continue
 		}
 		for _, m := range ms {
@@ -141,19 +141,23 @@ type note struct {
 	Trick int       `json:"trick,omitempty"`
 }
 
-// feedback is the feedback written in f's period to games, newest first.
+// maxNotes caps the Feedback screen: the newest so many.
+const maxNotes = 1000
+
+// feedback is the feedback written in f's period to games, newest first,
+// the newest maxNotes of it, with how much there is.
 func (a *app) feedback(games []string, f filter) map[string]any {
 	notes := []note{}
 	errs := map[string]string{}
 	for _, g := range games {
 		_, fb, err := load(a.dir(g), g, f.From, f.To, "")
 		if err != nil {
-			errs[g] = "Het logboek is niet leesbaar: " + err.Error()
+			errs[g] = a.unreadable(g, err)
 		}
 		for _, r := range fb {
 			notes = append(notes, note{Game: g, Match: r.Match, At: r.At, Name: r.Name, Text: r.Text, Hand: r.Hand, Trick: r.Trick})
 		}
 	}
 	slices.SortStableFunc(notes, func(x, y note) int { return y.At.Compare(x.At) })
-	return map[string]any{"feedback": notes, "errors": errs}
+	return map[string]any{"feedback": notes[:min(maxNotes, len(notes))], "total": len(notes), "errors": errs}
 }
