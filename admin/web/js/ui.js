@@ -1,6 +1,8 @@
-// The admin page's DOM helpers. Elements come from tags and text only,
-// never from HTML: names, feedback and User-Agents are typed by players.
-import { num, pct, scale } from './fmt.js';
+// The admin page's DOM helpers and shared pieces. Elements come from tags
+// and text only, never from HTML: names, feedback and User-Agents are
+// typed by players.
+import { emptyArt, errorArt, icon } from './art.js';
+import { PERIODS, byHue, monthName, monthStep, periodKind, spanDays, thisMonth, title } from './fmt.js';
 
 // An element: props are attributes, 'class', 'text' (its text) or an
 // 'on…' listener; children are nodes or text, null left out.
@@ -17,80 +19,127 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
-const svg = (tag, attrs = {}, ...kids) => {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  el.append(...kids);
-  return el;
-};
-
-// A table in a box of its own, which scrolls sideways on a narrow
-// screen: the column titles (a numeric one ends in '#', "Potjes#") and
-// rows of cells, text or nodes.
-export function table(head, rows) {
-  const n = head.map(c => c.endsWith('#'));
-  return h('div', { class: 'scroll' }, h('table', {},
-    h('thead', {}, h('tr', {}, head.map((c, i) => h('th', { class: n[i] ? 'n' : null, text: c.replace(/#$/, '') })))),
-    h('tbody', {}, tableRows(head, rows))));
+// A card of the grid, span columns of twelve wide, with a head (a title,
+// a line under it, and controls on its right) when title is given.
+export function card(span, title, { sub, tools = [], cls = '' } = {}, ...body) {
+  return h('section', { class: `card s${span} ${cls}`.trim() },
+    title ? h('div', { class: 'card-head' }, h('h2', { text: title }), tools, sub ? h('p', { text: sub }) : null) : null, body);
 }
 
-// The rows of a table with head, to add to it later.
-export function tableRows(head, rows) {
-  const n = head.map(c => c.endsWith('#'));
-  return rows.map(r => h('tr', {}, r.map((c, i) => h('td', { class: n[i] ? 'n' : null }, c ?? ''))));
+// A screen's head: its picture, title and a line.
+export const head = (art, title, line) => h('div', { class: 'head' }, art, h('div', {}, h('h1', { text: title }), line ? h('p', { text: line }) : null));
+
+// A KPI tile: its icon in a pastel circle, label, value and the change
+// against the period before ({dir, text} of fmt.delta), with what that is.
+export function kpi(iconName, tint, label, value, change, against) {
+  return h('div', { class: 'card kpi' },
+    h('span', { class: `ic u-${tint}` }, icon(iconName)),
+    h('span', { class: 'l', text: label }),
+    h('span', { class: 'v', text: value }),
+    change ? h('span', { class: 'd' }, h('b', {}, icon(change.dir > 0 ? 'up' : change.dir < 0 ? 'down' : 'level', 'arr'), change.text),
+      h('span', { text: `t.o.v. ${against}` })) : h('span', { class: 'd', text: against ? 'niet te vergelijken' : 'geen vergelijking bij Alles' }));
 }
 
-// A titled table of counts by label, the largest first, each with its
-// share of whole (default: of their sum) and a bar; at most limit rows,
-// the rest as "overig".
-export function barTable(title, counts, limit = 10, whole = 0) {
-  const rows = Object.entries(counts || {}).filter(([, c]) => c).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-  const total = whole || rows.reduce((t, [, c]) => t + c, 0);
-  if (rows.length > limit) rows.push(['overig', rows.splice(limit - 1).reduce((t, [, c]) => t + c, 0)]);
-  const max = Math.max(1, ...rows.map(([, c]) => c));
-  return h('section', { class: 'counts' }, h('h3', { text: title }), rows.length
-    ? h('table', {}, h('tbody', {}, rows.map(([label, c]) => {
-      const bar = h('span', { class: 'bar' });
-      bar.style.width = `${(100 * c) / max}%`;
-      return h('tr', {}, h('td', { text: label || '–' }), h('td', { class: 'n', text: num(c) }),
-        h('td', { class: 'n dim', text: pct(c, total) }), h('td', { class: 'barcell' }, bar));
-    })))
-    : h('p', { class: 'dim', text: 'Geen.' }));
-}
-
-// How a match ended, by the order of the server's counts.
-export const STATUS = ['uitgespeeld', 'verlaten', 'afgebroken of bezig'];
-
-// The stacked bars of the matches per bucket ({label, vals}), width px
-// wide, with the grid's counts, a few labels under it, a tooltip per bar
-// and the legend.
-export function chart(list, width) {
-  const W = Math.max(280, Math.round(width)), H = 150, L = 30, B = 20;
-  const { step, top } = scale(Math.max(...list.map(b => b.vals[0] + b.vals[1] + b.vals[2])));
-  const bw = (W - L) / Math.max(1, list.length);
-  const y = v => H - B - ((H - B - 8) * v) / top;
-  const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img',
-    'aria-label': 'Partijen per dag of maand' });
-  for (let v = 0; v <= top; v += step) {
-    g.append(svg('line', { x1: L, x2: W, y1: y(v), y2: y(v), class: 'grid' }),
-      svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, num(v)));
+// The filter row: the periods (with month, a month picker first), and the
+// games as chips, with all for a chip of every game. link(patch) is the
+// fragment of the state with patch.
+export function filters(ctx, { month = false, all = true } = {}) {
+  const { state, link, games, hue } = ctx;
+  const kind = periodKind(state.p || ctx.period);
+  const p = state.p || ctx.period;
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Periode' },
+    month ? h('a', { href: link({ p: /^\d{4}-\d{2}$/.test(p) ? p : thisMonth() }), text: 'Maand', 'aria-current': kind === 'maand' ? 'true' : null }) : null,
+    PERIODS.map(([k, label]) => h('a', {
+      href: k === 'aangepast' ? link({ p: spanDays(p).join('..') }) : link({ p: k }), text: label,
+      'aria-current': kind === k ? 'true' : null,
+    })));
+  const row = h('div', { class: 'filters' }, seg);
+  if (kind === 'maand') {
+    const next = monthStep(p, 1), last = next > thisMonth();
+    row.append(h('div', { class: 'stepper', role: 'group', 'aria-label': 'Maand' },
+      h('a', { href: link({ p: monthStep(p, -1) }), 'aria-label': 'Vorige maand' }, icon('left', 'arr')),
+      h('b', { text: monthName(p) }),
+      h('a', { href: link({ p: next }), 'aria-label': 'Volgende maand', 'aria-disabled': last ? 'true' : null }, icon('right', 'arr'))));
   }
-  const marks = new Set([0, Math.floor((list.length - 1) / 2), list.length - 1]);
-  list.forEach((b, i) => {
-    const x = L + i * bw;
-    const col = svg('g', {}, svg('title', {}, `${b.label}: ${b.vals.map((v, k) => `${v} ${STATUS[k]}`).join(', ')}`),
-      svg('rect', { x, width: bw, y: 0, height: H - B, class: 'hit' }));
-    let base = 0;
-    b.vals.forEach((v, k) => {
-      if (v) col.append(svg('rect', { x: x + bw * 0.12, width: Math.max(1, bw * 0.76), y: y(base + v), height: y(base) - y(base + v), class: `s${k}` }));
-      base += v;
-    });
-    if (marks.has(i)) col.append(svg('text', { x: x + bw / 2, y: H - 5, 'text-anchor': i === 0 ? 'start' : i === list.length - 1 ? 'end' : 'middle' }, b.label));
-    g.append(col);
-  });
-  return h('figure', { class: 'chartbox' }, g,
-    h('figcaption', { class: 'legend' }, STATUS.map((s, k) => h('span', {}, h('i', { class: `s${k}` }), s))));
+  if (kind === 'aangepast') {
+    const [a, b] = spanDays(p);
+    const from = h('input', { type: 'date', value: a, 'aria-label': 'Van' }), to = h('input', { type: 'date', value: b, 'aria-label': 'Tot en met' });
+    row.append(h('form', { class: 'dates', onsubmit: e => {
+      e.preventDefault();
+      if (from.value && to.value) location.hash = link({ p: `${from.value}..${to.value}` });
+    } }, h('label', {}, 'Van', from), h('label', {}, 't/m', to), h('button', { class: 'btn small', type: 'submit', text: 'Toon' })));
+  }
+  row.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Spel' },
+    all ? h('a', { class: 'chip plain', href: link({ spel: '' }), text: 'Alle spellen', 'aria-current': state.spel ? null : 'true' }) : null,
+    byHue(games, hue).map(g => h('a', { class: `chip h-${hue[g]}`, href: link({ spel: g }), 'aria-current': (all ? state.spel : ctx.game) === g ? 'true' : null },
+      h('i', { class: 'dot' }), title(g)))));
+  return row;
 }
 
-// A figure with its label.
-export const kpi = (label, value, href) => h(href ? 'a' : 'div', { class: 'kpi', href }, h('b', { text: value }), h('span', { text: label }));
+// Tabs of games within a card: a button per game, the chosen pressed;
+// pick(game) shows one.
+export function gameTabs(games, hue, chosen, pick) {
+  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Spel' });
+  const draw = current => tabs.replaceChildren(...games.map(g => h('button', {
+    type: 'button', class: `h-${hue[g]}`, 'aria-pressed': g === current ? 'true' : 'false',
+    onclick: () => { draw(g); pick(g); },
+  }, h('i', { class: 'dot' }), title(g))));
+  draw(chosen);
+  return tabs;
+}
+
+// A command to copy, with its button: the clipboard where the browser
+// allows it, else the command selected for the keyboard.
+export function command(text) {
+  const code = h('code', { text });
+  const label = h('span', { text: 'Kopieer' });
+  const btn = h('button', { type: 'button', class: 'copy', 'aria-label': `Kopieer ${text}` }, icon('copy'), label);
+  const done = word => {
+    btn.classList.add('done');
+    label.textContent = word;
+    setTimeout(() => { btn.classList.remove('done'); label.textContent = 'Kopieer'; }, 1600);
+  };
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      done('Gekopieerd');
+    } catch {
+      const r = document.createRange();
+      r.selectNodeContents(code);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+      done('Geselecteerd');
+    }
+  });
+  return h('div', { class: 'cmd' }, code, btn);
+}
+
+// A friendly empty state, and one for a log that cannot be read.
+export const empty = (title, line, small = false) => h('div', { class: `empty${small ? ' small' : ''}` }, emptyArt(), h('b', { text: title }),
+  line ? h('p', { text: line }) : null);
+export const failed = (title, line) => h('div', { class: 'empty' }, errorArt(), h('b', { text: title }), line ? h('p', { text: line }) : null);
+
+// A table: columns {label, n (numeric), cls} and rows of cells, text or
+// nodes; rows as cards on a phone with list.
+export function table(cols, rows, { list = false } = {}) {
+  return h('div', { class: 'tbl-wrap' }, h('table', { class: `tbl${list ? ' rows' : ''}` },
+    h('thead', {}, h('tr', {}, cols.map(c => h('th', { class: c.n ? 'n' : null, scope: 'col', text: c.label })))),
+    h('tbody', {}, tableRows(cols, rows))));
+}
+
+// The rows of a table of cols, to add to it later.
+export function tableRows(cols, rows) {
+  return rows.map(r => h('tr', {}, r.map((cell, i) => h('td', {
+    class: [cols[i].n ? 'n' : '', cols[i].cls || ''].join(' ').trim() || null, 'data-l': cols[i].tag || null,
+  }, cell ?? ''))));
+}
+
+// A thin bar of share (0–1) in the hue of the element around it.
+export function meter(share) {
+  const fill = h('i');
+  fill.style.width = `${Math.max(0, Math.min(1, share)) * 100}%`;
+  return h('span', { class: 'meter' }, fill);
+}
+
+// A game's name as a tag in its hue.
+export const gameTag = (game, hue) => h('span', { class: `tag game h-${hue}` }, h('i', { class: 'dot' }), title(game));

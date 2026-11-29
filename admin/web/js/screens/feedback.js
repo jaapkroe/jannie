@@ -1,16 +1,24 @@
 // Feedback (docs/admin.md#feedback): what players wrote in the period,
 // newest first, in full, with a link to its match.
-import { dateTime, num } from '../fmt.js';
-import { h } from '../ui.js';
+import { headArt, icon } from '../art.js';
+import { dateTime, num, periodRange, periodWords, roundWord, title } from '../fmt.js';
+import { card, empty, filters, gameTag, h, head } from '../ui.js';
 
 export async function render(ctx) {
-  const out = await ctx.api(`/api/feedback?${ctx.query()}`);
-  return h('div', {},
-    Object.entries(out.errors || {}).map(([g, e]) => h('p', { class: 'error', text: `${g}: ${e}` })),
-    h('p', { class: 'summary', text: out.feedback.length ? `${num(out.feedback.length)} keer feedback.` : 'Geen feedback in deze periode.' }),
-    out.feedback.map(f => h('article', { class: 'note' },
-      h('p', { class: 'dim' }, `${dateTime(Date.parse(f.at))} · ${f.game} · ${f.name || '–'}`,
-        f.hand ? ` · potje ${f.hand}${f.trick ? `, slag ${f.trick}` : ''}` : '', ' · ',
-        h('a', { href: ctx.link({ screen: 'partij', args: [f.game, f.match] }), text: 'partij' })),
-      h('p', { class: 'text', text: f.text }))));
+  const p = ctx.state.p || '30d';
+  ctx = { ...ctx, period: '30d' };
+  const out = await ctx.api(`/api/feedback?${ctx.query(periodRange(p), { game: ctx.state.spel })}`);
+  const n = out.feedback.length;
+  return h('div', {}, head(headArt('feedback'), 'Feedback', 'Wat spelers schreven, de nieuwste eerst, met de partij erbij.'), filters(ctx),
+    h('div', { class: 'grid' },
+      Object.entries(out.errors || {}).map(([g, e]) => card(12, null, {}, h('p', { class: 'error-line', text: `${title(g)}: ${e}` }))),
+      n ? h('p', { class: 'summary span12', text: `${num(n)} keer feedback ${periodWords(p)}.` }) : null,
+      n ? out.feedback.map(f => card(12, null, { cls: `note h-${ctx.hue[f.game] || 'slate'}` },
+        h('span', { class: 'av' }, icon('chat')),
+        h('div', {},
+          h('div', { class: 'meta' }, h('b', { text: f.name || '–' }), gameTag(f.game, ctx.hue[f.game] || 'slate'), h('span', { text: dateTime(Date.parse(f.at)) }),
+            f.hand ? h('span', { text: `${roundWord(f.game)} ${f.hand}${f.trick ? `, slag ${f.trick}` : ''}` }) : null,
+            h('a', { href: ctx.link({ screen: 'partij', args: [f.game, f.match] }), text: 'Bekijk de partij' })),
+          h('p', { class: 'text', text: f.text }))))
+        : card(12, null, {}, empty('Geen feedback in deze periode', `Niemand schreef iets ${periodWords(p)}.`))));
 }

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -76,24 +75,32 @@ func scan(dir string, from, to time.Time, fn func([]byte)) error {
 	}
 	lo, hi := from.UTC().Format("2006-01"), "9999-12"
 	if !to.IsZero() {
-		u := to.UTC()
-		hi = time.Date(u.Year(), u.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01")
+		hi = nextMonth(to).Format("2006-01")
 	}
 	for _, m := range files {
-		if m < lo || m > hi {
-			continue
-		}
-		f, err := os.Open(filepath.Join(dir, "games-"+m+".jsonl"))
-		if err != nil {
-			return err
-		}
-		err = eachLine(f, fn)
-		f.Close()
-		if err != nil {
-			return err
+		if m >= lo && m <= hi {
+			if err := scanMonth(dir, m, fn); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
+}
+
+// scanMonth calls fn with every line of dir's file of month "2006-01".
+func scanMonth(dir, month string, fn func([]byte)) error {
+	f, err := os.Open(filepath.Join(dir, "games-"+month+".jsonl"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return eachLine(f, fn)
+}
+
+// nextMonth is the start of the UTC month after t's.
+func nextMonth(t time.Time) time.Time {
+	u := t.UTC()
+	return time.Date(u.Year(), u.Month()+1, 1, 0, 0, 0, 0, time.UTC)
 }
 
 // eachLine calls fn with every line of r, without its "\n", of at most
@@ -154,6 +161,7 @@ type record struct {
 	Hand    int            `json:"hand"`
 	Player  *player        `json:"player"`
 	Total   []int          `json:"total"`
+	Winner  *int           `json:"winner"`
 	Reason  string         `json:"reason"`
 	Name    string         `json:"name"`
 	Text    string         `json:"text"`
@@ -166,8 +174,8 @@ var decoded = map[string]bool{"match": true, "seat": true, "end": true, "close":
 
 // read reads a line: in full for the records the admin uses and for a
 // line that does not start as the writers start one, else only its t,
-// match, at and a hand right after them. A field of another type than
-// the admin expects (an old shape) is left out, not the line.
+// match and at. A field of another type than the admin expects (an old
+// shape) is left out, not the line.
 func read(line []byte) (record, bool) {
 	if r, ok := head(line); ok && !decoded[r.T] {
 		return r, true
@@ -182,7 +190,7 @@ func read(line []byte) (record, bool) {
 	return r, r.T != "" && r.Match != ""
 }
 
-// head reads `{"t":"…","match":"…","at":"…"` and a `,"hand":N` after it.
+// head reads `{"t":"…","match":"…","at":"…"`.
 func head(line []byte) (record, bool) {
 	var r record
 	var at string
@@ -193,21 +201,12 @@ func head(line []byte) (record, bool) {
 	if rest, ok = quoted(rest, `,"match":"`, &r.Match); !ok {
 		return r, false
 	}
-	if rest, ok = quoted(rest, `,"at":"`, &at); !ok {
+	if _, ok = quoted(rest, `,"at":"`, &at); !ok {
 		return r, false
 	}
 	var err error
-	if r.At, err = time.Parse(time.RFC3339Nano, at); err != nil {
-		return r, false
-	}
-	if rest, ok = bytes.CutPrefix(rest, []byte(`,"hand":`)); ok {
-		n := 0
-		for n < len(rest) && rest[n] >= '0' && rest[n] <= '9' {
-			n++
-		}
-		r.Hand, _ = strconv.Atoi(string(rest[:n]))
-	}
-	return r, true
+	r.At, err = time.Parse(time.RFC3339Nano, at)
+	return r, err == nil
 }
 
 // quoted cuts prefix and the string after it, up to its closing quote,
@@ -226,14 +225,50 @@ func quoted(b []byte, prefix string, s *string) ([]byte, bool) {
 // match is one match as its game's log tells it.
 type match struct {
 	game     string
-	rec      record         // its match record
-	extra    map[string]any // the record's other top-level values: a game's own (klaverjas's training)
-	seats    []player       // the seats that changed hands
+	rec      record   // its match record
+	seats    []player // the seats that changed hands, in order
 	end      *record
 	close    *record
 	last     time.Time // of its latest record but close and feedback, which come after a wait
-	hands    int       // the highest hand a record names
+	own      []kind    // its records of the game's own types, per type in order of appearance
 	feedback int
+	played   []round // its rounds in full, when load was asked for them
+}
+
+// kind is a record type and how many records of it a match has.
+type kind struct {
+	t string
+	n int
+}
+
+// rounds is how many rounds m had: its records of the game's own type
+// that occurs most, the first on a tie (klaverjas's hand, toepen's
+// round; docs/admin.md#the-data).
+func (m *match) rounds() int {
+	n := 0
+	for _, k := range m.own {
+		n = max(n, k.n)
+	}
+	return n
+}
+
+// round is what the Klassement reads of a round record: who held the
+// seats then, as the number of m.seats applied, and the fields of
+// klaverjas's hand and toepen's round it counts (docs/admin.md#klassement).
+type round struct {
+	seats  int
+	Dealer int      `json:"dealer"`
+	Cards  []string `json:"cards"`
+	Acts   string   `json:"acts"`
+	Result struct {
+		Players int   `json:"players"`
+		TrumpBy int   `json:"trumpBy"`
+		Roem    []int `json:"roem"`
+		Nat     bool  `json:"nat"`
+		Pit     bool  `json:"pit"`
+		PitTeam int   `json:"pitTeam"`
+		Winner  int   `json:"winner"`
+	} `json:"result"`
 }
 
 // The ways a match ends, as counted and as lists name them: with an end
@@ -279,17 +314,28 @@ func (m *match) people() []player {
 	return out
 }
 
+// atEnd is who held each seat when m ended.
+func (m *match) atEnd() []player { return m.seatsAt(len(m.seats)) }
+
+// seatsAt is who held each seat after m's first k seat records: its
+// match record's players with those applied in order.
+func (m *match) seatsAt(k int) []player {
+	out := slices.Clone(m.rec.Players)
+	for _, p := range m.seats[:k] {
+		if i := slices.IndexFunc(out, func(x player) bool { return x.Seat == p.Seat }); i >= 0 {
+			out[i] = p
+		}
+	}
+	return out
+}
+
 // fold is a name as names are compared: without case or surrounding space.
 func fold(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
-// matchKeys are the fields of the table's match record; the others are a
-// game's own.
-var matchKeys = map[string]bool{"t": true, "match": true, "room": true, "at": true, "version": true, "game": true,
-	"seed": true, "opts": true, "players": true}
-
 // load reads game's matches that started in [from, to), oldest first,
-// and the feedback written in [from, to).
-func load(dir, game string, from, to time.Time) ([]*match, []record, error) {
+// and the feedback written in [from, to). With rounds, the records of
+// that type are read in full into each match's played rounds.
+func load(dir, game string, from, to time.Time, rounds string) ([]*match, []record, error) {
 	byID := map[string]*match{}
 	var list []*match
 	var notes []record
@@ -301,17 +347,7 @@ func load(dir, game string, from, to time.Time) ([]*match, []record, error) {
 		inPeriod := !r.At.Before(from) && (to.IsZero() || r.At.Before(to))
 		if r.T == "match" {
 			if inPeriod && byID[r.Match] == nil {
-				m := &match{game: game, rec: r, last: r.At, extra: map[string]any{}}
-				var all map[string]any
-				json.Unmarshal(b, &all)
-				for k, v := range all {
-					switch v.(type) {
-					case bool, float64, string:
-						if !matchKeys[k] {
-							m.extra[k] = v
-						}
-					}
-				}
+				m := &match{game: game, rec: r, last: r.At}
 				byID[r.Match] = m
 				list = append(list, m)
 			}
@@ -324,7 +360,6 @@ func load(dir, game string, from, to time.Time) ([]*match, []record, error) {
 		if m == nil {
 			return
 		}
-		m.hands = max(m.hands, r.Hand)
 		switch r.T {
 		case "seat":
 			if r.Player != nil {
@@ -338,6 +373,19 @@ func load(dir, game string, from, to time.Time) ([]*match, []record, error) {
 		case "feedback":
 			m.feedback++
 			return
+		default:
+			if i := slices.IndexFunc(m.own, func(k kind) bool { return k.t == r.T }); i >= 0 {
+				m.own[i].n++
+			} else {
+				m.own = append(m.own, kind{r.T, 1})
+			}
+			if r.T == rounds {
+				rd := round{seats: len(m.seats)}
+				var te *json.UnmarshalTypeError
+				if err := json.Unmarshal(b, &rd); err == nil || errors.As(err, &te) {
+					m.played = append(m.played, rd)
+				}
+			}
 		}
 		if r.At.After(m.last) {
 			m.last = r.At

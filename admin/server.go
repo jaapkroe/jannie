@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -19,20 +20,23 @@ import (
 //go:embed web
 var embedded embed.FS
 
-// app is the admin: where the games' logs are, the page, the token's hash
-// and the names left out of the statistics.
+// app is the admin: where the games' logs are, the page, the token's hash,
+// the names left out of the statistics, and for Start the clock and
+// where the machine's numbers are read.
 type app struct {
 	root    string // one directory per game
 	files   fs.FS  // the page
 	auth    [sha256.Size]byte
 	exclude map[string]bool // fold()ed names (ADMIN_EXCLUDE)
+	now     func() time.Time
+	proc    string // /proc
 }
 
 // newApp is the admin over root's games; auth is the hex SHA-256 of the
 // token, exclude a comma-separated list of the owner's own names, and web
 // a directory to serve the page from instead of the embedded one.
 func newApp(root, web, auth, exclude string) (*app, error) {
-	a := &app{root: root, exclude: map[string]bool{}}
+	a := &app{root: root, exclude: map[string]bool{}, now: time.Now, proc: "/proc"}
 	b, err := hex.DecodeString(strings.TrimSpace(auth))
 	if err != nil || len(b) != sha256.Size {
 		return nil, errors.New("ADMIN_AUTH must be the hex SHA-256 of the token (docs/admin.md#protection)")
@@ -62,7 +66,9 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/games", a.serveGames)
-	mux.HandleFunc("GET /api/overview", a.serveOverview)
+	mux.HandleFunc("GET /api/start", a.serveStart)
+	mux.HandleFunc("GET /api/stats", a.serveStats)
+	mux.HandleFunc("GET /api/ranking/{game}", a.serveRanking)
 	mux.HandleFunc("GET /api/matches", a.serveMatches)
 	mux.HandleFunc("POST /api/search", a.serveSearch)
 	mux.HandleFunc("GET /api/match/{game}/{id}", a.serveMatch)
@@ -123,24 +129,29 @@ func writeJSON(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-// filter is what a list asks for: a game (empty: every one), the period
-// [from, to) of the matches' start, a page's offset and a search.
+// filter is what a request asks for: a game (empty: every one), the
+// period [from, to) of the matches' start, a page's offset, a search,
+// and for the Klassement the matches against people or the AI alone.
 type filter struct {
-	Game   string    `json:"game"`
-	From   time.Time `json:"from"`
-	To     time.Time `json:"to"`
-	Offset int       `json:"offset"`
-	Q      string    `json:"q"`
+	Game    string    `json:"game"`
+	From    time.Time `json:"from"`
+	To      time.Time `json:"to"`
+	Offset  int       `json:"offset"`
+	Q       string    `json:"q"`
+	Against string    `json:"-"` // "", "people" or "ai"
 }
 
 // query reads a request's filter from its URL. Every API request is
-// refused with another key (handler), so a name or an address can never
-// travel in a URL, which the proxy logs (docs/admin.md#protection); a
-// search is a POST.
+// refused with another key, or against with another value (handler), so
+// a name or an address can never travel in a URL, which the proxy logs
+// (docs/admin.md#protection); a search is a POST.
 func query(r *http.Request) (filter, error) {
 	var f filter
-	var err error
-	for k, v := range r.URL.Query() {
+	vals, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return f, err // a pair Query would drop, as "q;=Anna"
+	}
+	for k, v := range vals {
 		s := v[0]
 		if len(v) != 1 {
 			return f, errors.New(k)
@@ -154,6 +165,10 @@ func query(r *http.Request) (filter, error) {
 			f.To, err = time.Parse(time.RFC3339, s)
 		case "offset":
 			f.Offset, err = strconv.Atoi(s)
+		case "against":
+			if f.Against = s; s != "people" && s != "ai" {
+				err = errors.New(k)
+			}
 		default:
 			err = errors.New(k)
 		}
@@ -190,17 +205,42 @@ func (a *app) serveGames(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *app) serveOverview(w http.ResponseWriter, r *http.Request) {
+// serveStart answers Start: every game's card, with the matches of the
+// period the page calls today, and the machine.
+func (a *app) serveStart(w http.ResponseWriter, r *http.Request) {
 	f, _ := query(r) // handler refused a bad one
 	games, ok := a.games(w, f)
 	if !ok {
 		return
 	}
-	out := []*stats{}
+	now := a.now()
+	out := []gameStart{}
 	for _, g := range games {
-		out = append(out, a.overview(g, f))
+		out = append(out, a.start(g, f, now))
 	}
-	writeJSON(w, map[string]any{"games": out})
+	writeJSON(w, map[string]any{"version": version, "games": out, "machine": a.machine(games)})
+}
+
+func (a *app) serveStats(w http.ResponseWriter, r *http.Request) {
+	f, _ := query(r) // handler refused a bad one
+	if games, ok := a.games(w, f); ok {
+		writeJSON(w, a.overview(games, f))
+	}
+}
+
+// serveRanking answers a game's Klassement, its low flag with it.
+func (a *app) serveRanking(w http.ResponseWriter, r *http.Request) {
+	f, _ := query(r)             // handler refused a bad one
+	f.Game = r.PathValue("game") // never empty: a wildcard takes a whole segment
+	if _, ok := a.games(w, f); !ok {
+		return
+	}
+	rows, err := a.ranking(f.Game, f)
+	if err != nil {
+		http.Error(w, "Het logboek van "+f.Game+" is niet leesbaar.", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]any{"game": f.Game, "low": lowScores[f.Game], "rows": rows})
 }
 
 func (a *app) serveMatches(w http.ResponseWriter, r *http.Request) {

@@ -1,9 +1,11 @@
 # The admin
 
-One page for the owner over every game's log: statistics, the matches,
-one match's records and the feedback. It is a program of its own in
-`admin/`, and no game. Live tables and removal come later
-([What comes next](#what-comes-next)).
+One page for the owner over every game's log: per game what runs and the
+commands to update it, the statistics, a Klassement of the players, the
+matches, one match's records and the feedback, and the machine as the
+admin sees it. It is a program of its own in `admin/`, and no game. It
+only reads: it touches no running game and changes no log
+([What it does not do](#what-it-does-not-do)).
 
 ## Shape
 
@@ -21,12 +23,12 @@ one match's records and the feedback. It is a program of its own in
     where a failing admin test would stop a game's image.
 - **It imports nothing of the module, and nothing imports it**
   (`test/layout.test.mjs`). It reads the documented log format, not the
-  writer's types: [server.md, "Game log"](server.md#game-log) is the
-  contract between the two.
+  writer's types: [server.md, "Game log"](server.md#game-log) and the
+  games' own records named below are the contract between the two.
 - **No state.** No volume, no copy, no index: each request scans the month
   files it needs. A month of one game is about 0.5 MB, a year of three
-  games about 16 MB; a game's own records are read only as far as their
-  first fields.
+  games about 20 MB; a game's own records are read only as far as their
+  first fields, except the rounds the Klassement counts.
 
 ## The data
 
@@ -42,11 +44,14 @@ one match's records and the feedback. It is a program of its own in
   shape, is left out rather than the line, and a record of an unknown `t`
   is shown as it is.
 - The table's records carry the statistics: `match`, `seat`, `end` and
-  `close`. A game's own shape of the match record is read the same way;
-  its fields beyond the table's (klaverjas's `training`, an old `expert`)
-  count as "Overige velden". `feedback` (`name`, `text`, `hand`, `trick`)
-  is the Feedback screen. Every other record shows in its match's
-  timeline only.
+  `close`. `feedback` (`name`, `text`, `hand`, `trick`) is the Feedback
+  screen. Every other record is a game's own and shows in its match's
+  timeline; the Klassement also reads klaverjas's `hand` and toepen's
+  `round` in full ([Klassement](#klassement)).
+- **Rounds.** A match's rounds are its records of the game's own type
+  that occurs most in it, the first type on a tie: klaverjas's `hand`,
+  toepen's `round`, and likewise for a game that writes one record per
+  round. The table's records and `feedback` are not a game's own.
 - A period selects matches by the `at` of their match record. The files
   read run from that month to the month after the period ends, since a
   match's last records can come after its month.
@@ -56,15 +61,26 @@ one match's records and the feedback. It is a program of its own in
 - Its duration runs to `end`, else to its latest record before `close` and
   feedback, which come after a wait.
 - Its people are the players without `bot` in the match record and the
-  seat records, each name once, case aside. The page counts *namen* and
-  *adressen*, never users: a name is typed at will, and an address is
-  shared by a club's wifi or changes on a phone.
-- `ADMIN_EXCLUDE`, the owner's own names: a match whose people all have
-  one of them is left out of Overzicht (its feedback included) and of the
-  match list, and the page says how many; a search and the Feedback
-  screen show it all the same.
-- A device is its browser and system, from the User-Agent ("Safari ·
-  iPhone"; iPadOS says Macintosh, hence "Mac/iPad").
+  seat records, each name once, case and surrounding space aside. The
+  page counts names, never users: a name is typed at will.
+- **Seats.** Who held the seats at the end is the match record's players
+  with its seat records applied in order; who held them in a round, the
+  same with the seat records written before that round's record.
+- **Totals and winners.** `end` has a `total` per scorer and the `winner`
+  among them, -1 for a shared top. A seat plays for its own total when
+  there is one per seat, and four seats with two totals play in pairs,
+  seat % 2: klaverjas's teams, and the pairs of a four-handed game whose
+  seats 0 and 2 sit opposite. A match of another shape, or whose winner
+  names no total, counts for no score and no result.
+- **`ADMIN_EXCLUDE`**, the owner's own names: a match whose people all
+  have one of them is left out of Start's matches of today, the
+  statistics, the Klassement and the match list (which says how many);
+  a person with one of them is left out of every count of people
+  (*Spelers*, devices, the Klassement). A search and the Feedback screen
+  show them all the same.
+- A device is its kind, from the User-Agent: iPhone, iPad, Android, Mac,
+  Windows, Linux or overig. iPadOS's Safari says Macintosh, so most iPads
+  count as Mac. A match's detail adds the browser ("Safari · iPhone").
 
 ## Protection
 
@@ -82,15 +98,16 @@ itself.
   Without a valid `ADMIN_AUTH` the admin does not start.
 - **`/api/health`** answers `{"ok":true}` and nothing else, for the
   health check.
-- **Requests that change nothing.** No GET changes anything (nothing
-  does yet). A POST must come from the page itself
+- **Requests that change nothing.** Nothing in the admin changes anything.
+  A POST, the search, must come from the page itself
   (`http.CrossOriginProtection`) with a JSON body (`415` otherwise), which
   a form of another site cannot send, of at most 64 KiB (`400` beyond).
 - **No names or addresses in URLs**, which the proxy logs. The API's URLs
-  take only `game`, `from`, `to` and `offset` in their query, each once
-  (`400` otherwise); a search for a name or an address is a POST, and the
-  page keeps it in the URL's fragment, which the browser never sends. Game
-  names, months and match ids in a URL are fine.
+  take only `game`, `from`, `to`, `offset` and `against` (`people` or `ai`)
+  in their query, each once (`400` otherwise); a search for a name or an
+  address is a POST, and the page keeps it in the URL's fragment, which
+  the browser never sends. Game names, match ids and periods in a URL are
+  fine.
 - **Headers**: `Content-Security-Policy: default-src 'none'; script-src
   'self'; style-src 'self'; img-src 'self'; connect-src 'self';
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, `nosniff`,
@@ -101,54 +118,174 @@ itself.
   (the User-Agent is not cleaned): the page builds its DOM with
   `createElement` and `textContent` only (`admin/test/web.test.mjs`).
 - **Full addresses** show in a match's detail only (its players and its
-  records), never in a list or a URL. The admin's own log holds its start and failures, never a
-  request's body, a search or a name.
+  records), never in a list or a URL. The admin's own log holds its start
+  and failures, never a request's body, a search or a name.
+- **The machine's numbers** come from what the container already sees:
+  `/proc` and the file systems of the mounted logs. No mount, socket or
+  privilege is added for them.
 
 ## Screens
 
-Dutch, for a phone and a desktop, light or dark as the system is, with
-the games' felt green as the one accent. The bar on top: *Overzicht*,
-*Partijen*, *Feedback*; under it the filters, a game (*Alle spellen* or
-one) and a period (*vandaag*, *7 d*, *30 d*, *12 mnd* or a month). The
-page keeps its state in the URL's fragment,
-`#partijen?spel=toepen&p=2026-11&q=Anna`, across screens: Back works, and
-a bookmark opens the same view. A period's days are Amsterdam's: the
-server counts matches per UTC hour, and the page puts the hours in
-Amsterdam's days (the offset is whole hours, so the image needs no time
-zone data). Each screen is a module, loaded on its first visit; a game
-whose log cannot be read shows that in its own block.
+Dutch, for a phone and a desktop, light or dark as the system is: soft
+pastel surfaces, round cards and controls, an illustration per game and
+per screen. Each game keeps one hue everywhere, in chips, tabs, charts
+and pictures: klaverjas mint, toepen peach, bridge periwinkle, a fourth
+game butter and any later one slate, given over every game the admin
+finds, so that a filter never changes a game's colour. The charts draw
+lines and small marks in a saturated step of each hue, checked for
+contrast and for colour blindness in both modes, and fill with its
+pastel tint.
 
-### Overzicht
+On a desktop a sidebar, on a phone a tab bar: *Start*, *Statistieken*,
+*Klassement*, *Partijen*, *Feedback*. Above the content of the last four,
+one row of filters: a period (*Vandaag*, *7 dagen*, *30 dagen*, *12 maanden*,
+*Alles*, or *Aangepast* with two dates; the Klassement also a month) and
+the games as chips (*Alle spellen* or one). The page keeps its state in
+the URL's fragment, `#partijen?spel=toepen&p=2026-11-01..2026-11-14&q=Anna`,
+across screens: Back works, and a bookmark opens the same view. A
+period's days are Amsterdam's: the server counts matches per UTC hour,
+and the page puts the hours in Amsterdam's days and weeks (the offset is
+whole hours, so the image needs no time zone data). Each screen is a
+module, loaded on its first visit; a game whose log cannot be read says
+so, in a card of its own or, in a list, on a line of its own, and an
+empty period says so too.
 
-Per game: the matches, the share *uitgespeeld*, the median duration of
-those, the names, the addresses and the feedback on those matches; the
-matches per hour
-(*vandaag*), day or month (*12 mnd*) as stacked bars, *uitgespeeld*,
-*verlaten* and *afgebroken of bezig*; then tables of counts: *Afloop*,
-*Mensen aan tafel*, *Verlaten in potje* (`close`'s hand), *Apparaten*,
-*Versies* (`version`), *Overige velden* and *Opties*, the options by their
-own keys, nested ones as `signals.aas`.
+### Start
+
+Practical: per game a card, and above them the number of games, of
+matches in play and of today's, with *Alle spellen bijwerken*, `git pull
+&& make deploy GAME=all`, to copy. A game's card:
+
+- its version: the `version` of its newest match record, which is what
+  the server ran when it started that match, beside *Laatste*, that
+  match's start;
+- *Bezig*, an estimate from the log, said so on the card: the matches
+  with a match record, a person among its players or seat records, no
+  `end` or `close`, and a line in the 30 minutes up to now. It reads the
+  month file of now, and the month before in the first 30 minutes of a
+  month or when a recent line belongs to a match that started then. A
+  server that stopped leaves its open matches counted for up to 30
+  minutes, and a match idle for 30 minutes drops out; the owner's own
+  matches count, as `make playing` counts them;
+- *Vandaag*: the matches started since Amsterdam's midnight, the owner's
+  own left out;
+- the size of its month files together, and when the newest was last
+  written;
+- the commands to copy, each with its button (the clipboard, or the text
+  selected where the browser allows no clipboard): `make playing`,
+  `make status`, `make deploy`, `make logs` with `GAME=<game>`, and
+  `systemctl --user restart <game>-pod.service`.
+
+Then *Machine*, the machine's numbers as the admin sees them from inside
+its container, said so on the card: how long it has been up
+(`/proc/uptime`), its load over 1 and 15 minutes against the processors
+the admin may use (`/proc/loadavg`), memory available of the total
+(`MemAvailable` and `MemTotal` of `/proc/meminfo`), and per file system
+of the logs its free space of its size (`statfs` on each game's
+directory; games that share one file system share its line). A bar turns
+amber over 80% in use and red over 95%.
+
+### Statistieken
+
+Over the period and the chosen games:
+
+- five figures: *Partijen*, *Spelers* (the different names of people),
+  *Uitgespeeld* (the share with `end`), *Mediaan duur* (of those) and
+  *Feedback*, each with its change against the period before of the
+  same length: yesterday, the 7 or 30 days before, the 12 months before,
+  the month before a month, as many days before a span; none for
+  *Alles*. A count changes in percent ("nieuw" from nothing), the share
+  in points;
+- the matches over time, a line per game over a wash of its tint, with a
+  legend, the games' names at the lines' ends where they do not run into
+  each other, a crosshair with every game's count and their sum, and a
+  table instead (*Tabel*). Per hour for a period of up to two days, per
+  day up to 45 days, per week (Monday to Sunday) beyond; nothing after
+  now, and a bucket the period or now cuts short is marked *deels*;
+- *Partijen per spel*, a donut, when more than one game has matches;
+- *Apparaten*, a donut of people per match by device type: the largest
+  five of at least 4%, the rest *Overig*. It takes one lilac in steps,
+  largest darkest, since the games' hues belong to the games;
+- *Klassement*, per game the top five of the [Klassement](#klassement)
+  with at least five matches: the most wins, then the share won, then the
+  most matches; with a link to the full table;
+- *Hoogste scores*, per game the ten highest totals of a winning side at
+  the end, highest first, each with who held its seats then, its rounds
+  and date, and a link to the match. Toepen's totals are penalty points
+  and its winner has the fewest, so its list is the lowest first, and
+  says so. A draw is left out, and so is a side on which no person sat at
+  the end: a side of bots is no player's result.
+
+### Klassement
+
+The people's results per game over a period, from the log alone, for one
+game at a time: by default the month of today, a month back and forth
+with ‹ and ›, or any period of the filters. *Tegen*: *Alle*, *Met andere
+mensen* (a match with more than one person at the table, the owner's
+names counted as people) or *Alleen AI* (the player was the only
+person). *Minimaal N partijen*, 5 by default, hides the names with fewer
+finished matches. Every column sorts; by default *Gewonnen*, then
+*Winst %*, then *Partijen*.
+
+A finished match counts for whoever held a seat at its end, a round for
+whoever held the seat in it ([The data](#the-data)). Only people, by
+name, case and surrounding space aside, shown in the spelling they used
+most; the owner's names are left out. The API sends the 500 names with
+the most matches; the page applies the minimum.
+
+- *Partijen*: their finished matches; *Gewonnen*, *Verloren* and, when
+  someone in the list drew, *Gelijk*: by the total their seat played for
+  against `winner`, -1 a draw. *Winst %* is *Gewonnen* of *Partijen*.
+- *Hoogste score*: their own seat's total at the end, the highest; for
+  toepen *Laagste score*, the fewest penalty points.
+- Klaverjas (`hand`'s `result`,
+  [games/klaverjas/README.md, "HandResult"](../games/klaverjas/README.md#handresult)):
+  a seat's side in a hand is its team, seat % 2, with four players; the
+  seat itself with two; with three, side 0 for the soloist, the seat of
+  `trumpBy`, and side 1 for the other two.
+  - *Pitten*: hands with `pit` whose `pitTeam` is their side.
+  - *Hoogste roem*: the most `roem` of their side in one hand, without
+    the 100 a pit adds to it.
+  - *Troef gekozen*: hands whose `trumpBy` is their seat, with the share
+    of them not `nat` as *gehaald*.
+- Toepen (`round`'s `acts` and `result`, as
+  [games/toepen/README.md](../games/toepen/README.md) gives them):
+  - *Zonder strafpunt*: matches won with their total 0.
+  - *Geslaagde toepen*: rounds they won (`result.winner`) in which they
+    toeped, the act `t` of their seat; an overtoep, `o`, is no toep.
+  - *Was niet gecontroleerd*: their claims of a vuile was, the act `w`,
+    that nobody checked. The claims of a time for a was are settled one
+    by one from voorhand, whatever the order they were made in: the
+    others still in are asked in turn from the claimant's left, each
+    checking (`c1`) or not (`c0`), until one checks. A claim all the
+    others let pass counts. An asking runs clockwise from its claimant
+    and never reaches it, so the next asking starts at a seat no further
+    from the claimant than the last one asked, and its claimant is the
+    nearest claim before its first seat. A claim on armoede is shown
+    without asking anyone, and does not count.
+- Any other game: the columns above the games' own.
 
 ### Partijen
 
 The matches, newest first, a hundred at a time (*Meer laden*; it pages
 by position, so a match that starts between two pages repeats one row):
-start, game, room, players (the people by name, those who took a seat
-later included, and the match record's AIs counted with their level, an
-AI that stood in for someone left out), hands, duration and outcome,
-tagged when it has feedback. A search for a name (exact, case aside) or
-an address (an IP address in any notation) lists that person's matches
-in the chosen game and period, with a summary line that names the
-period: the matches per game, the first and last start, the share
-*uitgespeeld*, and the addresses of that name or the names of that
-address.
+start, game, players (the people by name, those who took a seat later
+included, and the match record's AIs counted with their level, an AI
+that stood in for someone left out), room, rounds, duration and outcome,
+tagged when it has feedback; on a phone each match is a card. A search
+for a name (exact, case aside) or an address (an IP address in any
+notation) lists that person's matches in the chosen game and period,
+with a summary line that names the period: the matches per game, the
+first and last start, the share *uitgespeeld*, and how many addresses
+that name used or how many names that address.
 
 ### Partij
 
-One match: start, duration, version, seed (to deal the same cards again,
-[server.md, "The seed"](server.md#the-seed)), outcome and id; the
+One match: start, duration, outcome (the totals, and who held the
+winning seats at the end, or *gelijkspel*), version, seed (to deal the same
+cards again, [server.md, "The seed"](server.md#the-seed)) and id; the
 players, with seat, name, person or bot and level, full address, device
-with its raw User-Agent folded away, and the hand a seat changed hands;
+with its raw User-Agent folded away, and the round a seat changed hands;
 the options and the match record's other fields; then every record as a
 timeline, with its time since the start, its type and its fields in
 short. Cards show as suit glyphs under the keys that hold cards (`cards`,
@@ -158,8 +295,8 @@ decision), everything else as text. A record opens to its JSON, and
 
 ### Feedback
 
-What players wrote, newest first, in full: date, game, name, the hand and
-trick it is about if any, and a link to its match.
+What players wrote, newest first, in full: name, game, date, the round
+and trick it is about if any, and a link to its match.
 
 ## Deployment
 
@@ -223,17 +360,17 @@ are synthetic: made-up names, documentation addresses (192.0.2.x,
 in the repository, a pull request or a screenshot. The tests:
 `scripts/go test ./admin/`, `node --test admin/test/*.test.mjs` (both in
 `make test`) and the screenshots of `test/ui/admin-screens.mjs` against
-`make admin-dev`.
+`make admin-dev`, every screen at phone and desktop size, light and dark.
 
-## What comes next
+## What it does not do
 
-- **Live tables** (*Nu*, a block on top of Overzicht): each game's
-  tables in play, from each game server over a Unix socket in its own
-  volume, `/data/admin.sock`, derived from `-games`, so that the games'
-  units stay the same. Its API only grows, so the admin can talk to a
-  server that is not yet redeployed.
-- **Removal** (*Opschonen*): every match where a name or an address sat,
-  removed whole by the game's own server on its log writer, after a
-  preview, confirmed by typing the number of matches.
-- **Each server's log** in a capped file in its volume, read like the
-  game log.
+The admin is a window on the game logs and the machine, nothing more, so
+that it keeps working however the games are run.
+
+- It does not touch running games: no socket or API of a game server, and
+  no button that restarts or deploys; Start gives the commands to copy.
+- It removes nothing and writes nowhere: the logs are mounted read-only,
+  and removing a person's matches or names is not offered (the owner's
+  choice).
+- It reads no server log or journal, only the game logs.
+- *Bezig* is an estimate from the log, not a server's state.

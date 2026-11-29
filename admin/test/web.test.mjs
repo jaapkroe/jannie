@@ -15,8 +15,9 @@ const text = f => fs.readFileSync(f, 'utf8');
 
 test('the page has its files', () => {
   const names = FILES.map(f => path.relative(WEB, f).split(path.sep).join('/'));
-  for (const f of ['index.html', 'favicon.svg', 'css/admin.css', 'js/main.js', 'js/fmt.js', 'js/ui.js', 'js/screens/overview.js',
-    'js/screens/matches.js', 'js/screens/match.js', 'js/screens/feedback.js']) assert.ok(names.includes(f), f);
+  for (const f of ['index.html', 'favicon.svg', 'css/admin.css', 'js/main.js', 'js/fmt.js', 'js/ui.js', 'js/art.js', 'js/charts.js',
+    'js/screens/start.js', 'js/screens/stats.js', 'js/screens/klassement.js', 'js/screens/matches.js', 'js/screens/match.js',
+    'js/screens/feedback.js']) assert.ok(names.includes(f), f);
 });
 
 test('no HTML from text, no style attribute', () => {

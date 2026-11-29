@@ -140,7 +140,7 @@ The first start compiles for about a minute, and Ctrl-C stops it.
 - [docs/frontend.md](docs/frontend.md): the web shell and a game's site
 - [docs/deployment.md](docs/deployment.md): images, units and running a site
 - [docs/adding-a-game.md](docs/adding-a-game.md): what a new game needs
-- [docs/admin.md](docs/admin.md): the admin, statistics and the matches
+- [docs/admin.md](docs/admin.md): the admin: Start, the statistics, the Klassement and the matches
   from every game's log
 - [games/klaverjas/README.md](games/klaverjas/README.md): klaverjas's rules
   as implemented, bots, lessons and Spelanalyse

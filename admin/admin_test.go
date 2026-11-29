@@ -16,22 +16,28 @@ import (
 )
 
 // admin/testdata holds synthetic logs of klaverjas (October and November
-// 2026, across the DST change), toepen and a made-up third game,
-// hartenjagen: made-up names, documentation addresses, generic
-// User-Agents. "Eigenaar" plays the owner. Every test here takes
-// milliseconds.
+// 2026, across the DST change; tables of four, three and two, a draw, a
+// seat that changed hands), toepen (penalty totals, the winner fewest)
+// and a made-up third game, hartenjagen: made-up names, documentation
+// addresses, generic User-Agents. "Eigenaar" plays the owner. Every test
+// here takes milliseconds.
 
 const token = "proef-token"
 
-func testApp(t *testing.T, root string) http.Handler {
+// newTestApp is the admin over root with the token and "Eigenaar" as the
+// owner's name, its clock at 29 November 2026, 14:10 UTC.
+func newTestApp(t *testing.T, root string) *app {
 	t.Helper()
 	sum := sha256.Sum256([]byte(token))
 	a, err := newApp(root, "", hex.EncodeToString(sum[:]), " eigenaar ,")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return a.handler()
+	a.now = func() time.Time { return time.Date(2026, 11, 29, 14, 10, 0, 0, time.UTC) }
+	return a
 }
+
+func testApp(t *testing.T, root string) http.Handler { return newTestApp(t, root).handler() }
 
 // do sends a request to h, with the token unless pass says otherwise, and
 // a JSON body when body is not empty.
@@ -55,9 +61,9 @@ const nov = "from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z"
 
 // routes are a request to every route of the admin, the page included.
 var routes = [][3]string{
-	{"GET", "/", ""}, {"GET", "/js/main.js", ""}, {"GET", "/api/games", ""}, {"GET", "/api/overview?" + nov, ""},
-	{"GET", "/api/matches?" + nov, ""}, {"GET", "/api/feedback?" + nov, ""}, {"POST", "/api/search", `{"q":"Anna"}`},
-	{"GET", "/api/match/klaverjas/0123456789ab", ""},
+	{"GET", "/", ""}, {"GET", "/js/main.js", ""}, {"GET", "/api/games", ""}, {"GET", "/api/start?" + nov, ""},
+	{"GET", "/api/stats?" + nov, ""}, {"GET", "/api/ranking/klaverjas?" + nov, ""}, {"GET", "/api/matches?" + nov, ""},
+	{"GET", "/api/feedback?" + nov, ""}, {"POST", "/api/search", `{"q":"Anna"}`}, {"GET", "/api/match/klaverjas/0123456789ab", ""},
 }
 
 // Every route but /api/health refuses without the token and with a wrong
@@ -122,9 +128,9 @@ func TestPost(t *testing.T) {
 	}
 }
 
-// The API's URLs take only game, from, to and offset, each once: a name
-// or an address in a query is refused on every route, so none can end up
-// in a URL.
+// The API's URLs take only game, from, to, offset and against (people or
+// ai), each once: a name or an address in a query is refused on every
+// route, so none can end up in a URL.
 func TestNoNameInQuery(t *testing.T) {
 	h := testApp(t, "testdata")
 	for _, rt := range routes {
@@ -132,14 +138,15 @@ func TestNoNameInQuery(t *testing.T) {
 			continue
 		}
 		path, _, _ := strings.Cut(rt[1], "?")
-		for _, q := range []string{"q=Anna", "name=Anna", "ip=192.0.2.10", "game=klaverjas&naam=Anna", "game=klaverjas&game=Anna"} {
+		for _, q := range []string{"q=Anna", "name=Anna", "ip=192.0.2.10", "game=klaverjas&naam=Anna", "game=klaverjas&game=Anna",
+			"against=Anna", "against=ai&against=people", "name=Anna%zz", "q;=Anna"} {
 			if w := do(h, rt[0], path+"?"+q, token, rt[2]); w.Code != http.StatusBadRequest {
 				t.Errorf("%s %s?%s: %d", rt[0], path, q, w.Code)
 			}
 		}
 	}
-	for _, path := range []string{"/api/overview", "/api/matches", "/api/feedback"} {
-		if w := do(h, "GET", path+"?game=klaverjas&"+nov+"&offset=0", token, ""); w.Code != 200 {
+	for _, path := range []string{"/api/start", "/api/stats", "/api/ranking/klaverjas", "/api/matches", "/api/feedback"} {
+		if w := do(h, "GET", path+"?game=klaverjas&"+nov+"&offset=0&against=ai", token, ""); w.Code != 200 {
 			t.Errorf("%s with the filters: %d", path, w.Code)
 		}
 	}
@@ -158,8 +165,8 @@ func TestEachLine(t *testing.T) {
 }
 
 // read takes the writers' lines by their start, a game's unknown record
-// included, decodes a line in another order in full, keeps an old shape's
-// other fields, and refuses what is no record.
+// included (only its start), decodes a line in another order in full,
+// keeps an old shape's other fields, and refuses what is no record.
 func TestRead(t *testing.T) {
 	for _, c := range []struct {
 		line   string
@@ -168,7 +175,7 @@ func TestRead(t *testing.T) {
 		hand   int
 		player string
 	}{
-		{`{"t":"potje","match":"ab12","at":"2026-11-03T10:00:00.5Z","hand":3,"cards":["7SAS"]}`, true, "potje", 3, ""},
+		{`{"t":"potje","match":"ab12","at":"2026-11-03T10:00:00.5Z","hand":3,"cards":["7SAS"]}`, true, "potje", 0, ""},
 		{`{"t":"onbekend","match":"ab12","at":"2026-11-03T10:00:00Z"}`, true, "onbekend", 0, ""},
 		{`{"at":"2026-11-03T10:00:00Z","match":"ab12","t":"seat","hand":2,"player":{"seat":1,"name":"Kees"}}`, true, "seat", 2, "Kees"},
 		{`{"t":"seat","match":"ab12","at":"2026-11-03T10:00:00Z","hand":"twee","player":{"seat":1,"name":"Kees"}}`, true, "seat", 0, "Kees"},
@@ -199,40 +206,44 @@ func getJSON(t *testing.T, h http.Handler, url string, v any) {
 }
 
 // The statistics per game and month against the counts of
-// admin/testdata: matches by how they ended, the owner's left out, the
-// feedback, and a match of 31 October whose end is in November's file.
-func TestOverview(t *testing.T) {
+// admin/testdata: matches, finished, the owner's left out, the feedback,
+// and a match of 31 October whose end is in November's file; the hours
+// add up, the median and the players are there, and every person counts
+// one device per match.
+func TestStats(t *testing.T) {
 	h := testApp(t, "testdata")
-	type want struct{ matches, finished, abandoned, open, own, feedback int }
+	type want struct{ matches, finished, own, feedback int }
 	for _, c := range []struct {
 		game, month string
 		want
 	}{
-		{"klaverjas", "from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z", want{13, 10, 2, 1, 1, 1}},
-		{"klaverjas", nov, want{22, 16, 4, 2, 0, 2}},
-		{"toepen", nov, want{18, 12, 6, 0, 0, 0}},
-		{"hartenjagen", nov, want{10, 8, 2, 0, 0, 1}},
+		{"klaverjas", "from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z", want{13, 10, 1, 1}},
+		{"klaverjas", nov, want{24, 18, 0, 2}},
+		{"toepen", nov, want{18, 12, 0, 0}},
+		{"hartenjagen", nov, want{10, 8, 0, 1}},
 	} {
-		var out struct{ Games []stats }
-		getJSON(t, h, "/api/overview?game="+c.game+"&"+c.month, &out)
-		s := out.Games[0]
-		got := want{s.Matches, s.Finished, s.Abandoned, s.Open, s.Own, s.Feedback}
-		if len(out.Games) != 1 || got != c.want || s.Error != "" {
-			t.Errorf("%s %s: %+v, want %+v (%s)", c.game, c.month, got, c.want, s.Error)
+		var o overview
+		getJSON(t, h, "/api/stats?game="+c.game+"&"+c.month, &o)
+		got := want{o.Matches, o.Finished, o.Own, o.Feedback}
+		if len(o.Games) != 1 || got != c.want || o.Games[0].Error != "" || o.Games[0].Matches != o.Matches {
+			t.Errorf("%s %s: %+v, want %+v (%+v)", c.game, c.month, got, c.want, o.Games)
 		}
-		sum := 0
-		for _, n := range s.Hours {
-			sum += n[0] + n[1] + n[2]
+		hours, devices := 0, 0
+		for _, n := range o.Games[0].Hours {
+			hours += n
 		}
-		if sum != s.Matches || s.Median <= 0 || s.Names == 0 || s.Addresses == 0 || len(s.Devices) == 0 {
-			t.Errorf("%s: hours %d, median %d, names %d, addresses %d, devices %v", c.game, sum, s.Median, s.Names, s.Addresses, s.Devices)
+		for _, n := range o.Devices {
+			devices += n
+		}
+		if hours != o.Matches || o.Median <= 0 || o.Players == 0 || devices < o.Matches {
+			t.Errorf("%s: hours %d, median %d, players %d, devices %v", c.game, hours, o.Median, o.Players, o.Devices)
 		}
 	}
-	var out struct{ Games []stats }
-	getJSON(t, h, "/api/overview?"+nov, &out)
-	if len(out.Games) != 3 || out.Games[0].Game != "hartenjagen" || out.Games[1].Extra["training=true"] == 0 ||
-		out.Games[1].Options["signals.aas=true"] == 0 || out.Games[1].People["2"] == 0 || out.Games[2].Options["limit=10"] == 0 {
-		t.Errorf("every game: %+v", out.Games)
+	var o overview
+	getJSON(t, h, "/api/stats?"+nov, &o)
+	if len(o.Games) != 3 || o.Games[0].Game != "hartenjagen" || o.Matches != 52 || !o.Games[2].Low || o.Games[1].Low ||
+		len(o.Games[1].Top) != topScores || len(o.Games[2].Top) == 0 {
+		t.Errorf("every game: %d matches, %+v", o.Matches, o.Games)
 	}
 }
 
@@ -340,40 +351,22 @@ func TestOnlyMonthFiles(t *testing.T) {
 	h := testApp(t, root)
 	all := ""
 	for _, rt := range append(routes, [3]string{"POST", "/api/search", `{"q":"geheim-token"}`},
-		[3]string{"GET", "/api/match/toepen/aa11", ""}, [3]string{"GET", "/api/overview", ""}) {
+		[3]string{"GET", "/api/match/toepen/aa11", ""}, [3]string{"GET", "/api/stats", ""}, [3]string{"GET", "/api/start", ""}) {
 		all += do(h, rt[0], rt[1], token, rt[2]).Body.String()
 	}
 	if strings.Contains(all, "geheim") || !strings.Contains(all, "Anna") {
 		t.Errorf("answers: %s", all)
 	}
-	var out struct{ Games []stats }
-	getJSON(t, h, "/api/overview", &out)
+	var out overview
+	getJSON(t, h, "/api/stats", &out)
 	if len(out.Games) != 2 || out.Games[0].Game != "kwijt" || out.Games[0].Error == "" || out.Games[1].Matches != 1 {
 		t.Errorf("games: %+v", out.Games)
 	}
 }
 
-// deviceFamily names the browser and the system of the common
-// User-Agents, iPadOS's "Macintosh" as Mac/iPad, and others as overig.
-func TestDeviceFamily(t *testing.T) {
-	for ua, want := range map[string]string{
-		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1": "Safari · iPhone",
-		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15":                  "Safari · Mac/iPad",
-		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0":         "Edge · Windows",
-		"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36":                        "Chrome · Android",
-		"Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0":                                                                 "Firefox · Linux",
-		"curl/8.0": "overig · overig",
-		"":         "",
-	} {
-		if got := deviceFamily(ua); got != want {
-			t.Errorf("%q: %q, want %q", ua, got, want)
-		}
-	}
-}
-
 // The list pages by a hundred, newest first, from any offset, a huge or a
 // negative one included; it leaves out and counts the owner's matches,
-// and so does Overzicht with their feedback. 150 matches; milliseconds.
+// and so do the statistics with their feedback. 150 matches; milliseconds.
 func TestPaging(t *testing.T) {
 	root := t.TempDir()
 	var b strings.Builder
@@ -412,9 +405,9 @@ func TestPaging(t *testing.T) {
 			t.Errorf("offset %s: total %d, own %d, %d rows %s..%s", c.offset, out.Total, out.Own, len(out.Matches), first, last)
 		}
 	}
-	var out struct{ Games []stats }
-	getJSON(t, h, "/api/overview", &out)
-	if g := out.Games[0]; g.Matches != 147 || g.Own != 3 || g.Feedback != 0 {
-		t.Errorf("overview: %d matches, %d own, %d feedback", g.Matches, g.Own, g.Feedback)
+	var out overview
+	getJSON(t, h, "/api/stats", &out)
+	if out.Matches != 147 || out.Own != 3 || out.Feedback != 0 {
+		t.Errorf("stats: %d matches, %d own, %d feedback", out.Matches, out.Own, out.Feedback)
 	}
 }

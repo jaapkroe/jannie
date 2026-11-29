@@ -1,36 +1,108 @@
 package main
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/netip"
+	"cmp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
 
-// stats is one game's figures over a period, from the table's records
-// (docs/admin.md#overzicht). The owner's own matches are left out.
-type stats struct {
-	Game      string             `json:"game"`
-	Error     string             `json:"error,omitempty"`
-	Matches   int                `json:"matches"`
-	Finished  int                `json:"finished"`
-	Abandoned int                `json:"abandoned"`
-	Open      int                `json:"open"`
-	Own       int                `json:"own"`       // left out: only names of ADMIN_EXCLUDE at the table
-	Hours     map[string]*[3]int `json:"hours"`     // per UTC hour of the start ("2026-11-29T13"): finished, abandoned, open
-	Median    int                `json:"median"`    // seconds, of the finished matches
-	People    map[string]int     `json:"people"`    // matches per number of people at the table
-	Options   map[string]int     `json:"options"`   // matches per option, "key=value", nested keys as "a.b"
-	Extra     map[string]int     `json:"extra"`     // matches per other value of the match record, "training=true"
-	Devices   map[string]int     `json:"devices"`   // people at a table per browser and system
-	Versions  map[string]int     `json:"versions"`  // matches per server version
-	Closed    map[string]int     `json:"closed"`    // abandoned matches per hand they were left in
-	Names     int                `json:"names"`     // different names of people
-	Addresses int                `json:"addresses"` // different addresses
-	Feedback  int                `json:"feedback"`  // on the matches counted
+// The statistics of a period over the chosen games, from the table's
+// records (docs/admin.md#statistieken). A match whose people all have one
+// of the owner's names is left out, and so is every person with one of
+// them.
+
+// overview is what Statistieken shows of a period.
+type overview struct {
+	Matches  int            `json:"matches"`
+	Finished int            `json:"finished"`
+	Players  int            `json:"players"`  // different names of people
+	Median   int            `json:"median"`   // seconds, of the finished matches
+	Feedback int            `json:"feedback"` // on the matches counted
+	Own      int            `json:"own"`      // left out: only the owner's names at the table
+	Devices  map[string]int `json:"devices"`  // people per device type, once per match
+	Games    []*gameStats   `json:"games"`
+}
+
+// gameStats is one game's part of an overview.
+type gameStats struct {
+	Game    string         `json:"game"`
+	Error   string         `json:"error,omitempty"`
+	Matches int            `json:"matches"`
+	Hours   map[string]int `json:"hours"`         // matches per UTC hour of their start, "2026-11-29T13"
+	Low     bool           `json:"low,omitempty"` // the winner has the fewest points (lowScores)
+	Top     []score        `json:"top"`
+	Leaders []standing     `json:"leaders"` // the Klassement's top five (leaders)
+}
+
+// score is a match in a game's top ten: the winning side's total, its
+// rounds, and who held the winning seats at the end (name and bot only).
+type score struct {
+	ID      string    `json:"id"`
+	At      time.Time `json:"at"`
+	Score   int       `json:"score"`
+	Rounds  int       `json:"rounds"`
+	Winners []player  `json:"winners"`
+}
+
+// lowScores are the games whose totals are penalty points, so that the
+// winner has the fewest and the best win is the lowest.
+var lowScores = map[string]bool{"toepen": true}
+
+// topScores is the length of a game's list of scores.
+const topScores = 10
+
+func (a *app) overview(games []string, f filter) *overview {
+	o := &overview{Devices: map[string]int{}, Games: []*gameStats{}}
+	names := map[string]bool{}
+	var secs []int
+	for _, g := range games {
+		gs := &gameStats{Game: g, Hours: map[string]int{}, Low: lowScores[g], Top: []score{}, Leaders: []standing{}}
+		o.Games = append(o.Games, gs)
+		ms, _, err := load(a.dir(g), g, f.From, f.To, "")
+		if err != nil {
+			gs.Error = "Het logboek is niet leesbaar: " + err.Error()
+			continue
+		}
+		var top []score
+		for _, m := range ms {
+			people := m.people()
+			if a.own(people) {
+				o.Own++
+				continue
+			}
+			o.Matches++
+			gs.Matches++
+			o.Feedback += m.feedback
+			gs.Hours[m.rec.At.UTC().Format("2006-01-02T15")]++
+			for _, p := range people {
+				if k := fold(p.Name); !a.exclude[k] {
+					names[k] = true
+					o.Devices[deviceType(p.Device)]++
+				}
+			}
+			if m.end == nil {
+				continue
+			}
+			o.Finished++
+			secs = append(secs, m.secs())
+			r, ok := m.result()
+			if !ok {
+				continue
+			}
+			if s, ok := r.score(m); ok {
+				top = append(top, s)
+			}
+		}
+		gs.Top = best(top, gs.Low)
+		gs.Leaders = leaders(a.standings(g, ms, ""))
+	}
+	o.Players = len(names)
+	if len(secs) > 0 {
+		slices.Sort(secs)
+		o.Median = (secs[(len(secs)-1)/2] + secs[len(secs)/2]) / 2
+	}
+	return o
 }
 
 // own reports whether people are all the owner's names (and there is one).
@@ -43,273 +115,99 @@ func (a *app) own(people []player) bool {
 	return len(people) > 0
 }
 
-func (a *app) overview(game string, f filter) *stats {
-	s := &stats{Game: game, Hours: map[string]*[3]int{}, People: map[string]int{}, Options: map[string]int{},
-		Extra: map[string]int{}, Devices: map[string]int{}, Versions: map[string]int{}, Closed: map[string]int{}}
-	ms, _, err := load(a.dir(game), game, f.From, f.To)
-	if err != nil {
-		s.Error = "Het logboek is niet leesbaar: " + err.Error()
-		return s
+// result is how a finished match ended for its seats: who held each seat
+// at the end, whose total each seat played for, the totals and the
+// winner (-1 for a shared top).
+type result struct {
+	seats  []player
+	scorer []int
+	total  []int
+	winner int
+}
+
+// result reads m's end. Each seat plays for its own total when there is
+// one per seat, and four seats with two totals play in pairs, seat % 2
+// (klaverjas's teams, bridge's NZ and OW); a match of another shape, or
+// whose winner names no total, has none (ok false).
+func (m *match) result() (result, bool) {
+	e := m.end
+	if e.Winner == nil || *e.Winner < -1 || *e.Winner >= len(e.Total) {
+		return result{}, false
 	}
-	names, addrs := map[string]bool{}, map[string]bool{}
-	var secs []int
-	for _, m := range ms {
-		people := m.people()
-		if a.own(people) {
-			s.Own++
-			continue
-		}
-		s.Matches++
-		s.Feedback += m.feedback
-		st := m.status()
-		k := m.rec.At.UTC().Format("2006-01-02T15")
-		if s.Hours[k] == nil {
-			s.Hours[k] = new([3]int)
-		}
-		s.Hours[k][st]++
-		switch st {
-		case finished:
-			s.Finished++
-			secs = append(secs, m.secs())
-		case abandoned:
-			s.Abandoned++
-			s.Closed[strconv.Itoa(m.close.Hand)]++
+	r := result{seats: m.atEnd(), total: e.Total, winner: *e.Winner}
+	n := len(m.rec.Players)
+	for _, p := range r.seats {
+		switch {
+		case p.Seat < 0 || p.Seat >= n:
+			return result{}, false
+		case len(e.Total) == n:
+			r.scorer = append(r.scorer, p.Seat)
+		case len(e.Total) == 2 && n == 4:
+			r.scorer = append(r.scorer, p.Seat%2)
 		default:
-			s.Open++
-		}
-		s.People[strconv.Itoa(len(people))]++
-		flatten("", map[string]any(m.rec.Opts), s.Options)
-		for k, v := range m.extra {
-			s.Extra[k+"="+scalar(v)]++
-		}
-		s.Versions[m.rec.Version]++
-		for _, p := range people {
-			names[fold(p.Name)] = true
-			if p.IP != "" {
-				addrs[p.IP] = true
-			}
-			s.Devices[deviceFamily(p.Device)]++
+			return result{}, false
 		}
 	}
-	s.Names, s.Addresses = len(names), len(addrs)
-	if len(secs) > 0 {
-		slices.Sort(secs)
-		s.Median = (secs[(len(secs)-1)/2] + secs[len(secs)/2]) / 2
-	}
-	return s
+	return r, true
 }
 
-// flatten counts the values of v as "key=value", those of a nested
-// object as "key.sub=value".
-func flatten(key string, v any, out map[string]int) {
-	if obj, ok := v.(map[string]any); ok {
-		for k, x := range obj {
-			if key != "" {
-				k = key + "." + k
-			}
-			flatten(k, x, out)
-		}
-		return
+// score is m's entry for the top ten: the winning side's total, when a
+// person held one of its seats at the end (a side of bots alone is no
+// player's result) and the top is not shared.
+func (r result) score(m *match) (score, bool) {
+	if r.winner < 0 {
+		return score{}, false
 	}
-	if key != "" {
-		out[key+"="+scalar(v)]++
-	}
-}
-
-func scalar(v any) string {
-	if s, ok := v.(string); ok {
-		return s
-	}
-	b, _ := json.Marshal(v)
-	return string(b)
-}
-
-// row is a match in a list: the players of its match record and the
-// people who took a seat later, without address and device. The AIs that
-// stood in for someone are left out, so the AIs count once per seat.
-type row struct {
-	Game     string    `json:"game"`
-	ID       string    `json:"id"`
-	At       time.Time `json:"at"`
-	Room     string    `json:"room"`
-	Players  []player  `json:"players"`
-	Hands    int       `json:"hands"`
-	Status   string    `json:"status"`
-	Secs     int       `json:"secs"`
-	Total    []int     `json:"total,omitempty"`
-	Feedback int       `json:"feedback"`
-}
-
-// summary sums up a search's matches: per game, the first and last
-// start, how many were finished, and how many addresses (a name was
-// searched) or names (an address was searched) they hold.
-type summary struct {
-	Kind     string         `json:"kind"` // "name" or "address"
-	PerGame  map[string]int `json:"perGame"`
-	First    time.Time      `json:"first"`
-	Last     time.Time      `json:"last"`
-	Finished int            `json:"finished"`
-	Others   int            `json:"others"`
-}
-
-const pageSize = 100
-
-// list answers a list of matches, newest first, a page from f.Offset on:
-// those of f's games and period, without the owner's own; or, with a
-// search f.Q, those where a person of that name (or that address) sat,
-// the owner's own included, with their summary.
-func (a *app) list(w http.ResponseWriter, f filter) {
-	games, ok := a.games(w, f)
-	if !ok {
-		return
-	}
-	q := strings.TrimSpace(f.Q)
-	addr, err := netip.ParseAddr(q)
-	byAddr := err == nil
-	var hits []*match
-	own := 0
-	errs := map[string]string{}
-	sum := summary{Kind: "name", PerGame: map[string]int{}}
-	if byAddr {
-		sum.Kind = "address"
-	}
-	others := map[string]bool{}
-	for _, g := range games {
-		ms, _, err := load(a.dir(g), g, f.From, f.To)
-		if err != nil {
-			errs[g] = "Het logboek is niet leesbaar: " + err.Error()
-			continue
-		}
-		for _, m := range ms {
-			people := m.people()
-			if q == "" {
-				if a.own(people) {
-					own++
-				} else {
-					hits = append(hits, m)
-				}
-				continue
-			}
-			found := false
-			for _, p := range slices.Concat(m.rec.Players, m.seats) {
-				pa, err := netip.ParseAddr(p.IP)
-				switch {
-				case p.Bot != "":
-				case byAddr && err == nil && pa == addr:
-					found = true
-					others[fold(p.Name)] = true
-				case !byAddr && fold(p.Name) == fold(q):
-					found = true
-					if p.IP != "" {
-						others[p.IP] = true
-					}
-				}
-			}
-			if found {
-				hits = append(hits, m)
-				sum.PerGame[g]++
-				if m.status() == finished {
-					sum.Finished++
-				}
-				if sum.First.IsZero() || m.rec.At.Before(sum.First) {
-					sum.First = m.rec.At
-				}
-				if m.rec.At.After(sum.Last) {
-					sum.Last = m.rec.At
-				}
-			}
+	s := score{ID: m.rec.Match, At: m.rec.At, Score: r.total[r.winner], Rounds: m.rounds()}
+	person := false
+	for i, p := range r.seats {
+		if r.scorer[i] == r.winner {
+			s.Winners = append(s.Winners, player{Seat: p.Seat, Name: p.Name, Bot: p.Bot})
+			person = person || p.Bot == ""
 		}
 	}
-	sum.Others = len(others)
-	slices.SortStableFunc(hits, func(x, y *match) int { return y.rec.At.Compare(x.rec.At) })
-	rows := []row{}
-	off := min(max(f.Offset, 0), len(hits))
-	for _, m := range hits[off : off+min(pageSize, len(hits)-off)] {
-		r := row{Game: m.game, ID: m.rec.Match, At: m.rec.At, Room: m.rec.Room, Hands: m.hands,
-			Status: statusNames[m.status()], Secs: m.secs(), Feedback: m.feedback}
-		for i, p := range slices.Concat(m.rec.Players, m.seats) {
-			if p.Bot == "" || i < len(m.rec.Players) {
-				r.Players = append(r.Players, player{Seat: p.Seat, Name: p.Name, Bot: p.Bot, Level: p.Level})
-			}
-		}
-		if m.end != nil {
-			r.Total = m.end.Total
-		}
-		rows = append(rows, r)
-	}
-	out := map[string]any{"total": len(hits), "own": own, "errors": errs, "matches": rows}
-	if q != "" {
-		out["summary"] = sum
-	}
-	writeJSON(w, out)
+	return s, person
 }
 
-// note is a feedback record in the list of feedback.
-type note struct {
-	Game  string    `json:"game"`
-	Match string    `json:"match"`
-	At    time.Time `json:"at"`
-	Name  string    `json:"name"`
-	Text  string    `json:"text"`
-	Hand  int       `json:"hand,omitempty"`
-	Trick int       `json:"trick,omitempty"`
+// best is the top ten of scores: the highest first, or with low the
+// lowest; on a tie the earlier match first.
+func best(scores []score, low bool) []score {
+	slices.SortFunc(scores, func(x, y score) int {
+		c := cmp.Compare(y.Score, x.Score)
+		if low {
+			c = -c
+		}
+		return cmp.Or(c, x.At.Compare(y.At))
+	})
+	return append([]score{}, scores[:min(topScores, len(scores))]...)
 }
 
-// feedback is the feedback written in f's period to games, newest first.
-func (a *app) feedback(games []string, f filter) map[string]any {
-	notes := []note{}
-	errs := map[string]string{}
-	for _, g := range games {
-		_, fb, err := load(a.dir(g), g, f.From, f.To)
-		if err != nil {
-			errs[g] = "Het logboek is niet leesbaar: " + err.Error()
-		}
-		for _, r := range fb {
-			notes = append(notes, note{Game: g, Match: r.Match, At: r.At, Name: r.Name, Text: r.Text, Hand: r.Hand, Trick: r.Trick})
+// deviceType is the kind of device of a User-Agent: iPhone, iPad,
+// Android, Mac, Windows, Linux or overig. iPadOS's Safari says Macintosh,
+// so most iPads count as Mac.
+func deviceType(ua string) string {
+	for _, d := range [...][2]string{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"},
+		{"Macintosh", "Mac"}, {"Windows", "Windows"}, {"Linux", "Linux"}} {
+		if strings.Contains(ua, d[0]) {
+			return d[1]
 		}
 	}
-	slices.SortStableFunc(notes, func(x, y note) int { return y.At.Compare(x.At) })
-	return map[string]any{"feedback": notes, "errors": errs}
+	return "overig"
 }
 
-// deviceFamily is the browser and system of a User-Agent, "Safari ·
-// iPhone"; "" for none. iPadOS says Macintosh, hence "Mac/iPad".
+// deviceFamily is the browser and the kind of device of a User-Agent,
+// "Safari · iPhone", for a match's players; "" for none.
 func deviceFamily(ua string) string {
 	if ua == "" {
 		return ""
 	}
-	has := func(s ...string) bool {
-		return slices.ContainsFunc(s, func(x string) bool { return strings.Contains(ua, x) })
-	}
-	sys := "overig"
-	switch {
-	case has("iPhone"):
-		sys = "iPhone"
-	case has("iPad"):
-		sys = "iPad"
-	case has("Android"):
-		sys = "Android"
-	case has("Macintosh"):
-		sys = "Mac/iPad"
-	case has("Windows"):
-		sys = "Windows"
-	case has("CrOS"):
-		sys = "ChromeOS"
-	case has("Linux"):
-		sys = "Linux"
-	}
 	browser := "overig"
-	switch {
-	case has("Edg/", "EdgA/", "EdgiOS/"):
-		browser = "Edge"
-	case has("SamsungBrowser/"):
-		browser = "Samsung Internet"
-	case has("Firefox/", "FxiOS/"):
-		browser = "Firefox"
-	case has("Chrome/", "CriOS/"):
-		browser = "Chrome"
-	case has("Safari/"):
-		browser = "Safari"
+	for _, b := range [...][2]string{{"Edg", "Edge"}, {"SamsungBrowser/", "Samsung Internet"}, {"Firefox/", "Firefox"},
+		{"FxiOS/", "Firefox"}, {"Chrome/", "Chrome"}, {"CriOS/", "Chrome"}, {"Safari/", "Safari"}} {
+		if strings.Contains(ua, b[0]) {
+			browser = b[1]
+			break
+		}
 	}
-	return browser + " · " + sys
+	return browser + " · " + deviceType(ua)
 }
