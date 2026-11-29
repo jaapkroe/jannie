@@ -69,6 +69,14 @@ func Parse(name string, args []string) (Flags, error) {
 	return f, err
 }
 
+// AppOrigins are the websocket origins of the game's apps, which every
+// server allows besides its own host and -origin (docs/app.md#tables-from-the-app):
+// Android's asset loader, and the iOS shell's scheme, whose host is the
+// game's name.
+func AppOrigins(game string) []string {
+	return []string{"appassets.androidplatform.net", game}
+}
+
 // Run serves game until SIGINT or SIGTERM, then shuts down: the players
 // are told the server restarts, and connections get a few seconds to
 // finish.
@@ -84,7 +92,7 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 	srv := server.New(server.Config{
 		Game:           game,
 		Fast:           f.Fast,
-		AllowedOrigins: f.Origins,
+		AllowedOrigins: append(AppOrigins(site.Game), f.Origins...),
 		Version:        version,
 		Logger:         log,
 		GameLog:        f.Games,

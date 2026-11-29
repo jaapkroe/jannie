@@ -164,7 +164,7 @@ setting() {
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
-# A game with an app sets both of these, one without it neither (docs/app.md).
+# A game with an app sets all four of these, one without it none (docs/app.md).
 optional='APP_NAME APP_ID APP_VERSION APP_BUILD'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.

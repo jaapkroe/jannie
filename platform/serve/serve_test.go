@@ -196,6 +196,14 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// TestAppOrigins: the origins of a game's apps, Android's and iOS's, are
+// those the server allows besides -origin. Instant.
+func TestAppOrigins(t *testing.T) {
+	if got := AppOrigins("klaverjas"); !slices.Equal(got, []string{"appassets.androidplatform.net", "klaverjas"}) {
+		t.Errorf("AppOrigins(klaverjas) = %v", got)
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	serve := func(status int, body string) string {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

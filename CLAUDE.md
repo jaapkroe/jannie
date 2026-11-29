@@ -229,7 +229,7 @@ cd test/ui && node app-mobile.mjs
 ```sh
 APP_SERVER=http://10.0.2.2:18300 scripts/app-bundle klaverjas
 scripts/gradle -Pgame=klaverjas assembleFdroidDebug   # Gradle and the Android SDK in podman
-GAME=klaverjas scripts/dev-server 18300 -fast -origin appassets.androidplatform.net
+GAME=klaverjas scripts/dev-server 18300 -fast   # the apps' origins need no -origin
 scripts/android-emulator                               # podman stop kj-android
 cd test/ui && node app-android.mjs
 ```

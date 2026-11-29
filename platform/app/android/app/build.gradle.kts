@@ -73,7 +73,9 @@ abstract class GameRes : DefaultTask() {
     fun write() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
-        val esc = appName.get().replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'").replace("\"", "\\\"")
+        // Escaped for a string resource: XML, then Android's own quoting.
+        val esc = appName.get().replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;")
+            .replace("'", "\\'").replace("\"", "\\\"").replace(Regex("^([@?])"), "\\\\$1")
         // The maskable icon's corner is its background: the adaptive icon's too.
         val mask: BufferedImage = ImageIO.read(maskable.get().asFile)
         val bg = String.format("#%06X", mask.getRGB(0, 0) and 0xFFFFFF)
@@ -106,6 +108,19 @@ val checkBundle = tasks.register("checkBundle") {
     doLast {
         if (!index.isFile || !engine.isFile) throw GradleException("no bundle in $bundle: run scripts/app-bundle $game first")
     }
+}
+// A release talks to its server over https only: a bundle made for the
+// emulator's checks (http://10.0.2.2) would play no table.
+val checkReleaseBundle = tasks.register("checkReleaseBundle") {
+    val config = bundle.resolve("www/app-config.js")
+    doLast {
+        if (!config.isFile || !config.readText().contains("server: \"https://")) {
+            throw GradleException("$config has no https server: a release needs scripts/app-bundle $game without an http APP_SERVER")
+        }
+    }
+}
+tasks.configureEach {
+    if (name.startsWith("pre") && name.endsWith("ReleaseBuild")) dependsOn(checkReleaseBundle)
 }
 
 androidComponents {

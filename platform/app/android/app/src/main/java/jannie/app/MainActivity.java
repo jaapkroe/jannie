@@ -3,11 +3,12 @@ package jannie.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
+import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -17,6 +18,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
@@ -36,6 +38,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -52,20 +55,30 @@ public final class MainActivity extends Activity {
     // The oldest WebView the page runs on: module workers, top-level await,
     // class fields and the CSS the site uses.
     static final int MIN_WEBVIEW = 111;
+    // A room's address, the page at /ABCD.
+    static final Pattern ROOM = Pattern.compile("^/[A-Za-z]{4}/?$");
+    // The page's process may end once more within this long of the last
+    // start before the app gives up (a page that crashes at every load).
+    static final long CRASH_WINDOW_MS = 10000;
+    static long lastGone;
 
     private WebView web;
+    private boolean started;
+    private boolean goneWhileStopped;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         int version = webViewVersion();
-        if (version < MIN_WEBVIEW) {
+        if (version > 0 && version < MIN_WEBVIEW) {
             tooOld();
             return;
         }
         web = new WebView(this);
-        setContentView(web);
-        padForBars(web);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(frame);
+        padForBars(frame);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -102,11 +115,21 @@ public final class MainActivity extends Activity {
                 return true;
             }
 
-            // The page's process ended (memory): start again, as after a
-            // reload; a game on the engine is gone with it.
+            // The page's process ended (memory): start again, at the page's
+            // address, as after a reload (a game on the engine is gone with
+            // it); in the background, once the app is back. A page whose
+            // process ends again at once ends the app.
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                recreate();
+                savePath();
+                long now = SystemClock.elapsedRealtime();
+                if (lastGone != 0 && now - lastGone < CRASH_WINDOW_MS) {
+                    finish();
+                    return true;
+                }
+                lastGone = now;
+                if (started) recreate();
+                else goneWhileStopped = true;
                 return true;
             }
         });
@@ -116,7 +139,45 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
-        web.loadUrl(ORIGIN + "/");
+        web.loadUrl(ORIGIN + savedPath());
+    }
+
+    // The page's address as the app last left it, kept so that a page started
+    // anew (Android ended the app in the background, the page's process
+    // ended, a setting changed) comes back to its room: at /ABCD the page
+    // rejoins with its seat token, or says the game on the engine is gone.
+    private SharedPreferences prefs() {
+        return getSharedPreferences("shell", MODE_PRIVATE);
+    }
+
+    private void savePath() {
+        if (web == null || web.getUrl() == null) return;
+        Uri u = Uri.parse(web.getUrl());
+        if (!HOST.equals(u.getHost())) return;
+        String path = u.getPath() == null ? "/" : u.getPath();
+        prefs().edit().putString("path", ROOM.matcher(path).matches() ? path : "/").apply();
+    }
+
+    private String savedPath() {
+        String path = prefs().getString("path", "/");
+        return ROOM.matcher(path).matches() ? path : "/";
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        if (goneWhileStopped) {
+            goneWhileStopped = false;
+            recreate();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        savePath();
+        super.onStop();
     }
 
     // Back closes what the page has open (its sheets are history entries),
@@ -188,8 +249,9 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // The system bars and the keyboard are padding around the page, so it
-    // never draws under them (the window is edge to edge from Android 15).
+    // The system bars and the keyboard are padding of the page's frame, so
+    // the page never draws under them (the window is edge to edge from
+    // Android 15). Padding on the WebView itself would not move its page.
     private static void padForBars(View v) {
         if (Build.VERSION.SDK_INT >= 30) {
             v.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -201,13 +263,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // The major version of the WebView in use, 0 when unknown.
+    // The Chromium major version of the WebView in use, from its user agent;
+    // 0 when unknown, which is let through.
     private int webViewVersion() {
-        PackageInfo p = WebViewCompat.getCurrentWebViewPackage(this);
-        if (p == null || p.versionName == null) return 0;
         try {
-            return Integer.parseInt(p.versionName.split("\\.")[0]);
-        } catch (NumberFormatException e) {
+            Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(WebSettings.getDefaultUserAgent(this));
+            return m.find() ? Integer.parseInt(m.group(1)) : 0;
+        } catch (RuntimeException e) {
             return 0;
         }
     }
@@ -225,11 +287,9 @@ public final class MainActivity extends Activity {
     // The bundle, assets/www, as the site: a room's address (/ABCD) is the
     // page, so a reload in a room comes back to it.
     private final class Files implements WebViewAssetLoader.PathHandler {
-        private final Pattern room = Pattern.compile("^[A-Za-z]{4}/?$");
-
         @Override
         public WebResourceResponse handle(String path) {
-            if (path.isEmpty() || room.matcher(path).matches()) path = "index.html";
+            if (path.isEmpty() || ROOM.matcher("/" + path).matches()) path = "index.html";
             if (path.contains("..") || path.startsWith("/")) return missing();
             try {
                 InputStream in = getAssets().open("www/" + path);

@@ -89,6 +89,17 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
 
+## Tables from the app
+
+A table with other people is on the game's server, which every app talks
+to over `wss://` like the website. Besides its own host and `-origin`,
+every server allows the apps' origins (`serve.AppOrigins`):
+`appassets.androidplatform.net`, Android's asset loader, and the game's
+name, the host of the iOS shell's scheme (`jannie://klaverjas`). The
+origin check guards a browser's cookies against other sites; the protocol
+uses none, and a native app could open a websocket without any origin, so
+allowing these adds nothing.
+
 ## The bundle
 
 `scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
@@ -114,28 +125,37 @@ WebAssembly. A room's address (`/ABCD`) is the page too. Links elsewhere
 open in the browser.
 
 - **Flavors.** `fdroid` is the full app without any store's code;
-  `play`, the one for Google Play, gets the store's billing with the free
-  tier. Both are built from the same source.
+  `play` is the one for Google Play, which is to get the store's billing
+  with the free tier. Both are built from the same source.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
   no Web Share, so `navigator.share` goes to Android's share sheet),
   `awake` (the screen stays on while the page is at a table) and `hello`
   (the shell's platform, flavor and version).
 - **Bars and keyboard.** The window is edge to edge (Android 15 and later);
-  the system bars, the display cutout and the keyboard are padding around
-  the page, whose window background is the game's `background_color`.
+  the system bars, the display cutout and the keyboard are padding of the
+  frame around the WebView (padding on a WebView does not move its page),
+  showing the window's background, the game's `background_color`.
+- **The page's address is kept.** When the page starts anew (Android ended
+  the app in the background, the page's process ended, a setting changed),
+  the shell opens the address it last had: at a table the page rejoins
+  with its seat token, and a game on the engine says it is gone. A page
+  whose process ends again within 10 s ends the app instead.
+- **Calls** need the camera and the microphone, which the app does not ask
+  for yet: in the app a call has neither.
 - **Back** closes what the page has open (its sheets are history entries)
   and else sends the app to the background, as Home does, so a game goes
   on.
-- **A WebView older than 111** gets a message to update Android System
-  WebView instead of the page.
+- **A WebView older than 111** (by its user agent) gets a message to update
+  Android System WebView instead of the page.
 - **Builds.** `scripts/gradle` runs Gradle with the JDK and the Android SDK
   of the project's `Containerfile` in podman, as `scripts/go` does Go:
   `scripts/app-bundle klaverjas`, then `scripts/gradle -Pgame=klaverjas
   assembleFdroidDebug`. A release build is shrunk by R8. A debug build
   allows plain `ws://` to the development machine as the emulator sees it
   (`10.0.2.2`), for the checks against a server from source; a release
-  build allows no cleartext at all.
+  build allows no cleartext at all, and refuses a bundle whose server is
+  not https.
 - **CI.** `.github/workflows/android.yml` on the public mirror builds both
   flavors of every game with an app when the shell, the site or a game's
   settings change, by hand, and on a release tag `<game>-app-v<version>`.
@@ -160,12 +180,15 @@ app with its own key.
 - `make e2e`, for a game with an app: after the games against its server,
   `test/e2e/engine.mjs` plays the same suite against its engine in Node,
   through the page's own `EngineSocket`.
+- `TestAppOrigins` (`platform/serve`): the apps' origins a server allows.
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
-  Android emulator (`scripts/android-emulator`), over the WebView's
-  DevTools. The page has `KJ_APP` and the bridge; in flight mode Snel
-  spelen plays a whole match; Back closes a sheet; with the network back,
-  *Nieuw spel* makes a table on the server that a guest on the website
-  joins.
+  Android emulator (`scripts/android-emulator`: API 36 with Google's
+  WebView and the system bars), over the WebView's DevTools, with
+  screenshots. The page has `KJ_APP` and the bridge and stays clear of the
+  bars; in flight mode Snel spelen plays a whole match; Back closes a
+  sheet; with the network back, *Nieuw spel* makes a table on the server
+  that a guest on the website joins; after Home and the end of the app's
+  process, the app comes back at that table.
 - `test/ui/app-mobile.mjs`: the bundle in Chromium with `KJ_APP` set as a
   shell sets it. Snel spelen plays a match with no connection to the
   server and its lobby shows no code, Oefenen and a lesson start on the

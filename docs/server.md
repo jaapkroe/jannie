@@ -204,7 +204,8 @@ the game's folder, `DIR/games/<game>` or, for a game of the overlay,
 `DIR/extra/<game>` (the one with `<game>.mk`), a path in both or a missing directory being a
 start-up error; the same `/^[A-Za-z]{4}$/` → index.html rule as nginx,
 `Cache-Control: no-cache`, the nginx CSP and the game's 404 page),
-`-fast`, `-origin PATTERN` (repeatable), `-healthcheck` (GET
+`-fast`, `-origin PATTERN` (repeatable; the apps' origins are allowed
+without it, [docs/app.md, "Tables from the app"](app.md#tables-from-the-app)), `-healthcheck` (GET
 `http://127.0.0.1:8081/api/health`, exit 0/1; the scratch image has no
 curl). Logs with `log/slog` to stdout. Never log chat text or tokens.
 Built for js/wasm, `serve.Main` is the engine of a game's app instead: the

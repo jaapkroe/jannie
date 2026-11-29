@@ -14,11 +14,14 @@ on:
       - 'platform/web/**'
       - 'scripts/app-bundle'
       - 'games/*/*.mk'
+      - 'games/*/web/**'
       - '.github/workflows/android.yml'
 permissions:
   contents: read
 jobs:
   build:
+    # Forgejo reads .github/workflows too; this is for GitHub's runners.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-24.04
     strategy:
       matrix:

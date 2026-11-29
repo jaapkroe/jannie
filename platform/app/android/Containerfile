@@ -1,6 +1,7 @@
 # The Android toolchain (docs/app.md#android). Target sdk, for scripts/gradle: a
 # JDK, Gradle and the Android SDK. Target emulator, for scripts/android-emulator:
-# that and an emulator with a test device. Built by those scripts when their tag,
+# that and an emulator with a phone of API 36 (Google's image: the system bars
+# and Google's WebView, as on a phone). Built by those scripts when their tag,
 # a hash of this file, is missing; a change here is a new image.
 FROM docker.io/library/eclipse-temurin:21-jdk AS sdk
 ARG CMDLINE_TOOLS=16111833
@@ -18,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf
     sdkmanager --install "platforms;android-36" "build-tools;36.1.0" "platform-tools" > /dev/null
 
 FROM sdk AS emulator
-ARG SYSTEM_IMAGE="system-images;android-36;aosp_atd;x86_64"
+ARG SYSTEM_IMAGE="system-images;android-36;google_apis;x86_64"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libpulse0 libnss3 libxcomposite1 libxcursor1 libxi6 libxtst6 libxdamage1 libxrandr2 libgbm1 libdrm2 libxkbfile1 libasound2t64 && \
     rm -rf /var/lib/apt/lists/* && \
