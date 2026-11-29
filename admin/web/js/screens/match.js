@@ -32,14 +32,16 @@ export async function render(ctx) {
       card(12, null, {}, h('dl', { class: 'facts' }, facts.map(([k, v]) => h('div', {}, h('dt', { text: k }), h('dd', { text: String(v) }))))),
       card(12, 'Spelers', { sub: 'Met het volledige adres en apparaat; alleen hier te zien.' },
         table([{ label: 'Plaats', n: true }, { label: 'Naam' }, { label: 'Soort' }, { label: 'Adres' }, { label: 'Apparaat' }, { label: 'Vanaf' }],
-          d.players.map(p => [String(p.seat), p.name || '–', p.bot ? `AI ${p.bot}${p.level ? ` (${p.level})` : ''}` : 'mens', p.ip || '',
+          d.players.map(p => [String(p.seat), p.bot ? title(p.bot) : p.name || '–',
+            p.bot ? ['AI', p.level, p.name ? `voor ${p.name}` : ''].filter(Boolean).join(', ') : 'mens', p.ip || '',
             p.device ? h('details', {}, h('summary', { text: p.family }), h('code', { text: p.device })) : '',
             p.hand ? `${roundWord(d.game)} ${p.hand}` : 'begin']))),
       card(12, 'Opties', {}, h('div', { class: 'opts' }, [...flat(m.opts || {}), ...Object.entries(m).filter(([k, v]) => !KNOWN.has(k) && typeof v !== 'object')]
         .map(([k, v]) => h('span', { class: 'tag', text: `${k}=${v}` })))),
       card(12, 'Tijdlijn', { tools: [toggle], sub: 'Elk record van de partij; tik er een aan voor alle velden.' }, raw,
         h('ol', { class: `timeline h-${hue}` }, recs.map(r => h('li', {}, h('details', {},
-          h('summary', {}, h('span', { class: 'n', text: `+${duration((Date.parse(r.at) - t0) / 1000)}` }), h('b', { text: r.t }), h('span', { text: brief(r) })),
+          h('summary', {}, h('span', { class: 'n', text: `+${duration((Date.parse(r.at) - t0) / 1000)}` }), h('b', { text: r.t }),
+            h('span', { text: brief(r, d) })),
           h('pre', { text: JSON.stringify(r, null, 2) }))))))));
 }
 
@@ -60,10 +62,31 @@ function winners(end, seated, changes) {
 // The fields of the table's match record; the others are a game's own.
 const KNOWN = new Set(['t', 'match', 'room', 'at', 'version', 'game', 'seed', 'opts', 'players']);
 
-// A record's fields in short, cards as glyphs; the match record without
-// what the page shows above it.
-function brief(r) {
+// A record's fields in short: its scalar values and cards (glyphs), not
+// what nests, which the record shows opened; the match record without what
+// the page shows above it. Klaverjas's hand and toepen's round lead with
+// their outcome: "gehaald 124–58", "gewonnen door Anna, inzet 2".
+function brief(r, d) {
   const skip = r.t === 'match' ? KNOWN : new Set(['t', 'match', 'at']);
-  const text = Object.entries(r).filter(([k]) => !skip.has(k)).map(([k, v]) => `${k} ${valueText(k, v)}`).join(' · ');
+  const res = r.result && typeof r.result === 'object' ? r.result : null;
+  const parts = [];
+  if (d.game === 'klaverjas' && r.t === 'hand' && Array.isArray(res?.score)) {
+    parts.push(`${res.pit ? 'pit' : res.nat ? 'nat' : 'gehaald'} ${res.score.join('–')}`);
+  }
+  if (d.game === 'toepen' && r.t === 'round' && res?.winner >= 0) {
+    parts.push(`gewonnen door ${holder(d.players, res.winner, r.hand || 0)}${res.stake ? `, inzet ${res.stake}` : ''}`);
+  }
+  for (const [k, v] of Object.entries(r)) {
+    if (skip.has(k) || (v && typeof v === 'object' && !(Array.isArray(v) && v.every(x => x === null || typeof x !== 'object')))) continue;
+    parts.push(`${k} ${valueText(k, v)}`);
+  }
+  const text = parts.join(' · ');
   return text.length > 240 ? `${text.slice(0, 239)}…` : text;
+}
+
+// Who held seat in round hand: the last of players (the match record's,
+// then the seat records', each from its round) for that seat by then.
+function holder(players, seat, hand) {
+  const p = players.filter(x => x.seat === seat && (x.hand || 0) <= hand).at(-1);
+  return !p ? `plaats ${seat}` : p.bot ? `${title(p.bot)} (AI)` : p.name || '–';
 }

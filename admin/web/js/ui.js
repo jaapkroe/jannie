@@ -88,31 +88,50 @@ export function gameTabs(games, hue, chosen, pick) {
   return tabs;
 }
 
-// A command to copy, with its button: the clipboard where the browser
-// allows it, else the command selected for the keyboard.
-export function command(text) {
-  const code = h('code', { text });
-  const label = h('span', { text: 'Kopieer' });
-  const btn = h('button', { type: 'button', class: 'copy', 'aria-label': `Kopieer ${text}` }, icon('copy'), label);
-  const done = word => {
-    btn.classList.add('done');
-    label.textContent = word;
-    setTimeout(() => { btn.classList.remove('done'); label.textContent = 'Kopieer'; }, 1600);
-  };
-  btn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      done('Gekopieerd');
-    } catch {
-      const r = document.createRange();
-      r.selectNodeContents(code);
-      getSelection().removeAllRanges();
-      getSelection().addRange(r);
-      done('Geselecteerd');
-    }
-  });
-  return h('div', { class: 'cmd' }, code, btn);
+// A line said for a moment at the foot of the screen, and to a screen
+// reader (aria-live); a node of code in it can be selected.
+let toastTimer = 0;
+export function toast(...kids) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' });
+    document.body.append(el);
+  }
+  el.replaceChildren(...kids);
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+  return el;
 }
+
+// Copies text: to the clipboard where the browser allows it, said in the
+// toast; else the toast shows it selected, for the keyboard.
+export async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(icon('check'), h('span', { text: `Gekopieerd: ${text}` }));
+    return true;
+  } catch {
+    const code = h('code', { text });
+    toast(h('span', { text: 'Kopieer met Ctrl+C: ' }), code);
+    const r = document.createRange();
+    r.selectNodeContents(code);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    return false;
+  }
+}
+
+// A command to copy, shown in full with its button.
+export function command(text) {
+  const btn = h('button', { type: 'button', class: 'copy', 'aria-label': `Kopieer ${text}`, onclick: () => copy(text) },
+    icon('copy'), h('span', { text: 'Kopieer' }));
+  return h('div', { class: 'cmd' }, h('code', { text }), btn);
+}
+
+// A command to copy as a small chip, label, with the command as its title.
+export const copyChip = (label, text) => h('button', { type: 'button', class: 'cmd-chip', title: text, 'aria-label': `Kopieer ${text}`,
+  onclick: () => copy(text) }, icon('copy'), label);
 
 // A friendly empty state, and one for a log that cannot be read.
 export const empty = (title, line, small = false) => h('div', { class: `empty${small ? ' small' : ''}` }, emptyArt(), h('b', { text: title }),

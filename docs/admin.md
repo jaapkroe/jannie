@@ -140,7 +140,8 @@ On a desktop a sidebar, on a phone a tab bar: *Start*, *Statistieken*,
 *Klassement*, *Partijen*, *Feedback*. Above the content of the last four,
 one row of filters: a period (*Vandaag*, *7 dagen*, *30 dagen*, *12 maanden*,
 *Alles*, or *Aangepast* with two dates; the Klassement also a month) and
-the games as chips (*Alle spellen* or one). The page keeps its state in
+the games as chips (*Alle spellen* or one), wrapping on a narrow screen
+so that nothing is cut off. The page keeps its state in
 the URL's fragment, `#partijen?spel=toepen&p=2026-11-01..2026-11-14&q=Anna`,
 across screens: Back works, and a bookmark opens the same view. A
 period's days are Amsterdam's: the server counts matches per UTC hour,
@@ -154,12 +155,13 @@ empty period says so too.
 
 Practical: per game a card, and above them the number of games, of
 matches in play and of today's, with *Alle spellen bijwerken*, `git pull
-&& make deploy GAME=all`, to copy. A game's card:
+&& make deploy GAME=all`, to copy. What *Bezig*, the version and
+*Laatste* mean is said once, under the cards. A game's card:
 
 - its version: the `version` of its newest match record, which is what
   the server ran when it started that match, beside *Laatste*, that
   match's start;
-- *Bezig*, an estimate from the log, said so on the card: the matches
+- *Bezig*, an estimate from the log: the matches
   with a match record, a person among its players or seat records, no
   `end` or `close`, and a line in the 30 minutes up to now. It reads the
   month file of now, and the month before in the first 30 minutes of a
@@ -171,10 +173,13 @@ matches in play and of today's, with *Alle spellen bijwerken*, `git pull
   own left out;
 - the size of its month files together, and when the newest was last
   written;
-- the commands to copy, each with its button (the clipboard, or the text
-  selected where the browser allows no clipboard): `make playing`,
-  `make status`, `make deploy`, `make logs` with `GAME=<game>`, and
-  `systemctl --user restart <game>-pod.service`.
+- the commands to copy, as small buttons *playing*, *status*, *deploy*,
+  *logs* and *herstart*: `make playing`, `make status`, `make deploy`,
+  `make logs` with `GAME=<game>`, and `systemctl --user restart
+  <game>-pod.service`. A button shows its command as its title and copies
+  it; a line at the foot of the screen, also read out by a screen reader,
+  says what was copied, or shows the command selected where the browser
+  allows no clipboard.
 
 Then *Machine*, the machine's numbers as the admin sees them from inside
 its container, said so on the card: how long it has been up
@@ -225,7 +230,9 @@ mensen* (a match with more than one person at the table, the owner's
 names counted as people) or *Alleen AI* (the player was the only
 person). *Minimaal N partijen*, 5 by default, hides the names with fewer
 finished matches. Every column sorts; by default *Gewonnen*, then
-*Winst %*, then *Partijen*.
+*Winst %*, then *Partijen*. The first 25 names show, then *Toon alle N*.
+On a phone the table keeps *Naam*, *Partijen*, *Gewonnen* and *Winst %*;
+a tap on a row opens the rest of it under the row.
 
 A finished match counts for whoever held a seat at its end, a round for
 whoever held the seat in it ([The data](#the-data)). Only people, by
@@ -284,14 +291,18 @@ that name used or how many names that address.
 One match: start, duration, outcome (the totals, and who held the
 winning seats at the end, or *gelijkspel*), version, seed (to deal the same
 cards again, [server.md, "The seed"](server.md#the-seed)) and id; the
-players, with seat, name, person or bot and level, full address, device
+players, with seat, name (an AI's own), person or AI and its level (and
+for whom it stood in), full address, device
 with its raw User-Agent folded away, and the round a seat changed hands;
 the options and the match record's other fields; then every record as a
-timeline, with its time since the start, its type and its fields in
-short. Cards show as suit glyphs under the keys that hold cards (`cards`,
-`talon`, `discards`, `card`, `turned`, `trump`, and in `acts` per
-decision), everything else as text. A record opens to its JSON, and
-*Ruwe regels* shows the lines as written.
+timeline, with its time since the start, its type and its plain fields
+in short: what nests is left to the record opened. Klaverjas's `hand`
+leads with its outcome, *gehaald*, *nat* or *pit* and the score
+("gehaald 124–58"), toepen's `round` with its winner and stake
+("gewonnen door Anna, inzet 2"). Cards show as suit glyphs under the keys
+that hold cards (`cards`, `talon`, `discards`, `card`, `turned`, `trump`,
+and in `acts` per decision), everything else as text. A record opens to
+its JSON, and *Ruwe regels* shows the lines as written.
 
 ### Feedback
 

@@ -8,13 +8,15 @@ import { card, empty, failed, filters, h, head, meter } from '../ui.js';
 
 const AGAINST = [['', 'Alle'], ['mensen', 'Met andere mensen'], ['ai', 'Alleen AI']];
 
-// The columns of a game: label, key to sort by, the cell, numeric.
+// The columns of a game: label, key to sort by, the cell; core ones show
+// on a phone too, the others there in a row's detail.
 function columns(game, low, ties) {
-  const n = (label, key, cell) => ({ label, key, cell: cell || (r => num(r[key])), n: true });
-  const cols = [n('Partijen', 'matches'), n('Gewonnen', 'won'), n('Verloren', 'lost')];
+  const n = (label, key, cell, core = false) => ({ label, key, cell: cell || (r => num(r[key])), core });
+  const cols = [n('Partijen', 'matches', null, true), n('Gewonnen', 'won', null, true),
+    n('Winst %', 'rate', r => h('span', { class: 'ratebar' }, h('span', { text: pct(r.won, r.matches) }), meter(rate(r))), true),
+    n('Verloren', 'lost')];
   if (ties) cols.push(n('Gelijk', 'tied'));
-  cols.push(n('Winst %', 'rate', r => h('span', { class: 'ratebar' }, h('span', { text: pct(r.won, r.matches) }), meter(rate(r)))),
-    n(low ? 'Laagste score' : 'Hoogste score', 'best', r => (r.best == null ? '–' : num(r.best))));
+  cols.push(n(low ? 'Laagste score' : 'Hoogste score', 'best', r => (r.best == null ? '–' : num(r.best))));
   if (game === 'klaverjas') {
     cols.push(n('Pitten', 'pits'), n('Hoogste roem', 'roem'),
       n('Troef gekozen', 'trumps', r => (r.trumps ? `${num(r.trumps)} · ${pct(r.made, r.trumps)} gehaald` : '–')));
@@ -72,21 +74,43 @@ export async function render(ctx) {
   return h('div', {}, top, filters(ctx, { month: true, all: false }), controls, h('div', { class: 'grid' }, body));
 }
 
-// The table, sorted by a column on a tap of its head; gewonnen first.
+// The rows shown before Toon alle.
+const FIRST = 25;
+
+// The table, sorted by a column on a tap of its head, gewonnen first; the
+// first FIRST rows until Toon alle. On a phone the columns that are not
+// core open under their row with a tap.
 function sortable(cols, rows, low) {
-  let key = 'won';
-  const thead = h('thead'), tbody = h('tbody');
+  let key = 'won', all = rows.length <= FIRST;
+  const thead = h('thead'), tbody = h('tbody'), foot = h('div', { class: 'tbl-foot' });
+  const cls = c => (c.core ? 'n' : 'n x');
   const draw = () => {
     const sorted = [...rows].sort(rankOrder(key, low));
     thead.replaceChildren(h('tr', {},
       h('th', { scope: 'col', class: 'stick', 'aria-sort': key === 'name' ? 'ascending' : null },
         h('button', { type: 'button', onclick: () => { key = 'name'; draw(); } }, 'Naam')),
-      cols.map(c => h('th', { scope: 'col', class: 'n', 'aria-sort': c.key === key ? 'descending' : null },
-        h('button', { type: 'button', onclick: () => { key = c.key; draw(); } }, c.label, c.key === key ? icon('down', 'arr') : null)))));
-    tbody.replaceChildren(...sorted.map((r, i) => h('tr', {},
-      h('td', { class: 'stick' }, h('span', { class: 'faint tabular', text: `${i + 1}  ` }), h('b', { text: r.name })),
-      cols.map(c => h('td', { class: 'n' }, c.cell(r))))));
+      cols.map(c => h('th', { scope: 'col', class: cls(c), 'aria-sort': c.key === key ? 'descending' : null },
+        h('button', { type: 'button', onclick: () => { key = c.key; draw(); } }, c.label, c.key === key ? icon('down', 'arr') : null))),
+      h('th', { scope: 'col', class: 'expand' }, h('span', { class: 'sr', text: 'Meer' }))));
+    tbody.replaceChildren(...(all ? sorted : sorted.slice(0, FIRST)).flatMap((r, i) => {
+      const more = h('tr', { class: 'more', hidden: true }, h('td', { colspan: cols.length + 2 },
+        h('dl', {}, cols.filter(c => !c.core).map(c => h('div', {}, h('dt', { text: c.label }), h('dd', {}, c.cell(r)))))));
+      const btn = h('button', { type: 'button', class: 'expand-btn', 'aria-expanded': 'false', 'aria-label': `Meer van ${r.name}` }, icon('down', 'arr'));
+      const row = h('tr', {},
+        h('td', { class: 'stick' }, h('span', { class: 'faint tabular', text: `${i + 1}  ` }), h('b', { text: r.name })),
+        cols.map(c => h('td', { class: cls(c) }, c.cell(r))), h('td', { class: 'expand' }, btn));
+      const toggle = () => {
+        more.hidden = !more.hidden;
+        btn.setAttribute('aria-expanded', String(!more.hidden));
+        row.classList.toggle('open', !more.hidden);
+      };
+      btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+      row.addEventListener('click', () => { if (getComputedStyle(btn).display !== 'none') toggle(); });
+      return [row, more];
+    }));
+    foot.replaceChildren(...(all ? [] : [h('button', { type: 'button', class: 'btn soft', text: `Toon alle ${num(rows.length)}`,
+      onclick: () => { all = true; draw(); } })]));
   };
   draw();
-  return h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl rank' }, thead, tbody));
+  return h('div', {}, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl rank' }, thead, tbody)), foot);
 }

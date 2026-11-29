@@ -54,6 +54,7 @@ function nav() {
 async function render() {
   state = parseHash(location.hash);
   if (!MODULES[state.screen]) state.screen = 'start';
+  document.getElementById('toast')?.classList.remove('on'); // what it said belongs to the screen before
   nav();
   const mine = ++shown;
   main.classList.add('loading');
