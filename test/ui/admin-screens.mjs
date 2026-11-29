@@ -2,8 +2,8 @@
 // phone and desktop size, light and dark, against `make admin-dev` (the
 // synthetic logs of admin/testdata), and saves screenshots of whole pages to
 // test/ui/out/admin-<viewport>-<scheme>-<label>.png. Fails on console
-// errors, failed requests, a page wider than the screen and a screen
-// without its content. About 40 s.
+// errors, failed requests, a page wider than the screen, a control cut off
+// at its row or the screen, and a screen without its content. About 60 s.
 //
 //   make admin-dev & scripts/chrome 9301
 //   cd test/ui && node admin-screens.mjs [--url http://127.0.0.1:18099] [--cdp http://127.0.0.1:9301] [--only phone,desktop]
@@ -27,12 +27,13 @@ async function screen(P, hash, cond, label) {
 }
 
 // A screenshot of the whole page; the page may be no wider than the
-// screen (a wide table scrolls in its box).
+// screen (a wide table scrolls in its box), and no control may be cut off.
 async function snapshot(P, label) {
   await P.page.evaluate(() => scrollTo(0, 0));
   await sleep(500);
   const wide = await P.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wide > 1) throw new Error(`[${P.name}] ${label}: the page is ${wide} px wider than the screen`);
+  await uncut(P, label);
   fs.mkdirSync(OUT, { recursive: true });
   // The whole page in a screen as tall as it, so that the phone's tab bar
   // ends it; a long list cut at 3200 px.
@@ -42,6 +43,29 @@ async function snapshot(P, label) {
   await P.page.screenshot({ path: path.join(OUT, `${P.name}-${label}.png`) });
   await P.page.setViewport(P.vp);
   console.log(`  ${P.name}: ${label}`);
+}
+
+// Fails when a control runs past the screen's edge or out of a box that
+// clips it, as a row that scrolls sideways would: every link, button,
+// field, chip and tag of the screen and of the navigation, but those in a
+// wide table's box, which scrolls on purpose.
+async function uncut(P, label) {
+  const cut = await P.page.evaluate(() => {
+    const W = document.documentElement.clientWidth, out = [];
+    for (const el of document.querySelectorAll('main :is(a, button, input, select, .chip, .tag), .nav a')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || el.closest('.tbl-wrap, pre')) continue;
+      let bad = r.left < -0.5 || r.right > W + 0.5;
+      for (let p = el.parentElement; !bad && p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflowX === 'visible') continue;
+        const b = p.getBoundingClientRect();
+        bad = r.left < b.left - 0.5 || r.right > b.right + 0.5;
+      }
+      if (bad) out.push((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30));
+    }
+    return out;
+  });
+  if (cut.length) throw new Error(`[${P.name}] ${label}: cut off: ${cut.slice(0, 6).join(' | ')}`);
 }
 
 // Presses selector's first match from the middle of the screen, clear of
@@ -54,6 +78,11 @@ async function tap(P, selector) {
 
 async function flows(P) {
   await screen(P, '#start', () => document.querySelectorAll('.game-card').length >= 1 && document.querySelector('.machine .gauge'), 'start');
+  // A command chip copies its command, and the toast says which.
+  await tap(P, '.game-card .cmd-chip:nth-child(3)');
+  await waitFor(P, () => /deploy GAME=/.test(document.querySelector('.toast.on')?.textContent), { label: 'toast' });
+  await P.page.screenshot({ path: path.join(OUT, `${P.name}-start-gekopieerd.png`) });
+  console.log(`  ${P.name}: start-gekopieerd`);
   // The crosshair's tip over the chart first: after a full-page screenshot
   // headless Chromium sends the page no pointer events.
   await P.page.goto(`${BASE}/#statistieken?p=${SPAN}`, { waitUntil: 'networkidle0' });
@@ -74,8 +103,19 @@ async function flows(P) {
   await screen(P, `#statistieken?spel=klaverjas&p=alles`, () => document.querySelector('.chart .line'), 'statistieken-klaverjas-alles');
   await screen(P, '#statistieken?p=2020-01-01..2020-01-31', () => document.querySelector('.empty'), 'statistieken-leeg');
   await screen(P, `#klassement?spel=klaverjas&p=${MONTH}&min=1`, () => document.querySelector('.tbl.rank tbody tr'), 'klassement-klaverjas');
-  await tap(P, '.tbl.rank th:nth-child(3) button');
-  await snapshot(P, 'klassement-klaverjas-verloren');
+  await tap(P, '.tbl.rank th:nth-child(4) button');
+  await waitFor(P, () => document.querySelector('.tbl.rank th:nth-child(4)[aria-sort]'), { label: 'sorted' });
+  if (P.vp.width < 900) {
+    // On a phone the other columns open under their row.
+    await tap(P, '.tbl.rank tbody tr:first-child .expand-btn');
+    await waitFor(P, () => document.querySelector('.tbl.rank tr.more:not([hidden]) dd'), { label: 'row detail' });
+  }
+  await snapshot(P, 'klassement-klaverjas-winst');
+  if (await P.page.$('.tbl-foot .btn')) {
+    await tap(P, '.tbl-foot .btn');
+    await waitFor(P, () => !document.querySelector('.tbl-foot .btn') && document.querySelectorAll('.tbl.rank tbody tr:not(.more)').length > 25,
+      { label: 'Toon alle' });
+  }
   await screen(P, `#klassement?spel=toepen&p=${SPAN}&min=1`, () => document.querySelector('.tbl.rank tbody tr'), 'klassement-toepen');
   await screen(P, `#klassement?spel=klaverjas&p=${MONTH}&min=1&tegen=ai`, () => document.querySelector('.tbl.rank tbody tr, .empty'), 'klassement-ai');
   await screen(P, `#partijen?p=${SPAN}`, () => document.querySelectorAll('tbody tr').length > 20, 'partijen');
@@ -95,6 +135,7 @@ const errors = await perViewport(A.cdp, names, async (browser, vp) => {
   const out = [];
   for (const scheme of ['light', 'dark']) {
     const P = await openPage(browser, VIEWPORTS[vp], `admin-${vp}-${scheme}`);
+    await P.ctx.overridePermissions(BASE, ['clipboard-read', 'clipboard-sanitized-write']).catch(() => {});
     await P.page.authenticate({ username: 'beheer', password: 'dev' });
     await P.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
     try {
