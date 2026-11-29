@@ -1,0 +1,64 @@
+# The iOS apps (docs/app.md#ios), on the public mirror, where GitHub's macOS
+# runners cost nothing. For every game with an app: an unsigned build and the
+# probe (UITests) on a simulator, and an unsigned archive for a device. By
+# hand, when the shell, the site or a game's app settings change, and on a
+# tag <game>-app-v* (a release). Errors become annotations of the run, which
+# can be read without signing in. Signing and TestFlight come with the
+# owner's secrets.
+name: ios
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    tags: ['*-app-v*']
+    paths:
+      - 'platform/app/ios/**'
+      - 'platform/app/web/**'
+      - 'platform/web/**'
+      - 'platform/serve/**'
+      - 'platform/server/**'
+      - 'scripts/app-bundle'
+      - 'scripts/app-ios'
+      - 'games/*/*.mk'
+      - 'games/*/app/**'
+      - 'games/*/web/**'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    # Forgejo reads .github/workflows too; this is for GitHub's runners.
+    if: github.server_url == 'https://github.com'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        game: [klaverjas]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Project
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          scripts/app-ios ${{ matrix.game }}
+      - name: Build and probe on a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((r for r in d if "iOS" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")])
+          print(next(x["udid"] for x in d[ios[-1]] if x["name"].startswith("iPhone")))')
+          set -o pipefail
+          xcodebuild test -project build/app/${{ matrix.game }}/ios/Shell.xcodeproj -scheme Shell \
+            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
+            grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
+      - name: Archive for a device, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild archive -project build/app/${{ matrix.game }}/ios/Shell.xcodeproj -scheme Shell \
+            -destination 'generic/platform=iOS' -archivePath build/Shell.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }

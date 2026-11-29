@@ -1,0 +1,78 @@
+# The apps' iOS project (docs/app.md#ios), for XcodeGen on a Mac: scripts/app-ios
+# GAME sets the environment (GAME, APP_ID, APP_NAME, APP_VERSION, APP_BUILD,
+# APP_BG) and writes build/app/GAME/ios/Shell.xcodeproj from this file. The
+# bundle (scripts/app-bundle) and the game's asset catalog come from build/.
+name: Shell
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "${APP_VERSION}"
+    CURRENT_PROJECT_VERSION: "${APP_BUILD}"
+targets:
+  Shell:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shell
+      - path: ../../../build/app/${GAME}/www
+        type: folder
+        buildPhase: resources
+      - path: ../../../build/app/${GAME}/ios/Assets.xcassets
+    info:
+      path: ../../../build/app/${GAME}/ios/Info.plist
+      properties:
+        CFBundleDisplayName: "${APP_NAME}"
+        CFBundleName: "${APP_NAME}"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ShellGame: "${GAME}"
+        ShellBackground: "${APP_BG}"
+        LSApplicationCategoryType: public.app-category.card-games
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "${APP_ID}"
+        PRODUCT_NAME: Shell
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+  ShellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Shell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "${APP_ID}.uitests"
+        TEST_TARGET_NAME: Shell
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Shell:
+    build:
+      targets:
+        Shell: all
+        ShellUITests: [test]
+    test:
+      targets:
+        - ShellUITests

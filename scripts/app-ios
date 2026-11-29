@@ -1,0 +1,45 @@
+#!/bin/sh
+# Makes a game's iOS project on a Mac with XcodeGen (docs/app.md#ios): the
+# bundle (scripts/app-bundle), the game's asset catalog (its icon,
+# <folder>/app/icon-1024.png, and its background_color for the launch screen)
+# and build/app/GAME/ios/Shell.xcodeproj from platform/app/ios/project.yml
+# with the game's settings from its <game>.mk.
+#   scripts/app-ios GAME
+#   xcodebuild -project build/app/GAME/ios/Shell.xcodeproj -scheme Shell ...
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+game=${1:?usage: app-ios GAME}
+case $game in '' | *[!a-z0-9-]*) echo "app-ios: bad game name $game" >&2; exit 2 ;; esac
+folder=
+for d in games extra; do
+  [ ! -f "$root/$d/$game/$game.mk" ] || folder="$d/$game"
+done
+[ -n "$folder" ] || { echo "app-ios: $game is not a game" >&2; exit 2; }
+setting() { sed -n "s/^$1 = //p" "$root/$folder/$game.mk"; }
+APP_ID=$(setting APP_ID) APP_NAME=$(setting APP_NAME) APP_VERSION=$(setting APP_VERSION) APP_BUILD=$(setting APP_BUILD)
+[ -n "$APP_ID" ] && [ -n "$APP_NAME" ] && [ -n "$APP_VERSION" ] && [ -n "$APP_BUILD" ] ||
+  { echo "app-ios: $folder/$game.mk lacks APP_ID, APP_NAME, APP_VERSION or APP_BUILD: $game has no app" >&2; exit 1; }
+APP_BG=$(sed -n 's/.*"background_color": *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$root/$folder/web/manifest.webmanifest")
+[ -n "$APP_BG" ] || { echo "app-ios: no background_color as #rrggbb in $folder/web/manifest.webmanifest" >&2; exit 1; }
+icon=$root/$folder/app/icon-1024.png
+[ -f "$icon" ] || { echo "app-ios: no $folder/app/icon-1024.png" >&2; exit 1; }
+
+"$root/scripts/app-bundle" "$game"
+
+out=$root/build/app/$game/ios
+rm -rf "$out"
+cat=$out/Assets.xcassets
+mkdir -p "$cat/AppIcon.appiconset" "$cat/LaunchBackground.colorset"
+info='"info":{"author":"xcode","version":1}'
+printf '{%s}\n' "$info" > "$cat/Contents.json"
+cp "$icon" "$cat/AppIcon.appiconset/icon-1024.png"
+printf '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],%s}\n' "$info" \
+  > "$cat/AppIcon.appiconset/Contents.json"
+hex=${APP_BG#\#}
+r=$(printf '%s' "$hex" | cut -c1-2) g=$(printf '%s' "$hex" | cut -c3-4) b=$(printf '%s' "$hex" | cut -c5-6)
+printf '{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.000","red":"0x%s","green":"0x%s","blue":"0x%s"}},"idiom":"universal"}],%s}\n' \
+  "$r" "$g" "$b" "$info" > "$cat/LaunchBackground.colorset/Contents.json"
+
+export GAME="$game" APP_ID APP_NAME APP_VERSION APP_BUILD APP_BG
+xcodegen generate --spec "$root/platform/app/ios/project.yml" --project "$out"
+echo "app-ios: $out/Shell.xcodeproj ($APP_NAME, $APP_ID $APP_VERSION ($APP_BUILD))"

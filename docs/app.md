@@ -173,6 +173,36 @@ which is free software but run by the developer: F-Droid may mark that as
 choose another server; the app has no such setting yet. F-Droid signs the
 app with its own key.
 
+## iOS
+
+`platform/app/ios` is one project for every game's app, written as
+`project.yml` for XcodeGen. `scripts/app-ios GAME`, on a Mac, makes the
+bundle, the game's asset catalog (its icon, `<folder>/app/icon-1024.png`,
+opaque as the App Store wants it, and its `background_color` for the launch
+screen) and `build/app/GAME/ios/Shell.xcodeproj`, with the game's settings
+in its Info.plist. The development machine cannot build iOS: the builds run
+on GitHub's macOS runners, and the owner's iPhone and iPad test them.
+
+- **The shell** (`Shell/`, SwiftUI with one scene) is a `WKWebView` whose
+  scheme handler serves the bundle as `jannie://<game>/`; a room's address
+  (`/ABCD`) is the page too. Links elsewhere open in Safari. The page
+  reaches under the notch and the home indicator and keeps clear of them
+  with its CSS (`viewport-fit=cover`), as on an iPhone's home screen. When
+  iOS ends the page's process, the shell loads it again, as a reload; when
+  iOS ended the app in the background, it opens the page's last address,
+  as on Android.
+- **The bridge** is the message handler `kj`: the same `share`, `awake` and
+  `hello` as on Android, its replies the promise of `postMessage`.
+- **The probe** (`UITests/`) runs on a simulator: the page comes up from the
+  bundle, and Snel spelen deals a hand, which takes the engine in its
+  worker.
+- **CI.** `.github/workflows/ios.yml` on the public mirror makes the
+  project, builds it and runs the probe on a simulator, and archives it
+  unsigned for a device, when the shell, the site, the engine or a game's
+  settings change, by hand, and on a release tag. Errors become the run's
+  annotations, readable without signing in. Signing and TestFlight need
+  the owner's Apple Developer account and come as secrets.
+
 ## Checks
 
 - `TestLocalConn` (`platform/server`): a connection in the same process
@@ -181,6 +211,7 @@ app with its own key.
   `test/e2e/engine.mjs` plays the same suite against its engine in Node,
   through the page's own `EngineSocket`.
 - `TestAppOrigins` (`platform/serve`): the apps' origins a server allows.
+- The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
   Android emulator (`scripts/android-emulator`: API 36 with Google's
   WebView and the system bars), over the WebView's DevTools, with
