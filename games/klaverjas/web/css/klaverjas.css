@@ -399,6 +399,8 @@
     inset 0 -3px 0 rgba(0, 0, 0, 0.35),
     0 22px 50px rgba(0, 0, 0, 0.55);
   pointer-events: none;
+  /* A layer of its own, rastered once (docs/frontend.md#motion-and-glows). */
+  will-change: transform;
 }
 
 .felt::before {
