@@ -1143,7 +1143,26 @@ func (r *room) cmdUnbot(c *client, i cards.Seat, m *inMsg) {
 	r.emit(evLobby{Type: "lobby"})
 }
 
+// cmdOpts changes the options: the host in the lobby, and the tempo alone
+// anyone at the table at any time (docs/server.md#table-options), as often
+// as they may chat.
 func (r *room) cmdOpts(c *client, i cards.Seat, m *inMsg) {
+	if tempo, ok, err := tempoOnly(m.Opts); ok {
+		switch {
+		case err != nil:
+			c.sendError(errInvalid, err.Error())
+		case tempo == r.opts.Tempo:
+		case !r.seats[i].chat.take(time.Now()):
+			c.sendError(errLimit, "Wacht even voor je het tempo weer verandert.")
+		default:
+			r.opts.Tempo = tempo
+			if r.phase != phaseLobby && r.humanCount() > 1 {
+				r.sysChat("%s zet het tempo op %s.", r.displayName(i), tempo)
+			}
+			r.emitState()
+		}
+		return
+	}
 	if !r.lobbyHost(c, i) {
 		return
 	}

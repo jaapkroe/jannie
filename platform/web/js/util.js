@@ -69,6 +69,7 @@ const ICONS = {
   history: ['M3.5 12a8.5 8.5 0 1 0 2.5-6', 'M3.5 4.5V9H8', 'M12 8v4.2l3 1.8'],
   score: ['M7 4h10a2 2 0 0 1 2 2v14H5V6a2 2 0 0 1 2-2z', 'M9 9h6', 'M9 13h6', 'M9 17h3'],
   chat: ['M20.5 11.5a8 8 0 0 1-11.7 7.1L4 20l1.3-4.4A8 8 0 1 1 20.5 11.5z'],
+  feedback: ['M11.5 4H6a2 2 0 0 0-2 2v14l4-3.5h10a2 2 0 0 0 2-2V13', 'M17.6 3.4a1.9 1.9 0 0 1 2.7 2.7L14.5 12l-3.5 1 1-3.5z'],
   help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.2.9-1.2 1.7v.4', 'M12 17h.01'],
   settings: ['M4 7h8', 'M18 7h2', 'M15 4.5v5', 'M4 17h2', 'M12 17h8', 'M9 14.5v5'],
   menu: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
@@ -149,17 +150,28 @@ export const store = {
   setJSON(key, val) { store.set(key, JSON.stringify(val)); },
 };
 
-const coarse = matchMedia('(pointer: coarse)').matches;
-
-// Per-device preferences (kj.prefs). ruleTips: the line under the table
-// explains the rule for your card; botChat and botChatPractice: what the
-// AI players say shows, at an ordinary table and at a practice table
+// Per-device preferences (kj.prefs). tap: a card goes with one tap or two
+// on a touchscreen; ruleTips: the line under the table explains the rule
+// for your card; botChat and botChatPractice: what the AI players say
+// shows, at an ordinary table and at a practice table
 // (docs/frontend.md#chat); why and whyPractice: the robot, the analysis of
-// the AI, shows there (docs/frontend.md#settings).
+// the AI, shows there; tempo: the tempo of the tables you open, in a game
+// whose Instellingen has it (docs/frontend.md#settings). v: the version of
+// what was saved.
+const saved = store.json('prefs', {});
+// Before version 2 a touchscreen saved two taps, then the default, with
+// any setting; one tap is the default now, so those go back to it once.
+// The tempo was an option of a new game then (kj.opts): the last one
+// chosen there becomes the device's.
+if (!saved.v) {
+  delete saved.tap;
+  const tempo = store.json('opts', {})?.tempo;
+  if (['rustig', 'normaal', 'snel'].includes(tempo)) saved.tempo = tempo;
+}
 export const prefs = Object.assign(
-  { fourColor: false, tap: coarse ? 'two' : 'one', reduced: false, tab: 'bediening', ruleTips: true, botChat: true, botChatPractice: false,
-    why: false, whyPractice: true },
-  store.json('prefs', {}),
+  { v: 2, fourColor: false, tap: 'one', reduced: false, tab: 'bediening', ruleTips: true, botChat: true, botChatPractice: false,
+    why: false, whyPractice: true, tempo: 'normaal' },
+  saved,
 );
 export function savePrefs() { store.setJSON('prefs', prefs); }
 

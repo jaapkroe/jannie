@@ -3,6 +3,7 @@ package klaverjasserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"jannie/games/klaverjas/game"
+	"jannie/platform/server"
 )
 
 // gradeAI is the fake AI that remembers every grade it gives, per seat.
@@ -789,5 +791,25 @@ func TestHandReviewWithoutReview(t *testing.T) {
 	b := string(c.waitType("handReview").raw)
 	if !strings.HasPrefix(b, `{"t":"handReview","hand":1,"pending":0,"replay":{"hand":1,`) || !strings.HasSuffix(b, `,"choices":[]}}`) {
 		t.Errorf("answer %s", b)
+	}
+}
+
+// TestFeedbackLimit: at a table of two people each gives at most 20
+// remarks in a match, counted per person; the 21st is limiet. Under 0.1 s.
+func TestFeedbackLimit(t *testing.T) {
+	t.Parallel()
+	s, ts, _ := newTestServer(t)
+	r := heldPlay(t, s, ts, nil, false, 1, 3)
+	r.phase = phasePlay
+	for k := range maxFeedback {
+		if err := r.cmdFeedback(1, &inMsg{Text: "Opmerking"}); err != nil {
+			t.Fatalf("remark %d: %v", k+1, err)
+		}
+	}
+	if err := r.cmdFeedback(1, &inMsg{Text: "Nog een"}); !errors.Is(err, server.ErrLimited) {
+		t.Errorf("remark %d: %v, want limiet", maxFeedback+1, err)
+	}
+	if err := r.cmdFeedback(3, &inMsg{Text: "Van de ander"}); err != nil {
+		t.Errorf("the other person's first remark: %v", err)
 	}
 }

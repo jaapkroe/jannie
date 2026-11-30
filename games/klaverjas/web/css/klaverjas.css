@@ -303,6 +303,13 @@
   .topbar .tb-last {
     display: none;
   }
+
+  /* With the robot or a call's button beside it the score would be cut:
+     Feedback is in ⋯ then. */
+  .topbar .tb-why:not([hidden]) + .tb-feedback,
+  .topbar:has(.call-dock:not([hidden])) .tb-feedback {
+    display: none;
+  }
 }
 
 /* On phones "laatste slag" sits next to the hand, within thumb reach. */
@@ -2560,6 +2567,10 @@
   color: var(--ink-3);
 }
 
+.rv-head .rv-fb {
+  margin: 10px 0 0;
+}
+
 .rv-table {
   width: 100%;
   margin: 12px 0 4px;
@@ -3054,7 +3065,14 @@
 }
 
 .xp-fb {
-  margin: 12px 0 0;
+  margin: 8px 0 0;
+}
+
+.xp-fb h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
 }
 
 .xp-why {
@@ -3158,7 +3176,6 @@
   min-height: 2.8em;
 }
 
-.xp-fb summary,
 .train-opts summary {
   min-height: 44px;
   padding: 10px 0;

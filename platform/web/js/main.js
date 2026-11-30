@@ -1,7 +1,7 @@
 // Entry point: routing, connection handling and the update queue that
 // animates every server event before rendering the new state.
 import { sound } from './sound.js';
-import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME } from './util.js';
+import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs } from './util.js';
 import * as game from './game.js';
 import * as panels from './panels.js';
 import * as home from './home.js';
@@ -282,6 +282,8 @@ function send(m) {
 // needs none typed; otherwise the home screen asks for it.
 function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
+  // A game whose Instellingen has the tempo opens its tables at that tempo.
+  if (game.tempo) opts = { ...opts, tempo: prefs.tempo };
   if (mobile) {
     if (!(start ? mobile.allow() : app.online())) return;
     opts = mobile.fixOpts(opts);

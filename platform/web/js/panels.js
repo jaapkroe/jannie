@@ -311,7 +311,8 @@ function openSettings() {
       h('div', { class: 'set-row col' }, h('span', { class: 'set-txt' }, h('b', { text: 'Kaart spelen op een touchscreen' }),
         h('small', { text: 'Met een muis speel je altijd met één klik.' })),
       segmented([['one', 'Eén tik'], ['two', 'Twee tikken']], prefs.tap, v => { prefs.tap = v; savePrefs(); }, 'Kaart spelen')),
-      h('p', { class: 'set-note', text: 'Twee tikken: de eerste tik tilt de kaart op, de tweede tik (of omhoog vegen) speelt hem.' })),
+      h('p', { class: 'set-note', text: 'Twee tikken: de eerste tik tilt de kaart op, de tweede tik speelt hem.' })),
+    game.tempo ? tempoGroup() : null,
     h('section', { class: 'set-group' },
       h('h3', { text: 'Bellen' }),
       toggleRow('Bellen voorstellen', 'Bij een spel met andere spelers vragen of je meebelt, als je niet automatisch meebelt', store.json('call', {}).ask !== false,
@@ -350,6 +351,21 @@ function openSettings() {
       h('button', { class: 'btn btn-danger btn-block', type: 'button', onclick: () => { m.close(true); confirmLeave(); } }, icon('leave'), 'Spel verlaten')));
   }
   const m = openModal({ id: 'settings', title: 'Instellingen', cls: 'm-settings', body });
+}
+
+// The tempo (docs/frontend.md#settings): the device's for the tables it
+// opens; at a table the table's, which anyone there changes for everyone.
+function tempoGroup() {
+  const s = app.code && app.s;
+  const sub = 'Hoe vlot de AI-spelers spelen en hoe lang een slag blijft liggen.' + (s ? ' Geldt voor de hele tafel.' : '');
+  return h('section', { class: 'set-group' },
+    h('h3', { text: 'Spel' }),
+    h('div', { class: 'set-row col' }, h('span', { class: 'set-txt' }, h('b', { text: 'Tempo' }), h('small', { text: sub })),
+    segmented([['rustig', 'Rustig'], ['normaal', 'Normaal'], ['snel', 'Snel']], s?.opts?.tempo || prefs.tempo, v => {
+      prefs.tempo = v;
+      savePrefs();
+      if (s && app.s) app.send({ t: 'opts', opts: { tempo: v } });
+    }, 'Tempo')));
 }
 
 // Draws the table again for a changed setting (or the free tier's
@@ -414,6 +430,8 @@ export function countdownRing() {
   };
 }
 
+// The line under a feedback form: what happens to what was sent.
+export const FEEDBACK_KEPT = 'Je opmerking wordt met je naam bewaard, net als de partij zelf: hooguit 12 maanden, voor statistieken en om het spel te verbeteren.';
 
 // A free-text form that sends feedback (docs/protocol.md#client--server)
 // with what extra() returns (the reasoning sheet: hand and trick of the
@@ -424,6 +442,7 @@ export function countdownRing() {
 // (the reasoning sheet, stepped to another decision). The form's value() and
 // load({text, saved}) let the sheet keep a text per decision.
 let feedbackWait = null; // the form waiting for its "saved"
+
 export function feedbackForm(extra, label, placeholder = 'Wat viel je op? Wat klopt er volgens jou niet?', onSaved = null) {
   const text = h('textarea', { class: 'field fb-text', maxLength: 2000, rows: 3, placeholder, 'aria-label': label });
   const status = h('span', { class: 'fb-status', role: 'status' });

@@ -3,7 +3,7 @@
 // (docs/frontend.md#the-game-module). No side effects when imported: node
 // tests read it.
 import { sound } from './sound.js';
-import { app, h, icon, store, countWord, cap } from './util.js';
+import { app, h, icon, store, countWord, cap, prefs } from './util.js';
 import { POS, lobbyPos, WIND, isWij, teamCls, variantText } from './rules.js';
 import * as panels from './panels.js';
 import * as table from './table.js';
@@ -23,15 +23,20 @@ const TOOLS = {
   help: ['help', 'Handleiding', 'Handleiding: bediening, spelregels, roem en tips', () => table.openManual()],
   // The robot, alone with bots and with Analyse van de AI on (panels.whyOn).
   why: ['bot', 'Redenering van de AI', 'Redenering van de AI bij jouw zetten, en commentaar', () => table.openWhy(), { hidden: true }],
+  feedback: ['feedback', 'Feedback', 'Feedback: een opmerking over het spel', () => table.openFeedback()],
 };
 export { TOOLS };
 // The game has the robot: Instellingen shows Analyse van de AI.
 export const why = true;
+// Instellingen has the tempo, not the options of a new game.
+export const tempo = true;
 export const menuTitle = 'Meer: scorebord, handleiding, instellingen';
 export const menu = item => [
   item('score', 'Scorebord', table.openScoreSheet),
   item('history', 'Laatste slag', table.openLastTrick),
   item('help', 'Handleiding', () => table.openManual()),
+  // On a phone beside the robot or a call's button the top bar has no room for it.
+  table.feedbackHidden() ? item('feedback', 'Feedback', table.openFeedback) : null,
 ];
 export const soundSub = 'Kaarten, troef, roem en je beurt';
 // Instellingen, Uitleg van de regels: what the switch hides here; the table
@@ -61,7 +66,7 @@ export const queued = { tip: m => table.setTip(m.text) };
 // ---------- home and lobby (home.js) ----------
 
 const SIGNALS = { aas: true, kleintjeBoer: true, hoogLaag: true, boerOverBoer: false };
-const DEFAULTS = { players: 4, hands: 16, trumpMode: 'utrechts', rules: 'amsterdams', roem: 'automatisch', ai: 'normaal', tempo: 'normaal', signals: SIGNALS };
+const DEFAULTS = { players: 4, hands: 16, trumpMode: 'utrechts', rules: 'amsterdams', roem: 'automatisch', ai: 'normaal', signals: SIGNALS };
 
 // Option rows shared by the new-game sheet and the lobby.
 const OPTS = [
@@ -78,8 +83,6 @@ const OPTS = [
     info: ['Amsterdams: kun je niet bekennen en heeft je maat de slag, dan hoef je niet te troeven.', 'Rotterdams: kun je niet bekennen, dan moet je altijd troeven (en overtroeven als het kan).', 'Met z\'n drieën zijn de twee tegenspelers van wie alleen speelt elkaars maat. Met z\'n tweeën heb je geen maat.'] },
   { key: 'ai', label: 'AI-sterkte', choices: [['makkelijk', 'Makkelijk'], ['normaal', 'Normaal'], ['sterk', 'Sterk']],
     info: ['Makkelijk: speelt los en maakt fouten.', 'Normaal: speelt degelijk volgens de vuistregels en telt kaarten. Met z’n vieren geeft en leest Normaal ook de seinen van de tafel.', 'Sterk: speelt bij elke keuze het potje honderden keren uit, kiest wat gemiddeld het meest oplevert en kent ook de seinen.'] },
-  { key: 'tempo', label: 'Tempo', choices: [['rustig', 'Rustig'], ['normaal', 'Normaal'], ['snel', 'Snel']],
-    info: 'Hoe snel de AI-spelers spelen en hoe lang de pauzes tussen de slagen duren.' },
   { key: 'roem', label: 'Roem', choices: [['automatisch', 'Automatisch'], ['iedereen', 'Iedereen meldt'], ['eigen', 'Eigen roem']],
     info: ['Automatisch: de roem in een slag wordt vanzelf geschreven.',
       'Iedereen meldt: zoals aan tafel in het café. Ligt er roem in de slag, dan verschijnt de knop Roem met een klokje: tik erop binnen 3 seconden. Iedereen mag de roem melden, ook die van de tegenpartij.',
@@ -116,7 +119,7 @@ const signalsOf = v => Object.fromEntries(Object.entries(SIGNALS).map(([k, d]) =
 const sameSignals = (a, b) => Object.keys(SIGNALS).every(k => signalsOf(a)[k] === signalsOf(b)[k]);
 
 function optsSummary(o) {
-  const out = [`${o.hands} potjes`, variantText(o), `AI ${LABELS.ai[o.ai]?.toLowerCase() || o.ai}`, `tempo ${LABELS.tempo[o.tempo]?.toLowerCase() || o.tempo}`];
+  const out = [`${o.hands} potjes`, variantText(o), `AI ${LABELS.ai[o.ai]?.toLowerCase() || o.ai}`, `tempo ${o.tempo}`];
   if (ROEM_TEXT[o.roem]) out.push(ROEM_TEXT[o.roem]);
   if (o.players === 4) out.push(signalsText(o.signals));
   if (o.seed) out.push(`seed ${o.seed}`);
@@ -134,7 +137,7 @@ function signalsText(sig) {
 function quickOpts() {
   const stored = store.json('opts', {});
   const o = {};
-  for (const key of ['players', 'hands', 'trumpMode', 'rules', 'roem', 'ai', 'tempo']) {
+  for (const key of ['players', 'hands', 'trumpMode', 'rules', 'roem', 'ai']) {
     if (stored?.[key] != null && LABELS[key][stored[key]] !== undefined) o[key] = stored[key];
   }
   if (stored?.signals && typeof stored.signals === 'object') o.signals = signalsOf(stored.signals);
@@ -153,7 +156,7 @@ function quickSub() {
   if (o.rules !== DEFAULTS.rules && o.players !== 2) parts.push(LABELS.rules[o.rules]);
   if (ROEM_TEXT[o.roem]) parts.push(ROEM_TEXT[o.roem]);
   if (o.ai !== DEFAULTS.ai) parts.push(`AI ${LABELS.ai[o.ai].toLowerCase()}`);
-  if (o.tempo !== DEFAULTS.tempo) parts.push(`tempo ${LABELS.tempo[o.tempo].toLowerCase()}`);
+  if (prefs.tempo !== 'normaal') parts.push(`tempo ${prefs.tempo}`);
   if (o.players === 4 && !sameSignals(o.signals, SIGNALS)) parts.push('eigen seinen');
   const who = `${countWord(bots)} ${bots === 1 ? 'AI-speler' : 'AI-spelers'}`;
   return parts.length ? `${cap(who)} · ${parts.join(' · ')}` : `Meteen aan tafel met ${who}`;
@@ -166,7 +169,7 @@ function trainOpts() {
   const { players, roem, ...defaults } = DEFAULTS; // training writes roem automatically
   const raw = store.json('train', null);
   const saved = raw && typeof raw === 'object' ? raw : null;
-  const opts = { ...defaults, hands: 8, tempo: 'rustig', tips: true, open: false, seed: null, lesson: !saved && store.get('lessons') === '0' ? 'vrij' : 'basis' };
+  const opts = { ...defaults, hands: 8, tips: true, open: false, seed: null, lesson: !saved && store.get('lessons') === '0' ? 'vrij' : 'basis' };
   if (!saved) return opts;
   for (const o of OPTS) {
     if (o.key in opts && o.choices.some(([v]) => v === saved[o.key])) opts[o.key] = saved[o.key];
@@ -192,7 +195,7 @@ function openTraining() {
   const switchRow = (key, title, sub) => h('label', { class: 'set-row' },
     h('span', { class: 'set-txt' }, h('b', { text: title }), h('small', { text: sub })),
     h('span', { class: 'switch' }, h('input', { type: 'checkbox', id: `train-${key}`, checked: opts[key], onchange: e => { opts[key] = e.target.checked; save(); } }), h('i')));
-  const form = optionsForm(opts, (k, v) => { opts[k] = v; save(); }, ['hands', 'trumpMode', 'rules', 'ai', 'tempo', 'signals', 'seed'],
+  const form = optionsForm(opts, (k, v) => { opts[k] = v; save(); }, ['hands', 'trumpMode', 'rules', 'ai', 'signals', 'seed'],
     { ai: 'In de les over seinen spelen ze minstens op Normaal.', signals: 'In Vrij spelen op AI-sterkte Makkelijk speelt niemand met seinen.' });
   const go = h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-train-go', onclick: () => {
     m.close(true);
@@ -255,7 +258,7 @@ export const home = {
   quickSub,
   summary: optsSummary,
   // The next new game starts from what the room has.
-  remember: ({ players, hands, trumpMode, rules, roem, ai, tempo, signals }) => ({ players, hands, trumpMode, rules, roem, ai, tempo, signals }),
+  remember: ({ players, hands, trumpMode, rules, roem, ai, signals }) => ({ players, hands, trumpMode, rules, roem, ai, signals }),
   tiles: () => [h('button', { class: 'btn btn-tile', type: 'button', id: 'btn-train', onclick: openTraining },
     icon('school'), h('b', { text: 'Oefenen' }), h('small', { text: 'Leren met tips' }))],
   // open(quiet): quiet for the side column, which opens it without a click.

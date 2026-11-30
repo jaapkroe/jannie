@@ -73,6 +73,7 @@ type play struct {
 	// The review of the humans' play (review.go).
 	reviews    [4]*review     // per seat: the analysis of its person's play
 	handTricks [][]game.Trick // the tricks of every finished hand of the match, as written
+	remarks    map[uint64]int // per person (Table.Person): the feedback lines given (cmdFeedback)
 
 	// Roem melden (roem.go).
 	calling    bool     // the roem of the last complete trick may be called

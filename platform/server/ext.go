@@ -253,7 +253,7 @@ func (x *extPlay) tableOpts(fields map[string]json.RawMessage, lenient bool) (ta
 			}
 		case "tempo":
 			var s string
-			if json.Unmarshal(v, &s) != nil || pacings[s] == (pacing{}) {
+			if json.Unmarshal(v, &s) != nil || !validTempo(s) {
 				err = fail("Onbekend tempo.")
 			} else {
 				p.Tempo = &s
@@ -278,6 +278,21 @@ func (x *extPlay) tableOpts(fields map[string]json.RawMessage, lenient bool) (ta
 		delete(fields, k)
 	}
 	return p, nil
+}
+
+// tempoOnly reports whether the options object raw holds the tempo and
+// nothing else, the one option anyone at the table changes at any time,
+// and reads it.
+func tempoOnly(raw json.RawMessage) (tempo string, ok bool, err error) {
+	fields, _ := optFields(raw)
+	v, ok := fields["tempo"]
+	if !ok || len(fields) != 1 {
+		return "", false, nil
+	}
+	if json.Unmarshal(v, &tempo) != nil || !validTempo(tempo) {
+		return "", true, errors.New("Onbekend tempo.")
+	}
+	return tempo, true, nil
 }
 
 // rangeNL names the table sizes least..most for "Kies … spelers.": up to
@@ -324,7 +339,7 @@ func (x *extPlay) openOpts(set func(*TableOpts)) {
 	} else {
 		r.log.Error("opening set an unknown ai", "ai", t.AI)
 	}
-	if pacings[t.Tempo] != (pacing{}) {
+	if validTempo(t.Tempo) {
 		r.opts.Tempo = t.Tempo
 	} else {
 		r.log.Error("opening set an unknown tempo", "tempo", t.Tempo)

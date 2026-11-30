@@ -159,6 +159,8 @@ export const ruleTips, onPrefs;  // optional: the settings line under Uitleg van
 export const why;           // optional: true when the game has the robot, the analysis of the AI of the player's own
                             //   decisions; Instellingen then shows Analyse van de AI, and panels.whyOn(s) says
                             //   whether the robot shows ("Settings")
+export const tempo;         // optional: true when Instellingen has the tempo, which create then sends, instead of
+                            //   a row in the sheets of a new game ("Settings")
 export function practice(s);  // optional: whether s is a practice table, besides a table in training (s.training):
                             //   the chat of AI players is kept apart there ("Chat")
 export const sync, onError, onReconnect;    // after every update; on a refusal; on a new connection (all optional)
@@ -524,7 +526,21 @@ kept on the device. Its groups:
   *Volume* (`kj.sound`). This is where the sound goes on and off: the
   lobby bar, the tables' top bars and the ⋯ menu have no sound button.
 - *Kaarten*: *Vierkleurenspel*, and *Kaart spelen op een touchscreen*
-  (*Eén tik* / *Twee tikken*).
+  (*Eén tik*, the default, / *Twee tikken*; `tap` in `kj.prefs`), which
+  every game with a hand of cards follows. Until
+  version 2 of `kj.prefs` (`v`) a touchscreen saved *Twee tikken*, then
+  its default, with every setting; such a save plays with one tap again,
+  once.
+- *Spel*, in a game that sets `game.tempo` (klaverjas): *Tempo*
+  (*Rustig* / *Normaal* / *Snel*, [server.md, "Pacing"](server.md#pacing)),
+  instead of a row in the sheets of a new game. Away from a table it is
+  the device's (`tempo` in `kj.prefs`, *Normaal* by default), which
+  `create` sends for every table the player opens (version 2 of
+  `kj.prefs` took the tempo last chosen for a new game, `kj.opts`, once);
+  at a table it shows
+  the table's, and a choice there is the device's too and goes to the
+  table for everyone (`opts` with `tempo` alone, which anyone at the table
+  may send at any time, [server.md, "Table options"](server.md#table-options)).
 - *Bellen*: *Bellen voorstellen* and *Automatisch meebellen*
   ([Calling](#calling)).
 - *Chat*: *Chat van AI-spelers* ([Chat](#chat)).

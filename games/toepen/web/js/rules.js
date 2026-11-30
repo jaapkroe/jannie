@@ -575,7 +575,7 @@ export function manual(o = {}, { touch = false, table = true } = {}) {
     ] },
     { id: 'bediening', title: 'Bediening', parts: [
       ['Je kaarten', [touch
-        ? 'Tik een kaart aan om hem op te tillen, en nog een keer om hem te spelen. Kaarten die niet mogen, zijn donkerder.'
+        ? 'Tik op een kaart om hem te spelen. Kies je bij Instellingen Twee tikken, dan tilt de eerste tik de kaart op en speelt de tweede hem. Kaarten die niet mogen, zijn donkerder.'
         : 'Klik op een kaart om hem te spelen, of gebruik de toetsen 1 tot 4 (in het koningsspel 1 tot 8). Kaarten die niet mogen, zijn donkerder.',
         `Speel je het potje niet meer mee (je hebt gepast${on('bluf') ? '' : ', bent betrapt'} of ligt eruit), dan blijven je kaarten zichtbaar tot het potje uit is, grijs en alleen voor jou. Zo kun je nagaan of je de laatste slag nog had kunnen halen.`]],
       ['Toepen en antwoorden', [

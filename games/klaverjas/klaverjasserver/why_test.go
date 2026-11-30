@@ -137,14 +137,19 @@ func TestWhyAlone(t *testing.T) {
 }
 
 // TestWhyRefused: with another person at the table, and at a table of
-// three alone with bots, the reasoning is refused and so is a comment
-// while the match runs; the engine is never asked. Two short matches with
-// the fake AI; under 0.1 s.
+// three alone with bots, the reasoning is refused; a comment is kept, as
+// one about the game (the log keeps no decision of it: TestGameLog), and
+// in the lobby it is refused. The engine is never asked. Two short
+// matches with the fake AI; under 0.1 s.
 func TestWhyRefused(t *testing.T) {
 	t.Parallel()
 	_, ts, ai := newTestServer(t)
 	a := dial(t, ts)
 	a.create("Anna", map[string]any{"hands": 4}, false, false)
+	a.send(map[string]any{"t": "feedback", "text": "Nog niet begonnen"})
+	if e := a.waitError(errInvalid).errMsg(); e != "Een opmerking geef je tijdens of na het spel." {
+		t.Errorf("feedback in the lobby: %q", e)
+	}
 	b := dial(t, ts)
 	b.join(a.code, "Bert", "")
 	a.send(map[string]any{"t": "start"})
@@ -154,7 +159,7 @@ func TestWhyRefused(t *testing.T) {
 		c.send(map[string]any{"t": "why", "hand": c.s.HandNo, "trick": 0})
 		c.waitError(errInvalid)
 		c.send(map[string]any{"t": "feedback", "text": "Waarom?", "hand": c.s.HandNo, "trick": 0})
-		c.waitError(errInvalid)
+		c.waitType("saved")
 		if n := ai.reasoned.Load(); n != 0 {
 			t.Errorf("%s: %d explanations", what, n)
 		}

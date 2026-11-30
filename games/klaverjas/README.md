@@ -237,7 +237,7 @@ these are klaverjas's values and what is particular to it:
 | `rules` | `amsterdams`, `rotterdams` | `amsterdams` | [Following suit](#following-suit-rules) |
 | `roem` | `automatisch`, `iedereen`, `eigen` | `automatisch` | Roem written by itself, or called by anyone or by the side that took the trick ([Roem melden](#roem-melden)). Training is always `automatisch`. The state's and the log's `opts` leave `automatisch` out (no bytes for the default), so an old log line reads the same |
 | `ai` | `makkelijk`, `normaal`, `sterk` | `normaal` | The lesson on signals raises `makkelijk` to `normaal` |
-| `tempo` | `rustig`, `normaal`, `snel` | `normaal` | The table's pacing ([docs/server.md, "Pacing"](../../docs/server.md#pacing)) |
+| `tempo` | `rustig`, `normaal`, `snel` | `normaal` | The table's pacing ([docs/server.md, "Pacing"](../../docs/server.md#pacing)); anyone at the table changes it, also in a match ([docs/server.md, "Table options"](../../docs/server.md#table-options)). The site sets it in *Instellingen*, not in the sheets of a new game ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)) |
 | `open` | bool | false | Training only (else false): show all hands face up |
 | `lesson` | `basis`, `roem`, `seinen`, "" | "" | Training only (else ""): the lesson Juf Jannie gives, a match of its own ([Lessons](#lessons); the rows of the Oefenen sheet, [Home](#home)); "": *vrij spelen*, no lesson |
 | `tips` | bool | true | Training only (else false): a hint on every turn and an explanation after every trick (`tipsOn`; *Tips* in the Oefenen sheet) |
@@ -253,7 +253,8 @@ bid), with two "Met z'n tweeën, Utrechts" (no rules: nobody has a partner).
 `training: true` at create makes a solo room (a room of its own kind,
 [docs/server.md, "Rooms without a lobby"](../../docs/server.md#rooms-without-a-lobby)):
 1 human at seat 0, partner bot **Juf Jannie** at seat 2, two random
-opponents, tempo `rustig` by default, nobody else can join, and the
+opponents, tempo `rustig` when create asks none (the site always asks
+the player's), nobody else can join, and the
 lobby commands that would change the table get "Deze tafel ligt vast.". With option `tips`, on by default, the player
 gets hints and an explanatory tip after every trick (the last trick of a
 hand waits for its tip, [Training: the last trick waits for its tip](#training-the-last-trick-waits-for-its-tip); each tip is a line of Juf Jannie in the chat too).
@@ -644,9 +645,10 @@ the engine reasoning for four, may ask `why` about their own decisions and
 give `feedback` about one of them, while the match runs and after it
 (`play.reasoning`); training or not, with option `tips` on or off, and
 Snel spelen with three bots too. With other people at the table, or at a
-table of three or two, `why` and that `feedback` are refused (`ongeldig`:
-"De redenering van de AI vraag je op aan een tafel van vier, zonder
-andere mensen."), so the reasoning is no help that nobody else has. The
+table of three or two, `why` is refused (`ongeldig`: "De redenering van
+de AI vraag je op aan een tafel van vier, zonder andere mensen."), so the
+reasoning is no help that nobody else has, and a `feedback` is kept as
+one about the game, without its hand and trick. The
 robot that asks it shows only with *Analyse van de AI* on
 ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)), a
 switch of the device the server does not know.
@@ -866,7 +868,7 @@ carries `ExplainIllegal`'s text.
 | `tipRead` | `n` (optional) | Training, a lesson step on screen (`lesson`, [Lessons](#lessons)): read, on to the next (ignored when `n` is another step's, or no step is on screen: a late tap); else, without `n`, the last trick of a hand waiting for its tip (`nextAt` set in phase `play`): on to the summary now (ignored once it is up: a late tap) |
 | `handReview` | `hand` | A table of four, any phase but the lobby: a finished hand of the match (not the hand in play) as the replay shows it, with your own graded decisions in it; answered with `handReview` to you alone, and again each time a grade of that hand comes in, until you ask for another hand or a new match starts ([Spelanalyse on the server](#spelanalyse-on-the-server)). With three or two players error `ongeldig` ("Terugkijken kan alleen met z'n vieren."); in the lobby, or a hand not finished: `ongeldig` ("Dat potje is er (nog) niet.") |
 | `why` | `hand`, `trick` (1–8, or 0: your bid or trump choice before the first card; on your turn to bid or choose trump, the one awaited now) | Alone with bots at a table of four, once the match started (also at game over): the engine's reasoning for one of your own decisions, made or awaited now in the hand in play; answered with `why` to you alone, one at a time per room (another meanwhile: `limiet`, [The reasoning on the server](#the-reasoning-on-the-server)). With other people at the table, at a table of three or two, or no such decision (yet): error `ongeldig`. |
-| `feedback` | `text` (at most 2000 characters, cleaned per line); alone with bots also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Phase `gameOver`, with a review: free text for the game log ([Game log records](#game-log-records)), about the game; alone with bots at a table of four also while the match runs. Answered with `saved`. At most 20 per player and match, 200 alone with bots |
+| `feedback` | `text` (at most 2000 characters, cleaned per line); alone with bots also `hand` and `trick` (optional, as in `why`: about that decision of their own; the log keeps them when the match has that hand) | Any human at the table, in the match and at game over (in the lobby: `ongeldig`, "Een opmerking geef je tijdens of na het spel."): free text for the game log ([Game log records](#game-log-records)), about the game. Answered with `saved`. At most 20 per player and match, 200 alone with bots at a table of four |
 
 ### Server → client
 
@@ -1174,12 +1176,12 @@ of text: *Basisspel* ("Kaarten, troef, bekennen en punten"), *Roem en
 tellen* ("Extra punten herkennen en troeven tellen"), *Seinen* ("Je maat
 iets vertellen met je kaart") and *Vrij spelen* ("Een heel spel met een
 tip bij elke beurt"). Then the fold *Spelopties* (`details.train-opts`,
-styled as *Commentaar bij deze zet* in the reasoning sheet), shut unless *Tips* is off,
+its summary a line 44 px high), shut unless *Tips* is off,
 *Open kaarten* on or a seed set, so those are never hidden when
 remembered. In it the switches *Tips* ("Een tip bij elke beurt en uitleg
 na elke slag") and *Open kaarten* ("Je ziet de kaarten van alle spelers"), and
 the rows *Potjes*, *Troef*, *Regels*, *AI-sterkte* (its ⓘ adds here "In
-de les over seinen spelen ze minstens op Normaal."), *Tempo*, *Seinen* (its
+de les over seinen spelen ze minstens op Normaal."), *Seinen* (its
 ⓘ adds here "In Vrij spelen op AI-sterkte Makkelijk speelt niemand met
 seinen.") and *Seed*. *Potjes* shows only for Vrij spelen, as a lesson has
 its own length, and *Seinen* only for Seinen and Vrij spelen; they follow
@@ -1189,8 +1191,9 @@ spelen, without asking for a name. Every choice stays on the device in
 `kj.train`, the seed included, read value by value: what is corrupt or stale
 gets its default. The defaults: *Basisspel*, or *Vrij spelen* when there is
 no readable `kj.train` and `kj.lessons`, the old switch *Speluitleg*, is
-off; tempo rustig, 8 hands, tips on, open cards off, no seed, and for the
-rest those of Nieuw spel.
+off; 8 hands, tips on, open cards off, no seed, and for the rest those
+of Nieuw spel. The tempo is the player's, from *Instellingen*, as at every
+table.
 
 ### Lobby
 
@@ -1222,7 +1225,8 @@ badge), help and settings (under 600 px wide in the ⋯ menu, with
 *Scorebord*); first of them, alone with bots at a table of four and with
 *Analyse van de AI* on
 ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)), a robot
-for the reasoning of the AI ([Redenering van de AI](#redenering-van-de-ai)). There
+for the reasoning of the AI ([Redenering van de AI](#redenering-van-de-ai)),
+and after it *Feedback* ([Feedback geven](#feedback-geven)). There
 is no sound button: the sound goes on and off in the settings. The trump badge's details show
 what the badge shows, also during the trump banner, and the variant, with
 a line on how roem is called when it must be ([Roem melden](#roem-melden)).
@@ -1255,10 +1259,11 @@ they have together. The pill is the button to the score sheet
 ([Score sheet](#score-sheet)); the top bar has no other. The match's
 stand is there and in the hand summary.
 
-Playing: on fine pointers one click plays a legal card; on touch the first tap
-lifts the card and a second tap (or swipe up) plays it (setting: one tap /
-two taps); the prompt then says so ("Tik nog eens om ♠A te spelen"), and the
-only legal card plays on the first tap. A tap beside the hand (the felt, a
+Playing: on fine pointers one click plays a legal card, and on touch one
+tap (the default). With *Twee tikken* (Instellingen) the first tap on touch
+lifts the card and a second tap (or swipe up) plays it; the prompt then
+says so ("Tik nog eens om ♠A te spelen"), and the only legal card plays on
+the first tap. A tap beside the hand (the felt, a
 seat, the trick; not a button) puts a lifted card down again, as does
 lifting another card. With no card lifted, the prompt on the player's
 turn is the state's `rule` ("Troef gevraagd: overtroeven"), or "Jouw
@@ -1327,6 +1332,25 @@ Card fly-in animations, winner highlight, trick collection
 toward the winner, roem burst, trump banner, speech bubbles for bids and bot
 chat, nat/pit splash, animated score count-up, confetti on winning; short
 waits so every move can be followed; `prefers-reduced-motion` shortens all.
+
+### Feedback geven
+
+The top bar's *Feedback* (a speech bubble with a pen, after the robot)
+opens the sheet *Feedback* in every match, at every table and at game
+over; under 600 px wide, beside the robot or a call's button, the score
+would be cut, so there *Feedback* is an item of the ⋯ menu instead. The sheet: "Een opmerking over het spel, de AI-spelers of de spelanalyse.",
+a text field (*Wat viel je op? Wat klopt er volgens jou niet, of wat kan
+beter?*) with *Versturen*, and the line *Je opmerking wordt met je naam
+bewaard, net als de partij zelf: hooguit 12 maanden, voor statistieken
+en om het spel te verbeteren.* At game over the Spelanalyse opens it too
+(*Feedback geven*). It sends `feedback` without a hand or trick; on
+`saved` the text stays, its edge and a check with *Bewaard.* in the team
+colour, and *Versturen* waits for a change; text typed while it was
+being sent stays unsaved; one feedback is out at a time. The form is one
+for the page: text not sent stays when the sheet closes, and a sheet
+opened after a remark was kept starts empty. A game on an app's engine
+has no *Feedback*, in none of these places nor in the reasoning sheet:
+the engine keeps no game log ([docs/app.md](../../docs/app.md)).
 
 ### Score sheet
 
@@ -1517,14 +1541,9 @@ under the percentage ends
 with the seed: *16 potjes · 118 keuzes · seed 482913*. Then
 *Vorige partijen 79% · 83%* (the percentages of up to five earlier matches
 on this device, `kj.reviews`, the last 20 kept) and the line *Disclaimer:
-dit is slechts de mening van Juf Jannie.*, and last *Opmerkingen*: a text
-field (*Wat viel je op? Wat klopt er volgens jou niet?*) with *Versturen*
-(`feedback`; on `saved` the text stays, its edge and a check with
-*Bewaard.* in the team colour, and *Versturen* waits for a change; text
-typed while it was being sent stays unsaved; one feedback is out at a
-time) and the line *Je opmerking wordt met
-je naam bewaard, net als de partij zelf: hooguit 12 maanden, voor
-statistieken en om het spel te verbeteren.* Apart from the verdict, the wording is plain and factual:
+dit is slechts de mening van Juf Jannie.*. Under the header line,
+*Feedback geven* opens the feedback sheet over the review
+([Feedback geven](#feedback-geven)). Apart from the verdict, the wording is plain and factual:
 numbers, cards and the engine's reasons, no praise or consolation. The game-over buttons stay in view with
 the line: on a short phone it takes the place of the emoji (portrait up to
 760 px high) and of *Laatste potje* and the sub-line (up to 680 px, with
@@ -1621,9 +1640,10 @@ stays open as the phase moves on (its hand is finished; a
 closes in the lobby and when a new match starts (a `deal` with no score
 rows yet). While it is open and the player is to play at the table, a
 line on top says *Aan tafel ben je aan de beurt.* with *Naar tafel*,
-which closes it and then the score sheet, when that led to it. The replay has no feedback per decision: the review's
-*Opmerkingen* is about the game as a whole (a player alone with bots
-comments on their decisions while playing, [Redenering van de AI](#redenering-van-de-ai)).
+which closes it and then the score sheet, when that led to it. The replay has no feedback per decision: *Feedback*
+is about the game as a whole ([Feedback geven](#feedback-geven); a player
+alone with bots comments on their decisions while playing,
+[Redenering van de AI](#redenering-van-de-ai)).
 
 ### Redenering van de AI
 
@@ -1693,15 +1713,14 @@ meer dan ♣9, met de kans op nat meegerekend.*, then the reason of the
 search for the two, as in the review, with the chances of nat in
 numbers; the best itself *♣8 heeft de hoogste waarde.*). The card played starts picked, else normaal's
 card, when it has a `why`; else the line says *Tik op een kaart in de
-tabel: …*. The pick stays with the answer. Last
-a fold-out *Commentaar bij deze zet*: one feedback form for the sheet
-(*Wat klopt er volgens jou niet, of wat is beter?*, with the line *Je
-opmerking wordt met je naam bewaard, …* under it), sent with the hand
-and trick of the decision shown when sending. Each decision keeps its
-own text while the hand lasts (a step shows the text of the decision
+tabel: …*. The pick stays with the answer. Between the header and the
+reasoning, open, *Commentaar bij deze zet*: one feedback form for the
+sheet (*Wat klopt er volgens jou niet, of wat is beter?*, with the line
+*Je opmerking wordt met je naam bewaard, …* under it), sent with the
+hand and trick of the decision shown when sending. Each decision keeps
+its own text while the hand lasts (a step shows the text of the decision
 stepped to): typed, or saved and marked so (*Bewaard.*, as in every
-feedback form). Whether the fold-out is open stays for the life of the
-page. The sheet closes on a
+feedback form). The sheet closes on a
 `deal` and when the phase becomes `handEnd` or `gameOver` (the summary or
 the game-over screen comes up; the robot opens the sheet again over
 it); otherwise it stays as it is while play goes on. Values read as

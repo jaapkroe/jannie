@@ -2,7 +2,7 @@
 // matches in play by the log's estimate and today's, the version of the
 // newest match; and the machine as the admin sees it.
 import { gameArt, heroArt, icon, machineArt } from '../art.js';
-import { byHue, bytes, decimal, num, periodRange, title, uptime, when } from '../fmt.js';
+import { byHue, bytes, decimal, num, periodRange, shortVersion, title, uptime, when } from '../fmt.js';
 import { card, command, copyChip, failed, h, meter } from '../ui.js';
 
 export async function render(ctx) {
@@ -30,7 +30,7 @@ export async function render(ctx) {
 function gameCard(g, hue, span, now) {
   const written = g.written && Date.parse(g.written) > 0 ? when(Date.parse(g.written), now) : null;
   const top = h('div', { class: 'game-top' }, gameArt(g.game, hue),
-    h('div', {}, h('h2', { text: title(g.game) }), g.version ? h('span', { class: 'tag', text: `versie ${g.version}` }) : null,
+    h('div', {}, h('h2', { text: title(g.game) }), g.version ? h('span', { class: 'tag', text: `versie ${shortVersion(g.version)}`, title: g.version }) : null,
       g.error ? null : h('span', { class: 'logline' }, 'Logboek ', h('b', { text: bytes(g.bytes) }), written ? [', bijgewerkt ', h('b', { text: written })] : null)));
   if (g.error) return card(span, null, { cls: `game-card h-${hue}` }, top, failed(`Het logboek van ${title(g.game)} is niet leesbaar`, g.error));
   const stat = (label, value, unit, hot) => h('div', { class: `stat${hot ? ' hot' : ''}` },

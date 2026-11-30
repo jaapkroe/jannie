@@ -430,7 +430,9 @@ sterk decision takes about 4 ms.
   check) they stay in sight, grey and not playable, until it ends
   (`.tp-hand.out`; *Je kaarten blijven zichtbaar, alleen voor jou, maar
   doen niet meer mee.*); a card lifts on hover only with a mouse (on a
-  touch screen a hover sticks). A vuile was handed in flies face down to a small
+  touch screen a hover sticks). A tap plays a card; with *Twee tikken*
+  (Instellingen, [docs/frontend.md, "Settings"](../../docs/frontend.md#settings))
+  the first tap on a touch screen lifts it and the second plays it. A vuile was handed in flies face down to a small
   pile beside the claimant's seat (×n when more than once; the cards laid
   away in the koningsspel lie there too) and four new
   cards come from the middle; on armoede the hand is shown in the middle

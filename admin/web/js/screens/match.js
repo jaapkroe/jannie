@@ -2,7 +2,7 @@
 // address and device, its options, seed and outcome, then every record
 // as a timeline, and the lines as written.
 import { gameArt, icon } from '../art.js';
-import { clock, dateLong, duration, flat, num, roundWord, title, valueText } from '../fmt.js';
+import { clock, dateLong, duration, flat, num, roundWord, shortVersion, title, valueText } from '../fmt.js';
 import { card, h, table } from '../ui.js';
 
 export async function render(ctx) {
@@ -17,7 +17,7 @@ export async function render(ctx) {
     : close ? `verlaten in ${roundWord(d.game)} ${close.hand} (${close.reason})` : 'afgebroken of bezig: geen einde in het logboek';
   const last = end || [...recs].reverse().find(r => !['close', 'feedback', 'review'].includes(r.t));
   const facts = [['Begin', `${dateLong(t0)}, ${clock(t0)}`], ['Duur', duration((Date.parse(last?.at) - t0) / 1000)],
-    ['Afloop', outcome], ['Versie', m.version || '–'], ['Seed', m.seed ?? '–'], ['Partij', d.id]];
+    ['Afloop', outcome], ['Versie', shortVersion(m.version) || '–'], ['Seed', m.seed ?? '–'], ['Partij', d.id]];
   const raw = h('pre', { hidden: true });
   raw.textContent = d.lines.join('\n');
   const toggle = h('button', { type: 'button', class: 'toggle', 'aria-pressed': 'false', text: 'Ruwe regels', onclick: () => {
