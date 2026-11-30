@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
             case "plan":
             case "buy":
             case "restore": {
-                Store.Result done = (full, price) -> answer(reply, id, op, new String[] {"price", price}, "full", full);
+                Store.Result done = (full, price, trial) -> answer(reply, id, op, new String[] {"price", price, "trial", trial}, "full", full);
                 if (op.equals("plan")) store.plan(done);
                 else if (op.equals("buy")) store.buy(done);
                 else store.restore(done);

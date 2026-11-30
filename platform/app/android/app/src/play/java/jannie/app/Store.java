@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Google Play's subscription Onbeperkt spelen, the product
@@ -25,12 +27,16 @@ import java.util.function.Consumer;
  * Google Play at every start and after a purchase; Google Play keeps the
  * subscription with the player's account, so asking again restores it. The
  * results come back on the UI thread; full is null when Google Play could not
- * be asked (the page keeps the plan it had).
+ * be asked (the page keeps the plan it had). A free first month is an offer
+ * on the subscription's base plan, set up in the Play Console; Google Play
+ * lists it only for a player who may still take it.
  */
 final class Store implements PurchasesUpdatedListener {
     interface Result {
-        void done(Boolean full, String price);
+        void done(Boolean full, String price, String trial);
     }
+
+    private static final Pattern PERIOD = Pattern.compile("P(\\d+)([DWMY])");
 
     private final Activity activity;
     private final String product;
@@ -39,6 +45,7 @@ final class Store implements PurchasesUpdatedListener {
     private boolean connecting;
     private ProductDetails details;
     private String price = "";
+    private String trial = ""; // the free trial of the offer to buy, as ISO 8601 ("P1M"), or ""
     private Result buying;
 
     Store(Activity activity) {
@@ -80,7 +87,7 @@ final class Store implements PurchasesUpdatedListener {
     }
 
     private void ui(Result r, Boolean full) {
-        activity.runOnUiThread(() -> r.done(full, price));
+        activity.runOnUiThread(() -> r.done(full, price, trial));
     }
 
     void plan(Result r) {
@@ -96,15 +103,15 @@ final class Store implements PurchasesUpdatedListener {
     }
 
     private void launch(Result r) {
-        List<ProductDetails.SubscriptionOfferDetails> offers = details == null ? null : details.getSubscriptionOfferDetails();
-        if (offers == null || offers.isEmpty()) {
+        ProductDetails.SubscriptionOfferDetails offer = offer(details);
+        if (offer == null) {
             owned(full -> ui(r, full));
             return;
         }
         BillingFlowParams flow = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(BillingFlowParams.ProductDetailsParams.newBuilder()
                         .setProductDetails(details)
-                        .setOfferToken(offers.get(0).getOfferToken())
+                        .setOfferToken(offer.getOfferToken())
                         .build()))
                 .build();
         buying = r;
@@ -121,12 +128,13 @@ final class Store implements PurchasesUpdatedListener {
             Result r = buying;
             buying = null;
             if (r == null) return;
-            if (full) r.done(true, price);
+            if (full) r.done(true, price, trial);
             else owned(f -> ui(r, f));
         });
     }
 
-    // The subscription's details and its price a month, then then.
+    // The subscription's details, its price a month and its free trial, then
+    // then.
     private void details(Runnable then) {
         QueryProductDetailsParams q = QueryProductDetailsParams.newBuilder()
                 .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
@@ -137,17 +145,34 @@ final class Store implements PurchasesUpdatedListener {
         client.queryProductDetailsAsync(q, (result, found) -> {
             List<ProductDetails> list = found.getProductDetailsList();
             details = list == null || list.isEmpty() ? null : list.get(0);
-            price = details == null ? "" : monthly(details);
+            ProductDetails.SubscriptionOfferDetails offer = offer(details);
+            List<ProductDetails.PricingPhase> phases = offer == null ? Collections.emptyList() : offer.getPricingPhases().getPricingPhaseList();
+            price = phases.isEmpty() ? "" : phases.get(phases.size() - 1).getFormattedPrice();
+            trial = phases.isEmpty() ? "" : free(phases.get(0));
             then.run();
         });
     }
 
-    // The price of the subscription's last phase (after any offer).
-    private static String monthly(ProductDetails d) {
-        List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
-        if (offers == null || offers.isEmpty()) return "";
-        List<ProductDetails.PricingPhase> phases = offers.get(0).getPricingPhases().getPricingPhaseList();
-        return phases.isEmpty() ? "" : phases.get(phases.size() - 1).getFormattedPrice();
+    // The offer to buy: one that starts free when Google Play lists one,
+    // else the base plan (the offer without an id).
+    private static ProductDetails.SubscriptionOfferDetails offer(ProductDetails d) {
+        List<ProductDetails.SubscriptionOfferDetails> offers = d == null ? null : d.getSubscriptionOfferDetails();
+        if (offers == null || offers.isEmpty()) return null;
+        ProductDetails.SubscriptionOfferDetails base = offers.get(0);
+        for (ProductDetails.SubscriptionOfferDetails o : offers) {
+            List<ProductDetails.PricingPhase> phases = o.getPricingPhases().getPricingPhaseList();
+            if (!phases.isEmpty() && !free(phases.get(0)).isEmpty()) return o;
+            if (o.getOfferId() == null) base = o;
+        }
+        return base;
+    }
+
+    // How long a free phase lasts, as ISO 8601 ("P1M"); "" for a paid one.
+    private static String free(ProductDetails.PricingPhase p) {
+        if (p.getPriceAmountMicros() != 0) return "";
+        Matcher m = PERIOD.matcher(p.getBillingPeriod());
+        int cycles = Math.max(1, p.getBillingCycleCount());
+        return m.matches() ? "P" + Long.parseLong(m.group(1)) * cycles + m.group(2) : "";
     }
 
     // Whether the player has the subscription; null when Google Play did

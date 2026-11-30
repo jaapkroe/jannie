@@ -7,7 +7,7 @@
 // main.js asks here; without one they allow everything.
 let plan = null;
 export const allow = () => !plan || plan.allow();
-export const allowRoom = code => !plan || plan.allowRoom(code);
+export const allowOnline = () => !plan || plan.allowOnline();
 export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
 export const seen = (prev, next) => plan?.seen(prev, next);
 

@@ -62,7 +62,7 @@ cat > "$out/Store.storekit" <<STOREKIT
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "61500001",
-          "introductoryOffer" : null,
+          "introductoryOffer" : { "internalID" : "71500001", "numberOfPeriods" : 1, "paymentMode" : "free", "subscriptionPeriod" : "P1M" },
           "localizations" : [ { "description" : "Zo vaak spelen als je wilt, met sterkere bots", "displayName" : "Onbeperkt spelen", "locale" : "nl" } ],
           "productID" : "$APP_ID.onbeperkt",
           "recurringSubscriptionPeriod" : "P1M",

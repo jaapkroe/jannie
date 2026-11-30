@@ -92,38 +92,40 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 ## The free tier
 
 An app from Google Play or the App Store is free with limits, or unlimited
-with the subscription *Onbeperkt spelen* (€1 a month); the F-Droid build
-and the website have no limits. Without the subscription a player plays
-one game a day (the device's clock): a match, an Oefenen match or a
-lesson, at a table with bots or with other people. AI-sterkte Sterk and
-*Analyse van de AI* (the robot at the table and in the replay) need the
-subscription; the Spelanalyse after a match and Terugkijken stay.
+with the subscription *Onbeperkt spelen* (€1 a month, the first month
+free for a new subscriber); the F-Droid build and the website have no
+limits. Without the subscription a player plays one game a day against
+bots (the device's clock): a match, an Oefenen match or a lesson. A table
+with other people, AI-sterkte Sterk and *Analyse van de AI* (the robot at
+the table and in the replay) need the subscription; the Spelanalyse after
+a match and Terugkijken stay.
 
 - **Counting** (`plan.js`, kept in `kj.free`): a game counts when it starts,
   seen to begin (from the lobby or the end of the last one) or found
   running in a room other than the last one counted, so a rejoin counts
-  nothing. A new game (`create`), a table joined by its code and a new
-  match (`start`, `rematch`) wait for today's game to be unplayed; else
-  the sheet *Onbeperkt spelen* opens and says so, and a refused start
-  frees its button. A match someone else starts (a host on the website)
-  is counted and played; only the last counted room is remembered, so
-  coming back to an earlier table by its code counts as a new one.
-  Clearing the app's data resets the count, and a shell that does not
-  answer at the start leaves that page load without limits; the website
-  has no limits anyway.
+  nothing. A new game against bots (`create` with `start`) and a new match
+  (`start`, `rematch`) wait for today's game to be unplayed; else the
+  sheet *Onbeperkt spelen* opens and says so, and a refused start frees
+  its button. Clearing the app's data resets the count, and a shell that
+  does not answer at the start leaves that page load without limits; the
+  website has no limits anyway.
+- **Tables with other people** (`create` without `start`, a table joined
+  by its code or an invite) open the sheet instead, *Nieuw spel* before
+  its options; only the last game on the engine is joined without asking.
 - **Locked choices** show a lock: Sterk in the options (a new game with a
   remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
   Instellingen opens with a line saying whether today's game is left, or
   that the player has the subscription, and opens the sheet, as does
   *Onbeperkt spelen* on the home screen, where the website has *Support
   deze app*.
-- **The sheet** names the price the store gives, buys, restores a purchase
-  and says how the subscription renews and is cancelled; it links to the
+- **The sheet** names the price the store gives and, while the store offers
+  this player a free trial, its length; it buys, restores a purchase and
+  says how the subscription renews and is cancelled; it links to the
   privacy policy (`APP_PRIVACY`) and, in the App Store, to Apple's
   standard terms of use, which Apple wants for a subscription; with
   `APP_CONTACT` set, it names the address for questions.
 - **The stores.** The page asks the shell (`plan`, `buy`, `restore`, each
-  answered `{full, price}`); the shell asks its store for the product
+  answered `{full, price, trial}`); the shell asks its store for the product
   `<APP_ID>.onbeperkt`, a subscription of one month. Google Play: Play
   Billing in the `play` flavor (`Store.java`, the `fdroid` flavor has a
   `Store` that is never asked); the App Store: StoreKit 2 (`Store.swift`).
@@ -131,12 +133,19 @@ subscription; the Spelanalyse after a match and Terugkijken stay.
   shows the plan it last gave until the store answers (`kj.plan`); a
   store that cannot be asked (Google Play updating, no network) gives no
   answer, so the last plan stays. No server of ours sees a purchase.
+- **The free month** is set up in each store, not in the app: in the Play
+  Console an offer on the subscription's base plan with a free phase of
+  one month, for new customers; in App Store Connect an introductory
+  offer, free, one month. Each store offers it only to an account that
+  never had it, and the shell passes its length on as `trial` (ISO 8601,
+  `P1M`), empty when there is none; a purchase takes it.
 - **Testing without paying.** A debug build of the `play` flavor has no
   Google Play to ask: it plays with a test store, in which buying is a tap
-  and nothing is paid (`hello` answers `test`). An iOS build run from Xcode
-  buys from Xcode's local test store (`Store.storekit`, made by
-  `scripts/app-ios`), with a free Apple ID; TestFlight uses Apple's
-  sandbox, which needs the Developer Program.
+  and nothing is paid (`hello` answers `test`); it offers the free month
+  until the first purchase. An iOS build run from Xcode buys from Xcode's
+  local test store (`Store.storekit`, made by `scripts/app-ios`, with the
+  free month), with a free Apple ID; TestFlight uses Apple's sandbox,
+  which needs the Developer Program.
 
 ## Tables from the app
 

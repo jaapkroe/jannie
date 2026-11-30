@@ -225,6 +225,7 @@ function joinCode(v) {
 function openNewGame() {
   sound.unlock();
   sound.play('click');
+  if (!app.online()) return;
   if (!currentName()) return; // friends will see it: ask before the options
   const opts = { ...defaults(), ...store.json('opts', {}) };
   delete opts.open;

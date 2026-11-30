@@ -8,22 +8,22 @@ import android.app.Activity;
  */
 final class Store {
     interface Result {
-        void done(Boolean full, String price);
+        void done(Boolean full, String price, String trial);
     }
 
     Store(Activity activity) {
     }
 
     void plan(Result r) {
-        r.done(true, "");
+        r.done(true, "", "");
     }
 
     void buy(Result r) {
-        r.done(true, "");
+        r.done(true, "", "");
     }
 
     void restore(Result r) {
-        r.done(true, "");
+        r.done(true, "", "");
     }
 
     void close() {

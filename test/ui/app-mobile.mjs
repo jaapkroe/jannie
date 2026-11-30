@@ -12,7 +12,8 @@
 //     website joins it by its code;
 //   - with a store (the test store), the free tier: one game a day, then
 //     the sheet Onbeperkt spelen for a match, an Oefenen match and a lesson
-//     alike; Sterk and Analyse van de AI locked; bought, all of it free.
+//     alike; Sterk, Analyse van de AI and tables with other people (Nieuw
+//     spel, a code) locked; the free month offered; bought, all of it free.
 //
 //   APP_SERVER=http://127.0.0.1:18300 scripts/app-bundle klaverjas
 //   GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
@@ -222,19 +223,29 @@ async function freeTier(browser) {
     await P.page.evaluate(() => localStorage.setItem('kj.name', 'App'));
     await P.page.reload({ waitUntil: 'networkidle0' });
     await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
-    // Sterk locked in Nieuw spel's options.
-    await press(P, '#btn-new');
-    await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
+    // Sterk locked in Oefenen's options.
+    await press(P, '#btn-train');
+    await waitFor(P, () => document.querySelector('.m-train.open'), { label: 'training sheet' });
     await sleep(300);
-    const sterk = await P.page.$$eval('.m-new .seg-btn', els => els.filter(e => e.textContent === 'Sterk').map(e => e.classList.contains('locked')));
-    if (String(sterk) !== 'true') throw new Error(`Sterk in Nieuw spel: locked ${sterk}`);
-    await P.page.evaluate(() => [...document.querySelectorAll('.m-new .seg-btn')].find(e => e.textContent === 'Sterk').click());
+    const sterk = await P.page.$$eval('.m-train .seg-btn', els => els.filter(e => e.textContent === 'Sterk').map(e => e.classList.contains('locked')));
+    if (String(sterk) !== 'true') throw new Error(`Sterk in Oefenen: locked ${sterk}`);
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-train .seg-btn')].find(e => e.textContent === 'Sterk').click());
     await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('sterke bots'), { label: 'the sheet for Sterk' });
     await closeModal(P);
     await closeModal(P);
     const why = await P.page.evaluate(() => Promise.all([import('/js/util.js'), import('/js/panels.js')]).then(([u, p]) => ({ locked: u.app.locked('why'), on: p.whyOn() })));
     if (!why.locked || why.on) throw new Error(`Analyse van de AI: ${JSON.stringify(why)}`);
-    console.log('  free tier: Sterk and Analyse van de AI are locked; Sterk opens the sheet');
+    // Tables with other people: Nieuw spel and a code open the sheet, and
+    // nothing connects to the server.
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('met vrienden'), { label: 'the sheet for Nieuw spel' });
+    if (await P.page.$('.m-new.open')) throw new Error('Nieuw spel opened its options too');
+    await closeModal(P);
+    await P.page.type('#join-code', 'ABCD');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('met vrienden'), { label: 'the sheet for a code' });
+    await closeModal(P);
+    await noServer(P, 'Nieuw spel and a code in the free tier');
+    console.log('  free tier: Sterk, Analyse van de AI, Nieuw spel and a code are locked; each opens the sheet');
     // Today's game played to the end: Nog een partij opens the sheet, and
     // its button works again after it.
     await press(P, '#btn-quick');
@@ -269,15 +280,29 @@ async function freeTier(browser) {
     if (!after.includes('gratis spel van vandaag')) throw new Error(`a match after the day's lesson gave "${after}"`);
     await noServer(P, 'the free tier');
     console.log('  free tier: after today\'s game, a match, an Oefenen match and a lesson open the sheet; on a new day a lesson is the game');
-    // The sheet from the home screen: the store's price; bought, a match starts.
+    // The sheet from the home screen: the store's price after a free month;
+    // bought, a match starts and Nieuw spel opens its options.
     await press(P, '#btn-plan');
     await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from home' });
     const buy = await P.page.$eval('.m-plan .plan-act.btn-go', e => e.textContent);
-    if (!buy.includes('0,99 per maand')) throw new Error(`the buy button says "${buy}"`);
+    const note = await P.page.$eval('.m-plan .plan-act.btn-go + .sheet-note', e => e.textContent);
+    if (!buy.includes('0,99 per maand') || !note.startsWith('De eerste maand is gratis.')) throw new Error(`the buy button says "${buy}", below it "${note}"`);
     await press(P, '.m-plan .plan-act.btn-go');
     await waitFor(P, () => !document.querySelector('.m-plan.open'), { label: 'the sheet closed after buying' });
     if (await startGame(P, 'quick')) throw new Error('a match after buying did not start');
-    console.log(`  free tier: bought with "${buy}", a second match starts`);
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'Nieuw spel\'s options after buying' });
+    await closeModal(P);
+    // Stopped, the store offers no second free month.
+    await P.page.evaluate(() => localStorage.setItem('kj.testplan', '0'));
+    await P.page.reload({ waitUntil: 'networkidle0' });
+    await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home after stopping' });
+    await press(P, '#btn-plan');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet after stopping' });
+    const later = await P.page.$eval('.m-plan .plan-act.btn-go + .sheet-note', e => e.textContent);
+    if (later.includes('gratis')) throw new Error(`after stopping, below the buy button: "${later}"`);
+    await closeModal(P);
+    console.log(`  free tier: bought with "${buy}" ("${note}"), a second match starts and Nieuw spel opens; stopped, no second free month`);
   } catch (e) {
     P.errors.push(`[free tier] ${e.message || e}`);
   }

@@ -3,7 +3,9 @@ import StoreKit
 // The App Store's subscription Onbeperkt spelen, the product
 // <bundle id>.onbeperkt (docs/app.md#the-free-tier), with StoreKit 2: the
 // App Store signs every transaction, and StoreKit checks it on the device.
-// Each answer is the page's {full, price}.
+// Each answer is the page's {full, price, trial}. A free first month is the
+// subscription's introductory offer, set up in App Store Connect; a purchase
+// takes it by itself while the Apple ID may.
 @MainActor
 final class Store {
     static let shared = Store()
@@ -21,7 +23,8 @@ final class Store {
     }
 
     func plan() async -> [String: Any] {
-        ["full": await owned(), "price": await price()]
+        let product = try? await Product.products(for: [productID]).first
+        return ["full": await owned(), "price": product?.displayPrice ?? "", "trial": await trial(product)]
     }
 
     func buy() async -> [String: Any] {
@@ -47,7 +50,13 @@ final class Store {
         return false
     }
 
-    private func price() async -> String {
-        (try? await Product.products(for: [productID]).first?.displayPrice) ?? ""
+    // How long the free introductory offer lasts, as ISO 8601 ("P1M"), when
+    // this Apple ID may still take it; "" when not.
+    private func trial(_ product: Product?) async -> String {
+        guard let sub = product?.subscription, let offer = sub.introductoryOffer,
+              offer.paymentMode == .freeTrial, await sub.isEligibleForIntroOffer else { return "" }
+        let unit = offer.period.unit
+        let letter = unit == .day ? "D" : unit == .week ? "W" : unit == .month ? "M" : "Y"
+        return "P\(offer.period.value * offer.periodCount)\(letter)"
     }
 }
