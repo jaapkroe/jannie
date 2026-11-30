@@ -166,8 +166,8 @@ game's folder.
    three placeholders are there), `manifest.webmanifest` (name `TITLE`),
    `favicon.svg`, `icon-full.svg` and the rendered PNG icons, `og.png`,
    `js/game.js` and its table, and its stylesheet, linked after `app.css`
-   ([frontend.md, "Stylesheets"](frontend.md#stylesheets)), with the
-   table's felt a layer of its own
+   ([frontend.md, "Stylesheets"](frontend.md#stylesheets)), which gives
+   the felt under the table a layer of its own
    ([frontend.md, "Motion and glows"](frontend.md#motion-and-glows)); no
    path that `platform/web` has too, and within the request budget
    ([frontend.md, "One site per game"](frontend.md#one-site-per-game)).
