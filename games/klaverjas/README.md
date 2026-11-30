@@ -1453,7 +1453,8 @@ list and the counts, only the decisions that made at least 5 points of
 difference in the hand, clearly lowered the player's team's chance of
 nat or raised the opponents', or came in a hand where a team went nat
 either way and the roem differed, and only those of which Juf Jannie can
-say why, while the percentage also counts the
+say why with the cards (what lay on the table, what was still out, or a
+rule of thumb), while the percentage also counts the
 smaller differences and the chance of nat;
 what the replay adds under a moment: how often, the chance of nat when
 it changes clearly, with both percentages and what nat means, and how
@@ -1483,9 +1484,7 @@ without a number, the key sentence and the fact. *Potje 2, slag 3 ·
 verbeterpunt* over *♦7 gespeeld, ♦V was beter geweest. Met ♦7 maken de
 tegenstanders later vaker roem. ♦H en ♦B zijn nog niet gespeeld. Houd je
 ♦V, dan kan later ♦B ♦V ♦H in één slag vallen.* The list is the summary:
-no percentages, no chance of nat but a key on nat's, no line of figures;
-what a key on nat means it gives once per meaning, at the first moment
-that has it.
+no percentages, no chance of nat, no line of figures.
 The replay shows the rest ([Terugkijken](#terugkijken)). *♥ als troef
 gekozen, ♣ was beter geweest. …*, *Gepast, spelen was beter geweest. …*;
 a fout names the rule's option and gives its rule; a strong move *Potje
@@ -1542,15 +1541,15 @@ trump choice. A step shows no choice of another trick: no box where the
 trick shown has none. A choice the review lists reads as in the
 Spelanalyse (*Potje 5, slag 3 · fout*, *♠10 gespeeld, ♠A was beter
 geweest. …*; *Potje 2, slag 7 · sterke zet*, *♠8 gespeeld. Dat was beter
-dan ♠10, de kaart die een vuistregel kiest. …*), with what a key on nat
-means, then all the rest: the other details, smaller and lighter
-(`.rv-more`, in `--ink-2`), and last the line of figures (`outcomeLine`,
-in `--ink-2`), *Met ♦V wordt het verschil in dit potje 9 punten beter
-voor jullie. In deze slag 3 punten slechter, in de latere slagen 12
-beter.* (*…, allemaal in deze slag.* or *…, allemaal in de latere
-slagen.* when a part is 0; a trump choice or bid without the parts, *Met
-♣ als troef wordt het verschil in dit potje 12 punten beter voor
-jullie.*; no line when the hand's points are not clear). The box has its
+dan ♠10, de kaart die een vuistregel kiest. …*), then all the rest: the
+other details, smaller and lighter (`.rv-more`, in `--ink-2`), and last
+the line of figures (`outcomeLine`, in `--ink-2`), *Met ♦V wordt het
+verschil in dit potje 9 punten beter voor jullie (zonder nat). In deze
+slag 3 punten slechter, in de latere slagen 12 beter.* (*…, allemaal in
+deze slag.* or *…, allemaal in de latere slagen.* when a part is 0; a
+trump choice or bid without the parts, *Met ♣ als troef wordt het
+verschil in dit potje 12 punten beter voor jullie (zonder nat).*; no line
+when the hand's points are not clear). The box has its
 own size, smaller than the list's, so that the hands and the bar stay in
 view on a phone; a choice the review does not list has no text.
 Every graded decision has the robot on the right of its box (*Analyse

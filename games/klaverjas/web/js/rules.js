@@ -282,27 +282,24 @@ const strongerText = c => (c.suit ? `${suitSym(c.suit)} als troef` : optionText(
 
 // What the review says after a moment's heading, its first layer
 // (games/klaverjas/README.md#spelanalyse): the key sentence (why) and the
-// one fact of the position (fact), and, with means, what a key on nat
-// means; each left out when empty.
-const firstLayer = (m, means) => [m.why, m.fact, means ? m.means : ''].filter(Boolean).map(x => ` ${x}`).join('');
+// facts of the position (fact), each left out when empty.
+const firstLayer = m => [m.why, m.fact].filter(Boolean).map(x => ` ${x}`).join('');
 
 // A strong move: what was chosen ("♠8 gespeeld") and the rest of its
 // first layer, the option a rule of thumb chooses, the key sentence and
 // the fact: ". Dat was beter dan ♠10, de kaart die een vuistregel kiest.
-// …". The list gives what a key on nat means once (means); the replay
-// always.
-export function strongLine(m, means = true) {
+// …".
+export function strongLine(m) {
   const a = m.alt || {};
   const what = a.card ? 'de kaart die een vuistregel kiest' : a.suit ? 'de kleur die een vuistregel kiest' : 'wat een vuistregel kiest';
-  return { what: chosenText(m.played || {}), rest: `. Dat was beter dan ${optionText(a)}, ${what}.` + firstLayer(m, means) };
+  return { what: chosenText(m.played || {}), rest: `. Dat was beter dan ${optionText(a)}, ${what}.` + firstLayer(m) };
 }
 
 // Points left on the table, the first layer: "♠10 gespeeld, ♠A was beter
 // geweest.", "♥ als troef gekozen, ♣ was beter geweest.", "Gepast, spelen
-// was beter geweest.", then the key sentence and the fact, and with means
-// what a key on nat means.
-export function missedLine(m, means = true) {
-  return `${chosenText(m.played || {})}, ${optionText(m.better || {})} was beter geweest.` + firstLayer(m, means);
+// was beter geweest.", then the key sentence and the fact.
+export function missedLine(m) {
+  return `${chosenText(m.played || {})}, ${optionText(m.better || {})} was beter geweest.` + firstLayer(m);
 }
 
 // The other details of a moment, which the replay shows under its first
@@ -329,13 +326,13 @@ export function handSum(choices = [], pending = 0) {
 // the opponents in this hand for the player's team, in points and roem,
 // before nat, and for a card the part of it in this trick, so that the two
 // parts add up as written: "Met ♦V wordt het verschil in dit potje 9
-// punten beter voor jullie. In deze slag 3 punten slechter, in de latere
-// slagen 12 beter.", "…, allemaal in deze slag.", "Met ♣ als troef wordt
-// het verschil in dit potje 12 punten beter voor jullie."; '' when the
-// hand's points are not clear.
+// punten beter voor jullie (zonder nat). In deze slag 3 punten slechter, in
+// de latere slagen 12 beter.", "…, allemaal in deze slag.", "Met ♣ als
+// troef wordt het verschil in dit potje 12 punten beter voor jullie
+// (zonder nat)."; '' when the hand's points are not clear.
 export function outcomeLine(m) {
   if (!(m.inHand > 0)) return '';
-  const text = `Met ${strongerText((m.alt ? m.played : m.better) || {})} wordt het verschil in dit potje ${pointsText(m.inHand)} beter voor jullie`;
+  const text = `Met ${strongerText((m.alt ? m.played : m.better) || {})} wordt het verschil in dit potje ${pointsText(m.inHand)} beter voor jullie (zonder nat)`;
   if (!Number.isInteger(m.inTrick)) return `${text}.`;
   const later = m.inHand - m.inTrick;
   if (m.inTrick === 0) return `${text}, allemaal in de latere slagen.`;

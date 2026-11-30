@@ -277,7 +277,7 @@ export function openGrade(d, where) {
       h('div', { class: 'why-head' }, h('p', {}, h('b', {}, suitify(head)))),
       h('div', { class: 'why-out' }, h('div', { class: 'xp-why' }, ...optionsView({ options: d.options, played: p, worlds: d.worlds }, 'Analyse van de AI',
         ['Dit is de berekening van de spelanalyse: Juf Jannie speelde elke keuze uit die je had, met alleen wat jij op dat moment wist.',
-          'Het percentage telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft. Bij een fout noemt ze altijd de keuze van de vuistregel. In de lijst staat een zet alleen als hij in het potje minstens 5 punten scheelt, jullie met de betere keuze duidelijk minder vaak nat laat gaan of de tegenstanders duidelijk vaker, of als een koppel toch nat gaat en de roem verschilt, en dan alleen als Juf Jannie kan zeggen waarom.'], []))),
+          'Het percentage telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft. Bij een fout noemt ze altijd de keuze van de vuistregel. In de lijst staat een zet alleen als hij in het potje minstens 5 punten scheelt, jullie met de betere keuze duidelijk minder vaak nat laat gaan of de tegenstanders duidelijk vaker, of als een koppel toch nat gaat en de roem verschilt, en dan alleen als Juf Jannie met de kaarten kan zeggen waarom: met wat er op tafel lag, wat er nog buiten was, of een vuistregel.'], []))),
     ],
   });
 }

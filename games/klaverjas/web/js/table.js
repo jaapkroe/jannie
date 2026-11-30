@@ -2361,7 +2361,7 @@ const KIND_INFO = [
   'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze.',
 ];
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de keuze van een vuistregel minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
-const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Een zet staat er alleen bij als Juf Jannie kan zeggen waarom. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
+const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Een zet staat er alleen bij als Juf Jannie met de kaarten kan zeggen waarom: met wat er op tafel lag, wat er nog buiten was, of een vuistregel. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
 const LINE_INFO = [
   'Bij een zet in de lijst staat waarom de andere keuze beter was, met wat je aan tafel kon zien. Tik op de zet: bij het terugkijken staat ook hoe vaak het gebeurt, de kans op nat en hoeveel beter het verschil in punten en roem met de tegenstanders in dit potje voor jullie wordt met de betere keuze, zonder nat. Bij een kaart staat erbij hoeveel daarvan in deze slag valt en hoeveel in de latere slagen.',
   'Het verschil telt naar beide kanten. Gaat een slag van 20 punten naar jullie in plaats van naar de tegenstanders, dan wordt het verschil 40 punten beter voor jullie.',
@@ -2430,10 +2430,6 @@ function openReview() {
   const prev = reviewHistory(r);
   const row = (label, value, ib = null) => h('tr', {}, h('th', {}, label, ib), h('td', {}, value));
   const lost = kindLines(r.faults, r.improvements).map(k => h('span', { class: 'rv-kind ' + k.kind, text: k.text }));
-  // What a key on nat means, the list gives once per meaning (one for
-  // each team): at the first moment that has it, in the order shown.
-  const meant = new Set();
-  const means = m => !!m.means && !meant.has(m.means) && !!meant.add(m.means);
   const moments = (title, list, total, line) => (list?.length ? h('section', { class: 'rv-sec' },
     h('h3', {}, title, total > list.length ? h('small', { text: ` · de ${list.length > 1 ? list.length + ' ' : ''}grootste van ${total}` }) : null),
     h('ul', { class: 'rv-list' }, list.map(m => h('li', {},
@@ -2487,10 +2483,10 @@ function openReview() {
           sp.others ? row('Anderen per zet', timeText(sp.others.median)) : null,
           sp.others ? row('Jij wachtte op de anderen', timeText(sp.others.total)) : null))) : null,
       moments('Sterke zetten', r.strong, r.strongN, m => {
-        const l = strongLine(m, means(m));
+        const l = strongLine(m);
         return h('span', { class: 'rv-text' }, h('b', {}, spoken(l.what)), spoken(l.rest));
       }),
-      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, spoken(missedLine(m, means(m))))),
+      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, spoken(missedLine(m)))),
       r.replay?.length ? h('button', { class: 'btn btn-ghost btn-block rv-replay', type: 'button', onclick: () => openReplay(s, { hands: r.replay, owner: 'review' }) },
         icon('history'), 'Potjes terugkijken') : null,
       prev.length ? h('p', { class: 'rv-prev' }, 'Vorige partijen ', h('b', { text: prev.map(p => `${p}%`).join(' · ') })) : null,
