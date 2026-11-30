@@ -41,6 +41,42 @@ r=$(printf '%s' "$hex" | cut -c1-2) g=$(printf '%s' "$hex" | cut -c3-4) b=$(prin
 printf '{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.000","red":"0x%s","green":"0x%s","blue":"0x%s"}},"idiom":"universal"}],%s}\n' \
   "$r" "$g" "$b" "$info" > "$cat/LaunchBackground.colorset/Contents.json"
 
+# Xcode's local test store for a run from Xcode: the subscription, at the
+# price the App Store will have.
+cat > "$out/Store.storekit" <<STOREKIT
+{
+  "identifier" : "4A1E2C3B",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "nl_NL", "_storefront" : "NLD" },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [],
+      "name" : "Onbeperkt spelen",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "0.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "61500001",
+          "introductoryOffer" : { "internalID" : "71500001", "numberOfPeriods" : 1, "paymentMode" : "free", "subscriptionPeriod" : "P1M" },
+          "localizations" : [ { "description" : "Zo vaak spelen als je wilt, met sterkere bots", "displayName" : "Onbeperkt spelen", "locale" : "nl" } ],
+          "productID" : "$APP_ID.onbeperkt",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Onbeperkt spelen",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}
+STOREKIT
+
 export GAME="$game" APP_ID APP_NAME APP_VERSION APP_BUILD APP_BG
 xcodegen generate --spec "$root/platform/app/ios/project.yml"
 echo "app-ios: platform/app/ios/Shell.xcodeproj for $game ($APP_NAME, $APP_ID $APP_VERSION ($APP_BUILD))"

@@ -138,6 +138,8 @@ function quickOpts() {
     if (stored?.[key] != null && LABELS[key][stored[key]] !== undefined) o[key] = stored[key];
   }
   if (stored?.signals && typeof stored.signals === 'object') o.signals = signalsOf(stored.signals);
+  // In an app's free tier a remembered Sterk plays as Normaal (docs/app.md#the-free-tier).
+  if (app.locked?.('ai', o.ai)) o.ai = 'normaal';
   return o;
 }
 

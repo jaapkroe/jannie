@@ -76,7 +76,7 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 - **A game on the engine ends with the app.** A reload (the app was
   closed, or its webview restarted) starts a new engine, which answers
   the old code with `onbekend`: the page goes home and says "Dit spel is
-  gestopt: de app was afgesloten."
+  gestopt omdat de app was afgesloten."
 - **No connection before it is needed.** The website connects when the
   page loads; the app connects to the server only for the first message
   to it, so a game against bots never contacts the server.
@@ -88,6 +88,68 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
   the app.
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
+
+## The free tier
+
+An app from Google Play or the App Store is free with limits, or unlimited
+with the subscription *Onbeperkt spelen* (€1 a month, the first month
+free for a new subscriber); the F-Droid build and the website have no
+limits. Without the subscription a player plays one game a day against
+bots (the device's clock): a match, an Oefenen match or a lesson. A table
+with other people, AI-sterkte Sterk and *Analyse van de AI* (the robot at
+the table and in the replay) need the subscription; the Spelanalyse after
+a match and Terugkijken stay.
+
+- **Counting** (`plan.js`, kept in `kj.free`): a game counts when it starts,
+  seen to begin (from the lobby or the end of the last one) or found
+  running in a room other than the last one counted, so a rejoin counts
+  nothing. A new game against bots (`create` with `start`) and a new match
+  (`start`, `rematch`) wait for today's game to be unplayed; else the
+  sheet *Onbeperkt spelen* opens and says so, and a refused start frees
+  its button. Clearing the app's data resets the count, and a shell that
+  does not answer at the start leaves that page load without limits; the
+  website has no limits anyway.
+- **Tables with other people** (`create` without `start`, a table joined
+  by its code or an invite) open the sheet instead (`app.online`), before
+  the options of *Nieuw spel* or a question for a name; only the last game
+  on the engine is joined without asking. A room's address reopened at the
+  start and refused leaves the home screen at `/`. Before the store's
+  first answer of the page load a refusal asks it again, and the sheet
+  follows the answer, so a subscriber on a new phone is let in.
+- **Locked choices** show a lock: Sterk in the options (a new game with a
+  remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
+  Instellingen opens with a line saying whether today's game is left, or
+  that the player has the subscription, and opens the sheet, as does
+  *Onbeperkt spelen* on the home screen, where the website has *Support
+  deze app*.
+- **The sheet** names the price the store gives and, while the store offers
+  this player a free trial, its length; it buys, restores a purchase and
+  says how the subscription renews and is cancelled; it links to the
+  privacy policy (`APP_PRIVACY`) and, in the App Store, to Apple's
+  standard terms of use, which Apple wants for a subscription; with
+  `APP_CONTACT` set, it names the address for questions.
+- **The stores.** The page asks the shell (`plan`, `buy`, `restore`, each
+  answered `{full, price, trial}`); the shell asks its store for the product
+  `<APP_ID>.onbeperkt`, a subscription of one month. Google Play: Play
+  Billing in the `play` flavor (`Store.java`, the `fdroid` flavor has a
+  `Store` that is never asked); the App Store: StoreKit 2 (`Store.swift`).
+  The store signs its purchases and the app asks it at every start, and
+  shows the plan it last gave until the store answers (`kj.plan`); a
+  store that cannot be asked (Google Play updating, no network) gives no
+  answer, so the last plan stays. No server of ours sees a purchase.
+- **The free month** is set up in each store, not in the app: in the Play
+  Console an offer on the subscription's base plan with a free phase of
+  one month, for new customers; in App Store Connect an introductory
+  offer, free, one month. Each store offers it only to an account that
+  never had it, and the shell passes its length on as `trial` (ISO 8601,
+  `P1M`), empty when there is none; a purchase takes it.
+- **Testing without paying.** A debug build of the `play` flavor has no
+  Google Play to ask: it plays with a test store, in which buying is a tap
+  and nothing is paid (`hello` answers `test`); it offers the free month
+  until the first purchase. An iOS build run from Xcode buys from Xcode's
+  local test store (`Store.storekit`, made by `scripts/app-ios`, with the
+  free month), with a free Apple ID; TestFlight uses Apple's sandbox,
+  which needs the Developer Program.
 
 ## Tables from the app
 
@@ -125,13 +187,15 @@ WebAssembly. A room's address (`/ABCD`) is the page too. Links elsewhere
 open in the browser.
 
 - **Flavors.** `fdroid` is the full app without any store's code;
-  `play` is the one for Google Play, which is to get the store's billing
-  with the free tier. Both are built from the same source.
+  `play` is the one for Google Play, with Play Billing and the free tier
+  ([The free tier](#the-free-tier)). Both are built from the same source.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
   no Web Share, so `navigator.share` goes to Android's share sheet),
-  `awake` (the screen stays on while the page is at a table) and `hello`
-  (the shell's platform, flavor and version).
+  `awake` (the screen stays on while the page is at a table), `hello`
+  (the shell's platform, flavor and version) and the store's `plan`,
+  `buy` and `restore` ([The free tier](#the-free-tier)). A question
+  carries an id, which its answer carries back.
 - **Bars and keyboard.** The window is edge to edge (Android 15 and later);
   the system bars, the display cutout and the keyboard are padding of the
   frame around the WebView (padding on a WebView does not move its page),
@@ -198,8 +262,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
 - **Calls** have no camera or microphone in the app yet, as on Android.
 - **iOS 16.0 to 16.3** lack two CSS features the site uses (`color-mix`,
   `@property`): some colours and transitions look plainer there.
-- **The bridge** is the message handler `kj`: the same `share`, `awake` and
-  `hello` as on Android, its replies the promise of `postMessage`.
+- **The bridge** is the message handler `kj`: the same `share`, `awake`,
+  `hello`, `plan`, `buy` and `restore` as on Android, its answers the
+  promise of `postMessage`.
 - **The probe** (`UITests/`) runs on a simulator: the page comes up from the
   bundle, and Snel spelen deals a hand, which takes the engine in its
   worker.
@@ -231,4 +296,6 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   shell sets it. Snel spelen plays a match with no connection to the
   server and its lobby shows no code, Oefenen and a lesson start on the
   engine, a reload comes home with the toast above, and *Nieuw spel*
-  makes a table on the server that a guest on the website joins.
+  makes a table on the server that a guest on the website joins. With the
+  test store, the free tier: one game a day, the locks (Sterk, *Analyse
+  van de AI*, *Nieuw spel*, a code), the free month, buying and stopping.

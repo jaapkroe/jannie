@@ -35,7 +35,7 @@ export function optionsForm(opts, onChange, keys = rows().map(o => o.key), more 
         : panels.segmented(o.choices, opts[o.key] ?? defaults()[o.key], v => {
           onChange(o.key, v);
           if (o.key === 'players') showRows(form, v);
-        }, o.label))));
+        }, o.label, app.locked ? v => app.locked(o.key, v) : null))));
   showRows(form, opts.players ?? defaults().players);
   return form;
 }
@@ -89,7 +89,7 @@ export function init(g) {
     if (document.body.classList.contains('busy')) return; // already joining
     if (!E.invite.hidden) {
       sound.unlock();
-      if (currentName()) app.join(E.inviteCode);
+      if (app.online() && currentName()) app.join(E.inviteCode);
     } else if (CODE_RE.test(E.code.value)) joinCode(E.code.value);
     else {
       saveName();
@@ -134,7 +134,9 @@ export function init(g) {
         h('small', { class: 'home-ver' },
           h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
-        support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null)),
+        support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null,
+        // In an app from a store (no support button there): its free tier's sheet.
+        app.upsell ? h('button', { class: 'home-support', type: 'button', id: 'btn-plan', onclick: () => app.upsell('') }, icon('play'), 'Onbeperkt spelen') : null)),
   );
   E.lobby = document.getElementById('lobby');
   buildLobby();
@@ -184,7 +186,7 @@ export function showInvite(code) {
   E.name.enterKeyHint = 'go';
   E.invite.replaceChildren(
     h('p', { class: 'invite-txt' }, 'Je bent uitgenodigd voor spel ', h('b', { class: 'code-inline', text: code })),
-    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (currentName()) app.join(code); } },
+    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (app.online() && currentName()) app.join(code); } },
       h('span', { class: 'hero-ico', 'aria-hidden': 'true' }, icon('enter')),
       h('span', { class: 'hero-txt' }, h('b', { text: 'Meedoen' }), h('small', { text: 'Vul je naam in en schuif aan' }))),
     h('button', { class: 'btn btn-link', type: 'button', onclick: () => { history.replaceState(history.state, '', '/'); show(); } }, 'Liever zelf een spel beginnen'));
@@ -215,7 +217,7 @@ function joinCode(v) {
     return;
   }
   sound.unlock();
-  if (!currentName()) return;
+  if (!app.online() || !currentName()) return;
   E.code.blur();
   app.join(code);
 }
@@ -223,6 +225,7 @@ function joinCode(v) {
 function openNewGame() {
   sound.unlock();
   sound.play('click');
+  if (!app.online()) return;
   if (!currentName()) return; // friends will see it: ask before the options
   const opts = { ...defaults(), ...store.json('opts', {}) };
   delete opts.open;

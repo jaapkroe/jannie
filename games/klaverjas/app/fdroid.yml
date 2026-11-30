@@ -3,7 +3,9 @@
 # F-Droid builds the fdroid flavor from the source: Go from go.dev (checked
 # by its checksum) builds the engine into the bundle (scripts/app-bundle),
 # then Gradle the app. A release is a tag klaverjas-app-v<APP_VERSION> with
-# APP_VERSION and APP_BUILD raised in klaverjas.mk.
+# APP_VERSION and APP_BUILD raised in klaverjas.mk. The app's server is not
+# in the repository (local.mk): at submission, the prebuild line gets
+# APP_SERVER=https://<the server> before scripts/app-bundle.
 Categories:
   - Games
 License: AGPL-3.0-only

@@ -22,6 +22,8 @@ targets:
         type: folder
         buildPhase: resources
       - path: ../../../build/app/${GAME}/ios/Assets.xcassets
+      - path: ../../../build/app/${GAME}/ios/Store.storekit
+        buildPhase: none
     info:
       path: ../../../build/app/${GAME}/ios/Info.plist
       properties:
@@ -73,6 +75,9 @@ schemes:
       targets:
         Shell: all
         ShellUITests: [test]
+    # Run from Xcode, the app buys from this local test store: nothing is paid.
+    run:
+      storeKitConfiguration: ../../../build/app/${GAME}/ios/Store.storekit
     test:
       targets:
         - ShellUITests

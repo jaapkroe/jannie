@@ -15,6 +15,16 @@ export const app = {
   leave: () => {},
   call: null,     // call.js once loaded (main.js): the call with the others at the table
   engine: false,  // in an app: the room plays on the engine, where nobody else can join
+  // In an app from a store, its free tier (plan.js): locked(key, value)
+  // says whether an option's value or a feature ('why') needs the
+  // subscription, upsell(reason) opens its sheet, planRow() is its line
+  // of Instellingen. Unset elsewhere: nothing is locked.
+  locked: null,
+  upsell: null,
+  planRow: null,
+  // Whether a table with other people may be made or joined; in an app's
+  // free tier it may not, and the sheet says so (plan.js).
+  online: () => true,
 };
 
 // ---------- DOM ----------
@@ -91,6 +101,7 @@ const ICONS = {
   phone: ['M5.5 3.5H9l1.5 4.5-2.3 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2.3 4.5 1.5v3.5a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 4 5.1a1.5 1.5 0 0 1 1.5-1.6z'],
   hangup: ['M2.5 14.2c5.3-4.9 13.7-4.9 19 0l-2 3-4-1.6v-2.4a12.5 12.5 0 0 0-7 0v2.4l-4 1.6z'],
   noLink: ['M12 4 21.5 20h-19z', 'M12 10v4.5', 'M12 17.3h.01'],
+  lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
 };
 
 export function icon(name, cls = '') {

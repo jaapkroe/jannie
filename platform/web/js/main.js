@@ -255,6 +255,16 @@ function screen(name) {
 // to a dead socket (a phone that slept, a switch from wifi to 4G): the
 // reconnect and its resync then give the table back.
 function send(m) {
+  // In an app's free tier a new game starts only while today's is not
+  // played; a refused one frees its button, as a refusal of the server does.
+  if ((m.t === 'rematch' || m.t === 'start') && mobile && !mobile.allow()) {
+    game.onError?.();
+    if (app.s?.phase === 'lobby') {
+      home.resetLobby();
+      home.renderLobby(app.s);
+    }
+    return false;
+  }
   const sent = net.send(m);
   if (sent && ACKED.has(m.t)) {
     clearTimeout(ackTimer);
@@ -272,6 +282,10 @@ function send(m) {
 // needs none typed; otherwise the home screen asks for it.
 function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
+  if (mobile) {
+    if (!(start ? mobile.allow() : app.online())) return;
+    opts = mobile.fixOpts(opts);
+  }
   // A game that starts at once has only bots: in an app it plays on the engine.
   net.use(mobile && start ? 'engine' : 'server');
   enterRoom('');
@@ -282,11 +296,17 @@ function create({ opts = {}, training = false, start = false, name = home.curren
 
 function join(code) {
   code = code.toUpperCase();
-  const name = store.get('name', '') || DEFAULT_NAME;
-  if (leaveLater?.code === code) leaveLater = null; // back to that seat after all
   // In an app, the last game on the engine (after a reload it is gone with
   // the old worker, and the engine says so); any other code is the server's.
-  net.use(mobile && store.get('engine', '') === code ? 'engine' : 'server');
+  const engine = !!mobile && store.get('engine', '') === code;
+  if (!engine && !app.online()) {
+    // Refused at start-up (a room's address reopened): home, at its address.
+    if (!app.code && location.pathname !== '/') history.replaceState(history.state, '', '/');
+    return;
+  }
+  const name = store.get('name', '') || DEFAULT_NAME;
+  if (leaveLater?.code === code) leaveLater = null; // back to that seat after all
+  net.use(engine ? 'engine' : 'server');
   if (code !== app.code) enterRoom(code);
   setStarting(false);
   startJoining();
@@ -461,7 +481,7 @@ function onError(m) {
         // answers after a reload is a new one (docs/app.md#the-page-in-the-app).
         const gone = m.code === 'onbekend' && net.where() === 'engine';
         if (gone) store.del('engine');
-        const text = gone ? 'Dit spel is gestopt: de app was afgesloten.' : msg;
+        const text = gone ? 'Dit spel is gestopt omdat de app was afgesloten.' : msg;
         toast(text, { kind: 'error', ms: m.code === 'onbekend' ? 4000 : 7000 });
         return;
       }
@@ -615,6 +635,9 @@ async function applyUpdate(u) {
     setStarting(false);
     home.setBusy(false);
   }
+  // An app's free tier counts a match as it starts: as the update comes,
+  // before its animation, which the player may leave.
+  mobile?.seen(prev, next);
   screen('game');
   const gen = roomGen;
   if (ev && prev) await table.animate(ev, prev, next);

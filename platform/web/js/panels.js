@@ -249,12 +249,17 @@ export function toggleRow(label, sub, on, fn) {
     h('span', { class: 'switch' }, input, h('i')));
 }
 
-export function segmented(choices, value, fn, name = '') {
+// A choice for which locked(v) holds shows a lock and opens the free tier's
+// sheet instead of being chosen (app.locked, plan.js).
+export function segmented(choices, value, fn, name = '', locked = null) {
   const wrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name });
-  const btns = choices.map(([v, label]) => h('button', {
-    type: 'button', class: 'seg-btn', role: 'radio', 'aria-checked': String(v === value),
-    onclick: () => { for (const b of btns) b.setAttribute('aria-checked', String(b === btn(v))); sound.play('click'); fn(v); },
-  }, label));
+  const btns = choices.map(([v, label]) => locked?.(v)
+    ? h('button', { type: 'button', class: 'seg-btn locked', role: 'radio', 'aria-checked': 'false', onclick: () => { sound.play('click'); app.upsell?.(v); } },
+      icon('lock'), label)
+    : h('button', {
+      type: 'button', class: 'seg-btn', role: 'radio', 'aria-checked': String(v === value),
+      onclick: () => { for (const b of btns) b.setAttribute('aria-checked', String(b === btn(v))); sound.play('click'); fn(v); },
+    }, label));
   const btn = v => btns[choices.findIndex(c => c[0] === v)];
   wrap.append(...btns);
   return wrap;
@@ -293,8 +298,9 @@ function openSettings() {
   vol.addEventListener('input', () => sound.setVolume(Number(vol.value)));
   vol.addEventListener('change', () => sound.play('card'));
   // A switch the table shows draws it again (the lobby has no table to draw).
-  const redraw = () => { if (document.body.dataset.screen === 'game') game.onPrefs?.(); };
+  const redraw = refreshPrefs;
   const body = [
+    app.planRow?.(),
     h('section', { class: 'set-group' },
       h('h3', { text: 'Geluid' }),
       toggleRow('Geluidseffecten', game.soundSub || 'Kaarten en je beurt', !sound.isMuted(), on => { sound.setMuted(!on); if (on) sound.play('click'); }),
@@ -324,8 +330,12 @@ function openSettings() {
     h('section', { class: 'set-group' },
       h('h3', { text: 'Weergave' }),
       game.ruleTips ? toggleRow('Uitleg van de regels', game.ruleTips, prefs.ruleTips, on => { prefs.ruleTips = on; savePrefs(); redraw(); }) : null,
-      // Kept per kind of table, as the chat of AI players.
-      !game.why ? null : practice()
+      // Kept per kind of table, as the chat of AI players; in an app's free
+      // tier, a line that opens its sheet.
+      !game.why ? null : app.locked?.('why')
+        ? h('button', { class: 'set-row set-locked', type: 'button', onclick: () => app.upsell?.('why') },
+          h('span', { class: 'set-txt' }, h('b', { text: 'Analyse van de AI' }), h('small', { text: 'Alleen met een abonnement.' })), icon('lock'))
+        : practice()
         ? toggleRow('Analyse van de AI', 'De robot bovenin legt je eigen keuzes uit aan een oefentafel.', prefs.whyPractice,
           on => { prefs.whyPractice = on; savePrefs(); redraw(); })
         : toggleRow('Analyse van de AI', 'De robot bovenin legt je eigen keuzes uit, alleen als je zonder andere mensen speelt. Aan een oefentafel stel je dit apart in.', prefs.why,
@@ -340,6 +350,12 @@ function openSettings() {
       h('button', { class: 'btn btn-danger btn-block', type: 'button', onclick: () => { m.close(true); confirmLeave(); } }, icon('leave'), 'Spel verlaten')));
   }
   const m = openModal({ id: 'settings', title: 'Instellingen', cls: 'm-settings', body });
+}
+
+// Draws the table again for a changed setting (or the free tier's
+// subscription, plan.js).
+export function refreshPrefs() {
+  if (document.body.dataset.screen === 'game') game.onPrefs?.();
 }
 
 // ---------- bot picker (lobby) ----------
@@ -618,7 +634,7 @@ const practice = (s = app.s) => !!s && (!!s.training || !!game.practice?.(s));
 // shows at the table of state s (docs/frontend.md#settings): in a game
 // that has one (game.why), alone with bots, and with Analyse van de AI on
 // for this kind of table (kj.prefs why, whyPractice).
-export const whyOn = (s = app.s) => !!game.why && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
+export const whyOn = (s = app.s) => !!game.why && !app.locked?.('why') && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
 
 // Whether chat line m shows: what an AI player says (not a lesson's coach
 // line) only while the device has AI chat on for this kind of table

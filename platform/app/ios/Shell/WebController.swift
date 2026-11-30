@@ -4,8 +4,9 @@ import WebKit
 // The WKWebView with the game's bundle (docs/app.md#ios). The bundle's files
 // are served under the scheme jannie (jannie://<game>/), whose pages are a
 // secure context; links elsewhere open in Safari. The page talks to the shell
-// through the message handler kj: share, keep the screen on, and what the
-// shell is (its replies come back as the promise of postMessage).
+// through the message handler kj: share, keep the screen on, what the shell
+// is, and the App Store's subscription (Store); its replies come back as the
+// promise of postMessage.
 final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     static let scheme = "jannie"
     // The page's process may end once more within this long of the last
@@ -107,7 +108,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         }
         switch op {
         case "hello":
-            replyHandler(["platform": "ios", "store": "appstore", "version": Shell.version], nil)
+            replyHandler(["platform": "ios", "store": "appstore", "version": Shell.version, "test": false], nil)
+        case "plan", "buy", "restore":
+            Task { @MainActor in
+                let store = Store.shared
+                let answer = op == "buy" ? await store.buy() : op == "restore" ? await store.restore() : await store.plan()
+                replyHandler(answer, nil)
+            }
         case "share":
             var items: [Any] = []
             if let text = m["text"] as? String, !text.isEmpty { items.append(text) }
