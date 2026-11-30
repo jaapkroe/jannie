@@ -1,7 +1,8 @@
 // Plays complete short games (4 potjes, tempo snel) through the UI only:
 // trump choice, bidding, tapping legal cards, "Volgend potje", until the game
-// is over. Then checks the score sheet and totals, and that the chat names
-// the seed at game over and not at the start (shots chat-start, game-over).
+// is over. Then checks Deel uitslag (checkShare: result-card), the score
+// sheet and totals, and that the chat names the seed at game over and not
+// at the start (shots chat-start, game-over).
 //
 //   cd test/ui && node app-play.mjs [--url http://127.0.0.1:18300] [--cdp URL] [--only phone,desktop] [--gedraaid] [--multi] [--training]
 //     [--players 2|3|4]
@@ -14,7 +15,8 @@
 // --players: the table size for the solo games (default 4): with three the
 // auction and laying away, with two the piles.
 import {
-  args, connect, openPage, VIEWPORTS, press, pressEl, type, shot, waitFor, sleep, playLegal, addressProxy, ownAddress, tempoSnel,
+  args, connect, openPage, VIEWPORTS, press, pressEl, type, shot, waitFor, sleep, playLegal, addressProxy, ownAddress, checkShare,
+  tempoSnel,
 } from './app-lib.mjs';
 
 const A = args();
@@ -196,6 +198,7 @@ async function run(name) {
     if (start.some(t => t.includes(seed))) throw new Error(`seed ${seed} in the chat at the start: ${start}`);
     await sleep(800);
     await shot(P, 'game-over');
+    await checkShare(P, 'result-card');
     const totals = await checkTotals(P);
     if (stats.plays < 8) throw new Error(`only ${stats.plays} cards played`);
 

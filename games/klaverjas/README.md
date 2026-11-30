@@ -1314,7 +1314,17 @@ button is open (the hand summary, the score sheet).
 
 Final score with the team names (with three or two players one score per
 player, the top one marked); the host's *Spelers of regels wijzigen* is
-missing in training; everyone also gets *Scorebord*.
+missing in training; everyone also gets *Scorebord* and *Deel uitslag*
+([docs/frontend.md, "Game over"](../../docs/frontend.md#game-over)). The
+shared card has the trophy (🤝 for a draw), who won by name ("Anna en
+Kees winnen", "Kees wint", *Gelijkspel*), the number of hands and the
+variant, and a box per score as on the screen, in seat order and the
+chart's colours: the names, the total and the match's roem and pits
+("140 roem · 1 pit"). On a phone under 680 px high with the review line,
+the line under the title gives way and the buttons under *Nog een partij*
+are 44 px high, which brings *Deel uitslag* into view (on a phone 548 px
+high it takes a scroll); in short landscape it sits beside *Spelers of
+regels wijzigen*.
 
 ### Feedback
 
@@ -1536,8 +1546,9 @@ dit is slechts de mening van Juf Jannie.*. Under the header line,
 ([Feedback geven](#feedback-geven)). Apart from the verdict, the wording is plain and factual:
 numbers, cards and the engine's reasons, no praise or consolation. The game-over buttons stay in view with
 the line: on a short phone it takes the place of the emoji (portrait up to
-760 px high) and of *Laatste potje* (up to 680 px); in short landscape the
-sub-line goes and the title and score shrink.
+760 px high) and of *Laatste potje* and the sub-line (up to 680 px, with
+*Deel uitslag*, above); in short landscape the sub-line goes and the
+title and score shrink.
 
 ### Terugkijken
 

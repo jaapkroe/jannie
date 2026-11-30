@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   strength, wasKind, seatAngle, onEllipse, seatStatus, prompt, roundHeadline, standings, variantText, manual, isOut, washes, yours, cardLabel, whyRows,
-  courseView, chartSpec, aiOnlyText,
+  courseView, chartSpec, aiOnlyText, shareCard, overLine,
 } from '../../games/toepen/web/js/rules.js';
 
 const player = name => ({ name, bot: false, connected: true });
@@ -344,4 +344,34 @@ test('only AI players play on: the line above the choice', () => {
   assert.equal(aiOnlyText(t(['fast', 'fast', '', '', ''], true)), 'De AI-spelers spelen versneld uit.');
   const three = { players: [player('Jaap'), player('Kees'), player('Anna'), bot('Truus'), bot('Sjaak')] };
   assert.equal(aiOnlyText(t(['fast', '', 'watch', '', ''], false, three)), 'Versnellen: wacht op Kees en Anna.');
+});
+
+// The line under the title at game over: the same for every seat, over the
+// rounds 1 to 60 of one table each of the eight lines, and "1 potje" after
+// one round. A few ms.
+test('the line at game over is one of eight, the same for everyone', () => {
+  const s = table({ phase: 'gameOver', you: 2, winner: 3, handNo: 12, players: [player('Jaap'), bot('Opa Dirk'), bot('Sjaak'), bot('Truus'), player('Anna')],
+    points: [10, 11, 10, 6, 12], status: ['eruit', 'eruit', 'eruit', 'in', 'eruit'] });
+  assert.equal(overLine({ ...s, you: 0 }), overLine(s));
+  const seen = new Set(Array.from({ length: 60 }, (_, k) => overLine({ ...s, handNo: k + 1 }).replace(/\d+ potjes?/, 'N potjes')));
+  assert.equal(seen.size, 8, [...seen].join(' | '));
+  assert.ok(seen.has('Na N potjes bleef er nog één over.') && seen.has('Er kan er maar één de winnaar zijn.'), [...seen].join(' | '));
+  // One round: "1 potje", in the lines that name the rounds.
+  const one = Array.from({ length: 30 }, (_, k) => overLine({ ...s, handNo: 1, points: [k, 11, 10, 6, 12] })).filter(l => l.includes('potje'));
+  assert.ok(one.length && one.every(l => /\b1 potje\b/.test(l)), one.join(' | '));
+});
+
+// Deel uitslag's card: the same whoever shares it, every player by name with
+// their points, the fewest first and ties in seat order, the winner's row
+// marked and the others out. Five players; a few ms.
+test('the result card lists every player, the winner first', () => {
+  const s = table({ phase: 'gameOver', you: 2, winner: 3, handNo: 12, players: [player('Jaap'), bot('Opa Dirk'), bot('Sjaak'), bot('Truus'), player('Anna')],
+    points: [10, 11, 10, 6, 12], status: ['eruit', 'eruit', 'eruit', 'in', 'eruit'] });
+  const c = shareCard(s);
+  assert.deepEqual(shareCard({ ...s, you: 0 }), c);
+  assert.equal(c.title, 'Truus (AI) wint het spel');
+  assert.equal(c.sub, overLine(s));
+  assert.deepEqual(c.rows.map(r => [r.name, r.value, r.top, r.out, r.limit]), [
+    ['Truus (AI)', 6, true, false, 10], ['Jaap', 10, false, true, 10], ['Sjaak (AI)', 10, false, true, 10],
+    ['Opa Dirk (AI)', 11, false, true, 10], ['Anna', 12, false, true, 10]]);
 });

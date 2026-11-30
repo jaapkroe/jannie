@@ -283,6 +283,47 @@ export async function snap(P, label) {
   console.log(`  ${P.name}: ${label}`);
 }
 
+// Deel uitslag at game over (docs/frontend.md#game-over): with the share
+// sheet stubbed, the button hands it one PNG of 1080 × 1080, the game's
+// line and the site's address, kept as out/<page>-<label>.png; where files
+// cannot be shared, the picture is saved by a download.
+export async function checkShare(P, label) {
+  await P.page.evaluate(() => {
+    window.kjShared = window.kjSaved = null;
+    navigator.canShare = d => d.files?.length === 1;
+    navigator.share = async d => {
+      const b = new Uint8Array(await d.files[0].arrayBuffer());
+      let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      window.kjShared = { type: d.files[0].type, text: d.text, url: d.url, png: btoa(s) };
+    };
+  });
+  await press(P, '.btn-share');
+  await waitFor(P, () => window.kjShared, { label: 'the share sheet' });
+  const got = await P.page.evaluate(() => window.kjShared);
+  const png = Buffer.from(got.png, 'base64');
+  if (got.type !== 'image/png' || png.readUInt32BE(16) !== 1080 || png.readUInt32BE(20) !== 1080 || !got.text || !/^https?:\/\//.test(got.url)) {
+    throw new Error(`[${P.name}] shared ${got.type} of ${png.readUInt32BE(16)} × ${png.readUInt32BE(20)}, text "${got.text}", url "${got.url}"`);
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${P.name}-${label}.png`), png);
+  await P.page.evaluate(() => {
+    navigator.canShare = () => false;
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      window.kjSaved = { name: this.download, href: this.href };
+      HTMLAnchorElement.prototype.click = click;
+    };
+  });
+  await press(P, '.btn-share');
+  await waitFor(P, () => window.kjSaved, { label: 'the picture saved' });
+  const saved = await P.page.evaluate(() => window.kjSaved);
+  if (!/-uitslag\.png$/.test(saved.name) || !saved.href.startsWith('blob:')) throw new Error(`[${P.name}] saved ${JSON.stringify(saved)}`);
+  // Its toast would cover the shots that follow.
+  await P.page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  console.log(`  ${P.name}: Deel uitslag shared ${label}.png ("${got.text}" ${got.url}) and saved ${saved.name}`);
+}
+
 // Whether the page has an element for the selector, and whether it is drawn.
 export const has = (P, sel) => P.page.evaluate(s => !!document.querySelector(s), sel);
 export const shown = (P, sel) => P.page.evaluate(s => !!document.querySelector(s)?.getClientRects().length, sel);

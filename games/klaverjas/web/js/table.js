@@ -10,7 +10,7 @@ import {
 } from './util.js';
 import {
   POS, posOf, isWij, teamCls, teamName, mySide, scorerOrder, scorerName, myScorer, handNow, handNowTitle, roemTotal, ROEM_NAMES, roemText,
-  variantText, handHeadline, rowMarks, playedBy, chartSpec,
+  variantText, handHeadline, rowMarks, playedBy, chartSpec, shareCard,
   reviewVerdict, luckText, momentWhere, momentKind, kindLines, strongLine, missedLine, momentMore, outcomeLine, handSum, timeText, reviewHistory,
   MANUAL_SECTIONS,
 } from './rules.js';
@@ -2283,6 +2283,7 @@ function natWhy(s, r, w) {
 // ---------- game over ----------
 
 function showGameOver(s, ev) {
+  panels.loadShare().catch(() => {}); // Deel uitslag's module, before its tap
   if (byId('over')) {
     byId('over').refresh?.(s);
     return;
@@ -2330,7 +2331,9 @@ function showGameOver(s, ev) {
         setup,
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => openScoreSheet() }, icon('score'), 'Scorebord'),
-          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => app.leave() }, icon('leave'), 'Naar start'))),
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => app.leave() }, icon('leave'), 'Naar start')),
+        h('button', { class: 'btn btn-ghost btn-block btn-share', type: 'button', onclick: () => panels.shareResult(shareCard(app.s || s)) },
+          icon('share'), 'Deel uitslag')),
     ],
   });
   m.refresh = st => {

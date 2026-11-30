@@ -408,7 +408,13 @@ sterk decision takes about 4 ms.
   koningsspel, you raised last, or nobody else could pass), the takeover
   question, a summary after every round (the boer's point off as a green
   bar after the red ones), game over with the course of the score (every
-  round; 🏆 and a green bar for the boer), *Stand* (the points and every
+  round; 🏆 and a green bar for the boer; under its title one of eight
+  lines, "Er kan er maar één de winnaar zijn.", "Wie het laatst toept,
+  toept het best.", …, picked by the match so everyone at the table and
+  the card see the same: `overLine` in `rules.js`) and *Deel uitslag*
+  ([docs/frontend.md, "Game over"](../../docs/frontend.md#game-over): who
+  won after how many rounds, and a row per player as in the standings,
+  the fewest points first), *Stand* (the points and every
   round), the overview of a round at game over (below) and the manual.
   Game over and *Stand* show, between the standings and the rounds,
   **Verloop**: the shell's score chart

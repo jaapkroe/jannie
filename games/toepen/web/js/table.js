@@ -591,6 +591,7 @@ function openCourse(s, k, from = null) {
 }
 
 function showOver(s) {
+  panels.loadShare().catch(() => {}); // Deel uitslag's module, before its tap
   if (app.toepOver?.round === s.handNo) return;
   const won = s.winner === s.you;
   const host = s.host === s.you;
@@ -602,11 +603,12 @@ function showOver(s) {
   } else {
     btns.push(h('p', { class: 'lb-hint', text: `${s.players[s.host]?.name || 'De host'} kan een nieuw spel starten.` }));
   }
-  btns.push(h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => app.leave() }, icon('leave'), 'Naar het begin'));
+  btns.push(h('button', { class: 'btn btn-ghost btn-share', type: 'button', onclick: () => panels.shareResult(R.shareCard(s)) }, icon('share'), 'Deel uitslag'),
+    h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => app.leave() }, icon('leave'), 'Naar het begin'));
   const m = panels.openModal({
     id: 'tp-over', cls: 'm-over passive tp-over' + (won ? ' won' : ' lost'), closable: false, label: title, body: [
       h('h2', { class: 'over-title', text: title }),
-      h('p', { class: 'over-sub', text: `Na ${s.handNo} ${s.handNo === 1 ? 'potje' : 'potjes'} ${won ? 'ben jij als enige over' : 'is er nog één speler over'}.` }),
+      h('p', { class: 'over-sub', text: R.overLine(s) }),
       standTable(s), chartBox({ title: 'Verloop' }).set(R.chartSpec(s)),
       canReview(s) ? h('p', { class: 'sheet-note', text: 'Tik op een potje om terug te zien wat er gebeurde.' }) : null,
       roundsTable(s), h('div', { class: 'btn-col' }, btns)],
