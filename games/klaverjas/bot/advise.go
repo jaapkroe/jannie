@@ -266,7 +266,7 @@ const teachTolerance = 5
 // res of m's legal cards and the rule-based card pref, chosen by rule r.
 // It is pref with the reason of its rule, unless the sterk card is better
 // by at least teachTolerance points and two paired standard errors: then
-// it is the sterk card, with how much more it brings and where (searchWhy).
+// it is the sterk card, with what it does better than pref (searchWhy).
 // So the hint's reason is always what chose its card.
 func teachPick(m *mover, res []playResult, pref game.Card, r rule) (game.Card, string) {
 	i, j := sterkPick(m, res, pref), resultIndex(res, pref)

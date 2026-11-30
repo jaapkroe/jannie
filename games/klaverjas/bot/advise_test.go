@@ -263,7 +263,7 @@ func TestPairWhy(t *testing.T) {
 			Line{}},
 		{"less in this trick, more later", events(n, 240, playEvent{last: true, now: -10, raw: 10}, playEvent{now: -10, raw: 10}), last(80, 0),
 			[2]int{}, [2]int{},
-			"♠A brengt in deze slag minder op, maar dat haal je later terug. " + lastSaid, "♠A brengt in deze slag minder op, maar dat haal je later terug. " + lastSaid,
+			"In deze slag brengt ♠A minder op, maar dat haal je later terug. " + lastSaid, "In deze slag brengt ♠A minder op, maar dat haal je later terug. " + lastSaid,
 			Line{Hand: 10}},
 		{"the trick given away", events(n, 240, playEvent{last: true, raw: 10}, playEvent{raw: 10}),
 			events(n, 80, playEvent{ours: bit(card("TS")), now: 20, last: true}, playEvent{ours: bit(card("TS")), now: 20}), [2]int{}, [2]int{},

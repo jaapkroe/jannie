@@ -482,9 +482,11 @@ func (f pairFacts) line() Line {
 	if f.handIsClear() {
 		l.Hand = int(math.Round(f.hand))
 	}
-	if us, them := f.natIsNamed(); us {
+	us, them := f.natIsNamed()
+	if us {
 		l.Nat = f.natUs
-	} else if them {
+	}
+	if them {
 		l.NatThem = f.natThem
 	}
 	return l
@@ -518,6 +520,7 @@ func (m *mover) pairWhy(res []playResult, i, j int, to int) (string, Line) {
 	switch {
 	case f.handIsClear():
 		text = m.handWhy(b, w, f.hand)
+		// After a sentence about the opponents, "Zij" says who.
 		last := text[strings.LastIndex(text, ". ")+1:]
 		switch {
 		case us:
@@ -556,7 +559,7 @@ func (m *mover) handWhy(b, w playResult, gain float64) string {
 	now, se := pairStat(b.ev, w.ev, func(e playEvent) float64 { return float64(e.now) })
 	if -now >= max(diffMin, gain/4) && -now >= 2*se {
 		takes := func(r playResult) float64 { return share(r.ev, func(e playEvent) bool { return e.ours.has(r.card) }) }
-		text := bs + " brengt in deze slag minder op, maar dat haal je later terug."
+		text := "In deze slag brengt " + bs + " minder op, maar dat haal je later terug."
 		if wholePercent(takes(b)) < wholePercent(takes(w)) {
 			text = "Met " + bs + " geef je deze slag vaker weg, maar dat haal je later terug."
 		}

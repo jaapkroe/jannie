@@ -508,8 +508,8 @@ table in the same deals. First the points and roem of the hand, before
 nat and pit, with the one event that brings the most (a card of the
 player's that goes to the opponents, who takes this trick or the last,
 roem of either team in this trick or later: *Jullie halen de laatste
-slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.*), after *♦7
-brengt in deze slag minder op, maar dat haal je later terug.* when the
+slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.*), after *In
+deze slag brengt ♦7 minder op, maar dat haal je later terug.* when the
 better card does worse in its own trick, which is why a rule of thumb
 such as spekken does not hold there. Then the chance of nat, only when
 it moves by at least 10 percentage points as the two whole percentages
@@ -884,7 +884,7 @@ roem is written automatically), `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
 moments each, those with the most points of expected value, in the order
 played: `{"hand":5,"trick":3,"played":{"card":"QD"},"better":{"card":"7D"},"inHand":7,
-"nat":[22,14],"why":"♦7 brengt in deze slag minder op, …","table":Trick}`
+"nat":[22,14],"why":"In deze slag brengt ♦7 minder op, …","table":Trick}`
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
@@ -1391,8 +1391,8 @@ per zet* and *Jij wachtte op de anderen* (`timeText`: "0,8 s", "48 s",
 of its kind (red a fout, yellow a verbeterpunt, white a strong move) and
 its kind after the place, then the choice and the better option without a
 number and the reason (`missedLine`, 16 px): *Potje 3, slag 4 ·
-verbeterpunt* over *♦V gespeeld, ♦7 was beter geweest. ♦7 brengt in deze
-slag minder op, maar dat haal je later terug. Jullie halen de laatste slag
+verbeterpunt* over *♦V gespeeld, ♦7 was beter geweest. In deze slag brengt
+♦7 minder op, maar dat haal je later terug. Jullie halen de laatste slag
 in 93% van de gevallen met ♦7, tegen 81% met ♦V.* (*♥ als troef, ♣ was
 beter geweest. …*, *Gepast, spelen was beter geweest. …*; a fout names the
 rule's option and gives its rule; a strong move *Potje 2, slag 7 · sterke
