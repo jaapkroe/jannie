@@ -606,7 +606,7 @@ function showOver(s) {
   const m = panels.openModal({
     id: 'tp-over', cls: 'm-over passive tp-over' + (won ? ' won' : ' lost'), closable: false, label: title, body: [
       h('h2', { class: 'over-title', text: title }),
-      h('p', { class: 'over-sub', text: `Na ${s.handNo} ${s.handNo === 1 ? 'potje' : 'potjes'} ${won ? 'ben jij als enige over' : 'is er nog één speler over'}.` }),
+      h('p', { class: 'over-sub', text: R.overLine(s) }),
       standTable(s), chartBox({ title: 'Verloop' }).set(R.chartSpec(s)),
       canReview(s) ? h('p', { class: 'sheet-note', text: 'Tik op een potje om terug te zien wat er gebeurde.' }) : null,
       roundsTable(s), h('div', { class: 'btn-col' }, btns)],

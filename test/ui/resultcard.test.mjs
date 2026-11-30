@@ -16,7 +16,7 @@ const boxes = n => card({
   scores: Array.from({ length: n }, (_, k) => ({ names: n === 2 ? [LONG[2 * k], LONG[2 * k + 1]] : [LONG[k]], value: 1534, note: '340 roem · 2 pitten', color: 'var(--wij)', top: !k })),
 });
 const rows = n => card({
-  game: 'Toepen', title: `${LONG[1]} wint het spel`, sub: 'Na 23 potjes is er nog één speler over.',
+  game: 'Toepen', title: `${LONG[1]} wint het spel`, sub: '23 potjes getoept en gebluft, en toen was er nog maar één.', // the longest of toepen's lines
   rows: LONG.slice(0, n).map((name, k) => ({ name, player: { name, bot: k % 2 === 1, emoji: '👴' }, value: 9 + k, limit: 15, top: !k, out: !!k })),
 });
 const inside = (a, b) => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.w <= b.x + b.w + 0.5 && a.y + a.h <= b.y + b.h + 0.5;

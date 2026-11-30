@@ -246,8 +246,8 @@ game's site; a new script uses them and keeps only its own flows. The
 unit tests in `test/ui` need no browser: `app-icons.test.mjs` checks every site's
 icons and link preview, `app-util.test.mjs` tests the shell's `util.js`,
 `cards-unit.test.mjs` its `cards.js`, `klaverjas.test.mjs` klaverjas's
-`rules.js`, `toepen.test.mjs` toepen's and `score.test.mjs` toepen's
-`scorecalc.js`.
+`rules.js`, `toepen.test.mjs` toepen's, `score.test.mjs` toepen's
+`scorecalc.js` and `resultcard.test.mjs` the card of *Deel uitslag*.
 
 `toepen-screens.mjs` drives toepen's site through every screen at six
 sizes, into `test/ui/out/`:

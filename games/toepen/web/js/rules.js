@@ -404,6 +404,31 @@ export function chartSpec(s) {
   };
 }
 
+// The lines under the title at game over, n the rounds ("12 potjes").
+const OVER_LINES = [
+  n => `Na ${n} bleef er nog één over.`,
+  () => 'Er kan er maar één de winnaar zijn.',
+  () => 'Maar één gaat er met de beker naar huis.',
+  n => `Na ${n} staat er nog maar één overeind.`,
+  () => 'Wie het laatst toept, toept het best.',
+  () => 'De rest mag de vuile was doen.',
+  n => `${n} getoept en gebluft, en toen was er nog maar één.`,
+  () => 'En toen was er nog maar één.',
+];
+
+// The line under the title at game over, on the screen and on the card of
+// Deel uitslag: one of OVER_LINES, picked by what everyone at the table
+// sees at the end (the rounds, the names, the points), so all of them and
+// the card get the same line.
+export function overLine(s) {
+  const n = `${s.handNo} ${s.handNo === 1 ? 'potje' : 'potjes'}`;
+  let x = 2166136261; // FNV-1a
+  for (const ch of `${s.handNo}|${s.players.map(p => p?.name || '').join('|')}|${(s.points || []).join(',')}`) {
+    x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0;
+  }
+  return OVER_LINES[x % OVER_LINES.length](n);
+}
+
 // The card Deel uitslag shares at game over (platform/web/js/resultcard.js),
 // the same for everyone at the table: who won after how many rounds, and
 // every player by name with their penalty points, the fewest first, ties
@@ -414,7 +439,7 @@ export function shareCard(s) {
   return {
     title: `${who(s.winner)} wint het spel`,
     win: true,
-    sub: `Na ${s.handNo} ${s.handNo === 1 ? 'potje' : 'potjes'} is er nog één speler over.`,
+    sub: overLine(s),
     cta: 'Zelf toepen?',
     rows: s.players.map((p, seat) => seat).sort((a, b) => pts(a) - pts(b) || a - b).map(seat => ({
       name: who(seat), player: s.players[seat], value: pts(seat), limit: limitOf(s), top: seat === s.winner, out: isOut(s, seat),
