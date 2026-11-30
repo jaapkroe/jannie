@@ -1,0 +1,28 @@
+# The Android toolchain (docs/app.md#android). Target sdk, for scripts/gradle: a
+# JDK, Gradle and the Android SDK. Target emulator, for scripts/android-emulator:
+# that and an emulator with a phone of API 36 (Google's image: the system bars
+# and Google's WebView, as on a phone). Built by those scripts when their tag,
+# a hash of this file, is missing; a change here is a new image.
+FROM docker.io/library/eclipse-temurin:21-jdk AS sdk
+ARG CMDLINE_TOOLS=16111833
+ARG GRADLE=9.9.3
+ENV ANDROID_HOME=/opt/android-sdk GRADLE_HOME=/opt/gradle
+ENV PATH=$PATH:/opt/gradle/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/* && \
+    cd /tmp && \
+    curl -fsSLo tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS}_latest.zip" && \
+    mkdir -p "$ANDROID_HOME/cmdline-tools" && unzip -q tools.zip -d "$ANDROID_HOME/cmdline-tools" && \
+    mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest" && rm tools.zip && \
+    curl -fsSLo gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE}-bin.zip" && \
+    unzip -q gradle.zip -d /opt && mv "/opt/gradle-${GRADLE}" /opt/gradle && rm gradle.zip && \
+    yes | sdkmanager --licenses > /dev/null && \
+    sdkmanager --install "platforms;android-36" "build-tools;36.1.0" "platform-tools" > /dev/null
+
+FROM sdk AS emulator
+ARG SYSTEM_IMAGE="system-images;android-36;google_apis;x86_64"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libpulse0 libnss3 libxcomposite1 libxcursor1 libxi6 libxtst6 libxdamage1 libxrandr2 libgbm1 libdrm2 libxkbfile1 libasound2t64 && \
+    rm -rf /var/lib/apt/lists/* && \
+    sdkmanager --install emulator "$SYSTEM_IMAGE" > /dev/null && \
+    echo no | avdmanager create avd -n test -k "$SYSTEM_IMAGE" -d pixel_6 > /dev/null
+ENV PATH=$PATH:/opt/android-sdk/emulator

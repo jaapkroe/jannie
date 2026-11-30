@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webview_old">Deze app heeft een nieuwere versie van Android System WebView nodig. Werk die bij in je app-winkel en open de app daarna opnieuw.</string>
+</resources>

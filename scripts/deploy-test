@@ -164,8 +164,8 @@ setting() {
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
-# A game with an app sets both of these, one without it neither (docs/app.md).
-optional='APP_NAME APP_ID'
+# A game with an app sets all four of these, one without it none (docs/app.md).
+optional='APP_NAME APP_ID APP_VERSION APP_BUILD'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
   for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
@@ -228,8 +228,13 @@ for g in $games; do
   done
   expect "$g: SITE a host name" 1 "$(val "$g" SITE | grep -c '^[a-z0-9.-]*\.[a-z]*$' || true)"
   expect "$g: E2E_SIM a path" 1 "$(val "$g" E2E_SIM | grep -c '^[A-Za-z0-9_./-]*$' || true)"
-  an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID)
-  expect "$g: APP_NAME and APP_ID both or neither" 1 "$(holds [ "${an:+set}" = "${ai:+set}" ])"
+  an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID) av=$(val "$g" APP_VERSION) ab=$(val "$g" APP_BUILD)
+  expect "$g: APP_NAME, APP_ID, APP_VERSION and APP_BUILD all or none" 1 \
+    "$(holds [ "${an:+set}${ai:+set}${av:+set}${ab:+set}" = "" -o "${an:+set}${ai:+set}${av:+set}${ab:+set}" = setsetsetset ])"
+  [ -z "$ai" ] || {
+    expect "$g: APP_VERSION as 1.2.3" 1 "$(printf '%s\n' "$av" | grep -c -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+    expect "$g: APP_BUILD a whole number from 1" 1 "$(printf '%s\n' "$ab" | grep -c -E '^[1-9][0-9]*$' || true)"
+  }
   # The ID of an app on Android and iOS: what both take, no hyphen (Android)
   # and no underscore (iOS).
   [ -z "$(val "$g" APP_ID)" ] ||

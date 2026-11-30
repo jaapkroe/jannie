@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game's maskable icon, its safe zone (80 %) brought within Android's
+     (66 of 108 dp) by the inset; its corner colour fills the rest. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_bg" />
+    <foreground>
+        <inset android:drawable="@drawable/icon_fg" android:inset="12%" />
+    </foreground>
+</adaptive-icon>

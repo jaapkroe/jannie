@@ -1,0 +1,4 @@
+# Gradle's own, per checkout.
+.gradle/
+build/
+local.properties

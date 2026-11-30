@@ -1,0 +1,40 @@
+# Klaverjannie's metadata for F-Droid (docs/app.md#f-droid): this file goes
+# into F-Droid's fdroiddata as metadata/nl.juffrouwjannie.klaverjannie.yml.
+# F-Droid builds the fdroid flavor from the source: Go from go.dev (checked
+# by its checksum) builds the engine into the bundle (scripts/app-bundle),
+# then Gradle the app. A release is a tag klaverjas-app-v<APP_VERSION> with
+# APP_VERSION and APP_BUILD raised in klaverjas.mk.
+Categories:
+  - Games
+License: AGPL-3.0-only
+AuthorName: Jaap Kroes
+SourceCode: https://github.com/jaapkroe/jannie
+IssueTracker: https://github.com/jaapkroe/jannie/issues
+
+AutoName: Klaverjannie
+
+RepoType: git
+Repo: https://github.com/jaapkroe/jannie.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: klaverjas-app-v0.1.0
+    subdir: platform/app/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y curl
+      - curl -fsSLo /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
+      - echo '7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz' | sha256sum -c
+      - tar -C /opt -xzf /tmp/go.tar.gz
+    gradle:
+      - fdroid
+    gradleprops:
+      - game=klaverjas
+    prebuild: cd ../../../.. && PATH=/opt/go/bin:$PATH scripts/app-bundle klaverjas
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^klaverjas-app-v
+UpdateCheckData: games/klaverjas/klaverjas.mk|APP_BUILD = (\d+)|.|APP_VERSION = (.+)
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

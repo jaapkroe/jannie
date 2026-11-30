@@ -1,0 +1,51 @@
+# The Android apps (docs/app.md#android), on the public mirror, where GitHub's
+# runners cost nothing. Builds both flavors of every game with an app, by hand
+# or when the shell, the bundle or a game's app settings change, and on a tag
+# <game>-app-v* (a release). The APKs are the run's artifacts; nothing is signed for a
+# store or uploaded here yet.
+name: android
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    tags: ['*-app-v*']
+    paths:
+      - 'platform/app/**'
+      - 'platform/web/**'
+      - 'scripts/app-bundle'
+      - 'games/*/*.mk'
+      - 'games/*/web/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    # Forgejo reads .github/workflows too; this is for GitHub's runners.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        game: [klaverjas]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.9.3'
+      - name: Bundle
+        run: scripts/app-bundle ${{ matrix.game }}
+      - name: Build
+        working-directory: platform/app/android
+        run: gradle --console=plain -Pgame=${{ matrix.game }} assembleFdroidRelease assemblePlayRelease assembleFdroidDebug
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.game }}-android
+          path: platform/app/android/app/build/outputs/apk/**/*.apk
+          retention-days: 14
