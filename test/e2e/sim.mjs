@@ -39,11 +39,13 @@ const ALONE_FOUR = "Terugkijken kan alleen met z'n vieren.";
 const NOT_NOW = 'Dat kan nu niet.';
 const roemTotal = roem => roem.reduce((n, r) => n + r.points, 0);
 
+// natPairOK reports whether a chance of nat sent with a moment is absent, or
+// two whole percentages at least 10 apart.
+const natPairOK = p => p === undefined || (Array.isArray(p) && p.length === 2 && p.every(x => Number.isInteger(x) && x >= 0 && x <= 100) && Math.abs(p[0] - p[1]) >= 10);
 // listedOK reports whether a moment of the review, or a graded decision it
 // lists, has what games/klaverjas/README.md#the-review says: a reason; the
 // hand's points, when there, at least the 3 a reason names; each chance of
-// nat, when there, two percentages at least 10 apart.
-const natPairOK = p => p === undefined || (Array.isArray(p) && p.length === 2 && p.every(x => Number.isInteger(x) && x >= 0 && x <= 100) && Math.abs(p[0] - p[1]) >= 10);
+// nat as natPairOK checks it.
 const listedOK = m => typeof m.why === 'string' && m.why.length > 0 && (m.inHand === undefined || (Number.isInteger(m.inHand) && m.inHand >= 3))
   && natPairOK(m.nat) && natPairOK(m.natThem);
 
