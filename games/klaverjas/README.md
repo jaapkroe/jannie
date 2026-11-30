@@ -594,7 +594,8 @@ waard.*), and for a fout where the trick changes hands between the two
 cards (the rule's takes it in 90% of the deals, the card played loses it
 in 90%) where its points go, among the replay's details (*Met ♦A gaat
 deze slag met 15 punten naar jullie. Met ♦9 gaat hij met 4 punten naar
-de tegenstanders.*); a cash rule says what is still out of the suit when its
+de tegenstanders.*, with *minstens* before the points while players are
+still to come); a cash rule says what is still out of the suit when its
 card is an ace (*♣9 is de enige klaveren die nog buiten is.*), and only
 what is true of the trumps (*Hoe later je ♣A speelt, hoe meer spelers
 kunnen troeven.* when an opponent may already have none). The training

@@ -376,11 +376,16 @@ func capital(s string) string {
 // trickSwap says, for a trick that c takes and p, the card played, would
 // have lost, what goes where, the trick's points as each card makes them:
 // "Met ♦A gaat deze slag met 15 punten naar jullie. Met ♦9 gaat hij met 4
-// punten naar de tegenstanders."
+// punten naar de tegenstanders." With players still to come, who add their
+// cards to the trick, the points are "minstens" that many.
 func (m *mover) trickSwap(c, p game.Card) string {
 	t := m.t
-	return "Met " + game.CardShortNL(c) + " gaat deze slag met " + count(t.points+game.Points(c, t.trump), "punt", "punten") + " naar jullie. Met " +
-		game.CardShortNL(p) + " gaat hij met " + count(t.points+game.Points(p, t.trump), "punt", "punten") + " naar de tegenstanders."
+	least := ""
+	if _, n := m.afterMe(); n > 0 {
+		least = "minstens "
+	}
+	return "Met " + game.CardShortNL(c) + " gaat deze slag met " + least + count(t.points+game.Points(c, t.trump), "punt", "punten") + " naar jullie. Met " +
+		game.CardShortNL(p) + " gaat hij met " + least + count(t.points+game.Points(p, t.trump), "punt", "punten") + " naar de tegenstanders."
 }
 
 // trickWorth is the sentence, starting with a space, on the card points

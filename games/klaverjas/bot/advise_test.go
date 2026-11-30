@@ -373,6 +373,11 @@ func TestPositionFacts(t *testing.T) {
 	if got := m.trickSwap(card("TD"), card("9D")); got != "Met ♦10 gaat deze slag met 12 punten naar jullie. Met ♦9 gaat hij met 2 punten naar de tegenstanders." {
 		t.Errorf("the trick's points change sides: %q", got)
 	}
+	// With two players still to come, who add their cards: "minstens".
+	m = mover(3, [4]string{"TD 9D 7S 8S 9S TS JS QS", "7D", "8D", "JD"}, "JD")
+	if got := m.trickSwap(card("TD"), card("9D")); got != "Met ♦10 gaat deze slag met minstens 12 punten naar jullie. Met ♦9 gaat hij met minstens 2 punten naar de tegenstanders." {
+		t.Errorf("players still to come: %q", got)
+	}
 	// Not leading, the last card of a suit says nothing about who takes
 	// this trick.
 	mt := mover(1, [4]string{"TD 9D KC 8S 9S TS JS QS", "JD", "7D", "8D"}, "JD 7D 8D")
