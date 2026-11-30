@@ -48,7 +48,7 @@ func (botAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Grade 
 		Better:  choice(g.Better),
 		Obvious: choice(g.Obvious),
 		Fault:   klaverjasserver.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points},
-		Kind:    string(g.Kind), Why: g.Why, Line: klaverjasserver.Line(g.Line),
+		Kind:    string(g.Kind), Why: g.Why, More: g.More, Line: klaverjasserver.Line(g.Line),
 		Options: options(g.Options),
 		Worlds:  g.Worlds,
 	}

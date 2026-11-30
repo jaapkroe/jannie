@@ -70,9 +70,10 @@ func (a *fakeAI) Advise(v game.View) Advice {
 
 // Grade agrees with Advise: another card or suit loses 10 of 20 points, a
 // verbeterpunt with the figures fakeLost, and the advised card on a lead
-// is a strong move of 12 over the last legal card, with fakeGain. Another
-// trump choice is a fout: the advised suit, by a rule of its own
-// (fakeRule). Another bid loses 4, too little to be listed. Its options
+// is a strong move of 12 over the last legal card, with fakeGain, both with
+// the reason fakeWhy and its details fakeMore. Another trump choice is a
+// fout: the advised suit, by a rule of its own (fakeRule), with the hand's
+// points alone. Another bid loses 4, too little to be listed. Its options
 // are those of Explain, without a card's reason.
 func (a *fakeAI) Grade(v game.View, c Choice) Grade {
 	a.graded.Add(1)
@@ -85,15 +86,15 @@ func (a *fakeAI) Grade(v game.View, c Choice) Grade {
 	case c.Card != nil && *c.Card != *adv.Card,
 		c.Suit != nil && *c.Suit != *adv.Suit:
 		g.Lost, g.Better = 10, Choice{Card: adv.Card, Suit: adv.Suit}
-		g.Kind, g.Why, g.Line = "verbeterpunt", fakeWhy, fakeLost
+		g.Kind, g.Why, g.More, g.Line = "verbeterpunt", fakeWhy, fakeMore, fakeLost
 		if c.Suit != nil {
 			g.Fault = Fault{Rule: g.Better, Points: 10}
-			g.Kind, g.Why = "fout", fakeRule
+			g.Kind, g.Why, g.More, g.Line = "fout", fakeRule, nil, Line{Hand: fakeLost.Hand}
 		}
 	case c.Card != nil && len(v.Current.Cards) == 0:
 		g.Gain = 12
 		g.Obvious.Card = &v.Legal[len(v.Legal)-1]
-		g.Kind, g.Why, g.Line = "sterk", fakeWhy, fakeGain
+		g.Kind, g.Why, g.More, g.Line = "sterk", fakeWhy, fakeMore, fakeGain
 	}
 	if c.Play != nil && *c.Play {
 		g.Nat = 0.5
@@ -907,13 +908,14 @@ func (c *tclient) actRandom(rng *rand.Rand) {
 	}
 }
 
-// The reasons of the fake grades, the search's and a fout's rule, and the
-// figures under them: a loss and a gain.
+// The reasons of the fake grades, the search's with its detail and a
+// fout's rule, and the figures under them: a loss and a gain.
 var (
 	fakeWhy  = "Met de eerste kaart die mag halen jullie meer."
+	fakeMore = []string{"Dat gebeurt in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."}
 	fakeRule = "Zo kiest de vuistregel."
-	fakeLost = Line{Hand: 6, Nat: [2]int{42, 25}}
-	fakeGain = Line{Hand: 12}
+	fakeLost = Line{Hand: 6, Trick: -2, Split: true}
+	fakeGain = Line{Hand: 12, Trick: 12, Split: true}
 )
 
 // mustJSON is v as JSON.

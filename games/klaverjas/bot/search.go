@@ -212,7 +212,7 @@ type playResult struct {
 }
 
 // playEvent is what one playout of a card did, in the terms of a hint's
-// reason (see diffWhy): which of the player's cards (in hand at the
+// reason (see pairEvents): which of the player's cards (in hand at the
 // decision) their team won, whether they won the last trick, the roem and
 // the points and roem in the card's own trick, ours minus theirs, each
 // team's roem in the later tricks, and the points and roem of the whole

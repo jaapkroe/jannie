@@ -78,9 +78,9 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 				case g.Kind == KindFault && (g.Lost == 0 || g.Fault.Rule == Choice{}),
 					g.Kind != KindFault && g.Fault != Fault{}:
 					t.Fatalf("fout %s of %s", fmtGrade(g, c), fmtChoice(c))
-				case g.Kind == KindImprove && g.Lost < shownGain, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
-					g.Lost >= shownGain && g.Kind == KindNone,
-					(g.Kind == KindNone) != (g.Why == ""), g.Kind == KindNone && g.Line != Line{}:
+				case g.Kind == KindImprove && g.Lost == 0, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
+					g.Kind != KindNone && g.Why == "" && len(g.More) == 0 && g.Line.Hand == 0,
+					g.Kind == KindNone && (g.Why != "" || g.More != nil || g.Line != Line{}):
 					t.Fatalf("kind of %s of %s", fmtGrade(g, c), fmtChoice(c))
 				case !optionsAgree(g, c, options):
 					t.Fatalf("grade %s of %s: the options are not the figures it was graded by", fmtGrade(g, c), fmtChoice(c))
@@ -189,11 +189,16 @@ func TestGradeTrump(t *testing.T) {
 	if g.Lost < 50 || g.Better.Suit == nil || *g.Better.Suit != game.Hearts || !strings.HasPrefix(g.Text, "Kies ♥ als troef: ") {
 		t.Errorf("spades with only the ace: %+v", g)
 	}
-	// The review's reason is the hint's, without its opening, and the
+	// The review's reason is the hint's, without its opening, its first
+	// sentence the key and the rest details with the chance of nat; the
 	// figures are those of hearts against spades.
-	if why := "Je hebt de boer, de nel en de aas, in totaal vijf harten. Daarnaast heb je drie azen. Je haalt het zo naar schatting vrijwel altijd."; g.Why != why ||
-		g.Kind == KindNone || g.Line.Hand != int(math.Round(optionOutcome(g, g.Better).Hand-optionOutcome(g, Choice{Suit: ptr(game.Spades)}).Hand)) || g.Line.Hand < 50 {
-		t.Errorf("spades with only the ace, the review: %q %+v %v\nwant %q", g.Why, g.Line, g.Kind, why)
+	why, more := "Je hebt de boer, de nel en de aas, in totaal vijf harten.", []string{
+		"Daarnaast heb je drie azen.", "Je haalt het zo naar schatting vrijwel altijd.",
+		"Met ♥ als troef gaan jullie minder vaak nat, in 0% van de gevallen. Met ♠ als troef is dat 44%. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem.",
+	}
+	if g.Why != why || !slices.Equal(g.More, more) || g.Kind == KindNone || g.Line.Split ||
+		g.Line.Hand != int(math.Round(optionOutcome(g, g.Better).Hand-optionOutcome(g, Choice{Suit: ptr(game.Spades)}).Hand)) || g.Line.Hand < 50 {
+		t.Errorf("spades with only the ace, the review: %q %q %+v %v\nwant %q %q", g.Why, g.More, g.Line, g.Kind, why, more)
 	}
 }
 
@@ -218,39 +223,58 @@ func TestGradeThreeCards(t *testing.T) {
 	}
 	v := turnView(d)
 	g := GradeChoice(v, Choice{Card: ptr(card("8H"))})
-	why := "Jullie maken later in het potje roem in 45% van de gevallen met ♦7, tegen 36% met ♥8. " +
-		"Met ♦7 zeg je ook tegen je maat: “speel ruiten, daar heb ik de hoogste van” (opseinen)."
-	if g.Kind != KindImprove || g.Better.Card == nil || *g.Better.Card != card("7D") || g.Why != why || g.Line != (Line{Hand: 11}) {
-		t.Errorf("♥8: %v %v %q %+v\nwant verbeterpunt ♦7 %q {Hand:11}", g.Kind, g.Better.Card, g.Why, g.Line, why)
+	why, more := "Met ♦7 maken jullie later vaker roem.", []string{
+		"Dat gebeurt in 45% van de gevallen met ♦7, tegen 36% met ♥8.",
+		"♥7 en ♥9 zijn nog niet gespeeld. Houd je ♥8, dan kan later ♥7 ♥8 ♥9 in één slag vallen.",
+		"Met ♦7 zeg je ook tegen je maat: “speel ruiten, daar heb ik de hoogste van” (opseinen).",
 	}
-	if !strings.Contains(g.Text, "met ♥V") || strings.Contains(g.Text, "♥8") {
+	if g.Kind != KindImprove || g.Better.Card == nil || *g.Better.Card != card("7D") || g.Why != why || !slices.Equal(g.More, more) ||
+		g.Line != (Line{Hand: 11, Split: true}) {
+		t.Errorf("♥8: %v %v %q %q %+v\nwant verbeterpunt ♦7 %q %q {Hand:11 Trick:0 Split:true}", g.Kind, g.Better.Card, g.Why, g.More, g.Line, why, more)
+	}
+	if !strings.Contains(g.Text, "Houd je ♥V") || strings.Contains(g.Text, "♥8") {
 		t.Errorf("the hint compares ♦7 with the rule's ♥V: %q", g.Text)
 	}
 }
 
 // TestKindOf: the kind of a choice from the figures of its pairs, as the
-// review shows it, on expected value: a strong move whatever its figures, a
-// fout when the rule-based option beats the choice by faultGain and two
-// standard errors, a verbeterpunt when the better option beats it by
-// shownGain, else not listed. Well under a millisecond.
+// review shows it: on expected value a strong move, a fout when the
+// rule-based option beats the choice by faultGain and two standard errors,
+// else a verbeterpunt; listed only with a reason it can show on its own
+// pair (a fout's the rule's): listedHand points of the hand, clearly, a
+// chance of nat named either way, or nat either way with the roem that
+// differs. Well under a millisecond.
 func TestKindOf(t *testing.T) {
-	facts := func(value, se float64) pairFacts { return pairFacts{value: value, valueSE: se} }
+	hand := func(value, hand float64) pairFacts { return pairFacts{value: value, valueSE: 1, hand: hand, handSE: 1} }
+	nat := func(f pairFacts, us [2]int) pairFacts { f.natUs = us; return f }
+	either := func(f pairFacts) pairFacts {
+		f.eitherRoem = "Met ♠9 valt er later in het potje roem in 72% van de gevallen, tegen 28% met ♠H."
+		return f
+	}
 	for _, c := range []struct {
-		name   string
-		lost   bool
-		rule   pairFacts
-		ruleOK bool
-		better float64
-		want   Kind
+		name       string
+		lost       bool
+		rule, pair pairFacts
+		ruleOK     bool
+		want       Kind
 	}{
-		{"a strong move", false, pairFacts{}, false, 0, KindStrong},
-		{"the rule's option clearly better", true, facts(faultGain, 1), true, faultGain, KindFault},
-		{"the rule's option under faultGain", true, facts(faultGain-0.1, 1), true, 12, KindImprove},
-		{"the rule's option within two standard errors", true, facts(faultGain+2, 7), true, 12, KindImprove},
-		{"no rule's option apart from the choice", true, facts(30, 1), false, 30, KindImprove},
-		{"under shownGain: not listed", true, facts(3, 1), true, shownGain - 0.1, KindNone},
+		{"a strong move with points in the hand", false, pairFacts{}, hand(12, 6), false, KindStrong},
+		{"a strong move without", false, pairFacts{}, hand(12, 4), false, KindNone},
+		{"the rule's option clearly better", true, hand(faultGain, 6), hand(faultGain, 6), true, KindFault},
+		{"a fout listed on the rule's pair", true, hand(faultGain, 6), hand(12, 2), true, KindFault},
+		{"a fout without a reason on the rule's pair", true, hand(faultGain, 2), hand(12, 8), true, KindNone},
+		{"the rule's option under faultGain", true, hand(faultGain-0.1, 6), hand(12, 6), true, KindImprove},
+		{"the rule's option within two standard errors", true, pairFacts{value: faultGain + 2, valueSE: 7}, hand(12, 6), true, KindImprove},
+		{"no rule's option apart from the choice", true, hand(30, 30), hand(30, 30), false, KindImprove},
+		{"under listedHand", true, pairFacts{}, hand(9, listedHand-0.1), false, KindNone},
+		{"listedHand within two standard errors", true, pairFacts{}, pairFacts{value: 9, hand: 6, handSE: 3.5}, false, KindNone},
+		{"nat named", true, pairFacts{}, nat(hand(9, 1), [2]int{40, 30}), false, KindImprove},
+		{"nat named against", true, pairFacts{}, nat(hand(9, 1), [2]int{30, 40}), false, KindImprove},
+		{"nat by 9", true, pairFacts{}, nat(hand(9, 1), [2]int{39, 30}), false, KindNone},
+		{"nat either way, with the roem that differs", true, pairFacts{}, either(nat(hand(9, -10), [2]int{100, 96})), false, KindImprove},
+		{"nat either way, nothing that differs", true, pairFacts{}, nat(hand(9, -10), [2]int{100, 96}), false, KindNone},
 	} {
-		if got := kindOf(c.lost, c.rule, c.ruleOK, facts(c.better, 1)); got != c.want {
+		if got := kindOf(c.lost, c.rule, c.ruleOK, c.pair); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

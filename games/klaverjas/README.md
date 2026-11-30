@@ -489,57 +489,81 @@ that left points (`Lost > 0`) is a **fout** when the rule-based option
 (the card of the hint's rule, `bestTrumpNormal`, the bid threshold) beat
 the choice too, by at least 10 points and two paired standard errors;
 then the review names that option and gives the reason of its rule.
-Otherwise it is a **verbeterpunt** when the hint's option beat it by at
-least 10 points. One that left less is not listed (no moment, no mark in
-the replay, not counted), but its `Lost` counts in the percentage as
-before: the percentage also holds the smaller differences and the chance
-of nat that the list does not show (the owner, 30 November 2026). A
-**strong move** (`Gain > 0`) is always listed. The 10 points of a fout
-are the owner's choice after a measurement: the 851 decisions of people
-in the five matches of October and November 2026 with at least two
-people held 144 that left points, 41 of them fouten.
-Each listed decision has a reason and the figures under it, about the
-same two options: a fout's rule-based option against the choice, with
-the reason of the rule; a verbeterpunt's better option against the
-choice; a strong move's choice against the rule-based option (a trump
-choice or bid: the reason of its hint). The reason of the search says
-in short sentences, with card names, what happens differently at the
-table in the same deals. First the points and roem of the hand, before
-nat and pit, with the one event that brings the most: a card of the
-player's that goes to the opponents (one of the two compared in its own
-words: *Je ♣A gaat in 25% van de gevallen naar de tegenstanders als je
-hem nu speelt, tegen 83% als je hem houdt.*), who takes this trick or
-the last, roem of either team in this trick or later (*Jullie halen de
-laatste slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.*). When
-the better card does clearly worse in its own trick (at least 3 points
-and a third of what it brings more), the reason sets that against an
-event of the later tricks: *In deze slag brengt ♦7 minder op, maar dat
-haal je later terug.*, or *Met ♦10 geef je deze slag vaker weg, …* when
-it takes the trick at least 5 percentage points less often; that is why
-a rule of thumb such as spekken does not hold there. Without such an
-event it says only that the later tricks go better (*Met ♠B lopen de
-latere slagen beter voor jullie dan met ♠A.*), and without any event
-where the points come from: this trick, as fewer points for the
-opponents or more for us, or the later tricks. Then the chance of nat,
-when it moves by at least 10 percentage points either way as the two
-whole percentages are written (*Zij gaan zo ook vaker nat.*, *Jullie
-gaan zo wel vaker nat.*). When the hand's points differ by less than 3,
-or than two paired standard errors, and the chance of nat moves in the
-better option's favour, the reason is that chance alone (*Met ♠H gaan
-jullie minder vaak nat.*); when the playing team goes nat with both
-options in at least 95% of the deals, it is what then goes to the other
-team (*De tegenstanders gaan toch nat (100%). …*); with nothing clear,
-an event of the playouts if one is, else that the option brings more
-with the chance of nat and pit counted. The figures are the hand's
-points that the stronger option brings more, when clear, and each
-chance of nat that moves by 10: a reason of the search names them, and
-the reason of a rule or of a trump or bid hint stands beside them. The
-training hint gives the same kind of reason for sterk's card against the
-rule's, with the chances of nat in numbers, as no figures go under it;
-when the player chose a third card, the hint and the review word the
-same decision differently. A rule's reason names its card and tells it
-apart from another legal card that would do the same: a higher card that
-wins too stays in hand, another card would add roem.
+Otherwise it is a **verbeterpunt**. A **strong move** (`Gain > 0`) is
+the better option where the rule-based one did at least 10 points worse.
+The review lists a decision only with a reason it can show on its own
+pair of options (the owner, 30 November 2026): the hand's points differ
+by at least 5, clearly (two paired standard errors), a chance of nat
+moves by at least 10 percentage points either way, or the playing team
+goes nat either way and the roem that comes with it differs. One that is
+not listed has no moment, no mark in the replay and is not counted, but
+its `Lost` counts in the percentage as before: the percentage also holds
+the smaller differences and the chance of nat that the list does not
+show. The 10 points of a fout are the owner's choice after a
+measurement: the 851 decisions of people in the five matches of October
+and November 2026 with at least two people held 144 that left points, 41
+of them fouten.
+
+Each listed decision has a reason in two layers and the figures under
+it, about the same two options: a fout's rule-based option against the
+choice, with the reason of the rule; a verbeterpunt's better option
+against the choice; a strong move's choice against the rule-based option
+(a trump choice or bid: the reason of its hint). The first layer is one
+key sentence without numbers (`Why`), the second the details (`More`):
+how often, the facts of the position, the chance of nat, a signal. The
+reason of a rule or of a trump or bid hint has its first sentence as the
+key and the rest as details, with each named chance of nat after them.
+The reason of the search says, in short sentences with card names, what
+happens differently at the table in the same deals. When the hand's
+points differ clearly (by at least 3 and two paired standard errors),
+the key is the event of the playouts that brings the most: a card of the
+player's that goes to the opponents (*Met ♦A gaat je ♠10 vaker naar de
+tegenstanders.*; one of the two compared in its own words: *Je ♣A gaat
+vaker naar de tegenstanders als je hem houdt.*), who takes this trick or
+the last, or roem of either team in this trick or later (*Met ♦7 halen
+jullie vaker de laatste slag.*). The details say how often (*Dat gebeurt
+in 93% van de gevallen met ♦7, tegen 81% met ♦V.*), then a fact of the
+position that explains it and that the player can check at the table:
+the higher cards still out (*♠A is nog niet gespeeld.*); that the card
+goes over the opponents' card on the table and the other does not; that
+the card kept for the last trick is the highest of its suit still out
+(the key then *Met ♠10 bewaard halen jullie vaker de laatste slag.*);
+the run of three the card kept can still make roem in, for the
+opponents' roem only a run with a card that beats it (*♦B en ♦H zijn nog
+niet gespeeld. Houd je ♦V, dan kan later ♦B ♦V ♦H in één slag vallen.*);
+the roem the card makes in this trick, with the table or with a card
+still out (*Valt ♣8 nog in deze slag, dan maakt die met ♣7 erbij
+driekaart.*); and who had the trick before the card, when neither card
+changes that (*Je maat had de slag al.*). Then each chance of nat that
+moves by at least 10 percentage points either way, as the two whole
+percentages are written, with both and what nat means: *Met ♦V gaan de
+tegenstanders vaker nat, in 45% van de gevallen. Met ♦7 is dat 34%. Gaan
+zij nat, dan krijgen jullie alle punten en roem van het potje.* (*Met ♦V
+gaan jullie wel vaker nat, …* against). Nat leads when it carries more
+of the value than the hand: the key *Met ♦V gaan de tegenstanders vaker
+nat.*, then *Dat gebeurt in 45% van de gevallen met ♦V, tegen 34% met
+♦7. …*, and the event among the details without its numbers. When the
+hand's points do not differ clearly and nat moves in the better option's
+favour, the reason is nat alone; when the playing team goes nat with
+both options in at least 95% of the deals, it is what then goes to the
+other team (*De tegenstanders gaan toch nat, dus alle punten en roem
+zijn voor jullie.*, with the roem that differs); with nothing clear
+there is no key. What the better card signals and the other does not
+closes the details, a false signal with *Dat klopt niet, maar ♦7 levert
+toch meer op dan ♣B.* The figures (`Line`) are the hand's points and
+roem that the stronger option brings more, between the teams and before
+nat, when clear, and for a card the part of them in its own trick,
+rounded so that the parts add up as written. A rule's reason that names
+a trick's points says what the trick is worth, not a difference (*De
+slag is dan 14 punten waard.*). The training hint gives the key with
+one detail, the fact of the position first, for sterk's card against the
+rule's; without a key, how much better the hand goes and in which
+tricks, or that the option brings more with the chance of nat and pit
+counted. When the player chose a third card, the hint and the review
+word the same decision differently. A rule's reason names its card and
+tells it apart from another legal card that would do the same: a higher
+card that wins too stays in hand (*♠H houd je achter de hand.*), another
+card would add roem.
 Every graded decision is also kept with its hand, by hand number, with
 what its grade says (`choices` of the hand in `replay`, [The review](#the-review)): in trick
 order, within trick 0 a bid before a trump choice (gedraaid: the pass,
@@ -894,22 +918,23 @@ player's team's roem nobody called ([Roem melden](#roem-melden); [0,0] when
 roem is written automatically), `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
 moments each, those with the most points of expected value, in the order
-played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"inHand":9,
-"natThem":[34,45],"why":"De tegenstanders maken later in het potje roem in 22% …","table":Trick}`
+played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"Met ♦V gaan de
+tegenstanders vaker nat.","more":["Dat gebeurt in 45% …","♦B en ♦H zijn nog niet gespeeld. …"],"inHand":9,"inTrick":-3,"table":Trick}`
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
 beat, same form) only in `strong`; `"fault":true` marks a fout in `missed`
 (left out for a verbeterpunt), whose `better` is the rule-based option
 ([Spelanalyse on the server](#spelanalyse-on-the-server)). `why` is the
-grade's reason, in sentences, and the rest the figures under it, of the
-same two options: `inHand` the points and roem of the hand, before nat and
-pit, that the stronger option (`better`, or the strong move) brings more,
-rounded, and `nat` and `natThem` the chance in percent that the player's
-team, or the opponents, played and went nat, with the weaker option and
-with the stronger one; each left out when not named (`inHand` when the
-difference is under 3 or two paired standard errors, a chance when it
-moves by less than 10 percentage points). While `pending` is
+grade's key sentence and `more` its details, the chance of nat among
+them; the rest are the figures under them, of the same two options:
+`inHand` the points and roem of the hand, between the teams and before
+nat, that the stronger option (`better`, or the strong move) brings
+more, rounded, and for a card `inTrick` the part of it in the card's own
+trick, rounded so that `inHand` − `inTrick` is the later tricks' part;
+each left out when empty (`why` without a key, `inHand` and `inTrick`
+when the difference is under 3 or two paired standard errors). A listed
+decision has at least one of `why`, `more` and `inHand`. While `pending` is
 true only `id` and `pending` mean anything. `hands` is 0 for a player who
 took a seat over during a hand and saw no deal: no *Jouw kaarten* then.
 `speed` (null when none of the player's decisions was timed, [Spelanalyse on the server](#spelanalyse-on-the-server)), times in
@@ -924,11 +949,11 @@ trump), its tricks and the player's graded decisions in it
 ([Spelanalyse on the server](#spelanalyse-on-the-server); always an array, `[]` when none); the hand's result is the
 score sheet's row (`hand`). A choice is a moment without `hand`, `cards`
 and `table`, in trick order, within trick 0 a bid before a trump choice:
-`{"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"inHand":9,"natThem":[34,45],"why":"…"}`.
+`{"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"…","more":["…"],"inHand":9,"inTrick":-3}`.
 `trick` and `played` are always there; a decision listed as a fout or a
 verbeterpunt has `better` (and `fault` for a fout), a strong move `alt`,
-both with `inHand`, `nat`, `natThem` and `why` as in a moment; a decision
-the review does not list (no points lost or gained, or too few) has only
+both with `why`, `more`, `inHand` and `inTrick` as in a moment; a decision
+the review does not list (no points lost or gained, or no reason to show) has only
 `trick` and `played`. In a `handReview`, where it applies, a choice also
 has `options`, what the grade's search found every option worth,
 `[{card|suit|play, value, se, natUs, natThem}]` as in `why` (points to

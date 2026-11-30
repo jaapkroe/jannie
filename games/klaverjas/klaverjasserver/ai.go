@@ -47,10 +47,12 @@ type Grade struct {
 	// brings over the choice.
 	Fault Fault
 	// How the review shows the decision (see bot.Kind: "fout",
-	// "verbeterpunt", "sterk", or "" for not listed), its reason and the
+	// "verbeterpunt", "sterk", or "" for not listed), its reason in two
+	// layers (a key sentence, "" without a fact, and the details) and the
 	// figures under it.
 	Kind string
 	Why  string
+	More []string
 	Line Line
 	// Every option as the search found it (value, SE against the best,
 	// outcome; no parts or reason), and the deals sampled per option: the
@@ -68,12 +70,11 @@ type Fault struct {
 
 // Line is what the review shows under the reason of a decision (see
 // bot.Line): the points and roem the stronger option brings more in the
-// hand, and the chance in percent that our team, or the opponents, play
-// and go nat with the weaker option and with the stronger; each zero when
-// not named.
+// hand, 0 when not clear, and for a card (Split) the part of it in the
+// card's own trick.
 type Line struct {
-	Hand         int
-	Nat, NatThem [2]int
+	Hand, Trick int
+	Split       bool
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the

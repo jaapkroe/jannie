@@ -258,7 +258,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7S", "JH 8H AC TC KC QC AD KD", "", ""},
 			plays: "7S",
 			want:  "8H",
-			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. Je hoge troeven houd je achter de hand.",
+			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. ♥B houd je achter de hand.",
 		},
 		{
 			name: "partner returns trump after kleintje boer", voorhand: 0, trump: game.Hearts,
@@ -298,7 +298,7 @@ func TestRuleTexts(t *testing.T) {
 			name: "pull trump with the highest trump", voorhand: 0, trump: game.Hearts,
 			spec: [4]string{"JH 9H 8H AS AD 7C 8C 9C", "", "", ""},
 			want: "JH",
-			text: "Speel ♥B: dit is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit.",
+			text: "Speel ♥B: ♥B is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit.",
 		},
 		{
 			name: "smear a 10 on partner's trick", voorhand: 0, trump: game.Hearts,
@@ -319,14 +319,14 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"KD JH 9H 7C 8C 9C 7S 8S", "7D TD JD QD KC AC 9S TS", "8D AH TH KH QH 8H 7H JS", "AD 9D QS KS AS TC JC QC"},
 			plays: "KD 7D 8D",
 			want:  "AD",
-			text:  "Speel ♦A: je speelt als laatste, dus met ♦A is de slag van jou (15 punten).",
+			text:  "Speel ♦A: je speelt als laatste, dus met ♦A is de slag van jou. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "trump in last", voorhand: 0, trump: game.Hearts,
 			spec:  [4]string{"AD JH 9H 7C 8C 9C 7S 8S", "7D TD JD QD KC AC 9S TS", "8D 9D KD AH TH KH QH JS", "7H 8H QS KS AS TC JC QC"},
 			plays: "AD 7D 8D",
 			want:  "7H",
-			text:  "Speel ♥7: je speelt als laatste, dus met ♥7 is de slag van jou (11 punten).",
+			text:  "Speel ♥7: je speelt als laatste, dus met ♥7 is de slag van jou. De slag is dan 11 punten waard.",
 		},
 		{
 			name: "only one legal card", voorhand: 0, trump: game.Hearts,
@@ -354,7 +354,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7H 8H TH 7C 8C 9C 7D 8D", "7S 8S 9S TS JS QS KS AS", "JH 9H AC KC QC AD KD QD", ""},
 			plays: "7H 7S",
 			want:  "9H",
-			text:  "Speel ♥9: je maat heeft de slag nog niet zeker. Met ♥9 neem je hem over, en niemand na je kan er nog overheen (14 punten). Zo houd je de hogere ♥B over.",
+			text:  "Speel ♥9: je maat heeft de slag nog niet zeker. Met ♥9 neem je hem over, en niemand na je kan er nog overheen. De slag is dan 14 punten waard. Zo houd je de hogere ♥B over.",
 		},
 		{
 			name: "rotterdams: undertrump an opponent", voorhand: 0, trump: game.Hearts, rules: game.Rotterdams,
@@ -382,7 +382,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"KS", "7S", "AS 8S", ""},
 			plays: "KS 7S",
 			want:  "AS",
-			text:  "Speel ♠A: je maat heeft de slag nog niet zeker. Met ♠A neem je hem over, tenzij iemand na je troeft (15 punten).",
+			text:  "Speel ♠A: je maat heeft de slag nog niet zeker. Met ♠A neem je hem over, tenzij iemand na je troeft. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "the 10 before its ace: only the 10 can make roem", voorhand: 0, trump: game.Spades,
@@ -401,13 +401,13 @@ func TestRuleTexts(t *testing.T) {
 			name: "cash a side ace", voorhand: 0, trump: game.Clubs,
 			spec: [4]string{"7C AH KH TD JD AS KS QS", "", "", ""},
 			want: "AH",
-			text: "Speel ♥A: dit is de hoogste harten die er nog is. Haal de slag binnen voordat iemand kan troeven.",
+			text: "Speel ♥A: ♥A is de hoogste harten die er nog is. Haal de slag binnen voordat iemand kan troeven.",
 		},
 		{
 			name: "pull trump low", voorhand: 0, trump: game.Diamonds,
 			spec: [4]string{"AD TD KD 9H TC 7C AS QS", "", "", ""},
 			want: "KD",
-			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. Je hoge troeven houd je achter de hand.",
+			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦10 en ♦A houd je achter de hand.",
 		},
 		{
 			name: "must trump: the lowest trump that wins", voorhand: 0, trump: game.Hearts,
@@ -448,7 +448,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"AD JH 7C 8C 9C 7S 8S 9S", "7D", "8D", "9D"},
 			plays: "7D 8D 9D AD",
 			want:  "JH",
-			text:  "Speel ♥B: dit is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
+			text:  "Speel ♥B: ♥B is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
 		},
 		{
 			name: "trump in last, a trick without points", voorhand: 1, trump: game.Hearts,
@@ -502,7 +502,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"AS 7S 7C 8C 9C QC JC KC", "", "", "KS"},
 			plays: "KS",
 			want:  "AS",
-			text:  "Speel ♠A: met ♠A pak je de slag, tenzij iemand na je troeft (15 punten).",
+			text:  "Speel ♠A: met ♠A pak je de slag, tenzij iemand na je troeft. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "every legal card wins", voorhand: 3, trump: game.Hearts,
@@ -532,7 +532,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"TS KS 7D 8D 9D JD QD KD", "7S", "8S", "QS"},
 			plays: "7S 8S QS",
 			want:  "TS",
-			text:  "Speel ♠10: je speelt als laatste, dus met ♠10 is de slag van jou (13 punten). Zo komen er de meeste punten in de slag.",
+			text:  "Speel ♠10: je speelt als laatste, dus met ♠10 is de slag van jou. De slag is dan 13 punten waard. Zo komen er de meeste punten in de slag.",
 		},
 		{
 			// ♣9 wins as well: the reason is the higher trump kept.
@@ -540,7 +540,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"9C AC 7D 8D 9D TD JD QD", "QS", "7S", "8S"},
 			plays: "QS 7S 8S",
 			want:  "AC",
-			text:  "Speel ♣A: je speelt als laatste, dus met ♣A is de slag van jou (14 punten). Zo houd je de hogere ♣9 over.",
+			text:  "Speel ♣A: je speelt als laatste, dus met ♣A is de slag van jou. De slag is dan 14 punten waard. Zo houd je de hogere ♣9 over.",
 		},
 	}
 	for _, c := range cases {

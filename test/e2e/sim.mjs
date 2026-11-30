@@ -39,15 +39,16 @@ const ALONE_FOUR = "Terugkijken kan alleen met z'n vieren.";
 const NOT_NOW = 'Dat kan nu niet.';
 const roemTotal = roem => roem.reduce((n, r) => n + r.points, 0);
 
-// natPairOK reports whether a chance of nat sent with a moment is absent, or
-// two whole percentages at least 10 apart.
-const natPairOK = p => p === undefined || (Array.isArray(p) && p.length === 2 && p.every(x => Number.isInteger(x) && x >= 0 && x <= 100) && Math.abs(p[0] - p[1]) >= 10);
 // listedOK reports whether a moment of the review, or a graded decision it
-// lists, has what games/klaverjas/README.md#the-review says: a reason; the
-// hand's points, when there, at least the 3 a reason names; each chance of
-// nat as natPairOK checks it.
-const listedOK = m => typeof m.why === 'string' && m.why.length > 0 && (m.inHand === undefined || (Number.isInteger(m.inHand) && m.inHand >= 3))
-  && natPairOK(m.nat) && natPairOK(m.natThem);
+// lists, has what games/klaverjas/README.md#the-review says: a key sentence
+// when there, details as sentences, the hand's points, when there, at least
+// the 3 a reason names, with a card's part in its trick only beside them,
+// and at least one of the three; no chance of nat apart from the text.
+const listedOK = m => (m.why === undefined || typeof m.why === 'string' && m.why.length > 0)
+  && (m.more === undefined || Array.isArray(m.more) && m.more.length > 0 && m.more.every(x => typeof x === 'string' && x.length > 0))
+  && (m.inHand === undefined || (Number.isInteger(m.inHand) && m.inHand >= 3))
+  && (m.inTrick === undefined || m.inHand !== undefined && Number.isInteger(m.inTrick))
+  && (m.why !== undefined || m.more !== undefined || m.inHand !== undefined) && m.nat === undefined && m.natThem === undefined;
 
 let args;
 try {
@@ -573,7 +574,7 @@ class Player {
     const ok = Array.isArray(rh.choices) && rh.choices.every((d, k) => Number.isInteger(d.trick) && d.trick >= 0 && d.trick <= 8
       && (k === 0 || d.trick >= rh.choices[k - 1].trick)
       && (d.trick === 0 ? !d.played?.card && (!!d.played?.suit || typeof d.played?.play === 'boolean') : d.played?.card === mine(d.trick))
-      && (d.better || d.alt ? !(d.better && d.alt) && listedOK(d) : d.why === undefined && d.inHand === undefined && d.nat === undefined && d.natThem === undefined));
+      && (d.better || d.alt ? !(d.better && d.alt) && listedOK(d) : ['why', 'more', 'inHand', 'inTrick', 'nat', 'natThem'].every(k => d[k] === undefined)));
     this.check(ok, `choices of hand ${hand}: ${JSON.stringify(rh.choices)}`);
   }
 

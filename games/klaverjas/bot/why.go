@@ -13,22 +13,23 @@ import (
 // chose its card: the rule of the rule-based policy (ruleWhy), or, for a
 // card the search rates clearly higher, what it does better than the rule's
 // card (searchWhy). A reason of the search is about a pair of cards of one
-// search (pairWhy), and each reader names the pair its decision was made
-// on: the hint the sterk card against the rule's, the review a
+// search (pairReason), and each reader names the pair its decision was
+// made on: the hint the sterk card against the rule's, the review a
 // verbeterpunt's better card against the card played and a strong move's
 // card played against the rule's, the reasoning sheet the best card
-// against each other one. It names the difference in the hand's points and
-// roem first, with what happens differently at the table (pairEvents): a
-// card that does clearly worse in its own trick sets that against what it
-// does better in the later tricks. Then a chance of nat, either way, when
-// it moves by natNamed percentage points; nat alone when that is the only
-// clear difference. The review shows the figures under it (Line); a hint,
-// with no line, says the chances in numbers. A rule's reason is also the
-// reason of a fout in the review, under the card played, so it names its
-// card, and says what tells it apart from another legal card that would do
-// the same: a higher card that wins too stays in hand (otherWinners),
-// another card would add roem (roemRisk). What a card signals at the table
-// is added as a note that names it (signalNote).
+// against each other one. It has two layers: a key sentence without
+// numbers, what happens differently at the table (pairEvents) or the
+// chance of nat, and the details: how often, the facts of the position
+// that the player can check (positionFact, trickState), each chance of nat
+// that moves by natNamed percentage points either way, with both
+// percentages and what nat means, and what the card signals (pairSignal).
+// The review shows them as layers with the figures under them (Line); a
+// hint gives the key with one detail. A rule's reason is also the reason of
+// a fout in the review, under the card played, so it names its card, and
+// says what tells it apart from another legal card that would do the same:
+// a higher card that wins too stays in hand (otherWinners,
+// higherTrumpsKept), another card would add roem (roemRisk). What a card
+// signals at the table is added as a note that names it (signalNote).
 // Sentences are short, not chained with a colon or a semicolon (but before
 // the words of a signal), and say "van de gevallen", not "verdelingen".
 
@@ -47,11 +48,11 @@ func (m *mover) ruleWhy(c game.Card, r rule) string {
 	case ruleKleintjeBoer:
 		return "met een kleintje laat je je maat weten dat jij de troefboer hebt (kleintje boer). Neemt je maat de slag, dan speelt die troef terug."
 	case rulePullTrump:
-		return "dit is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit."
+		return cs + " is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit."
 	case rulePullLow:
-		return "jullie spelen, dus haal de troeven van de tegenstanders eruit. Je hoge troeven houd je achter de hand."
+		return "jullie spelen, dus haal de troeven van de tegenstanders eruit." + m.higherTrumpsKept(c)
 	case ruleDefendTrump:
-		return "dit is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, " +
+		return cs + " is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, " +
 			"maar zo pak je de slag en haal je troeven weg bij de spelende partij."
 	case ruleCash:
 		return m.cashWhy(c)
@@ -70,21 +71,20 @@ func (m *mover) ruleWhy(c game.Card, r rule) string {
 		}
 		return text + ". " + m.discardWhy(c, false) + m.signalNote(c)
 	case ruleSecure:
-		return "je maat heeft de slag nog niet zeker. Met " + cs + " neem je hem over" + m.unbeaten(c) + m.pointsSoFar(c) + "." +
+		return "je maat heeft de slag nog niet zeker. Met " + cs + " neem je hem over" + m.unbeaten(c) + "." + m.trickWorth(c) +
 			m.otherWinners(c, true, true) + m.roemNote(c)
 	case ruleThrowUnsure:
 		return "je maat heeft de slag nog niet zeker, dus geef er geen punten bij. " + m.discardWhy(c, false) + m.roemRisk(c) + m.signalNote(c)
 	case ruleLastWin:
-		return "je speelt als laatste, dus met " + cs + " is de slag van jou" + m.pointsSoFar(c) + "." + m.otherWinners(c, false, true) + m.roemNote(c)
+		return "je speelt als laatste, dus met " + cs + " is de slag van jou." + m.trickWorth(c) + m.otherWinners(c, false, true) + m.roemNote(c)
 	case ruleSafeWin:
 		if c.Suit == t.trump && t.led() != t.trump {
-			return "je kunt niet bekennen. Met " + cs + " troef je in, en niemand na je kan nog overtroeven" + m.pointsSoFar(c) + "." +
+			return "je kunt niet bekennen. Met " + cs + " troef je in, en niemand na je kan nog overtroeven." + m.trickWorth(c) +
 				m.otherWinners(c, true, false) + m.roemNote(c)
 		}
-		return "met " + cs + " pak je de slag" + m.unbeaten(c) + m.pointsSoFar(c) + "." + m.otherWinners(c, true, false) + m.roemNote(c)
+		return "met " + cs + " pak je de slag" + m.unbeaten(c) + "." + m.trickWorth(c) + m.otherWinners(c, true, false) + m.roemNote(c)
 	case ruleCheapRuff:
-		return "je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. Je hoge troeven houd je achter de hand." +
-			m.roemNote(c)
+		return "je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint." + m.higherTrumpsKept(c) + m.roemNote(c)
 	case ruleForcedWin:
 		if c.Suit == t.trump && t.led() != t.trump {
 			return "je kunt niet bekennen en moet troeven. Met je laagste troef die wint neem je de slag voorlopig." + m.roemNote(c)
@@ -112,9 +112,9 @@ func (m *mover) cashWhy(c game.Card) string {
 		return text + " Daarna is je " + as + " de hoogste " + suit + "."
 	}
 	if !m.oppsMayTrump() {
-		return "dit is de hoogste " + suit + " die er nog is, en de tegenstanders hebben geen troef meer. Dat is een zekere slag."
+		return game.CardShortNL(c) + " is de hoogste " + suit + " die er nog is, en de tegenstanders hebben geen troef meer. Dat is een zekere slag."
 	}
-	return "dit is de hoogste " + suit + " die er nog is. Haal de slag binnen voordat iemand kan troeven."
+	return game.CardShortNL(c) + " is de hoogste " + suit + " die er nog is. Haal de slag binnen voordat iemand kan troeven."
 }
 
 // leadWhy is the reason of leadCost for c, the cheapest sensible lead: the
@@ -346,13 +346,29 @@ func capital(s string) string {
 	return string(s[0]-'a'+'A') + s[1:]
 }
 
-// pointsSoFar says what the trick holds once c is played: " (14 punten)",
-// or "" when it holds none.
-func (m *mover) pointsSoFar(c game.Card) string {
+// trickWorth is the sentence, starting with a space, on the card points
+// the trick holds once c is played, said as what it is worth so that it
+// cannot be read as a difference: " De slag is dan 14 punten waard."; ""
+// when it holds none.
+func (m *mover) trickWorth(c game.Card) string {
 	if n := m.t.points + game.Points(c, m.t.trump); n > 0 {
-		return " (" + count(n, "punt", "punten") + ")"
+		return " De slag is dan " + count(n, "punt", "punten") + " waard."
 	}
 	return ""
+}
+
+// higherTrumpsKept is the sentence, starting with a space, naming the
+// trumps in hand higher than c, which playing c keeps: " ♠H houd je achter
+// de hand."; "" without one.
+func (m *mover) higherTrumpsKept(c game.Card) string {
+	var names []string
+	for _, x := range m.hand.inSuit(m.t.trump).higher(c, m.t.trump).appendCards(nil) {
+		names = append(names, game.CardShortNL(x))
+	}
+	if names == nil {
+		return ""
+	}
+	return " " + joinNL(names) + " houd je achter de hand."
 }
 
 // roemNote is the sentence, starting with a space, on the roem that c adds
@@ -370,86 +386,133 @@ func (m *mover) roemNote(c game.Card) string {
 // something untrue; "" otherwise. It names c, as a reason may compare two
 // cards.
 func (m *mover) signalNote(c game.Card) string {
+	text, lie := m.signalSays(c)
+	switch {
+	case text == "":
+		return ""
+	case lie:
+		return " " + text + ", maar die heb je niet."
+	}
+	return " " + text
+}
+
+// signalSays is what c tells the partner at this table, as signalNote
+// says it, and whether the partner would read something untrue: then the
+// text is what the partner would read, without the warning's end.
+func (m *mover) signalSays(c game.Card) (text string, lie bool) {
 	t := m.t
 	cs := game.CardShortNL(c)
 	if t.n == 0 {
 		if !t.signalsBoer(m.seat, c) {
-			return ""
+			return "", false
 		}
 		name := "kleintje boer"
 		if c.Rank == game.Jack {
 			name = "boer over boer"
 		}
 		if m.hand.has(jackOf(t.trump)) {
-			return " Met " + cs + " zeg je ook dat jij de troefboer hebt (" + name + ")."
+			return "Met " + cs + " zeg je ook dat jij de troefboer hebt (" + name + ").", false
 		}
-		return " Je maat kan " + cs + " lezen als " + name + " (“ik heb de troefboer”), maar die heb je niet."
+		return "Je maat kan " + cs + " lezen als " + name + " (“ik heb de troefboer”)", true
 	}
 	suit := game.SuitNameNL(c.Suit)
 	if ten, ok := t.aceSignal(c); ok {
 		switch {
 		case m.hand.has(ten):
-			return " Met " + cs + " zeg je ook dat je " + game.CardShortNL(ten) + " hebt (met de aas seinen). Zonder de aas is je 10 de hoogste " +
-				suit + " en kan die nog een slag halen."
+			return "Met " + cs + " zeg je ook dat je " + game.CardShortNL(ten) + " hebt (met de aas seinen). Zonder de aas is je 10 de hoogste " +
+				suit + " en kan die nog een slag halen.", false
 		case m.falseAce(c):
-			return " Je maat kan " + cs + " lezen als “ik heb " + game.CardShortNL(ten) + " ook” (met de aas seinen), maar die heb je niet."
+			return "Je maat kan " + cs + " lezen als “ik heb " + game.CardShortNL(ten) + " ook” (met de aas seinen)", true
 		}
-		return ""
+		return "", false
 	}
 	if hi, ok := t.lowSignal(c); ok {
 		switch {
 		case m.hand.has(hi):
-			return " Met " + cs + " zeg je ook tegen je maat: “speel " + suit + ", daar heb ik de hoogste van” (opseinen)."
+			return "Met " + cs + " zeg je ook tegen je maat: “speel " + suit + ", daar heb ik de hoogste van” (opseinen).", false
 		case m.falseLow(c):
-			return " Je maat kan " + cs + " lezen als “speel " + suit + ", daar heb ik de hoogste van” (opseinen), maar die heb je niet."
+			return "Je maat kan " + cs + " lezen als “speel " + suit + ", daar heb ik de hoogste van” (opseinen)", true
 		}
-		return ""
+		return "", false
 	}
 	if m.highDiscard(c) {
-		return " Met " + cs + " zeg je ook dat je de hoogste " + suit + " niet hebt (afseinen)."
+		return "Met " + cs + " zeg je ook dat je de hoogste " + suit + " niet hebt (afseinen).", false
 	}
-	return ""
+	return "", false
 }
 
 // searchWhy is the reason for res[i], the card the search rates clearly
-// above res[j], the rule-based card (see pairWhy). A hint has no line of
-// figures under it, so it says the chances of nat in numbers.
+// above res[j], the rule-based card (pairReason): its key sentence and the
+// detail that matters most; without a key, what the card brings.
 func (m *mover) searchWhy(res []playResult, i, j int) string {
-	return lower(m.pairWhy(res, i, j, cardFacts(res, i, j), forTip, true))
+	f := cardFacts(res, i, j)
+	r := m.pairReason(res, i, j, f)
+	if r.key == "" {
+		return lower(noFactWhy(res[i].card, res[j].card, f))
+	}
+	if r.tip != "" {
+		return lower(r.key) + " " + r.tip
+	}
+	return lower(r.key)
 }
 
-// reviewWhy is the reason in the review for res[i] against res[j], over
-// the figures of facts f (see pairWhy).
-func (m *mover) reviewWhy(res []playResult, i, j int, f pairFacts) string {
-	return m.pairWhy(res, i, j, f, forReview, true)
+// noFactWhy is a hint's reason for b against w where the search shows no
+// fact: how much better the hand goes, when that is clear, and in which
+// tricks, as the review's line says it (Line); else that b brings more
+// with nat and pit counted.
+func noFactWhy(b, w game.Card, f pairFacts) string {
+	bs, ws := game.CardShortNL(b), game.CardShortNL(w)
+	if !f.handIsClear() {
+		return "Met " + bs + " halen jullie meer dan met " + ws + " als je de kans op nat en pit meerekent."
+	}
+	l := f.line()
+	text := "Met " + bs + " is het potje " + count(l.Hand, "punt", "punten") + " beter dan met " + ws
+	switch later := l.Hand - l.Trick; {
+	case later == 0:
+		return text + ", allemaal in deze slag."
+	case l.Trick == 0:
+		return text + ", allemaal in de latere slagen."
+	default:
+		return text + ". In deze slag " + moreLess(count(max(l.Trick, -l.Trick), "punt", "punten"), l.Trick) + ", in de latere slagen " +
+			moreLess(strconv.Itoa(max(later, -later)), later) + "."
+	}
 }
 
-// The readers of a reason of the search (pairWhy).
-const (
-	forReview = iota // a moment of the review: its Line goes under it
-	forTip           // a hint or the reasoning sheet: no Line, so a named chance of nat comes with its numbers
-)
+// moreLess is n, written as amount, with "meer" or "minder": "3 punten
+// meer", "1 punt minder".
+func moreLess(amount string, n int) string {
+	if n < 0 {
+		return amount + " minder"
+	}
+	return amount + " meer"
+}
 
 // handClear is how many points of the hand (points and roem, ours minus
 // theirs, before nat and pit) a pair must differ by, and two paired
-// standard errors, for a reason to name them; natNamed by how many
+// standard errors, for the review to name them; natNamed by how many
 // percentage points a chance of nat must move, either way, as the two
 // whole percentages are written, for a reason to name it (the owner, 30
-// November 2026).
+// November 2026); natEitherWay the chance that the playing team goes nat
+// with both options at least for nat not to move at all.
 const (
-	handClear = 3
-	natNamed  = 10
+	handClear    = 3
+	natNamed     = 10
+	natEitherWay = 95
 )
 
 // pairFacts is what one option of a search brings against another in the
 // same deals: the difference in value, the difference in the hand's points
 // and roem before nat and pit (Outcome.Hand), each with its paired
-// standard error, and the chance in whole percent that our team, or the
-// opponents, play and go nat, with the other option and with this one.
+// standard error, the part of that in the card's own trick (cards only),
+// and the chance in whole percent that our team, or the opponents, play
+// and go nat, with the other option and with this one.
 type pairFacts struct {
 	value, valueSE float64
 	hand, handSE   float64
+	now            float64
+	split          bool // now is known: a card
 	natUs, natThem [2]int
+	eitherRoem     string // a card, the playing team nat with both: the roem that differs (eitherRoem)
 }
 
 // cardFacts is pairFacts of res[i] against res[j].
@@ -458,6 +521,11 @@ func cardFacts(res []playResult, i, j int) pairFacts {
 	f := natFacts(b, w)
 	f.value, f.valueSE = res[i].mean()-res[j].mean(), pairSE(res, i, j)
 	f.hand, f.handSE = pairStat(res[i].ev, res[j].ev, func(e playEvent) float64 { return float64(e.raw) })
+	f.now, _ = pairStat(res[i].ev, res[j].ev, func(e playEvent) float64 { return float64(e.now) })
+	f.split = true
+	if f.natEither() {
+		f.eitherRoem = eitherRoem(res[i], res[j], f)
+	}
 	return f
 }
 
@@ -486,159 +554,341 @@ func (f pairFacts) natIsNamed() (us, them bool) {
 	return d(f.natUs) >= natNamed, d(f.natThem) >= natNamed
 }
 
-// line is the Line of the pair: the hand's points when clear, and each
-// chance of nat that is named.
+// natEither reports whether the playing team goes nat with both options in
+// natEitherWay of the deals at least: nat does not move, and all the hand's
+// points and roem go to one team.
+func (f pairFacts) natEither() bool {
+	return f.usEither() || f.natThem[0] >= natEitherWay && f.natThem[1] >= natEitherWay
+}
+
+// usEither reports whether our team plays and goes nat with both options
+// (natEither).
+func (f pairFacts) usEither() bool { return f.natUs[0] >= natEitherWay && f.natUs[1] >= natEitherWay }
+
+// line is the Line of the pair: the hand's points when clear, with the
+// part in the card's own trick for a card.
 func (f pairFacts) line() Line {
 	var l Line
 	if f.handIsClear() {
 		l.Hand = int(math.Round(f.hand))
-	}
-	us, them := f.natIsNamed()
-	if us {
-		l.Nat = f.natUs
-	}
-	if them {
-		l.NatThem = f.natThem
+		if f.split {
+			l.Trick, l.Split = int(math.Round(f.now)), true
+		}
 	}
 	return l
 }
 
-// natEitherWay is the chance that the playing team goes nat with both
-// options at least: then nat does not move, and the points and roem of the
-// hand all go to one team.
-const natEitherWay = 95
+// reason is a reason of the search in its two layers (see Grade.Why): the
+// key sentence, without numbers, or "" without a fact; the details in the
+// order they are read; and tip, the detail a hint adds to the key.
+type reason struct {
+	key  string
+	more []string
+	tip  string
+}
 
-// pairWhy says why res[i] brings more than res[j], two cards of one search
-// with the figures f, in what happens at the table. The difference in the
-// hand comes first, with what the playouts of the two do differently
-// (handWhy); then a chance of nat that is named. When only nat moves
-// clearly, in res[i]'s favour, the reason is nat alone; when the playing
-// team goes nat either way, it is what then comes to the other team. With
-// nothing clear it is a fact of the playouts, or with fallback that res[i]
-// brings more with nat and pit counted, else "". What res[i] signals at
-// the table follows (signalNote).
-func (m *mover) pairWhy(res []playResult, i, j int, f pairFacts, to int, fallback bool) string {
+// pairReason is why res[i] brings more than res[j], two cards of one search
+// with the figures f, in what happens at the table. When the hand's points
+// differ clearly, its key is the event of the playouts that brings the
+// most (pairEvents); the details are how often, the fact of the position
+// that explains it (positionFact), who had the trick (trickState) and a
+// named chance of nat. Nat leads when it carries more of the value than
+// the hand, the event then among the details without its numbers. When
+// only nat moves clearly, in res[i]'s favour, the reason is nat alone;
+// when the playing team goes nat either way, it is what then comes to the
+// other team. What res[i] signals that res[j] does not closes the details
+// (pairSignal). A hint adds the position's fact to the key, else the first
+// detail.
+func (m *mover) pairReason(res []playResult, i, j int, f pairFacts) reason {
 	b, w := res[i], res[j]
 	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
-	text, them := "", false
+	nat := natReason("Met "+bs, "Met "+ws, f)
+	us, them := f.natIsNamed()
+	var r reason
 	switch {
-	case f.handIsClear():
-		text, them = m.handWhy(b, w, f.hand)
-	case f.natUs[0]-f.natUs[1] >= natNamed || f.natThem[1]-f.natThem[0] >= natNamed:
-		return natSay(bs, f, to, false, false) + m.signalNote(b.card)
-	case f.natUs[0] >= natEitherWay && f.natUs[1] >= natEitherWay:
-		text = "Jullie gaan toch nat (" + strconv.Itoa(min(f.natUs[0], f.natUs[1])) + "%). Dan krijgen de tegenstanders alle punten en roem." +
-			roemEitherWay(b, w, -1)
-	case f.natThem[0] >= natEitherWay && f.natThem[1] >= natEitherWay:
-		text = "De tegenstanders gaan toch nat (" + strconv.Itoa(min(f.natThem[0], f.natThem[1])) + "%). Dan krijgen jullie alle punten en roem, ook die van hen." +
-			roemEitherWay(b, w, 1)
+	case !f.handIsClear() && nat.key != "":
+		r = reason{key: nat.key, more: nat.lead}
+	case !f.handIsClear() && !us && !them && f.natEither():
+		r = eitherWayReason(b, w, f)
 	default:
-		if e, ok := bestEvent(pairEvents(b.card, w.card, b.ev, w.ev, m.hand, m.t.trump), nil); ok {
-			text, them = e.say(), e.them
-		} else if fallback {
-			text = "Met " + bs + " halen jullie meer dan met " + ws + " als je de kans op nat en pit meerekent."
-		}
-	}
-	if us, th := f.natIsNamed(); us || th {
-		if text == "" {
-			text = natSay(bs, f, to, false, false)
-		} else {
-			text += " " + natSay(bs, f, to, true, them)
-		}
-	}
-	return strings.TrimSpace(text + m.signalNote(b.card))
-}
-
-// natSay is the sentence on the named chance of nat of the playing team
-// with card bs and figures f: after a reason (after: "zo", and "Zij" when
-// that reason is about the opponents) or alone, with the numbers for to
-// forTip. "Jullie gaan zo ook minder vaak nat.", "Met ♠H gaan de
-// tegenstanders wel minder vaak nat."
-func natSay(bs string, f pairFacts, to int, after, them bool) string {
-	pair, us := f.natThem, false
-	if u, _ := f.natIsNamed(); u {
-		pair, us = f.natUs, true
-	}
-	more := pair[1] > pair[0]
-	how := map[bool]string{true: "vaker", false: "minder vaak"}[more]
-	if us == more { // the chance moves against the card
-		how = "wel " + how
-	} else if after {
-		how = "ook " + how
-	}
-	who := map[bool]string{true: "jullie", false: "de tegenstanders"}[us]
-	var text string
-	switch {
-	case !after:
-		text = "Met " + bs + " gaan " + who + " " + how + " nat"
-	case !us && them:
-		text = "Zij gaan zo " + how + " nat"
-	default:
-		text = capital(who) + " gaan zo " + how + " nat"
-	}
-	if to == forTip {
-		text += " (" + strconv.Itoa(pair[1]) + "% tegen " + strconv.Itoa(pair[0]) + "%)"
-	}
-	return text + "."
-}
-
-// tradeMin is the least the better card must give up in its own trick, on
-// average, for its reason to set that against the later tricks.
-const tradeMin = 3.0
-
-// handWhy says why b brings gain points more in the hand than w, and
-// whether its last sentence is about the opponents. A card that does
-// clearly worse in its own trick (the reason a rule of thumb such as
-// spekken does not hold here: at least tradeMin and a third of the gain)
-// gets that, with what it does better in the later tricks (pairEvents); a
-// card that does not, what the playouts of the two do differently. Without
-// such a fact, where the points come from: this trick, as the team it goes
-// to, or the later tricks.
-func (m *mover) handWhy(b, w playResult, gain float64) (string, bool) {
-	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
-	evs := pairEvents(b.card, w.card, b.ev, w.ev, m.hand, m.t.trump)
-	now, se := pairStat(b.ev, w.ev, func(e playEvent) float64 { return float64(e.now) })
-	later := "Met " + bs + " lopen de latere slagen beter voor jullie dan met " + ws + "."
-	if -now >= max(tradeMin, gain/3) && -now >= 2*se {
-		e, ok := bestEvent(evs, func(e event) bool { return e.later })
-		if !ok {
-			return later, false
-		}
-		takes := func(r playResult) float64 { return share(r.ev, func(e playEvent) bool { return e.ours.has(r.card) }) }
-		text := "In deze slag brengt " + bs + " minder op, maar dat haal je later terug."
-		if wholePercent(takes(w))-wholePercent(takes(b)) >= shareMin {
-			text = "Met " + bs + " geef je deze slag vaker weg, maar dat haal je later terug."
-		}
-		return text + " " + e.say(), e.them
-	}
-	if e, ok := bestEvent(evs, nil); ok {
-		return e.say(), e.them
-	}
-	if now < gain-now {
-		return later, false
-	}
-	// The trick's points and roem go to its winner: ours, or theirs.
-	ours := func(r playResult) float64 {
-		var s float64
-		for _, e := range r.ev {
-			if e.ours.has(r.card) {
-				s += float64(e.now)
+		var key, fact string
+		ev, hasEv := bestEvent(pairEvents(b.card, w.card, b.ev, w.ev, m.hand, m.t.trump))
+		if hasEv {
+			key, fact = ev.key, m.positionFact(ev, b.card, w.card)
+			if fact != "" && ev.kind == evLast {
+				key = "Met " + ws + " bewaard halen jullie vaker de laatste slag."
 			}
 		}
-		return s / float64(max(len(r.ev), 1))
+		if nat.key != "" && (!hasEv || f.value-f.hand > f.hand) {
+			r = reason{key: nat.key, more: nat.lead}
+			r.more = appendSome(r.more, key, fact)
+		} else {
+			r = reason{key: key, tip: fact}
+			if hasEv {
+				r.more = appendSome([]string{ev.say}, fact)
+			}
+			r.more = append(r.more, nat.more...)
+		}
+		r.more = appendSome(r.more, m.trickState(b.card, w.card, f))
 	}
-	if us := ours(b) - ours(w); us < now-us { // more of it is fewer points for the opponents
-		return "Met " + bs + " gaan er in deze slag minder punten naar de tegenstanders dan met " + ws + ".", false
+	r.more = appendSome(r.more, m.pairSignal(b.card, w.card))
+	if r.tip == "" && r.key != "" && len(r.more) > 0 {
+		r.tip = r.more[0]
 	}
-	return "Met " + bs + " halen jullie in deze slag meer punten dan met " + ws + ".", false
+	return r
 }
 
-// roemEitherWay says, when one team goes nat with both b and w, how b
-// makes more roem in the hand when it all comes to us (sign 1) or less when
-// it all goes to the opponents (sign -1): in its own trick or later, the
-// one that brings the most when clear; "" when neither is.
-func roemEitherWay(b, w playResult, sign float64) string {
+// appendSome appends to list those of ss that are not "".
+func appendSome(list []string, ss ...string) []string {
+	for _, s := range ss {
+		if s != "" {
+			list = append(list, s)
+		}
+	}
+	return list
+}
+
+// natParts is what a reason says of the chances of nat that are named:
+// key, a sentence without numbers on one that moves in the stronger
+// option's favour ("" without one); more, the details after another key,
+// per chance named both percentages and what nat means; lead, the details
+// after key, its own chance first.
+type natParts struct {
+	key        string
+	more, lead []string
+}
+
+// natReason is natParts for the stronger option, called b ("Met ♦V", "Met
+// ♣ als troef"), against w, with the figures f: after another key "Met ♦V
+// gaan de tegenstanders vaker nat, in 45% van de gevallen. Met ♦7 is dat
+// 34%. Gaan zij nat, dan krijgen jullie alle punten en roem van het
+// potje."; after its own key, "Met ♦V gaan de tegenstanders vaker nat.",
+// "Dat gebeurt in 45% van de gevallen met ♦V, tegen 34% met ♦7. Gaan
+// zij nat, …".
+func natReason(b, w string, f pairFacts) natParts {
+	var n natParts
+	var keyed string
+	us, them := f.natIsNamed()
+	for _, team := range []struct {
+		named, us bool
+		pair      [2]int
+	}{{us, true, f.natUs}, {them, false, f.natThem}} {
+		if !team.named {
+			continue
+		}
+		more := team.pair[1] > team.pair[0]
+		how := map[bool]string{true: "vaker", false: "minder vaak"}[more]
+		favours := team.us != more
+		if !favours {
+			how = "wel " + how
+		}
+		who, means := "de tegenstanders", "Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
+		if team.us {
+			who, means = "jullie", "Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
+		}
+		pb, pw := strconv.Itoa(team.pair[1])+"%", strconv.Itoa(team.pair[0])+"%"
+		full := b + " gaan " + who + " " + how + " nat, in " + pb + " van de gevallen. " + w + " is dat " + pw + ". " + means
+		n.more = append(n.more, full)
+		if favours && n.key == "" {
+			n.key = b + " gaan " + who + " " + how + " nat."
+			keyed = "Dat gebeurt in " + pb + " van de gevallen " + lower(b) + ", tegen " + pw + " " + lower(w) + ". " + means
+			continue
+		}
+		n.lead = append(n.lead, full)
+	}
+	if keyed != "" {
+		n.lead = append([]string{keyed}, n.lead...)
+	}
+	return n
+}
+
+// eitherWayReason is the reason for b against w when the playing team goes
+// nat with both: all the hand's points and roem go to the other team, so
+// what counts is the roem that comes with it (eitherRoem).
+func eitherWayReason(b, w playResult, f pairFacts) reason {
 	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
+	pair := f.natThem
+	r := reason{key: "De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie."}
+	if f.usEither() {
+		pair = f.natUs
+		r.key = "Jullie gaan toch nat, dus alle punten en roem zijn voor de tegenstanders."
+	}
+	how := strconv.Itoa(pair[1]) + "% van de gevallen met " + bs + ", tegen " + strconv.Itoa(pair[0]) + "% met " + ws
+	if pair[0] == pair[1] {
+		how = strconv.Itoa(pair[1]) + "% van de gevallen, met " + bs + " en met " + ws
+	}
+	r.more = appendSome([]string{"Dat gebeurt in " + how + "."}, f.eitherRoem)
+	r.tip = r.more[len(r.more)-1]
+	return r
+}
+
+// positionFact is what the player could see in the position that explains
+// event e between b and w, or "": the higher cards still out than the
+// player's card that goes to the opponents; that b goes over the
+// opponents' card on the table and w does not; that the card w kept for
+// the last trick is the highest still out of its suit; which run of three
+// the card kept can still make roem in, the other two cards still out with
+// two other players; what the card adds to the roem on the table, or a
+// card still out adds to it with the card in this trick (roemNowFact).
+func (m *mover) positionFact(e event, b, w game.Card) string {
+	t, trump := m.t, m.t.trump
+	switch e.kind {
+	case evLost:
+		var names []string
+		for _, x := range m.unk.higher(e.card, trump).appendCards(nil) {
+			names = append(names, game.CardShortNL(x))
+		}
+		switch len(names) {
+		case 0:
+			return ""
+		case 1:
+			return names[0] + " is nog niet gespeeld."
+		}
+		return joinNL(names) + " zijn nog niet gespeeld."
+	case evTrick:
+		if t.n > 0 && t.win.Team() != m.seat.Team() && game.Beats(b, t.best, t.led(), trump) && !game.Beats(w, t.best, t.led(), trump) {
+			return game.CardShortNL(b) + " gaat over " + game.CardShortNL(t.best) + " op tafel heen, " + game.CardShortNL(w) + " niet."
+		}
+	case evLast:
+		if (m.unk|m.hand&^bit(b)).higher(w, trump) != 0 {
+			return ""
+		}
+		if w.Suit == trump {
+			return game.CardShortNL(w) + " is de hoogste troef die er nog is."
+		}
+		return game.CardShortNL(w) + " is de hoogste " + game.SuitNameNL(w.Suit) + " die er nog is."
+	case evRoemLater:
+		k := w // our roem: the card the better option keeps
+		if e.theirs {
+			k = b // theirs: the card the better option gives now, kept by the other
+		}
+		pair, ok := m.openRun(k)
+		if !ok || e.theirs && pair.higher(k, trump) == 0 {
+			return "" // theirs: a run that k would take is no reason
+		}
+		var others, run []string
+		for _, x := range (pair | bit(k)).appendCards(nil) {
+			run = append(run, game.CardShortNL(x))
+			if x != k {
+				others = append(others, game.CardShortNL(x))
+			}
+		}
+		return joinNL(others) + " zijn nog niet gespeeld. Houd je " + game.CardShortNL(k) + ", dan kan later " + strings.Join(run, " ") +
+			" in één slag vallen."
+	case evRoemNow:
+		k, o := b, w
+		if e.theirs {
+			k, o = w, b
+		}
+		if m.roemGain(k) > 0 {
+			return game.CardShortNL(k) + " maakt met de kaarten op tafel " + m.roemNames(k) + "."
+		}
+		return m.roemNowFact(k, o)
+	}
+	return ""
+}
+
+// roemNowFact names the cards still out that, played after k in this
+// trick, add roem that they do not add after o: "Valt ♣8 nog in deze
+// slag, dan maakt die met ♣7 erbij driekaart." Without one, and with two
+// players after the mover or more, it names the run of three through k
+// (openRun) that o has not: "Vallen ♦8 en ♦9 nog in deze slag, dan maken
+// ze met ♦7 erbij driekaart." Else "".
+func (m *mover) roemNowFact(k, o game.Card) string {
+	t := m.t
+	if t.n == 3 {
+		return ""
+	}
+	withK := append(t.trick[:t.n:t.n], k)
+	withO := append(t.trick[:t.n:t.n], o)
+	var names []string
+	roem := ""
+	for x := m.unk; x != 0; x &= x - 1 {
+		c := game.CardFromIndex(trailing(x))
+		if game.RoemAdded(withK, c, t.trump) <= game.RoemAdded(withO, c, t.trump) {
+			continue
+		}
+		names = append(names, game.CardShortNL(c))
+		if r := addedRoemNames(withK, c, t.trump); roem == "" || roem == r {
+			roem = r
+		} else {
+			roem = "roem"
+		}
+	}
+	if len(names) > 0 {
+		return "Valt " + strings.Join(names, " of ") + " nog in deze slag, dan maakt die met " + game.CardShortNL(k) + " erbij " + roem + "."
+	}
+	pair, ok := m.openRun(k)
+	if other, oOK := m.openRun(o); t.n > 1 || !ok || oOK && other|bit(o) == pair|bit(k) {
+		return ""
+	}
+	for x := pair; x != 0; x &= x - 1 {
+		names = append(names, game.CardShortNL(game.CardFromIndex(trailing(x))))
+	}
+	return "Vallen " + joinNL(names) + " nog in deze slag, dan maken ze met " + game.CardShortNL(k) + " erbij driekaart."
+}
+
+// openRun is the first run of three in c's suit through c whose two other
+// cards are still out with two different players (as openRuns): those two.
+func (m *mover) openRun(c game.Card) (cardSet, bool) {
+	for lo := max(int(c.Rank)-2, 0); lo <= int(c.Rank) && lo+2 < game.NumRanks; lo++ {
+		pair := cardSet(0b111) << (uint(c.Suit)*8 + uint(lo)) &^ bit(c)
+		if pair&^m.unk == 0 && m.apart(pair) {
+			return pair, true
+		}
+	}
+	return 0, false
+}
+
+// trickState is who had the trick for sure before the mover played, when
+// neither b nor w changes that and the two differ in this trick, as f says:
+// "Je maat had de slag al." or "De tegenstanders hadden de slag al met
+// ♦A."; "" otherwise. That is why spekken, or keeping points off the
+// opponents' trick, does not hold there.
+func (m *mover) trickState(b, w game.Card, f pairFacts) string {
+	t := m.t
+	if t.n == 0 || math.Round(f.now) == 0 || game.Beats(b, t.best, t.led(), t.trump) || game.Beats(w, t.best, t.led(), t.trump) {
+		return ""
+	}
+	ours := t.win.Team() == m.seat.Team()
+	after, n := m.afterMe()
+	for _, p := range after[:n] {
+		if (p.Team() == m.seat.Team()) != ours && m.canBeat(p, t.best, t.led(), n) {
+			return ""
+		}
+	}
+	if ours {
+		return "Je maat had de slag al."
+	}
+	return "De tegenstanders hadden de slag al met " + game.CardShortNL(t.best) + "."
+}
+
+// pairSignal is what b signals at the table where w does not signal the
+// same, as a detail, or "": a false one with that b brings more all the
+// same.
+func (m *mover) pairSignal(b, w game.Card) string {
+	text, lie := m.signalSays(b)
+	other, otherLie := m.signalSays(w)
+	bs, ws := game.CardShortNL(b), game.CardShortNL(w)
+	if text == "" || lie == otherLie && strings.ReplaceAll(text, bs, "") == strings.ReplaceAll(other, ws, "") {
+		return ""
+	}
+	if lie {
+		return text + ". Dat klopt niet, maar " + bs + " levert toch meer op dan " + ws + "."
+	}
+	return text
+}
+
+// eitherRoem says, when one team goes nat with both b and w (the figures
+// f), how b makes more roem in the hand when it all comes to us or less
+// when it all goes to the opponents: in its own trick or later, the one
+// that brings the most when clear; "" when neither is.
+func eitherRoem(b, w playResult, f pairFacts) string {
+	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
+	sign := 1.0
+	if f.usEither() {
+		sign = -1
+	}
 	now := func(e playEvent) float64 { return sign * math.Abs(float64(e.roem)) }
 	later := func(e playEvent) float64 { return sign * float64(e.roemUs+e.roemThem) }
 	best, text := 0.0, ""
@@ -651,7 +901,7 @@ func roemEitherWay(b, w playResult, sign float64) string {
 		sb, sw := share(b.ev, has), share(w.ev, has)
 		if g >= diffMin && g >= 2*se && g > best && sign*float64(wholePercent(sb)-wholePercent(sw)) >= shareMin {
 			best = g
-			text = " Met " + bs + " valt er " + c.where + " roem in " + percent(sb) + " van de gevallen, tegen " + percent(sw) + " met " + ws + "."
+			text = "Met " + bs + " valt er " + c.where + " roem in " + percent(sb) + " van de gevallen, tegen " + percent(sw) + " met " + ws + "."
 		}
 	}
 	return text
@@ -668,8 +918,8 @@ func lower(s string) string {
 // optionWhy is the reason in the reasoning's row of res[i], a card the
 // search values below res[best]: how much more the best brings, with the
 // chance of nat counted as in the table, whether that may be noise, and
-// why (pairWhy, with the chances of nat in numbers, and no fallback, which
-// would say the first sentence again).
+// why (pairReason, all of it; no fallback, which would say the first
+// sentence again).
 func (m *mover) optionWhy(res []playResult, best, i int) string {
 	gap := res[best].mean() - res[i].mean()
 	b, o := game.CardShortNL(res[best].card), game.CardShortNL(res[i].card)
@@ -680,10 +930,8 @@ func (m *mover) optionWhy(res []playResult, best, i int) string {
 	if gap < 2*pairSE(res, best, i) {
 		text += " Dat verschil is kleiner dan twee keer de standaardfout en kan toeval zijn."
 	}
-	if why := m.pairWhy(res, best, i, cardFacts(res, best, i), forTip, false); why != "" {
-		text += " " + why
-	}
-	return text
+	r := m.pairReason(res, best, i, cardFacts(res, best, i))
+	return strings.Join(appendSome([]string{text}, append([]string{r.key}, r.more...)...), " ")
 }
 
 // percent is a share as a whole percentage: "25%".
@@ -827,4 +1075,31 @@ func tenthsDownNL(x float64) string { return tenthsNL(math.Floor(10*x+1e-9) / 10
 // table does: "14,2".
 func tenthsNL(x float64) string {
 	return strings.Replace(strconv.FormatFloat(math.Round(10*x)/10, 'f', 1, 64), ".", ",", 1)
+}
+
+// reviewWhy is the reason in the review for res[i] against res[j], with the
+// figures f: its key sentence and details (pairReason).
+func (m *mover) reviewWhy(res []playResult, i, j int, f pairFacts) (string, []string) {
+	r := m.pairReason(res, i, j, f)
+	return r.key, r.more
+}
+
+// playedAdds is what card c, played on the partner's trick where the rule
+// gives points (spekken), added to it, as a detail, so that the difference
+// in the trick adds up: "Met ♠H kwamen er 4 punten bij."; "" when it added
+// nothing.
+func (m *mover) playedAdds(c game.Card) string {
+	pts, roem := game.Points(c, m.t.trump), m.roemGain(c)
+	cs := game.CardShortNL(c)
+	switch {
+	case roem > 0 && pts > 0:
+		return "Met " + cs + " kwamen er " + count(pts, "punt", "punten") + " en " + strconv.Itoa(roem) + " roem bij (" + m.roemNames(c) + ")."
+	case roem > 0:
+		return "Met " + cs + " kwam er " + strconv.Itoa(roem) + " roem bij (" + m.roemNames(c) + ")."
+	case pts == 1:
+		return "Met " + cs + " kwam er 1 punt bij."
+	case pts > 0:
+		return "Met " + cs + " kwamen er " + strconv.Itoa(pts) + " punten bij."
+	}
+	return ""
 }

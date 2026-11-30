@@ -90,12 +90,12 @@ type think struct {
 // moment is a decision the review lists (games/klaverjas/README.md#the-review),
 // by the kind of its grade: points left against the better option (a
 // verbeterpunt), or against the rule-based option (a fout: then that is
-// Better), or a strong move against the obvious one (Alt). Why is the
-// grade's reason, about the same two options as the figures under it: the
-// points and roem the stronger one brings more in the hand (InHand), and
-// the chance in percent that each team played and went nat with the
-// weaker one and with the stronger one; each zero when not named. points,
-// the expected value of the difference, orders the list.
+// Better), or a strong move against the obvious one (Alt). Why and More are
+// the grade's reason in its two layers, about the same two options as the
+// figures under it: the points and roem the stronger one brings more in
+// the hand (InHand, 0 when not clear) and, for a card, the part of them in
+// its own trick (InTrick). points, the expected value of the difference,
+// orders the list.
 type moment struct {
 	Hand    int         `json:"hand"`
 	Trick   int         `json:"trick"` // 1–8; 0 for a trump choice or bid
@@ -103,10 +103,10 @@ type moment struct {
 	Better  *choiceJSON `json:"better,omitempty"`
 	Fault   bool        `json:"fault,omitempty"`
 	Alt     *choiceJSON `json:"alt,omitempty"` // a strong move: the obvious option it beat
+	Why     string      `json:"why,omitempty"`
+	More    []string    `json:"more,omitempty"`
 	InHand  int         `json:"inHand,omitempty"`
-	Nat     [2]int      `json:"nat,omitzero"`
-	NatThem [2]int      `json:"natThem,omitzero"`
-	Why     string      `json:"why"`
+	InTrick *int        `json:"inTrick,omitempty"`
 	Cards   []game.Card `json:"cards,omitempty"` // a trump choice or bid: the player's hand
 	Table   *game.Trick `json:"table,omitempty"` // a card: the trick it went into
 	points  float64
@@ -123,10 +123,10 @@ type gradedJSON struct {
 	Better  *choiceJSON  `json:"better,omitempty"`
 	Fault   bool         `json:"fault,omitempty"`
 	Alt     *choiceJSON  `json:"alt,omitempty"`
-	InHand  int          `json:"inHand,omitempty"`
-	Nat     [2]int       `json:"nat,omitzero"`
-	NatThem [2]int       `json:"natThem,omitzero"`
 	Why     string       `json:"why,omitempty"`
+	More    []string     `json:"more,omitempty"`
+	InHand  int          `json:"inHand,omitempty"`
+	InTrick *int         `json:"inTrick,omitempty"`
 	Options []figureJSON `json:"options,omitempty"`
 	Worlds  int          `json:"worlds,omitempty"`
 }
@@ -430,7 +430,11 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, listed bool) {
 	default:
 		return m, false
 	}
-	m.InHand, m.Nat, m.NatThem, m.Why = g.Line.Hand, g.Line.Nat, g.Line.NatThem, g.Why
+	m.Why, m.More, m.InHand = g.Why, g.More, g.Line.Hand
+	if g.Line.Split && g.Line.Hand != 0 {
+		in := g.Line.Trick
+		m.InTrick = &in
+	}
 	return m, true
 }
 
@@ -444,7 +448,7 @@ func (rv *review) keep(v *game.View, c Choice, g Grade) {
 		d.Options = append(d.Options, figureOf(o))
 	}
 	if listed {
-		d.Better, d.Fault, d.Alt, d.InHand, d.Nat, d.NatThem, d.Why = m.Better, m.Fault, m.Alt, m.InHand, m.Nat, m.NatThem, m.Why
+		d.Better, d.Fault, d.Alt, d.Why, d.More, d.InHand, d.InTrick = m.Better, m.Fault, m.Alt, m.Why, m.More, m.InHand, m.InTrick
 	}
 	if rv.graded == nil {
 		rv.graded = make(map[int][]gradedJSON)

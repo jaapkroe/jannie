@@ -167,13 +167,21 @@ func checkMoments(t *testing.T, seat int, ms []moment, n int, missed bool) {
 		if missed != (m.Better != nil) {
 			t.Errorf("seat %d: moment %+v", seat, m)
 		}
-		// The figures of the fake grades (fakeLost, fakeGain).
-		want := fakeLost
-		if !missed {
+		// The figures of the fake grades (fakeLost, fakeGain; a fout's
+		// suit without the part in the trick), with the details.
+		want, more := fakeLost, fakeMore
+		switch {
+		case !missed:
 			want = fakeGain
+		case m.Played.Suit != nil:
+			want, more = Line{Hand: fakeLost.Hand}, nil
 		}
-		if got := (Line{Hand: m.InHand, Nat: m.Nat, NatThem: m.NatThem}); got != want {
-			t.Errorf("seat %d: moment %+v, want the figures %+v", seat, m, want)
+		got := Line{Hand: m.InHand}
+		if m.InTrick != nil {
+			got.Trick, got.Split = *m.InTrick, true
+		}
+		if got != want || !slices.Equal(m.More, more) {
+			t.Errorf("seat %d: moment %+v, want the figures %+v and details %q", seat, m, want, more)
 		}
 		if missed == (m.Alt != nil) || !missed && (m.Alt.Card == nil || *m.Alt.Card == *m.Played.Card) {
 			t.Errorf("seat %d: moment %+v with alternative %+v", seat, m, m.Alt)
@@ -527,12 +535,12 @@ func TestReviewPerHand(t *testing.T) {
 			switch g.Kind {
 			case "fout", "verbeterpunt":
 				kinds["missed"]++
-				if d.Better == nil || d.Alt != nil || d.InHand != 6 || d.Nat != [2]int{42, 25} || d.Why == "" || d.Fault != (g.Kind == "fout") {
+				if d.Better == nil || d.Alt != nil || d.InHand != 6 || (d.InTrick != nil) != (g.Kind != "fout") || d.Why == "" || d.Fault != (g.Kind == "fout") {
 					t.Errorf("hand %d: missed %s", rh.Hand, mustJSON(d))
 				}
 			case "sterk":
 				kinds["strong"]++
-				if d.Better != nil || d.Alt == nil || d.InHand != 12 || d.Nat != [2]int{} || d.NatThem != [2]int{} || d.Why == "" {
+				if d.Better != nil || d.Alt == nil || d.InHand != 12 || d.InTrick == nil || *d.InTrick != 12 || len(d.More) != 1 || d.Why == "" {
 					t.Errorf("hand %d: strong %s", rh.Hand, mustJSON(d))
 				}
 			default:
@@ -566,13 +574,14 @@ func TestGradedOrder(t *testing.T) {
 		{Choice: Choice{Card: &cards[0]}, Value: -3.04, SE: 1.26, Outcome: Outcome{NatUs: 0.12345}},
 		{Choice: Choice{Card: &cards[1]}, Value: -2.96, Outcome: Outcome{NatThem: 0.0004}}}})
 	rv.keep(before, Choice{Suit: &hearts}, Grade{Stake: 20, Lost: 10, Better: Choice{Suit: &clubs},
-		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, Line: Line{Hand: 11, Nat: [2]int{42, 20}}})
+		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, More: []string{"Daarnaast heb je drie azen."}, Line: Line{Hand: 11}})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
-		Kind: "sterk", Why: fakeWhy, Line: Line{NatThem: [2]int{10, 25}}})
+		Kind: "sterk", Why: fakeWhy, More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
 	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &yes}})
 	want := `[{"trick":0,"played":{"play":false}},` +
-		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"inHand":11,"nat":[42,20],"why":"Zo kiest de vuistregel."},` +
-		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"natThem":[10,25],"why":"Met de eerste kaart die mag halen jullie meer."},` +
+		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"why":"Zo kiest de vuistregel.","more":["Daarnaast heb je drie azen."],"inHand":11},` +
+		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"why":"Met de eerste kaart die mag halen jullie meer.",` +
+		`"more":["Dat gebeurt in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."],"inHand":9,"inTrick":0},` +
 		`{"trick":2,"played":{"card":"7S"}}]`
 	if got := string(mustJSON(rv.choicesIn(2, false))); got != want {
 		t.Errorf("hand 2:\n got  %s\n want %s", got, want)
