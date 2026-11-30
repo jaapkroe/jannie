@@ -2352,14 +2352,38 @@ function showGameOver(s, ev) {
 
 // ---------- spelanalyse ----------
 
-// What the review counts as points left, its two kinds, and a strong move
-// (the Spelanalyse, and the line over a hand in the replay).
-const LOST_INFO = 'Laten liggen: wat een betere keuze gemiddeld meer had opgeleverd. Verschillen van minder dan 5 punten, of binnen de onzekerheid van de berekening, tellen niet mee.';
+// What the review lists as points left, its two kinds, a strong move, and
+// the line under each (the Spelanalyse, and the line over a hand in the
+// replay).
+const LOST_INFO = 'Laten liggen: de keuzes waarbij een betere keuze gemiddeld minstens 10 punten meer had opgeleverd, met de kans op nat meegerekend. Het percentage telt ook de kleinere verschillen en de kans op nat mee, die de lijst niet laat zien.';
 const KIND_INFO = [
-  'Fout (rood): wat een eenvoudige vuistregel koos, had minstens 10 punten meer opgeleverd dan jouw keuze. De uitleg is die vuistregel.',
-  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze, of de keuze van een vuistregel was minder dan 10 punten beter.',
+  'Fout (rood): wat een eenvoudige vuistregel koos, had minstens 10 punten meer opgeleverd dan jouw keuze, met de kans op nat meegerekend. De uitleg is die vuistregel.',
+  'Verbeterpunt (geel): de andere keren dat je minstens 10 punten liet liggen. Juf Jannie vond met rekenen een betere keuze, of de keuze van een vuistregel was minder dan 10 punten beter.',
 ];
-const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde.';
+const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
+const LINE_INFO = 'Onder elk moment staat wat het in dit potje scheelt aan punten en roem, zonder nat en pit. Verschuift de kans op nat minstens 10 procentpunt, dan staat die er ook, van de zwakkere naar de sterkere keuze. Is het verschil in het potje niet duidelijk, dan staat alleen de kans op nat er.';
+
+// Dutch names of a suit, alone and in a card's name, and of the ranks, as
+// a screen reader says them (spoken).
+const SUIT_NL = { '♣': ['klaveren', 'klaver'], '♦': ['ruiten', 'ruiten'], '♥': ['harten', 'harten'], '♠': ['schoppen', 'schoppen'] };
+const RANK_NL = { A: 'aas', H: 'heer', V: 'vrouw', B: 'boer', 10: 'tien', 9: 'negen', 8: 'acht', 7: 'zeven' };
+
+// A text of the Spelanalyse with its suit symbols coloured (suitify), and
+// for a screen reader every card named in full ("♦V": ruitenvrouw), a suit
+// alone by its name and the arrow of a chance as "naar".
+function spoken(text) {
+  const frag = document.createDocumentFragment();
+  String(text).split(/([♣♦♥♠](?:10|[AHVB987])?|→)/).forEach((part, k) => {
+    if (k % 2 === 0) {
+      if (part) frag.append(part);
+      return;
+    }
+    const [alone, of] = SUIT_NL[part[0]] || [];
+    const said = part === '→' ? 'naar' : part.length > 1 ? of + RANK_NL[part.slice(1)] : alone;
+    frag.append(h('span', { 'aria-hidden': 'true' }, suitify(part)), h('span', { class: 'sr-only', text: said }));
+  });
+  return frag;
+}
 
 // The line under the final score that opens the review of the player's
 // own play, with the fouten and verbeterpunten; the grades of the last
@@ -2373,7 +2397,7 @@ function reviewLine(btn, r) {
     return;
   }
   reviewHistory(r);
-  const kinds = kindLines(r.faults, r.improvements, false).map(k => ` · ${k.text}`);
+  const kinds = kindLines(r.faults, r.improvements).map(k => ` · ${k.text}`);
   btn.replaceChildren(h('span', {}, 'Jouw spel volgens Juf Jannie: ', h('b', { text: `${r.pct}%` }), ` (${reviewVerdict(r.pct)})`, ...kinds), icon('forward'));
 }
 
@@ -2395,7 +2419,7 @@ function openReview() {
         class: 'rv-moment ' + momentKind(m), type: 'button', disabled: !r.replay?.some(x => x.hand === m.hand),
         title: 'Tik om dit potje terug te kijken', onclick: () => openReplay(s, { hands: r.replay, moment: m, owner: 'review' }),
       }, h('span', { class: 'rv-where', text: momentWhere(m) }), line(m),
-      h('span', { class: 'rv-sum' }, suitify(outcomeLine(m))), icon('forward')))))) : null);
+      outcomeLine(m) ? h('span', { class: 'rv-sum' }, spoken(outcomeLine(m))) : null, icon('forward')))))) : null);
   const sp = r.speed;
   openModal({
     id: 'review', title: 'Jouw spelanalyse', cls: 'm-review', body: [
@@ -2410,6 +2434,7 @@ function openReview() {
           LOST_INFO,
           ...KIND_INFO,
           STRONG_INFO,
+          LINE_INFO,
         ])),
         h('small', { text: (r.hands ? `${r.hands} ${r.hands === 1 ? 'potje' : 'potjes'} · ` : '') + `${r.choices} ${r.choices === 1 ? 'keuze' : 'keuzes'}` +
           (r.seed ? ` · seed ${r.seed}` : '') })),
@@ -2419,7 +2444,7 @@ function openReview() {
           'Wat je kaarten bij het delen gemiddeld per potje waard waren voor jouw koppel, vergeleken met een gemiddelde hand op dezelfde plaats aan tafel.',
         ])) : null,
         row('Sterke zetten', String(r.strongN)),
-        row('Laten liggen', lost.length ? lost : '0 punten', infoBtn('Laten liggen', [LOST_INFO, ...KIND_INFO])),
+        row('Laten liggen', lost.length ? lost : '0', infoBtn('Laten liggen', [LOST_INFO, ...KIND_INFO, LINE_INFO])),
         r.leads[1] ? row('Uitkomen', `${r.leads[0]} van ${r.leads[1]} keer de beste kaart`) : null,
         r.trumps[1] ? row('Troefkeuze', `${r.trumps[0]} van ${r.trumps[1]} keer de beste keuze`) : null,
         row('Roem weggegeven', r.roem[1] ? `${r.roem[0]} (${r.roem[1]} keer)` : '0', infoBtn('Roem weggegeven', [
@@ -2441,9 +2466,9 @@ function openReview() {
           sp.others ? row('Jij wachtte op de anderen', timeText(sp.others.total)) : null))) : null,
       moments('Sterke zetten', r.strong, r.strongN, m => {
         const l = strongLine(m);
-        return h('span', { class: 'rv-text' }, h('b', {}, suitify(l.what)), suitify(l.rest));
+        return h('span', { class: 'rv-text' }, h('b', {}, spoken(l.what)), spoken(l.rest));
       }),
-      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, suitify(missedLine(m)))),
+      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, spoken(missedLine(m)))),
       r.replay?.length ? h('button', { class: 'btn btn-ghost btn-block rv-replay', type: 'button', onclick: () => openReplay(s, { hands: r.replay, owner: 'review' }) },
         icon('history'), 'Potjes terugkijken') : null,
       prev.length ? h('p', { class: 'rv-prev' }, 'Vorige partijen ', h('b', { text: prev.map(p => `${p}%`).join(' · ') })) : null,
@@ -2611,8 +2636,8 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
       const where = momentWhere({ hand: rh.hand, trick: d.trick });
       return h('div', { class: `rp-moment now ${momentKind(d)}` + (robot(d) ? ' has-why' : '') },
         h('span', { class: 'rv-where', text: momentWhere({ ...d, hand: rh.hand }) }),
-        rated(d) ? h('span', { class: 'rv-text' }, suitify(d.better ? missedLine(d) : Object.values(strongLine(d)).join(''))) : null,
-        rated(d) ? h('span', { class: 'rv-sum' }, suitify(outcomeLine(d))) : null,
+        rated(d) ? h('span', { class: 'rv-text' }, spoken(d.better ? missedLine(d) : Object.values(strongLine(d)).join(''))) : null,
+        rated(d) && outcomeLine(d) ? h('span', { class: 'rv-sum' }, spoken(outcomeLine(d))) : null,
         robot(d) ? h('button', {
           class: 'icon-btn rp-why', type: 'button', 'aria-label': `Analyse van de AI: ${where}`, title: 'Analyse van de AI: de waarde van elke keuze',
           onclick: () => openGrade(d, where),
@@ -2630,7 +2655,7 @@ function openReplay(s, { hands, moment = null, owner = 'review' }) {
         h('div', { class: 'rp-title' }, h('b', { text: `Potje ${rh.hand} van ${s.hands}` }),
           trump ? h('small', {}, suitify(`${suitSym(trump.suit)} troef · ${nameOf(s, trump.by)} speelt`)) : null),
         h('button', { class: 'icon-btn', type: 'button', dataset: { key: 'hand-next' }, 'aria-label': 'Volgend potje', title: 'Volgend potje', disabled: hand === hands.length - 1, onclick: () => go(hand + 1, 0) }, icon('forward')),
-        sum ? h('p', { class: 'rp-sum' }, sum, infoBtn('Volgens Juf Jannie', [LOST_INFO, ...KIND_INFO, STRONG_INFO])) : null),
+        sum ? h('p', { class: 'rp-sum' }, sum, infoBtn('Volgens Juf Jannie', [LOST_INFO, ...KIND_INFO, STRONG_INFO, LINE_INFO])) : null),
       h('div', { class: 'rp-table' },
         cross,
         what,

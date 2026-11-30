@@ -42,14 +42,16 @@ type Grade struct {
 	Gain    float64 // a strong choice: gained over Obvious
 	Better  Choice  // the advised option, when Lost > 0
 	Obvious Choice  // the rule-based option, when Gain > 0
-	Text    string  // the hint for Better (Lost > 0) or for the choice (Gain > 0)
 	Nat     float64 // a bid to play: the chance of going nat
-	// What the choice and Better or Obvious led to on average, when Lost or
-	// Gain is set: Lost is Other's Us−Them minus Played's, Gain the reverse.
-	Played, Other Outcome
-	// A fout, when Fault.Points > 0: the choice lost points and the
-	// rule-based option beat it clearly too.
+	// A fout (Kind "fout"): the rule-based option, and the points it
+	// brings over the choice.
 	Fault Fault
+	// How the review shows the decision (see bot.Kind: "fout",
+	// "verbeterpunt", "sterk", or "" for not listed), its reason and the
+	// figures under it.
+	Kind string
+	Why  string
+	Line Line
 	// Every option as the search found it (value, SE against the best,
 	// outcome; no parts or reason), and the deals sampled per option: the
 	// replay's analysis of the decision.
@@ -58,13 +60,20 @@ type Grade struct {
 }
 
 // Fault is the rule-based option of a choice that is a fout (see
-// bot.Fault): the option, the points it brings over the choice, its hint by
-// its rule and what it leads to.
+// bot.Fault): the option and the points it brings over the choice.
 type Fault struct {
 	Rule   Choice
 	Points float64
-	Text   string
-	Outcome
+}
+
+// Line is what the review shows under the reason of a decision (see
+// bot.Line): the points and roem the stronger option brings more in the
+// hand, and the chance in percent that our team, or the opponents, play
+// and go nat with the weaker option and with the stronger; each zero when
+// not named.
+type Line struct {
+	Hand         int
+	Nat, NatThem [2]int
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the

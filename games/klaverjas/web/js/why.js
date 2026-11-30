@@ -254,7 +254,7 @@ function optionsView(w, title, before, after) {
         'De AI speelt elke keuze uit over honderden verdelingen van de kaarten die de speler niet kon zien, telkens met eenvoudige regels tot het eind van het potje.',
         `Waarde: hoeveel punten jij en je maat gemiddeld meer halen dan de tegenstanders aan het eind van het potje, roem, nat en pit meegeteld. ±: de standaardfout van het verschil met de beste; een verschil van minder dan twee keer ± kan toeval zijn.`,
         ...(parts ? ['Punten slag, punten later, roem slag en roem later: hetzelfde verschil, alleen van de kaartpunten of van de roem, in deze slag en in de latere slagen, als het spelende team het potje haalt. Nat: gaat het spelende team nat, dan krijgt één team alles en telt dat hier. Pit: de pitbonus. Samen zijn ze de waarde, min wat er voor deze kaart al gehaald was.'] : []),
-        ...(reasons ? ['Tik op een kaart in de tabel: onder de tabel staat dan hoeveel meer de kaart met de hoogste waarde oplevert en waar dat vooral vandaan komt, en wat er in dezelfde verdelingen anders loopt: hoe vaak een kaart van jou naar de tegenstanders gaat, wie de laatste slag haalt of wie roem maakt in deze slag. Dat laatste staat er alleen bij als het minstens 2 punten scheelt, minstens een kwart is van wat de kaart meer oplevert aan punten en roem zonder nat en pit, en meer dan toeval is.'] : []),
+        ...(reasons ? ['Tik op een kaart in de tabel: onder de tabel staat dan hoeveel meer de kaart met de hoogste waarde oplevert, met de kans op nat meegerekend, en waarom. Eerst het verschil in punten en roem in dit potje, met wat er in dezelfde verdelingen anders loopt: hoe vaak een kaart van jou naar de tegenstanders gaat, wie deze slag of de laatste slag haalt, of wie roem maakt, in deze slag of later. Zo’n feit staat er alleen bij als het minstens 2 punten scheelt, minstens een kwart is van wat de kaart meer oplevert aan punten en roem zonder nat en pit, en meer dan toeval is. Daarna de kans op nat, als die minstens 10 procentpunt verschuift.'] : []),
         `Nat wij: de kans dat jij en je maat spelen en nat gaan. Nat zij: de kans dat de tegenstanders spelen en nat gaan.`,
         ...after,
       ])),
@@ -277,7 +277,7 @@ export function openGrade(d, where) {
       h('div', { class: 'why-head' }, h('p', {}, h('b', {}, suitify(head)))),
       h('div', { class: 'why-out' }, h('div', { class: 'xp-why' }, ...optionsView({ options: d.options, played: p, worlds: d.worlds }, 'Analyse van de AI',
         ['Dit is de berekening van de spelanalyse: Juf Jannie speelde elke keuze uit die je had, met alleen wat jij op dat moment wist.',
-          'Laten liggen telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft. Bij een fout noemt ze altijd de keuze van de vuistregel.'], []))),
+          'Het percentage telt een verschil pas vanaf 5 punten en als het groter is dan twee keer ±, Laten liggen noemt het vanaf 10 punten. Binnen die marge noemt de spelanalyse de kaart van de vuistregel, ook als een andere kaart een iets hogere waarde heeft. Bij een fout noemt ze altijd de keuze van de vuistregel.'], []))),
     ],
   });
 }

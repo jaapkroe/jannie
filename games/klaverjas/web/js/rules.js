@@ -249,52 +249,48 @@ export const pointsText = n => `${n}\u00a0${n === 1 ? 'punt' : 'punten'}`;
 // A number of things: "1 fout", "2 fouten".
 const count = (n, one, more) => `${n}\u00a0${n === 1 ? one : more}`;
 
-// The kind of a review moment or graded decision
+// The kind of a review moment or graded decision, as the engine made it
 // (games/klaverjas/README.md#spelanalyse): 'fault' a fout (points left where
 // a rule of thumb did clearly better), 'improve' a verbeterpunt (the other
-// points left), 'strong' a strong move, else ''.
-export const momentKind = m => (m.fault ? 'fault' : m.better ? 'improve' : m.points > 0 ? 'strong' : '');
+// points left that the review lists), 'strong' a strong move, else ''.
+export const momentKind = m => (m.fault ? 'fault' : m.better ? 'improve' : m.alt ? 'strong' : '');
 
-// The names of the two kinds of points left, one and more.
-const KINDS = { fault: ['fout', 'fouten'], improve: ['verbeterpunt', 'verbeterpunten'] };
+// The names of the kinds, one and more.
+const KINDS = { fault: ['fout', 'fouten'], improve: ['verbeterpunt', 'verbeterpunten'], strong: ['sterke zet', 'sterke zetten'] };
 
-// Where a moment of the review was, with the kind of points left there:
-// "Potje 5, slag 3 · fout", "Potje 9 · verbeterpunt", "Potje 2, slag 1".
+// Where a moment of the review was, with its kind: "Potje 5, slag 3 ·
+// fout", "Potje 9 · verbeterpunt", "Potje 2, slag 1 · sterke zet".
 export function momentWhere(m) {
   const kind = KINDS[momentKind(m)];
   return `Potje ${m.hand}` + (m.trick ? `, slag ${m.trick}` : '') + (kind ? ` · ${kind[0]}` : '');
 }
 
-// The points left of each kind, [points, times] as the review counts them
-// (faults, improvements), a kind of 0 times left out: {kind, text} with
-// "2 fouten · 34 punten", or without the points "2 fouten".
-export function kindLines(faults, improvements, points = true) {
-  return [['fault', faults], ['improve', improvements]].filter(([, k]) => k?.[1] > 0)
-    .map(([kind, [p, n]]) => ({ kind, text: count(n, ...KINDS[kind]) + (points ? ` · ${pointsText(p)}` : '') }));
+// The points left of each kind, counted as the review lists them (faults,
+// improvements), a kind of none left out: {kind, text} with "2 fouten".
+export function kindLines(faults, improvements) {
+  return [['fault', faults], ['improve', improvements]].filter(([, n]) => n > 0)
+    .map(([kind, n]) => ({ kind, text: count(n, ...KINDS[kind]) }));
 }
 
-// A strong move: what was chosen ("♠A", "♣ als troef", "Gespeeld",
-// "Gepast") and the rest of the line, ": " and the reason, or the whole
-// hint as a sentence of its own.
+// A strong move: what was chosen ("♠A gespeeld.", "♣ als troef gekozen.",
+// "Gespeeld.", "Gepast.") and the rest of the line, the reason.
 export function strongLine(m) {
   const c = m.played || {};
-  const what = c.card ? cardShort(c.card) : c.suit ? `${suitSym(c.suit)} als troef` : c.play ? 'Gespeeld' : 'Gepast';
-  return { what, rest: m.why ? `: ${m.why}` : m.text ? `. ${m.text}` : '' };
+  const what = c.card ? `${cardShort(c.card)} gespeeld` : c.suit ? `${suitSym(c.suit)} als troef gekozen` : c.play ? 'Gespeeld' : 'Gepast';
+  return { what: `${what}.`, rest: m.why ? ` ${m.why}` : '' };
 }
 
-// Points left on the table: "♠10 gespeeld, ♠A 18 punten beter: …", "♥ als
-// troef, ♣ 14 punten beter: …", "Gepast, spelen 12 punten beter: …". A
-// hint whose reason could not be cut out follows as a sentence of its own.
+// Points left on the table: "♠10 gespeeld, ♠A was beter geweest.", "♥
+// als troef, ♣ was beter geweest.", "Gepast, spelen was beter geweest.",
+// then the reason.
 export function missedLine(m) {
   const c = m.played || {};
   const b = m.better || {};
-  const pts = pointsText(m.points);
   let head;
-  if (c.card) head = `${cardShort(c.card)} gespeeld, ${cardShort(b.card)} ${pts} beter`;
-  else if (c.suit) head = `${suitSym(c.suit)} als troef, ${suitSym(b.suit)} ${pts} beter`;
-  else head = c.play ? `Gespeeld, passen ${pts} beter` : `Gepast, spelen ${pts} beter`;
-  if (m.why) return `${head}: ${m.why}`;
-  return m.text ? `${head}. ${m.text}` : head;
+  if (c.card) head = `${cardShort(c.card)} gespeeld, ${cardShort(b.card)} was beter geweest.`;
+  else if (c.suit) head = `${suitSym(c.suit)} als troef, ${suitSym(b.suit)} was beter geweest.`;
+  else head = c.play ? 'Gespeeld, passen was beter geweest.' : 'Gepast, spelen was beter geweest.';
+  return m.why ? `${head} ${m.why}` : head;
 }
 
 // The line over a hand in the replay, from its graded choices: "Volgens
@@ -305,24 +301,27 @@ export function handSum(choices = [], pending = 0) {
   const n = kind => choices.filter(c => momentKind(c) === kind).length;
   const parts = [
     choices.length ? count(choices.length, 'keuze', 'keuzes') : '',
-    n('strong') ? count(n('strong'), 'sterke zet', 'sterke zetten') : '',
-    ...kindLines([0, n('fault')], [0, n('improve')], false).map(k => k.text),
+    n('strong') ? count(n('strong'), ...KINDS.strong) : '',
+    ...kindLines(n('fault'), n('improve')).map(k => k.text),
     pending > 0 ? `nog ${count(pending, 'keuze', 'keuzes')} in berekening` : '',
   ].filter(Boolean);
   return parts.length ? `Volgens Juf Jannie: ${parts.join(' · ')}` : '';
 }
 
-// What the two options of a review moment brought each team, the stronger
-// against the weaker, and the chance of nat where it moved: "Jullie +37,
-// zij −23; kans dat jullie nat gaan 69% → 37%". A strong move names the
-// obvious option it beat: "Tegenover ♠8: jullie +6, zij −6".
+// The figures under a review moment, of the two options its reason
+// compares: what the stronger brings more in this hand, in points and roem
+// before nat and pit, and the chance of nat where the reason names it,
+// from the weaker option to the stronger: "Scheelt 9 punten in dit potje
+// · kans dat zij nat gaan 34% → 45%", "Kans dat jullie nat gaan 41% →
+// 35%". A strong move names the obvious option it beat: "Tegenover ♠10:
+// scheelt 23 punten in dit potje". '' with neither.
 export function outcomeLine(m) {
-  const sign = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-  const nat = (pair, who) => (pair && Math.abs(pair[0] - pair[1]) >= 5 ? `; kans dat ${who} nat gaan ${pair[0]}% → ${pair[1]}%` : '');
-  const text = `jullie ${sign(m.us)}, zij ${sign(m.them)}` + nat(m.nat, 'jullie') + nat(m.natThem, 'zij');
+  const nat = (pair, who) => (pair?.[0] || pair?.[1] ? `kans dat ${who} nat gaan ${pair[0]}% → ${pair[1]}%` : '');
+  const text = [m.inHand > 0 ? `scheelt ${pointsText(m.inHand)} in dit potje` : '', nat(m.nat, 'jullie'), nat(m.natThem, 'zij')]
+    .filter(Boolean).join(' · ');
   const a = m.alt;
   const alt = !a ? '' : a.card ? cardShort(a.card) : a.suit ? `${suitSym(a.suit)} als troef` : a.play ? 'spelen' : 'passen';
-  return alt ? `Tegenover ${alt}: ${text}` : cap(text);
+  return !text ? '' : alt ? `Tegenover ${alt}: ${text}` : cap(text);
 }
 
 // A think time in ms: "0,8 s", "48 s", "6 min 10 s".

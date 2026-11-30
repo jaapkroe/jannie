@@ -501,21 +501,21 @@ func (*scriptAI) Advise(v game.View) klaverjasserver.Advice { return adviceFor(v
 func (*scriptAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Grade {
 	adv := adviceFor(v)
 	better := klaverjasserver.Choice{Card: adv.Card, Suit: adv.Suit, Play: adv.Play}
-	g := klaverjasserver.Grade{Stake: 20, Text: adv.Text, Options: scriptOptions(v, adv, false), Worlds: 3}
+	g := klaverjasserver.Grade{Stake: 20, Options: scriptOptions(v, adv, false), Worlds: 3}
 	switch {
 	case c.Card != nil && adv.Card != nil && *c.Card != *adv.Card,
 		c.Suit != nil && adv.Suit != nil && *c.Suit != *adv.Suit,
 		c.Play != nil && adv.Play != nil && *c.Play != *adv.Play:
 		g.Lost, g.Better = 10, better
-		g.Played = klaverjasserver.Outcome{Us: 60.4, Them: 102.4, NatUs: 0.42}
-		g.Other = klaverjasserver.Outcome{Us: 66, Them: 98, NatUs: 0.25, NatThem: 0.05}
+		g.Kind, g.Why, g.Line = "verbeterpunt", "Zo valt het beter uit.", klaverjasserver.Line{Hand: 6, Nat: [2]int{42, 25}}
 		if c.Suit != nil {
-			g.Fault = klaverjasserver.Fault{Rule: better, Points: 10, Text: "Kies " + adv.Suit.Symbol() + " als troef: zo kiest de vuistregel.", Outcome: g.Other}
+			g.Fault = klaverjasserver.Fault{Rule: better, Points: 10}
+			g.Kind, g.Why = "fout", "Zo kiest de vuistregel."
 		}
 	case c.Card != nil && len(v.Current.Cards) == 0:
 		g.Gain = 12
 		g.Obvious.Card = &v.Legal[len(v.Legal)-1]
-		g.Played, g.Other = klaverjasserver.Outcome{Us: 90, Them: 72}, klaverjasserver.Outcome{Us: 84, Them: 78, NatThem: 0.1}
+		g.Kind, g.Why, g.Line = "sterk", "Zo valt het beter uit.", klaverjasserver.Line{Hand: 12}
 	}
 	if c.Play != nil && *c.Play {
 		g.Nat = 0.5

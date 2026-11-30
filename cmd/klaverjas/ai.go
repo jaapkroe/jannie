@@ -44,13 +44,11 @@ func (botAI) Advise(v game.View) klaverjasserver.Advice {
 func (botAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Grade {
 	g := bot.GradeChoice(v, bot.Choice{Card: c.Card, Suit: c.Suit, Play: c.Play})
 	return klaverjasserver.Grade{
-		Stake: g.Stake, Lost: g.Lost, Gain: g.Gain, Text: g.Text, Nat: g.Nat,
+		Stake: g.Stake, Lost: g.Lost, Gain: g.Gain, Nat: g.Nat,
 		Better:  choice(g.Better),
 		Obvious: choice(g.Obvious),
-		Played:  klaverjasserver.Outcome(g.Played),
-		Other:   klaverjasserver.Outcome(g.Other),
-		Fault: klaverjasserver.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points, Text: g.Fault.Text,
-			Outcome: klaverjasserver.Outcome(g.Fault.Outcome)},
+		Fault:   klaverjasserver.Fault{Rule: choice(g.Fault.Rule), Points: g.Fault.Points},
+		Kind:    string(g.Kind), Why: g.Why, Line: klaverjasserver.Line(g.Line),
 		Options: options(g.Options),
 		Worlds:  g.Worlds,
 	}

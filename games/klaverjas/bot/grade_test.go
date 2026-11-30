@@ -78,7 +78,8 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 				case g.Kind == KindFault && (g.Lost == 0 || g.Fault.Rule == Choice{} || g.Fault.Text == ""),
 					g.Kind != KindFault && g.Fault != Fault{}:
 					t.Fatalf("fout %s of %s", fmtGrade(g), fmtChoice(c))
-				case g.Kind == KindImprove && g.Lost == 0, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
+				case g.Kind == KindImprove && g.Lost < shownGain, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
+					g.Lost >= shownGain && g.Kind == KindNone,
 					(g.Kind == KindNone) != (g.Why == ""), g.Kind == KindNone && g.Line != Line{}:
 					t.Fatalf("kind of %s of %s", fmtGrade(g), fmtChoice(c))
 				case !outcomesAdd(g):
@@ -239,25 +240,28 @@ func TestGradeThreeCards(t *testing.T) {
 }
 
 // TestKindOf: the kind of a choice from the figures of its pairs, as the
-// review shows it: a strong move whatever its figures, a fout when the
-// rule-based option beats the choice by faultGain and two standard errors
-// of expected value, any other loss a verbeterpunt.
+// review shows it, on expected value: a strong move whatever its figures, a
+// fout when the rule-based option beats the choice by faultGain and two
+// standard errors, a verbeterpunt when the better option beats it by
+// shownGain, else not listed. Well under a millisecond.
 func TestKindOf(t *testing.T) {
-	rule := func(value, se float64) pairFacts { return pairFacts{value: value, valueSE: se} }
+	facts := func(value, se float64) pairFacts { return pairFacts{value: value, valueSE: se} }
 	for _, c := range []struct {
 		name   string
 		lost   bool
 		rule   pairFacts
 		ruleOK bool
+		better float64
 		want   Kind
 	}{
-		{"a strong move", false, pairFacts{}, false, KindStrong},
-		{"the rule's option clearly better", true, rule(faultGain, 1), true, KindFault},
-		{"the rule's option under faultGain", true, rule(faultGain-0.1, 1), true, KindImprove},
-		{"the rule's option within two standard errors", true, rule(faultGain+2, 7), true, KindImprove},
-		{"no rule's option apart from the choice", true, rule(30, 1), false, KindImprove},
+		{"a strong move", false, pairFacts{}, false, 0, KindStrong},
+		{"the rule's option clearly better", true, facts(faultGain, 1), true, faultGain, KindFault},
+		{"the rule's option under faultGain", true, facts(faultGain-0.1, 1), true, 12, KindImprove},
+		{"the rule's option within two standard errors", true, facts(faultGain+2, 7), true, 12, KindImprove},
+		{"no rule's option apart from the choice", true, facts(30, 1), false, 30, KindImprove},
+		{"under shownGain: not listed", true, facts(3, 1), true, shownGain - 0.1, KindNone},
 	} {
-		if got := kindOf(c.lost, c.rule, c.ruleOK, pairFacts{}); got != c.want {
+		if got := kindOf(c.lost, c.rule, c.ruleOK, facts(c.better, 1)); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

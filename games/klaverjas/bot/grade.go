@@ -102,23 +102,31 @@ const strongGain = 10
 // have done clearly better.
 const faultGain = 10
 
+// shownGain is how many points a choice that lost points must have left
+// for the review to list it as a verbeterpunt.
+const shownGain = 10
+
 // kindOf is the kind of a choice that lost points (lost: Lost > 0) or
 // gained them (Gain > 0), from the figures of its pairs: rule, the
 // rule-based option against the choice (ruleOK false without one, or when
 // it is the choice), and pair, the option the reason compares with it (the
 // better one, or for a strong move the choice against the obvious one).
-// The rule of the kinds is here alone: a fout when the rule-based option
-// beats the choice by faultGain and two paired standard errors of expected
-// value, every other choice that lost a verbeterpunt, every strong move
-// listed. Lost, Gain and the percentage do not depend on it.
+// The rule of the kinds is here alone, on expected value (the owner, 30
+// November 2026): a fout when the rule-based option beats the choice by
+// faultGain and two paired standard errors, a verbeterpunt when the better
+// option beats it by shownGain, every strong move listed; a choice that
+// left less is not listed. Lost, Gain and the percentage do not depend on
+// it.
 func kindOf(lost bool, rule pairFacts, ruleOK bool, pair pairFacts) Kind {
 	switch {
 	case !lost:
 		return KindStrong
 	case ruleOK && rule.value >= max(faultGain, 2*rule.valueSE):
 		return KindFault
+	case pair.value >= shownGain:
+		return KindImprove
 	}
-	return KindImprove
+	return KindNone
 }
 
 // gradeSearch is the search of Advise on one goroutine: the results do not

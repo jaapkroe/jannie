@@ -57,7 +57,7 @@ func TestBotAI(t *testing.T) {
 					t.Errorf("play advice %+v for legal %v", a, v.Legal)
 				}
 				c := brains[s].Play(v)
-				if g := ai.Grade(v, klaverjasserver.Choice{Card: &c}); g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card || g.Text != a.Text) {
+				if g := ai.Grade(v, klaverjasserver.Choice{Card: &c}); g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card) || (g.Kind == "") != (g.Why == "") {
 					t.Errorf("grade %+v of %v, advice %+v", g, c, a)
 				}
 				err = d.Play(s, c)

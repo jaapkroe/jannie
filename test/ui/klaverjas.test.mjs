@@ -203,48 +203,45 @@ test('the review states its numbers plainly', () => {
   assert.equal(luckText(-4), 'Gemiddeld\u00a0(−4)');
   assert.equal(momentWhere({ hand: 5, trick: 3 }), 'Potje 5, slag 3');
   assert.equal(momentWhere({ hand: 9, trick: 0 }), 'Potje 9');
-  // Points left name their kind.
-  assert.equal(momentWhere({ hand: 5, trick: 3, better: { card: 'AS' }, fault: true, points: 18 }), 'Potje 5, slag 3 · fout');
-  assert.equal(momentWhere({ hand: 9, trick: 0, better: { suit: 'C' }, points: 14 }), 'Potje 9 · verbeterpunt');
-  assert.equal(momentWhere({ hand: 2, trick: 1, alt: { card: '8S' }, points: 12 }), 'Potje 2, slag 1');
+  // Every kind is named.
+  assert.equal(momentWhere({ hand: 5, trick: 3, better: { card: 'AS' }, fault: true }), 'Potje 5, slag 3 · fout');
+  assert.equal(momentWhere({ hand: 9, trick: 0, better: { suit: 'C' } }), 'Potje 9 · verbeterpunt');
+  assert.equal(momentWhere({ hand: 2, trick: 1, alt: { card: '8S' } }), 'Potje 2, slag 1 · sterke zet');
 });
 
-test('the kinds of a review moment, and the points left of each kind', () => {
-  assert.equal(momentKind({ better: { card: 'AS' }, fault: true, points: 18 }), 'fault');
-  assert.equal(momentKind({ better: { card: 'AS' }, points: 6 }), 'improve');
-  assert.equal(momentKind({ alt: { card: '8S' }, points: 12 }), 'strong');
+test('the kinds of a review moment, and how many of each kind', () => {
+  assert.equal(momentKind({ better: { card: 'AS' }, fault: true }), 'fault');
+  assert.equal(momentKind({ better: { card: 'AS' } }), 'improve');
+  assert.equal(momentKind({ alt: { card: '8S' } }), 'strong');
   assert.equal(momentKind({ played: { card: '7H' } }), '');
-  assert.deepEqual(kindLines([34, 2], [61, 9]), [
-    { kind: 'fault', text: '2\u00a0fouten · 34\u00a0punten' }, { kind: 'improve', text: '9\u00a0verbeterpunten · 61\u00a0punten' }]);
+  // Counts only, no points.
+  assert.deepEqual(kindLines(2, 9), [{ kind: 'fault', text: '2\u00a0fouten' }, { kind: 'improve', text: '9\u00a0verbeterpunten' }]);
   // One of a kind is singular; a kind of none is left out, as are missing counts.
-  assert.deepEqual(kindLines([0, 0], [6, 1]), [{ kind: 'improve', text: '1\u00a0verbeterpunt · 6\u00a0punten' }]);
-  assert.deepEqual(kindLines([12, 1], [0, 0], false), [{ kind: 'fault', text: '1\u00a0fout' }]);
+  assert.deepEqual(kindLines(0, 1), [{ kind: 'improve', text: '1\u00a0verbeterpunt' }]);
+  assert.deepEqual(kindLines(1, 0), [{ kind: 'fault', text: '1\u00a0fout' }]);
   assert.deepEqual(kindLines(undefined, undefined), []);
 });
 
-test('a review moment names the choice, the better one and the reason', () => {
-  const why = 'je maat heeft de slag nog niet en de aas is hoog';
-  assert.equal(missedLine({ played: { card: 'TS' }, better: { card: 'AS' }, points: 18, why, text: `Speel ♠A: ${why}` }),
-    `♠10 gespeeld, ♠A 18\u00a0punten beter: ${why}`);
-  assert.equal(missedLine({ played: { suit: 'H' }, better: { suit: 'C' }, points: 14, why: 'je hebt de boer.', text: '' }),
-    '♥ als troef, ♣ 14\u00a0punten beter: je hebt de boer.');
-  assert.equal(missedLine({ played: { play: false }, better: { play: true }, points: 12, why: 'x.' }), 'Gepast, spelen 12\u00a0punten beter: x.');
-  assert.equal(missedLine({ played: { play: true }, better: { play: false }, points: 1, why: 'x.' }), 'Gespeeld, passen 1\u00a0punt beter: x.');
-  // A hint that opens otherwise follows as a sentence of its own.
-  assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' }, points: 9, why: '', text: 'Je maat heeft de slag: spek hem.' }),
-    '♥7 gespeeld, ♥10 9\u00a0punten beter. Je maat heeft de slag: spek hem.');
-  assert.deepEqual(strongLine({ played: { card: 'AS' }, why: 'de aas is hoog.' }), { what: '♠A', rest: ': de aas is hoog.' });
-  assert.deepEqual(strongLine({ played: { suit: 'C' }, why: '', text: 'Kies dit.' }), { what: '♣ als troef', rest: '. Kies dit.' });
-  assert.deepEqual(strongLine({ played: { play: true }, why: 'x.' }), { what: 'Gespeeld', rest: ': x.' });
+test('a review moment names the choice, the better one and the reason, without a number', () => {
+  const why = 'Jullie halen de laatste slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.';
+  assert.equal(missedLine({ played: { card: 'QD' }, better: { card: '7D' }, why }), `♦V gespeeld, ♦7 was beter geweest. ${why}`);
+  assert.equal(missedLine({ played: { suit: 'H' }, better: { suit: 'C' }, why: 'Je hebt de boer.' }), '♥ als troef, ♣ was beter geweest. Je hebt de boer.');
+  assert.equal(missedLine({ played: { play: false }, better: { play: true }, why: 'X.' }), 'Gepast, spelen was beter geweest. X.');
+  assert.equal(missedLine({ played: { play: true }, better: { play: false }, why: 'X.' }), 'Gespeeld, passen was beter geweest. X.');
+  // Without a reason, the heading alone.
+  assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' } }), '♥7 gespeeld, ♥10 was beter geweest.');
+  assert.deepEqual(strongLine({ played: { card: 'AS' }, why: 'De aas is hoog.' }), { what: '♠A gespeeld.', rest: ' De aas is hoog.' });
+  assert.deepEqual(strongLine({ played: { suit: 'C' }, why: '' }), { what: '♣ als troef gekozen.', rest: '' });
+  assert.deepEqual(strongLine({ played: { play: true }, why: 'X.' }), { what: 'Gespeeld.', rest: ' X.' });
 });
 
 test('the line over a hand counts its choices, strong moves, fouten and verbeterpunten, and what is still being graded', () => {
   const fine = { trick: 1, played: { card: '7H' } };
-  const strong = { trick: 2, played: { card: 'AS' }, alt: { card: '8S' }, points: 12, us: 6, them: -6 };
-  const missed = (trick, points, fault = false) => ({ trick, played: { card: 'TS' }, better: { card: 'AS' }, fault, points, us: points, them: 0 });
-  assert.equal(handSum([fine, fine, strong, missed(4, 18, true), fine, fine, fine]),
+  const strong = { trick: 2, played: { card: 'AS' }, alt: { card: '8S' }, inHand: 12 };
+  const missed = (trick, fault = false) => ({ trick, played: { card: 'TS' }, better: { card: 'AS' }, fault, inHand: 9 });
+  assert.equal(handSum([fine, fine, strong, missed(4, true), fine, fine, fine]),
     'Volgens Juf Jannie: 7\u00a0keuzes · 1\u00a0sterke zet · 1\u00a0fout');
-  assert.equal(handSum([fine, strong, strong, missed(4, 9), missed(6, 7), missed(7, 30, true)]),
+  assert.equal(handSum([fine, strong, strong, missed(4), missed(6), missed(7, true)]),
     'Volgens Juf Jannie: 6\u00a0keuzes · 2\u00a0sterke zetten · 1\u00a0fout · 2\u00a0verbeterpunten');
   // Parts of 0 are left out; the grades still out come last.
   assert.equal(handSum([fine]), 'Volgens Juf Jannie: 1\u00a0keuze');
@@ -255,14 +252,18 @@ test('the line over a hand counts its choices, strong moves, fouten and verbeter
   assert.equal(handSum(), '');
 });
 
-test('a review moment splits its points over the teams, with the chance of nat where it moved', () => {
-  assert.equal(outcomeLine({ us: 37, them: -23, nat: [69, 37], natThem: [0, 0] }), 'Jullie +37, zij −23; kans dat jullie nat gaan 69% → 37%');
-  assert.equal(outcomeLine({ us: 22, them: -24, nat: [0, 0], natThem: [30, 51] }), 'Jullie +22, zij −24; kans dat zij nat gaan 30% → 51%');
-  // A shift under 5 points of chance is left out; zero has no sign.
-  assert.equal(outcomeLine({ us: 0, them: -12, nat: [10, 14], natThem: [2, 0] }), 'Jullie 0, zij −12');
-  assert.equal(outcomeLine({ us: 6, them: -6, nat: [0, 0], natThem: [0, 0], alt: { card: '8S' } }), 'Tegenover ♠8: jullie +6, zij −6');
-  assert.equal(outcomeLine({ us: 8, them: 3, alt: { suit: 'C' } }), 'Tegenover ♣ als troef: jullie +8, zij +3');
-  assert.equal(outcomeLine({ us: 8, them: -3, alt: { play: false } }), 'Tegenover passen: jullie +8, zij −3');
+test('the line under a review moment: the points of this hand, and the chance of nat where it is named', () => {
+  assert.equal(outcomeLine({ inHand: 9, natThem: [34, 45] }), 'Scheelt 9\u00a0punten in dit potje · kans dat zij nat gaan 34% → 45%');
+  assert.equal(outcomeLine({ inHand: 1, nat: [0, 0] }), 'Scheelt 1\u00a0punt in dit potje');
+  // Nat alone when the points of the hand are not clear (inHand left out).
+  assert.equal(outcomeLine({ nat: [41, 35] }), 'Kans dat jullie nat gaan 41% → 35%');
+  // A strong move names the obvious option it beat.
+  assert.equal(outcomeLine({ inHand: 23, alt: { card: 'TS' } }), 'Tegenover ♠10: scheelt 23\u00a0punten in dit potje');
+  assert.equal(outcomeLine({ inHand: 8, alt: { suit: 'C' } }), 'Tegenover ♣ als troef: scheelt 8\u00a0punten in dit potje');
+  assert.equal(outcomeLine({ natThem: [20, 31], alt: { play: false } }), 'Tegenover passen: kans dat zij nat gaan 20% → 31%');
+  // Nothing it can back: no line.
+  assert.equal(outcomeLine({}), '');
+  assert.equal(outcomeLine({ alt: { card: '8S' } }), '');
 });
 
 test('think times read as seconds, then minutes', () => {
