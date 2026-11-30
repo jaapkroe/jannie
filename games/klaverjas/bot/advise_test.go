@@ -141,21 +141,10 @@ func TestAddParts(t *testing.T) {
 	}
 }
 
-// withParts sets the parts of the value of card c in res, per world.
-func withParts(res []playResult, c string, parts map[int]float64) {
-	for i := range res {
-		if res[i].card == card(c) {
-			for k, x := range parts {
-				res[i].parts[k] = int64(math.Round(x * float64(res[i].n)))
-			}
-		}
-	}
-}
-
 // TestTeachPick: the hint is the rule-based card with the reason of its
 // rule, unless the search rates another card higher by teachTolerance and
-// two standard errors: then that card, with where it gains. Never a false
-// kleintje boer.
+// two standard errors: then that card, with what it does better (pairWhy).
+// Never a false kleintje boer.
 func TestTeachPick(t *testing.T) {
 	// Partner led ♠V and an opponent trumped: ♠A or ♠8 into a lost trick.
 	d := build(t, 1, [4]string{"", "QS", "TC AH KH QH JH TH 9H 8H", "8S AS 7D 8D 9D TD JD QD"}, game.Clubs, game.Amsterdams, "QS TC")
@@ -174,12 +163,12 @@ func TestTeachPick(t *testing.T) {
 		{"noise: the rule's card", 3, 0.5, "8S", duck},
 		{"within two standard errors", 9, 6, "8S", duck},
 		{"a clear gain: the search's card, and where it gains", 9, 1, "AS",
-			"Speel ♠A: volgens de berekening levert dat gemiddeld 9 punten meer op dan ♠8, vooral in de punten van de latere slagen."},
+			"Speel ♠A: met ♠A halen jullie later in het potje meer punten dan met ♠8."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			res := fakeResults(&v, map[string]float64{"AS": 20 + c.gap, "8S": 20}, c.se)
-			withParts(res, "AS", map[int]float64{partPointsLater: c.gap})
+			withEvents(res, map[string][]playEvent{"AS": events(400, 0, playEvent{}, playEvent{raw: int16(c.gap)})})
 			got, text := teachPick(&m, res, pref, r)
 			if got != card(c.want) || text != c.wantText {
 				t.Errorf("got %v %q\nwant %v %q", got, text, c.want, c.wantText)
@@ -199,71 +188,109 @@ func TestTeachPick(t *testing.T) {
 		t.Fatalf("setup: pref %v, ♣7 fake %v", pref, m.fakeSignal(card("7C")))
 	}
 	res := fakeResults(&v, map[string]float64{"7C": 36, "KS": 30, "TH": 22}, 0.5)
-	withParts(res, "KS", map[int]float64{partPointsNow: 8})
+	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{now: 8, raw: 8})})
 	got, text := teachPick(&m, res, pref, r)
-	if want := "Speel ♠H: volgens de berekening levert dat gemiddeld 8 punten meer op dan ♥10, vooral in de punten van deze slag."; got != card("KS") || text != want {
+	if want := "Speel ♠H: met ♠H halen jullie in deze slag meer punten dan met ♥10."; got != card("KS") || text != want {
 		t.Errorf("got %v %q\nwant ♠H %q", got, text, want)
 	}
 }
 
-// TestSearchWhy: a card the search prefers gets how much more it brings
-// than the rule-based card, and the part of the value where mainly; two
-// parts when the largest is under 60% of the gap.
-func TestSearchWhy(t *testing.T) {
+// withEvents gives the cards of fake results the playouts evs, and the
+// others as many empty ones.
+func withEvents(res []playResult, evs map[string][]playEvent) {
+	for i := range res {
+		if ev, ok := evs[res[i].card.String()]; ok {
+			res[i].ev = ev
+		} else {
+			res[i].ev = make([]playEvent, res[i].n)
+		}
+	}
+}
+
+// TestPairWhy: the reason of a card against another, as a hint gives it
+// and as the review does with its Line. The difference in the hand comes
+// first, with what the playouts do differently, then a chance of nat that
+// moves by natNamed percentage points as the two are written (9 is not
+// named, 10 is, also from a difference of 9.25); nat alone when the hand
+// shows no clear difference; what comes to the other team when one goes
+// nat either way; a trick given up for more later. 400 fake playouts per
+// card, well under a millisecond.
+func TestPairWhy(t *testing.T) {
 	d := build(t, 0, [4]string{"AS TS 8S 7D 9D 7C 8C 9C", "", "", ""}, game.Hearts, game.Amsterdams, "")
 	v := turnView(d)
 	v.Legal = legalCards(v)
 	tab := tableFromView(&v)
 	m := newMover(&tab, v.Seat, setOf(v.Hand), setOf(v.Legal), 0.5)
-	head := "volgens de berekening levert dat gemiddeld 10 punten meer op dan ♠10, vooral "
+	const n = 400
+	last := func(k int, raw int16) []playEvent {
+		return events(n, k, playEvent{last: true, raw: raw}, playEvent{raw: raw})
+	}
+	theirRoem := func(k int, raw int16) []playEvent {
+		return events(n, k, playEvent{roemThem: 20, raw: raw}, playEvent{raw: raw})
+	}
+	lastSaid := "Jullie halen de laatste slag in 60% van de gevallen met ♠A, tegen 20% met ♠10."
 	for _, c := range []struct {
-		name       string
-		parts      map[int]float64
-		natA, natT int  // percent nat with ♠A and with ♠10
-		them       bool // the opponents play, so that is their nat
-		want       string
+		name        string
+		a, b        []playEvent // ♠A, ♠10
+		us, them    [2]int      // nat in 400 deals with ♠A and with ♠10
+		tip, review string
+		line        Line
 	}{
-		{"roem in this trick", map[int]float64{partRoemNow: 12, partPointsNow: -2}, 0, 0, false, "in de roem van deze slag."},
-		{"two parts", map[int]float64{partPointsLater: 5, partRoemLater: 5}, 0, 0, false,
-			"in de punten van de latere slagen en in de roem van de latere slagen."},
-		{"nat", map[int]float64{partNat: 10}, 10, 30, false, "doordat jullie minder vaak nat gaan (10% tegen 30%)."},
-		{"nat, they play", map[int]float64{partNat: 10}, 30, 10, true, "doordat de tegenstanders vaker nat gaan (30% tegen 10%)."},
-		{"nat by one percent", map[int]float64{partNat: 3}, 28, 29, false, "doordat jullie minder vaak nat gaan (28% tegen 29%)."},
-		{"nat by one percent, they play", map[int]float64{partNat: 3}, 29, 28, true, "doordat de tegenstanders vaker nat gaan (29% tegen 28%)."},
-		{"a change in nat that does not explain the gain", map[int]float64{partNat: 10}, 99, 100, false,
-			"doordat alle punten en roem naar de tegenstanders gaan als jullie nat gaan (100%)."},
-		{"a change in nat that does not explain the gain, they play", map[int]float64{partNat: 10}, 100, 99, true,
-			"doordat alle punten en roem naar jullie gaan als de tegenstanders nat gaan (100%)."},
-		{"nat either way", map[int]float64{partNat: 30, partRoemNow: -20}, 99, 99, false,
-			"doordat alle punten en roem naar de tegenstanders gaan als jullie nat gaan (99%)."},
-		{"nat either way, they play", map[int]float64{partNat: 30, partRoemNow: -20}, 100, 100, true,
-			"doordat alle punten en roem naar jullie gaan als de tegenstanders nat gaan (100%)."},
-		{"the higher share", map[int]float64{partNat: 10}, 100, 90, false,
-			"doordat alle punten en roem naar de tegenstanders gaan als jullie nat gaan (100%)."},
-		{"the higher share, they play", map[int]float64{partNat: 10}, 90, 100, true,
-			"doordat alle punten en roem naar jullie gaan als de tegenstanders nat gaan (100%)."},
-		{"nat and a second part", map[int]float64{partNat: 5.5, partRoemLater: 4.5}, 100, 100, false,
-			"doordat alle punten en roem naar de tegenstanders gaan als jullie nat gaan (100%) en in de roem van de latere slagen."},
-		{"nat beside a larger part", map[int]float64{partPointsNow: -2, partPointsLater: 7, partNat: 5}, 2, 34, false,
-			"in de punten van de latere slagen en doordat jullie minder vaak nat gaan (2% tegen 34%)."},
-		{"nat too small to name", map[int]float64{partPointsLater: 7, partNat: 3}, 2, 34, false, "in de punten van de latere slagen."},
-		{"pit", map[int]float64{partPit: 10}, 0, 0, false, "door de kans op pit."},
-		{"pit with nat the same", map[int]float64{partPit: 10}, 30, 30, false, "door de kans op pit."},
+		{"the hand and what differs", last(240, 10), last(80, 0), [2]int{}, [2]int{},
+			lastSaid, lastSaid, Line{Hand: 10}},
+		{"the hand and nat", last(240, 10), last(80, 0), [2]int{80, 120}, [2]int{},
+			lastSaid + " Jullie gaan zo ook minder vaak nat (20% tegen 30%).", lastSaid + " Jullie gaan zo ook minder vaak nat.",
+			Line{Hand: 10, Nat: [2]int{30, 20}}},
+		{"nat by 9 points: not named", last(240, 10), last(80, 0), [2]int{84, 120}, [2]int{},
+			lastSaid, lastSaid, Line{Hand: 10}},
+		{"nat by 9.25 points, written 30% and 20%: named", last(240, 10), last(80, 0), [2]int{81, 118}, [2]int{},
+			lastSaid + " Jullie gaan zo ook minder vaak nat (20% tegen 30%).", lastSaid + " Jullie gaan zo ook minder vaak nat.",
+			Line{Hand: 10, Nat: [2]int{30, 20}}},
+		{"their nat after their roem", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{180, 136},
+			"De tegenstanders maken later in het potje roem in 22% van de gevallen met ♠A, tegen 65% met ♠10. Zij gaan zo ook vaker nat (45% tegen 34%).",
+			"De tegenstanders maken later in het potje roem in 22% van de gevallen met ♠A, tegen 65% met ♠10. Zij gaan zo ook vaker nat.",
+			Line{Hand: 10, NatThem: [2]int{34, 45}}},
+		{"their nat after another fact", last(240, 10), last(80, 0), [2]int{}, [2]int{180, 136},
+			lastSaid + " De tegenstanders gaan zo ook vaker nat (45% tegen 34%).", lastSaid + " De tegenstanders gaan zo ook vaker nat.",
+			Line{Hand: 10, NatThem: [2]int{34, 45}}},
+		{"nat alone", last(240, 0), last(80, 0), [2]int{80, 120}, [2]int{},
+			"Met ♠A gaan jullie minder vaak nat (20% tegen 30%).", "Met ♠A gaan jullie minder vaak nat.", Line{Nat: [2]int{30, 20}}},
+		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136},
+			"Met ♠A gaan de tegenstanders vaker nat (45% tegen 34%).", "Met ♠A gaan de tegenstanders vaker nat.", Line{NatThem: [2]int{34, 45}}},
+		{"they go nat either way", events(n, n, playEvent{roem: -20, raw: -40}, playEvent{}), nil, [2]int{}, [2]int{400, 400},
+			"De tegenstanders gaan toch nat (100%). Dan krijgen jullie alle punten en roem, ook die van hen. Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10.",
+			"De tegenstanders gaan toch nat (100%). Dan krijgen jullie alle punten en roem, ook die van hen. Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10.",
+			Line{}},
+		{"less in this trick, more later", events(n, 240, playEvent{last: true, now: -10, raw: 10}, playEvent{now: -10, raw: 10}), last(80, 0),
+			[2]int{}, [2]int{},
+			"♠A brengt in deze slag minder op, maar dat haal je later terug. " + lastSaid, "♠A brengt in deze slag minder op, maar dat haal je later terug. " + lastSaid,
+			Line{Hand: 10}},
+		{"the trick given away", events(n, 240, playEvent{last: true, raw: 10}, playEvent{raw: 10}),
+			events(n, 80, playEvent{ours: bit(card("TS")), now: 20, last: true}, playEvent{ours: bit(card("TS")), now: 20}), [2]int{}, [2]int{},
+			"Met ♠A geef je deze slag vaker weg, maar dat haal je later terug. " + lastSaid, "Met ♠A geef je deze slag vaker weg, maar dat haal je later terug. " + lastSaid,
+			Line{Hand: 10}},
+		{"no clear difference in the hand, but in the playouts", last(240, 0), last(80, 0), [2]int{}, [2]int{}, lastSaid, lastSaid, Line{}},
+		{"nothing clear", nil, nil, [2]int{}, [2]int{},
+			"Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent.",
+			"Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent.", Line{}},
 	} {
 		res := fakeResults(&v, map[string]float64{"AS": 40, "TS": 30}, 1)
-		withParts(res, "AS", c.parts)
-		i, j := resultIndex(res, card("AS")), resultIndex(res, card("TS"))
-		tab.playing = m.seat.Team()
-		if c.them {
-			tab.playing = 1 - tab.playing
-			res[i].out.natThem = c.natA * res[i].n / 100
-			res[j].out.natThem = c.natT * res[j].n / 100
-		} else {
-			res[i].out.natUs = c.natA * res[i].n / 100
-			res[j].out.natUs = c.natT * res[j].n / 100
+		evs := map[string][]playEvent{}
+		if c.a != nil {
+			evs["AS"] = c.a
 		}
-		if got := m.searchWhy(res, i, j); got != head+c.want {
-			t.Errorf("%s: got %q\nwant %q", c.name, got, head+c.want)
+		if c.b != nil {
+			evs["TS"] = c.b
+		}
+		withEvents(res, evs)
+		i, j := resultIndex(res, card("AS")), resultIndex(res, card("TS"))
+		res[i].out.natUs, res[j].out.natUs = c.us[0], c.us[1]
+		res[i].out.natThem, res[j].out.natThem = c.them[0], c.them[1]
+		if got := m.searchWhy(res, i, j); got != lower(c.tip) {
+			t.Errorf("%s, the hint: got %q\nwant %q", c.name, got, lower(c.tip))
+		}
+		if got, line := m.pairWhy(res, i, j, forReview); got != c.review || line != c.line {
+			t.Errorf("%s, the review: got %q %+v\nwant %q %+v", c.name, got, line, c.review, c.line)
 		}
 	}
 }
@@ -280,8 +307,8 @@ func TestNatEitherWay(t *testing.T) {
 	}, game.Hearts, game.Amsterdams, "8C KC 7C JC AD 8D 7D 9D AS 9S QS TS KS JS JD 7H JH AH QH")
 	v := turnView(d)
 	a := Advise(v)
-	want := "Speel ♥10: volgens de berekening levert dat gemiddeld 20 punten meer op dan ♥8, " +
-		"vooral doordat alle punten en roem naar jullie gaan als de tegenstanders nat gaan (100%)."
+	want := "Speel ♥10: de tegenstanders gaan toch nat (100%). Dan krijgen jullie alle punten en roem, ook die van hen. " +
+		"Met ♥10 valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♥8."
 	if a.Card == nil || *a.Card != card("TH") || a.Text != want {
 		t.Errorf("got %v %q\nwant ♥10 %q", a.Card, a.Text, want)
 	}

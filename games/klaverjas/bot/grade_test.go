@@ -16,9 +16,11 @@ import (
 
 // TestGradeAgreesWithAdvise grades every option of every decision in a few
 // deals: the hint's option loses nothing, another option loses at most the
-// stake and names the hint's option and text, a fout is a choice that lost,
-// by at least faultGain, with a rule's option and its text, every grade carries the value
-// of every option it was graded by, and a lone legal card gets no grade.
+// stake and names the hint's option and text, a choice listed has a kind
+// that fits what it lost or gained and a reason (a choice not listed has
+// neither, nor a Line), a fout is a choice that lost, with a rule's option
+// and its text, every grade carries the value of every option it was
+// graded by, and a lone legal card gets no grade.
 func TestGradeAgreesWithAdvise(t *testing.T) {
 	deals := 6
 	if testing.Short() {
@@ -73,9 +75,12 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 					t.Fatalf("nat chance %v for %+v", g.Nat, c)
 				case (g.Gain > 0) != (g.Obvious != Choice{}):
 					t.Fatalf("strong grade %+v names the obvious option %+v", g, g.Obvious)
-				case g.Fault.Points > 0 && (g.Lost == 0 || g.Fault.Points < faultGain || g.Fault.Rule == Choice{} || g.Fault.Text == ""),
-					g.Fault.Points == 0 && g.Fault != Fault{}:
+				case g.Kind == KindFault && (g.Lost == 0 || g.Fault.Rule == Choice{} || g.Fault.Text == ""),
+					g.Kind != KindFault && g.Fault != Fault{}:
 					t.Fatalf("fout %s of %s", fmtGrade(g), fmtChoice(c))
+				case g.Kind == KindImprove && g.Lost == 0, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
+					(g.Kind == KindNone) != (g.Why == ""), g.Kind == KindNone && g.Line != Line{}:
+					t.Fatalf("kind of %s of %s", fmtGrade(g), fmtChoice(c))
 				case !outcomesAdd(g):
 					t.Fatalf("grade %+v: the outcomes do not add up to its points", g)
 				case !optionsAgree(g, c, options):
@@ -84,7 +89,7 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 				if g.Lost > 0 {
 					lost++
 				}
-				if g.Fault.Points > 0 {
+				if g.Kind == KindFault {
 					faults++
 				}
 			}
@@ -129,7 +134,7 @@ func outcomesAdd(g Grade) bool {
 	case g.Lost > 0:
 		f := g.Fault
 		return math.Abs(diff(g.Other)-diff(g.Played)-g.Lost) < 1e-6 && ok(g.Played) && ok(g.Other) &&
-			(f.Points == 0 || math.Abs(diff(f.Outcome)-diff(g.Played)-f.Points) < 1e-6 && ok(f.Outcome))
+			(g.Kind != KindFault || math.Abs(diff(f.Outcome)-diff(g.Played)-f.Points) < 1e-6 && ok(f.Outcome))
 	case g.Gain > 0:
 		return math.Abs(diff(g.Played)-diff(g.Other)-g.Gain) < 1e-6 && ok(g.Played) && ok(g.Other)
 	}
@@ -165,7 +170,7 @@ func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 	obvious, _ := value(g.Obvious)
 	rule, _ := value(g.Fault.Rule)
 	return math.Abs(hi-lo-g.Stake) < 1e-6 && (g.Lost == 0 || math.Abs(better-played-g.Lost) < 1e-6) &&
-		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6) && (g.Fault.Points == 0 || math.Abs(rule-played-g.Fault.Points) < 1e-6)
+		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6) && (g.Kind != KindFault || math.Abs(rule-played-g.Fault.Points) < 1e-6)
 }
 
 // sameGrade reports whether two grades are the same in every field.
@@ -193,6 +198,68 @@ func TestGradeTrump(t *testing.T) {
 	g := GradeChoice(v, Choice{Suit: ptr(game.Spades)})
 	if g.Lost < 50 || g.Better.Suit == nil || *g.Better.Suit != game.Hearts || !strings.HasPrefix(g.Text, "Kies ♥ als troef: ") {
 		t.Errorf("spades with only the ace: %+v", g)
+	}
+	// The review's reason is the hint's, without its opening, and the
+	// figures are those of hearts against spades.
+	if why := "Je hebt de boer, de nel en de aas, in totaal vijf harten. Daarnaast heb je drie azen. Je haalt het zo naar schatting vrijwel altijd."; g.Why != why ||
+		g.Kind == KindNone || g.Line.Hand != int(math.Round(g.Other.Hand-g.Played.Hand)) || g.Line.Hand < 50 {
+		t.Errorf("spades with only the ace, the review: %q %+v %v\nwant %q, the hand %.1f", g.Why, g.Line, g.Kind, why, g.Other.Hand-g.Played.Hand)
+	}
+}
+
+// TestGradeThreeCards: the review compares the card played with the better
+// one, also when the rule-based card is a third (here ♥8 played, ♦7
+// better, ♥V the rule's); the hint compares the better one with the
+// rule's. A deal of the seeded games of TestGradeAgreesWithAdvise, rebuilt
+// as dealt; one search, a few milliseconds.
+func TestGradeThreeCards(t *testing.T) {
+	var hands [4][]game.Card
+	for s, h := range [4]string{"QS AH JS AC 8C 7H KD KC", "KS QC 7S QD 9H KH 7C JC", "TD TH 9C 8S TC AS TS 9S", "AD 8D JH 7D 9D QH JD 8H"} {
+		hands[s] = game.MustParseCards(h)
+	}
+	d := game.NewDeal(0, hands, game.Utrechts, game.Amsterdams, game.Clubs)
+	if err := d.ChooseTrump(d.Voorhand(), game.Clubs); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range game.MustParseCards("JC TC") {
+		if err := d.Play(d.Turn(), c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v := turnView(d)
+	g := GradeChoice(v, Choice{Card: ptr(card("8H"))})
+	why := "Jullie maken later in het potje roem in 45% van de gevallen met ♦7, tegen 36% met ♥8. " +
+		"Met ♦7 zeg je ook tegen je maat: “speel ruiten, daar heb ik de hoogste van” (opseinen)."
+	if g.Kind != KindImprove || g.Better.Card == nil || *g.Better.Card != card("7D") || g.Why != why || g.Line != (Line{Hand: 11}) {
+		t.Errorf("♥8: %v %v %q %+v\nwant verbeterpunt ♦7 %q {Hand:11}", g.Kind, g.Better.Card, g.Why, g.Line, why)
+	}
+	if !strings.Contains(g.Text, "met ♥V") || strings.Contains(g.Text, "♥8") {
+		t.Errorf("the hint compares ♦7 with the rule's ♥V: %q", g.Text)
+	}
+}
+
+// TestKindOf: the kind of a choice from the figures of its pairs, as the
+// review shows it: a strong move whatever its figures, a fout when the
+// rule-based option beats the choice by faultGain and two standard errors
+// of expected value, any other loss a verbeterpunt.
+func TestKindOf(t *testing.T) {
+	rule := func(value, se float64) pairFacts { return pairFacts{value: value, valueSE: se} }
+	for _, c := range []struct {
+		name   string
+		lost   bool
+		rule   pairFacts
+		ruleOK bool
+		want   Kind
+	}{
+		{"a strong move", false, pairFacts{}, false, KindStrong},
+		{"the rule's option clearly better", true, rule(faultGain, 1), true, KindFault},
+		{"the rule's option under faultGain", true, rule(faultGain-0.1, 1), true, KindImprove},
+		{"the rule's option within two standard errors", true, rule(faultGain+2, 7), true, KindImprove},
+		{"no rule's option apart from the choice", true, rule(30, 1), false, KindImprove},
+	} {
+		if got := kindOf(c.lost, c.rule, c.ruleOK, pairFacts{}); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 
@@ -263,7 +330,7 @@ var breakdownDeals = flag.Int("grade.breakdown", 0, "grade breakdown: deals to p
 // TestGradeBreakdown shows where the points of large losses come from: a
 // player at normaal strength, the others playing the hint, its card
 // choices graded, and every loss of 30 points or more split into what the
-// two cards bring each team and the chance of nat. Run with
+// two cards bring each team, the hand and the chance of nat. Run with
 // -grade.breakdown 60 -v.
 func TestGradeBreakdown(t *testing.T) {
 	if *breakdownDeals == 0 {
@@ -293,9 +360,9 @@ func TestGradeBreakdown(t *testing.T) {
 					g := GradeChoice(v, Choice{Card: &c})
 					lost = append(lost, g.Lost)
 					if p, o := g.Played, g.Other; g.Lost >= 30 {
-						lines = append(lines, fmt.Sprintf("%5.1f: %s (%d) for %s (%d), trump %s, trick %d | us %+5.1f them %+5.1f | nat us %3.0f%% → %3.0f%%, them %3.0f%% → %3.0f%%",
+						lines = append(lines, fmt.Sprintf("%5.1f: %s (%d) for %s (%d), trump %s, trick %d | us %+5.1f them %+5.1f, in the hand %+5.1f | nat us %3.0f%% → %3.0f%%, them %3.0f%% → %3.0f%%",
 							g.Lost, game.CardShortNL(c), game.Points(c, v.Trump), game.CardShortNL(*g.Better.Card), game.Points(*g.Better.Card, v.Trump),
-							v.Trump.Symbol(), len(v.Tricks)+1, o.Us-p.Us, o.Them-p.Them, 100*p.NatUs, 100*o.NatUs, 100*p.NatThem, 100*o.NatThem))
+							v.Trump.Symbol(), len(v.Tricks)+1, o.Us-p.Us, o.Them-p.Them, o.Hand-p.Hand, 100*p.NatUs, 100*o.NatUs, 100*p.NatThem, 100*o.NatThem))
 					}
 				}
 				err = d.Play(s, c)

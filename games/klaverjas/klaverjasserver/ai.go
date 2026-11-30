@@ -68,11 +68,13 @@ type Fault struct {
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the
-// final scores of the player's team and of the opponents, and the chance
-// that the one or the other plays and goes nat.
+// final scores of the player's team and of the opponents, the chance that
+// the one or the other plays and goes nat, and the points and roem of the
+// hand, the team's minus the opponents', before nat and pit.
 type Outcome struct {
 	Us, Them       float64
 	NatUs, NatThem float64
+	Hand           float64
 }
 
 // Explanation is the engine's reasoning for one decision, for the

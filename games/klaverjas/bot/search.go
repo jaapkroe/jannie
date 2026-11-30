@@ -97,6 +97,7 @@ func value(r *game.HandResult, team int, aggr float64) int {
 type outcome struct {
 	us, them       int64 // the scores of the team searched for and of the opponents
 	natUs, natThem int   // deals where that team, or the opponents, played and went nat
+	hand           int64 // the hand's points and roem, that team's minus the opponents' (handDiff)
 }
 
 func (o *outcome) add(r *game.HandResult, team int) {
@@ -107,6 +108,7 @@ func (o *outcome) add(r *game.HandResult, team int) {
 	} else if r.Nat {
 		o.natThem++
 	}
+	o.hand += int64(handDiff(r, team))
 }
 
 func (o *outcome) merge(p outcome) {
@@ -114,6 +116,7 @@ func (o *outcome) merge(p outcome) {
 	o.them += p.them
 	o.natUs += p.natUs
 	o.natThem += p.natThem
+	o.hand += p.hand
 }
 
 // mean is the outcome per deal over n deals.
@@ -122,7 +125,22 @@ func (o outcome) mean(n int) Outcome {
 		return Outcome{}
 	}
 	f := float64(n)
-	return Outcome{Us: float64(o.us) / f, Them: float64(o.them) / f, NatUs: float64(o.natUs) / f, NatThem: float64(o.natThem) / f}
+	return Outcome{Us: float64(o.us) / f, Them: float64(o.them) / f, NatUs: float64(o.natUs) / f, NatThem: float64(o.natThem) / f,
+		Hand: float64(o.hand) / f}
+}
+
+// handDiff is the points and roem of hand r, team's minus the opponents',
+// before nat and pit: what was played, whoever scores it.
+func handDiff(r *game.HandResult, team int) int {
+	d := r.Points[team] + r.Roem[team] - r.Points[1-team] - r.Roem[1-team]
+	switch {
+	case !r.Pit:
+	case r.PitTeam == team:
+		d -= game.PitBonus
+	default:
+		d += game.PitBonus
+	}
+	return d
 }
 
 // runChunks runs f for every chunk on the configured number of goroutines.
@@ -195,15 +213,18 @@ type playResult struct {
 
 // playEvent is what one playout of a card did, in the terms of a hint's
 // reason (see diffWhy): which of the player's cards (in hand at the
-// decision) their team won, whether they won the last trick, the roem in
-// the card's own trick, ours minus theirs, and the points and roem of the
-// whole hand, ours minus theirs, before nat and pit. It is kept per world,
-// so that two cards can be compared in the same deals.
+// decision) their team won, whether they won the last trick, the roem and
+// the points and roem in the card's own trick, ours minus theirs, each
+// team's roem in the later tricks, and the points and roem of the whole
+// hand, ours minus theirs, before nat and pit. It is kept per world, so
+// that two cards can be compared in the same deals.
 type playEvent struct {
-	ours cardSet
-	roem int16
-	raw  int16
-	last bool
+	ours             cardSet
+	roem             int16 // the card's trick
+	raw              int16 // the whole hand
+	last             bool
+	now              int16 // the card's trick: points and roem
+	roemUs, roemThem int16 // the later tricks
 }
 
 // The parts of a card's value that a hint names (see searchWhy): in a hand
@@ -246,13 +267,6 @@ func addParts(p *[numParts]int64, start, mid, end [2][2]int, r *game.HandResult,
 	p[partRoemLater] += int64(d(end[1]) - d(mid[1]))
 }
 
-// rawDiff is the points and roem of deal d so far, team's minus the
-// opponents', before nat and pit.
-func rawDiff(d *game.Deal, team int) int {
-	p, r := d.HandPoints(), d.HandRoem()
-	return p[team] + r[team] - p[1-team] - r[1-team]
-}
-
 // part is part k of r's value per world.
 func (r playResult) part(k int) float64 {
 	if r.n == 0 {
@@ -274,13 +288,22 @@ func (r playResult) mean() float64 {
 // paired per-world differences. Pairing removes the luck of the deal that
 // both cards share, so it is much smaller than either mean's own error.
 func pairSE(res []playResult, i, j int) float64 {
-	n := float64(res[i].n)
-	if i == j || n < 2 {
+	if i == j {
 		return 0
 	}
-	d := float64(res[i].total-res[j].total) / n
-	v := float64(res[i].diffSq[j])/n - d*d
-	return math.Sqrt(max(v, 0) / (n - 1))
+	return pairedSE(res[i].total-res[j].total, res[i].diffSq[j], res[i].n)
+}
+
+// pairedSE is the standard error of the mean of n paired differences that
+// sum to sum, their squares to sq.
+func pairedSE(sum, sq int64, n int) float64 {
+	f := float64(n)
+	if n < 2 {
+		return 0
+	}
+	d := float64(sum) / f
+	v := float64(sq)/f - d*d
+	return math.Sqrt(max(v, 0) / (f - 1))
 }
 
 // resultIndex returns the index of card c in res, or -1.
@@ -354,10 +377,13 @@ func searchPlay(v *game.View, tab *table, cfg searchConfig, seed uint64, aggr fl
 				sums[ch][i] += vals[i]
 				outs[ch][i].add(&r, team)
 				if cfg.points {
-					addParts(&parts[ch][i], start, mid, [2][2]int{s.d.HandPoints(), s.d.HandRoem()}, &r, int(vals[i]), team)
-					roem := mid[1][team] - mid[1][1-team] - start[1][team] + start[1][1-team]
+					end := [2][2]int{s.d.HandPoints(), s.d.HandRoem()}
+					addParts(&parts[ch][i], start, mid, end, &r, int(vals[i]), team)
+					d := func(x [2]int) int { return x[team] - x[1-team] }
+					roem := d(mid[1]) - d(start[1])
 					evs[ch][i] = append(evs[ch][i], playEvent{ours: s.t.taken[team] & hand, roem: int16(roem),
-						raw: int16(rawDiff(&s.d, team)), last: s.t.leader.Team() == team})
+						raw: int16(d(end[0]) + d(end[1])), last: s.t.leader.Team() == team, now: int16(d(mid[0]) - d(start[0]) + roem),
+						roemUs: int16(end[1][team] - mid[1][team]), roemThem: int16(end[1][1-team] - mid[1][1-team])})
 				}
 				for j := range i {
 					d := vals[j] - vals[i]
@@ -416,8 +442,9 @@ type optionStats struct {
 	out   outcome
 	// diffSq[j] sums, over the worlds, the squared difference between this
 	// option's value and that of option j (a suit, or 0 spelen and 1
-	// passen), which is played out in the same worlds: see pairSE.
-	diffSq [game.NumSuits]int64
+	// passen), which is played out in the same worlds: see pairSE. handSq
+	// does the same for the hand's points and roem (handDiff).
+	diffSq, handSq [game.NumSuits]int64
 }
 
 func (o optionStats) mean() float64 {
@@ -439,26 +466,35 @@ func (o optionStats) madeRate() float64 {
 // pairSE is the standard error of o.mean() - p.mean(), where p is option j
 // in the same worlds (as pairSE of playResults).
 func (o optionStats) pairSE(p optionStats, j int) float64 {
-	n := float64(o.n)
-	if n < 2 || p.n != o.n {
+	if p.n != o.n {
 		return 0
 	}
-	d := float64(o.total-p.total) / n
-	v := float64(o.diffSq[j])/n - d*d
-	return math.Sqrt(max(v, 0) / (n - 1))
+	return pairedSE(o.total-p.total, o.diffSq[j], o.n)
 }
 
-// addPairs adds the squared differences of one world's values to stats;
-// skip is an option that was not played out (-1 for none).
-func addPairs(stats []optionStats, vals []int64, skip int) {
+// handSE is the standard error of o.outcome().Hand - p.outcome().Hand, as
+// pairSE.
+func (o optionStats) handSE(p optionStats, j int) float64 {
+	if p.n != o.n {
+		return 0
+	}
+	return pairedSE(o.out.hand-p.out.hand, o.handSq[j], o.n)
+}
+
+// addPairs adds the squared differences of one world's values and hands
+// (handDiff) to stats; skip is an option that was not played out (-1 for
+// none).
+func addPairs(stats []optionStats, vals, hands []int64, skip int) {
 	for i := range vals {
 		for j := range i {
 			if i == skip || j == skip {
 				continue
 			}
-			d := vals[i] - vals[j]
+			d, h := vals[i]-vals[j], hands[i]-hands[j]
 			stats[i].diffSq[j] += d * d
 			stats[j].diffSq[i] += d * d
+			stats[i].handSq[j] += h * h
+			stats[j].handSq[i] += h * h
 		}
 	}
 }
@@ -524,7 +560,7 @@ func searchTrump(v *game.View, cfg searchConfig, seed uint64, aggr float64) [gam
 		}
 		for _, w := range dealWorlds(v, rng, n) {
 			base := startDeal(v, &w)
-			var vals [game.NumSuits]int64
+			var vals, hands [game.NumSuits]int64
 			for s := game.Suit(0); s < game.NumSuits; s++ {
 				if v.Forced && s == v.Turned {
 					continue
@@ -534,7 +570,7 @@ func searchTrump(v *game.View, cfg searchConfig, seed uint64, aggr float64) [gam
 					panic("bot: trump: " + err.Error())
 				}
 				r := playOut(&d, sig, aggr, v.Seat)
-				vals[s] = int64(value(&r, team, appetite))
+				vals[s], hands[s] = int64(value(&r, team, appetite)), int64(handDiff(&r, team))
 				st := &stats[ch][s]
 				st.total += vals[s]
 				st.n++
@@ -543,7 +579,7 @@ func searchTrump(v *game.View, cfg searchConfig, seed uint64, aggr float64) [gam
 				}
 				st.out.add(&r, team)
 			}
-			addPairs(stats[ch][:], vals[:], skip)
+			addPairs(stats[ch][:], vals[:], hands[:], skip)
 		}
 	})
 	var out [game.NumSuits]optionStats
@@ -555,6 +591,7 @@ func searchTrump(v *game.View, cfg searchConfig, seed uint64, aggr float64) [gam
 			out[s].out.merge(stats[ch][s].out)
 			for j := range out[s].diffSq {
 				out[s].diffSq[j] += stats[ch][s].diffSq[j]
+				out[s].handSq[j] += stats[ch][s].handSq[j]
 			}
 		}
 	}
@@ -594,7 +631,7 @@ func searchBid(v *game.View, cfg searchConfig, seed uint64, aggr float64) (play,
 		rng := chunkRNG(seed, ch)
 		for _, w := range dealWorlds(v, rng, n) {
 			base := startDeal(v, &w)
-			var vals [2]int64
+			var vals, hands [2]int64
 			for opt := range 2 {
 				d := base
 				if err := d.Bid(v.Seat, opt == 0); err != nil {
@@ -609,7 +646,7 @@ func searchBid(v *game.View, cfg searchConfig, seed uint64, aggr float64) (play,
 					_ = d.ChooseTrump(s, bestTrumpNormal(w[s], true, v.Turned))
 				}
 				r := playOut(&d, sig, aggr, v.Seat)
-				vals[opt] = int64(value(&r, team, appetite))
+				vals[opt], hands[opt] = int64(value(&r, team, appetite)), int64(handDiff(&r, team))
 				st := &stats[ch][opt]
 				st.total += vals[opt]
 				st.n++
@@ -618,7 +655,7 @@ func searchBid(v *game.View, cfg searchConfig, seed uint64, aggr float64) (play,
 				}
 				st.out.add(&r, team)
 			}
-			addPairs(stats[ch][:], vals[:], -1)
+			addPairs(stats[ch][:], vals[:], hands[:], -1)
 		}
 	})
 	for ch := range chunks {
@@ -627,11 +664,13 @@ func searchBid(v *game.View, cfg searchConfig, seed uint64, aggr float64) (play,
 		play.made += stats[ch][0].made
 		play.out.merge(stats[ch][0].out)
 		play.diffSq[1] += stats[ch][0].diffSq[1]
+		play.handSq[1] += stats[ch][0].handSq[1]
 		pass.total += stats[ch][1].total
 		pass.n += stats[ch][1].n
 		pass.made += stats[ch][1].made
 		pass.out.merge(stats[ch][1].out)
 		pass.diffSq[0] += stats[ch][1].diffSq[0]
+		pass.handSq[0] += stats[ch][1].handSq[0]
 	}
 	return play, pass
 }

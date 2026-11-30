@@ -142,15 +142,22 @@ func chanceText(rate float64) string {
 	return "in " + strconv.Itoa(n) + " van de 10 potjes"
 }
 
+// trumpText is the hint to choose s as trump: "Kies ♥ als troef: " and
+// trumpWhy, after who must choose when everyone passed.
 func trumpText(v *game.View, s game.Suit, st optionStats) string {
+	text := "Kies " + s.Symbol() + " als troef: " + trumpWhy(v, s, st)
+	if v.Forced {
+		text = "Iedereen heeft gepast, dus jij moet kiezen (niet " + v.Turned.Symbol() + "). " + text
+	}
+	return text
+}
+
+// trumpWhy is the reason of trumpText; st is the search outcome of s.
+func trumpWhy(v *game.View, s game.Suit, st optionStats) string {
 	h := setOf(v.Hand)
 	n := h.countSuit(s)
 	name := game.SuitNameNL(s)
 	var b strings.Builder
-	if v.Forced {
-		b.WriteString("Iedereen heeft gepast, dus jij moet kiezen (niet " + v.Turned.Symbol() + "). ")
-	}
-	b.WriteString("Kies " + s.Symbol() + " als troef: ")
 	hon := trumpHonours(h, s)
 	switch {
 	case len(hon) > 0 && n == 1:
@@ -178,8 +185,17 @@ func sideAcesText(h cardSet, s game.Suit) string {
 	return ""
 }
 
-// bidText explains the bid advice; st is the search outcome of spelen.
+// bidText is the hint to play or pass: "Spelen: " or "Passen: " and
+// bidWhy.
 func bidText(v *game.View, play bool, st optionStats) string {
+	if play {
+		return "Spelen: " + bidWhy(v, play, st)
+	}
+	return "Passen: " + bidWhy(v, play, st)
+}
+
+// bidWhy is the reason of bidText; st is the search outcome of spelen.
+func bidWhy(v *game.View, play bool, st optionStats) string {
 	s := v.Turned
 	h := setOf(v.Hand)
 	n := h.countSuit(s)
@@ -194,9 +210,9 @@ func bidText(v *game.View, play bool, st optionStats) string {
 		case len(hon) > 0:
 			what = joinNL(hon) + " van " + s.Symbol() + " (" + numberNL(n) + " troeven in totaal)"
 		}
-		head := "Spelen: met " + what + " is je hand sterk genoeg."
+		head := "met " + what + " is je hand sterk genoeg."
 		if n == 0 {
-			head = "Spelen: ook zonder " + name + " is je hand sterk genoeg."
+			head = "ook zonder " + name + " is je hand sterk genoeg."
 		}
 		return head + sideAcesText(h, s) + " Je haalt het naar schatting " + chance + "."
 	}
@@ -215,7 +231,7 @@ func bidText(v *game.View, play bool, st optionStats) string {
 	default:
 		why = "je hebt " + joinNL(hon) + " van " + s.Symbol() + " en " + numberNL(n) + " " + name + ", maar de rest van je hand is te zwak"
 	}
-	head := "Passen: " + why + ". Als je speelt, haal je het naar schatting " + chance
+	head := why + ". Als je speelt, haal je het naar schatting " + chance
 	// The advice compares expected scores, not the chance of making it.
 	// At "6 van de 10" or worse nat is the reason; with better odds it
 	// is that passing scores more on average.
