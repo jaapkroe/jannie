@@ -11,8 +11,14 @@ import (
 // The reasons of play hints (games/klaverjas/README.md#package-bot). A
 // hint gives the reason of what chose its card: the rule of the rule-based
 // policy (ruleWhy), or, for a card the search rates clearly higher, how
-// much more it brings and in which part of the value (searchWhy). What the
-// card signals at the table is added as a note (signalNote).
+// much more it brings and in which part of the value (searchWhy). A
+// rule's reason is also the reason of a fout in the review, under the card
+// played, so it names its card, and says what tells it apart from another
+// legal card that would do the same: a higher card that wins too stays in
+// hand (otherWinners), another card would add roem (roemRisk). What the
+// card signals at the table is added as a note that names it
+// (signalNote). Sentences are short, not chained with a colon or a
+// semicolon (but before the words of a signal).
 
 // ruleWhy is the reason of rule r for card c, the text after "Speel ♠V: ".
 func (m *mover) ruleWhy(c game.Card, r rule) string {
@@ -44,7 +50,7 @@ func (m *mover) ruleWhy(c game.Card, r rule) string {
 	case ruleOnlyTrumps:
 		return "je hebt alleen nog troef."
 	case ruleSmear:
-		return m.partnerHas() + ", dus spek hem: " + m.smearWhy(c) + m.signalNote(c)
+		return m.partnerHas() + ", dus spek hem. " + m.smearWhy(c) + m.signalNote(c)
 	case ruleThrow:
 		text := m.partnerHas()
 		if why := m.keptWhy(m.richest(), c, false); why != "" {
@@ -52,16 +58,18 @@ func (m *mover) ruleWhy(c game.Card, r rule) string {
 		}
 		return text + ". " + m.discardWhy(c, false) + m.signalNote(c)
 	case ruleSecure:
-		return "je maat heeft de slag nog niet zeker. Daarmee neem je hem over" + m.unbeaten(c) + m.pointsSoFar(c) + "." + m.roemNote(c)
+		return "je maat heeft de slag nog niet zeker. Met " + cs + " neem je hem over" + m.unbeaten(c) + m.pointsSoFar(c) + "." +
+			m.otherWinners(c, true, true) + m.roemNote(c)
 	case ruleThrowUnsure:
-		return "je maat heeft de slag nog niet zeker, dus geef er geen punten bij. " + m.discardWhy(c, false) + m.signalNote(c)
+		return "je maat heeft de slag nog niet zeker, dus geef er geen punten bij. " + m.discardWhy(c, false) + m.roemRisk(c) + m.signalNote(c)
 	case ruleLastWin:
-		return "je speelt als laatste, dus daarmee is de slag van jou" + m.pointsSoFar(c) + "." + m.roemNote(c)
+		return "je speelt als laatste, dus met " + cs + " is de slag van jou" + m.pointsSoFar(c) + "." + m.otherWinners(c, false, true) + m.roemNote(c)
 	case ruleSafeWin:
 		if c.Suit == t.trump && t.led() != t.trump {
-			return "je kunt niet bekennen. Daarmee troef je in, en niemand na je kan nog overtroeven" + m.pointsSoFar(c) + "." + m.roemNote(c)
+			return "je kunt niet bekennen. Met " + cs + " troef je in, en niemand na je kan nog overtroeven" + m.pointsSoFar(c) + "." +
+				m.otherWinners(c, true, false) + m.roemNote(c)
 		}
-		return "daarmee pak je de slag" + m.unbeaten(c) + m.pointsSoFar(c) + "." + m.roemNote(c)
+		return "met " + cs + " pak je de slag" + m.unbeaten(c) + m.pointsSoFar(c) + "." + m.otherWinners(c, true, false) + m.roemNote(c)
 	case ruleCheapRuff:
 		return "je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. Je hoge troeven houd je achter de hand." +
 			m.roemNote(c)
@@ -74,7 +82,7 @@ func (m *mover) ruleWhy(c game.Card, r rule) string {
 	// ruleDuck
 	head := "je kunt de slag niet winnen"
 	if _, ok := m.bestWinner(false, false); ok {
-		head = "je kunt de slag niet zeker winnen: na jou kan er nog iemand overheen"
+		head = "je kunt de slag niet zeker winnen, want na jou kan er nog iemand overheen"
 	}
 	return head + ", dus geef zo weinig mogelijk weg. " + m.discardWhy(c, true) + m.signalNote(c)
 }
@@ -92,9 +100,9 @@ func (m *mover) cashWhy(c game.Card) string {
 		return text + " Daarna is je " + as + " de hoogste " + suit + "."
 	}
 	if !m.oppsMayTrump() {
-		return "dit is de hoogste " + suit + " die er nog is, en de tegenstanders hebben geen troef meer: een zekere slag."
+		return "dit is de hoogste " + suit + " die er nog is, en de tegenstanders hebben geen troef meer. Dat is een zekere slag."
 	}
-	return "dit is de hoogste " + suit + " die er nog is: haal de slag binnen voordat iemand kan troeven."
+	return "dit is de hoogste " + suit + " die er nog is. Haal de slag binnen voordat iemand kan troeven."
 }
 
 // leadWhy is the reason of leadCost for c, the cheapest sensible lead: the
@@ -106,9 +114,9 @@ func (m *mover) leadWhy(c game.Card) string {
 		// The roem term decided: the lead without it gives the opponents
 		// roem, or c brings roem for us.
 		if m.leadRoem(plain) < 0 {
-			return "met " + game.CardShortNL(plain) + " kunnen de tegenstanders in deze slag roem maken: " + m.runCards(plain) + "."
+			return "met " + game.CardShortNL(plain) + " kunnen de tegenstanders in deze slag roem maken, want " + m.runCards(plain) + "."
 		}
-		return "daarmee kan er in deze slag roem bij komen voor jullie: " + m.runCards(c) + "."
+		return "met " + game.CardShortNL(c) + " kan er in deze slag roem bij komen voor jullie, want " + m.runCards(c) + "."
 	}
 	if hi, ok := m.partnerHigh(s); ok && !m.oppMayRuff(s) {
 		return m.partnerSaid(hi) + "."
@@ -125,7 +133,7 @@ func (m *mover) leadWhy(c game.Card) string {
 	if c.Rank <= game.Nine {
 		return "een lage kaart kost weinig, en je hoge kaarten bewaar je voor later."
 	}
-	return "dit is je goedkoopste uitkomst: je hogere kaarten bewaar je voor later."
+	return "dit is je goedkoopste uitkomst. Je hogere kaarten bewaar je voor later."
 }
 
 // runCards says which cards still out could make roem with c in its
@@ -160,6 +168,68 @@ func (m *mover) unbeaten(c game.Card) string {
 	return ", tenzij iemand na je troeft"
 }
 
+// otherWinners is the sentence, starting with a space, on why c and not
+// another legal card that wins the trick too (with safe: and cannot be
+// beaten, as bestWinner): a higher one stays in hand, and with bank a
+// lower side card brings fewer points (rank and points go together); ""
+// without another.
+func (m *mover) otherWinners(c game.Card, safe, bank bool) string {
+	t := m.t
+	var higher []string
+	lower := false
+	for s := m.legal &^ bit(c); s != 0; s &= s - 1 {
+		x := game.CardFromIndex(trailing(s))
+		if !game.Beats(x, t.best, t.led(), t.trump) || safe && !m.safe(x, t.led()) ||
+			m.equivalent(x, c) && game.Points(x, t.trump) == game.Points(c, t.trump) { // ♥7 or ♥8: no difference
+			continue
+		}
+		if game.Beats(x, c, c.Suit, t.trump) {
+			higher = append(higher, game.CardShortNL(x))
+		} else if game.Points(x, t.trump) < game.Points(c, t.trump) {
+			lower = true
+		}
+	}
+	switch {
+	case len(higher) > 0:
+		return " Zo houd je de hogere " + joinNL(higher) + " over."
+	case bank && lower && c.Suit != t.trump:
+		return " Zo komen er de meeste punten in de slag."
+	}
+	return ""
+}
+
+// roemRisk is the sentence, starting with a space, on the roem that the
+// other legal cards would add to a trick that either team may take, those
+// that add more than c, with how much when they all add the same; "" when
+// none does.
+func (m *mover) roemRisk(c game.Card) string {
+	var names []string
+	var first game.Card
+	same := true
+	for s := m.legal; s != 0; s &= s - 1 {
+		x := game.CardFromIndex(trailing(s))
+		if m.roemGain(x) <= m.roemGain(c) {
+			continue
+		}
+		if names == nil {
+			first = x
+		}
+		same = same && m.roemGain(x) == m.roemGain(first)
+		names = append(names, game.CardShortNL(x))
+	}
+	if names == nil {
+		return ""
+	}
+	who := names[len(names)-1]
+	if len(names) > 1 {
+		who = strings.Join(names[:len(names)-1], ", ") + " of " + who
+	}
+	if !same {
+		return " Met " + who + " zou er roem bij komen, voor wie de slag haalt."
+	}
+	return " Met " + who + " zou er " + strconv.Itoa(m.roemGain(first)-m.roemGain(c)) + " roem bij komen (" + m.roemNames(first) + "), voor wie de slag haalt."
+}
+
 // certain reports whether w, winning the trick once the mover has played,
 // cannot be beaten: it is safe (no higher card of its suit behind, no
 // known void that trumps), and as a side card no opponent behind may hold
@@ -181,25 +251,28 @@ func (m *mover) certain(w game.Card) bool {
 }
 
 // smearWhy says what c gives to the partner's trick, and why the card with
-// the most points stays in hand when it does (keptWhy).
+// the most points stays in hand when it does (keptWhy): "Met ♣V komen er 3
+// punten en 40 roem bij (driekaart en stuk)."
 func (m *mover) smearWhy(c game.Card) string {
 	trump := m.t.trump
 	pts, roem := game.Points(c, trump), m.roemGain(c)
-	var text string
+	text := "Met " + game.CardShortNL(c) + " komen er "
 	switch {
 	case roem > 0 && pts > 0:
-		text = count(pts, "punt", "punten") + " en " + strconv.Itoa(roem) + " roem (" + m.roemNames(c) + ") erbij"
+		text += count(pts, "punt", "punten") + " en " + strconv.Itoa(roem) + " roem bij (" + m.roemNames(c) + ")."
 	case roem > 0:
-		text = strconv.Itoa(roem) + " roem (" + m.roemNames(c) + ") erbij"
+		text += strconv.Itoa(roem) + " roem bij (" + m.roemNames(c) + ")."
+	case pts == 1:
+		text = "Met " + game.CardShortNL(c) + " komt er 1 punt bij."
 	default:
-		text = count(pts, "punt", "punten") + " erbij"
+		text += strconv.Itoa(pts) + " punten bij."
 	}
 	if p := m.richest(); game.Points(p, trump) > pts {
 		if why := m.keptWhy(p, c, false); why != "" {
-			text += "; " + why
+			text += " " + capital(why) + "."
 		}
 	}
-	return text + "."
+	return text
 }
 
 // richest returns the legal side card worth the most points, or the first
@@ -282,9 +355,11 @@ func (m *mover) roemNote(c game.Card) string {
 // signalNote is the sentence, starting with a space, on what c tells the
 // partner at this table (games/klaverjas/README.md#seinen-signals): a
 // signal given truthfully, or a warning when the partner would read
-// something untrue; "" otherwise.
+// something untrue; "" otherwise. It names c, as a reason may compare two
+// cards.
 func (m *mover) signalNote(c game.Card) string {
 	t := m.t
+	cs := game.CardShortNL(c)
 	if t.n == 0 {
 		if !t.signalsBoer(m.seat, c) {
 			return ""
@@ -294,32 +369,32 @@ func (m *mover) signalNote(c game.Card) string {
 			name = "boer over boer"
 		}
 		if m.hand.has(jackOf(t.trump)) {
-			return " Zo zeg je ook dat jij de troefboer hebt (" + name + ")."
+			return " Met " + cs + " zeg je ook dat jij de troefboer hebt (" + name + ")."
 		}
-		return " Let op: je maat kan dit lezen als " + name + " (“ik heb de troefboer”), maar die heb je niet."
+		return " Je maat kan " + cs + " lezen als " + name + " (“ik heb de troefboer”), maar die heb je niet."
 	}
 	suit := game.SuitNameNL(c.Suit)
 	if ten, ok := t.aceSignal(c); ok {
 		switch {
 		case m.hand.has(ten):
-			return " Je hebt ook " + game.CardShortNL(ten) + ", en dat weet je maat nu (met de aas seinen): zonder de aas is je 10 de hoogste " +
+			return " Met " + cs + " zeg je ook dat je " + game.CardShortNL(ten) + " hebt (met de aas seinen). Zonder de aas is je 10 de hoogste " +
 				suit + " en kan die nog een slag halen."
 		case m.falseAce(c):
-			return " Let op: je maat kan dit lezen als “ik heb " + game.CardShortNL(ten) + " ook” (met de aas seinen), maar die heb je niet."
+			return " Je maat kan " + cs + " lezen als “ik heb " + game.CardShortNL(ten) + " ook” (met de aas seinen), maar die heb je niet."
 		}
 		return ""
 	}
 	if hi, ok := t.lowSignal(c); ok {
 		switch {
 		case m.hand.has(hi):
-			return " Zo zeg je ook tegen je maat: “speel " + suit + ", daar heb ik de hoogste van” (opseinen)."
+			return " Met " + cs + " zeg je ook tegen je maat: “speel " + suit + ", daar heb ik de hoogste van” (opseinen)."
 		case m.falseLow(c):
-			return " Let op: je maat kan dit lezen als “speel " + suit + ", daar heb ik de hoogste van” (opseinen), maar die heb je niet."
+			return " Je maat kan " + cs + " lezen als “speel " + suit + ", daar heb ik de hoogste van” (opseinen), maar die heb je niet."
 		}
 		return ""
 	}
 	if m.highDiscard(c) {
-		return " Met deze bijkaart zeg je ook dat je de hoogste " + suit + " niet hebt (afseinen)."
+		return " Met " + cs + " zeg je ook dat je de hoogste " + suit + " niet hebt (afseinen)."
 	}
 	return ""
 }

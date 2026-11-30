@@ -220,9 +220,9 @@ func bidText(v *game.View, play bool, st optionStats) string {
 	// At "6 van de 10" or worse nat is the reason; with better odds it
 	// is that passing scores more on average.
 	if st.madeRate() < 0.65 && st.mean() <= 0 {
-		return head + "; de kans op nat is te groot."
+		return head + ". De kans op nat is te groot."
 	}
-	return head + ", maar passen levert gemiddeld meer op: " + passReason(v, h) + "."
+	return head + ", maar passen levert gemiddeld meer op. " + capital(passReason(v, h)) + "."
 }
 
 // passReason says why passing pays although playing would usually succeed.
