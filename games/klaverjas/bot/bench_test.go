@@ -197,7 +197,6 @@ func BenchmarkHandLuck(b *testing.B) {
 	rng := rand.New(rand.NewPCG(61, 62))
 	d := game.NewDeal(3, game.Shuffle(rng), game.Utrechts, game.Amsterdams, 0)
 	v := d.View(1)
-	HandLuck(v) // the baseline, once per process
 	for b.Loop() {
 		HandLuck(v)
 	}
