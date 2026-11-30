@@ -165,7 +165,12 @@ empty period says so too.
 Practical: per game a card, and above them the number of games, of
 matches in play and of today's, with *Alle spellen bijwerken*, `git pull
 && make deploy GAME=all`, to copy. What *Bezig*, the version and
-*Laatste* mean is said once, under the cards. A game's card:
+*Laatste* mean is said once, under the cards. A version shows each
+commit in it by its first 7 characters, as git shortens them (`5b5dc66`,
+a game of the overlay `5b5dc66.da4fba9`), the whole version in its
+tooltip; so does the admin's own at the foot of every screen. *Partij*
+shows a match's version short too, and the whole one in its raw lines. A
+game's card:
 
 - its version: the `version` of its newest match record, which is what
   the server ran when it started that match, beside *Laatste*, that
