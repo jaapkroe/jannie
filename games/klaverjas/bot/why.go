@@ -501,6 +501,11 @@ const (
 	natEitherWay = 95
 )
 
+// natLeads is how many times what the event of a reason brings nat's part
+// of the value must be for nat to be the key instead (the owner, 30
+// November 2026).
+const natLeads = 2
+
 // pairFacts is what one option of a search brings against another in the
 // same deals: the difference in value, the difference in the hand's points
 // and roem before nat and pit (Outcome.Hand), each with its paired
@@ -593,11 +598,14 @@ type reason struct {
 // the playouts that brings the most (pairEvents), when there is one; the
 // details are how often, the fact of the position that explains it
 // (positionFact), who had the trick (trickState), each named chance of nat
-// and what res[i] signals that res[j] does not (pairSignal). Nat is the key
-// only when it is the only fact and moves in res[i]'s favour; when the
-// playing team goes nat either way and the hand shows no clear difference,
-// the reason is what then comes to the other team. A hint adds the
-// position's fact to the key, else the first detail.
+// and what res[i] signals that res[j] does not (pairSignal). Nat in
+// res[i]'s favour is the key when it is the only fact, or when its part of
+// the value (the value less the hand's points) is at least natLeads times
+// what the event brings: then its chance comes first among the details,
+// the event after it. When the playing team goes nat either way and the
+// hand shows no clear difference, the reason is what then comes to the
+// other team. A hint adds the position's fact to the key, else the first
+// detail.
 func (m *mover) pairReason(res []playResult, i, j int, f pairFacts) reason {
 	b, w := res[i], res[j]
 	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
@@ -612,7 +620,11 @@ func (m *mover) pairReason(res []playResult, i, j int, f pairFacts) reason {
 		if fact != "" && ev.kind == evLast {
 			r.key = "Met " + ws + " bewaard halen jullie vaker de laatste slag."
 		}
-		r.more = append(r.more, nat.more...)
+		if nat.key != "" && f.value-f.hand >= natLeads*ev.gain {
+			r = reason{key: nat.key, more: append(append(nat.more, r.key), r.more...)}
+		} else {
+			r.more = append(r.more, nat.more...)
+		}
 	} else {
 		r = reason{key: nat.key, more: appendSome(nat.more, m.trickState(b.card, w.card, f))}
 	}

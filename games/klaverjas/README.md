@@ -539,8 +539,11 @@ percentages are written, in a sentence of its own with the chance itself
 and what nat means: *De tegenstanders gaan nat in 45% van de gevallen
 met ♦V, tegen 34% met ♦7. Gaan zij nat, dan krijgen jullie alle punten
 en roem van het potje.* (the same when it goes against the better
-option). Nat is the key only when it is the only fact and moves in the
-better option's favour (*Met ♦V gaan de tegenstanders vaker nat.*); when
+option). Nat in the better option's favour is the key (*Met ♦B gaan
+jullie minder vaak nat.*) when it is the only fact, or when its part of
+the value (the value less the hand's points) is at least twice what the
+event brings (the owner, 30 November 2026); its chance then comes first
+among the details, the event after it. When
 the hand's points do not differ clearly and the playing team goes nat
 with both options in at least 95% of the deals, the key is what then
 goes to the other team (*De tegenstanders gaan toch nat, dus alle punten

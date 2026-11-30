@@ -212,13 +212,14 @@ func withEvents(res []playResult, evs map[string][]playEvent) {
 // TestPairReason: the reason of a card against another in its two layers,
 // as the review gives it (key and details, with its Line) and a hint (the
 // key with one detail, the position's fact first). The key is what the
-// playouts do differently, also when nat carries more of the value or the
-// hand shows no clear difference; how often among the details, with a
-// chance of nat after it that moves by natNamed percentage points either
-// way as the two are written (9 is not named, 10 is, also from a
-// difference of 9.25), in its own sentence. Nat is the key only when it is
-// the only fact and moves in the card's favour; when one team goes nat
-// either way, the key is what then comes to the other team. Without a fact
+// playouts do differently, also when the hand shows no clear difference;
+// how often among the details, with a chance of nat after it that moves by
+// natNamed percentage points either way as the two are written (9 is not
+// named, 10 is, also from a difference of 9.25), in its own sentence. Nat
+// in the card's favour is the key when it is the only fact, or when its
+// part of the value is at least natLeads times what the event brings, the
+// event then after its chance; when one team goes nat either way, the key
+// is what then comes to the other team. Without a fact
 // there is no key, and a hint says how much larger the difference with the
 // opponents gets and in which tricks, or that nat and pit count. 400 fake
 // playouts per card, well under a millisecond.
@@ -258,8 +259,11 @@ func TestPairReason(t *testing.T) {
 			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
 		{"nat by 9.25 points, written 30% and 20%: named", last(240, 10), last(80, 0), [2]int{81, 118}, [2]int{},
 			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
-		{"the event leads, though nat carries more of the value", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
+		{"the event leads, nat's part under twice what it brings (6 against 8)", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
 			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 4, Split: true}},
+		{"nat leads, its part twice what the event brings or more (10 against 2)", last(120, 0), last(80, 0), [2]int{80, 120}, [2]int{},
+			"Met ♠A gaan jullie minder vaak nat.", []string{ourNat, lastKey, "Dat gebeurt in 30% van de gevallen met ♠A, tegen 20% met ♠10.", lastFact},
+			"", Line{}},
 		{"their roem, their nat up after it", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{180, 136},
 			"Met ♠10 maken de tegenstanders later vaker roem.", []string{"Dat gebeurt in 65% van de gevallen met ♠10, tegen 22% met ♠A.", theirNat},
 			"", Line{Hand: 10, Split: true}},
