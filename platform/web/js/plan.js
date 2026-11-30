@@ -2,7 +2,7 @@
 // mobile.js. Without a subscription a player plays one game a day against
 // bots (a match, an Oefenen match or a lesson), not against Sterk, without
 // Analyse van de AI and at no table with other people; with Onbeperkt
-// spelen, everything, after a free first month where the store offers one. The store is the shell's
+// spelen, everything. A store may give its first month free. The store is the shell's
 // (Google Play, the App Store), or a test store in a build that has none to
 // ask; an app without a store (F-Droid) has no limits.
 import { app, h, icon, store, toast } from './util.js';
@@ -23,6 +23,8 @@ let shop = null;   // {test, plan(), buy(), restore()}: each a promise of {full,
 let full = true;   // a subscription (or no store at all)
 let price = '';    // the store's price a month, as it shows it ("€ 0,99")
 let trial = '';    // the free trial the store offers this player, as ISO 8601 ("P1M"), or ''
+let answered = false; // the store gave a plan in this page load
+let sheet = null;  // {body, render} of the sheet, while it may be on screen
 let storeName = '';
 let apple = false;
 const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -56,6 +58,7 @@ export function init(s, name, appStore = false) {
   app.locked = (key, value) => !full && ((key === 'ai' && value === 'sterk') || key === 'why');
   app.upsell = reason => open(reason);
   app.planRow = planRow;
+  app.online = allowOnline;
   refresh();
   // Back from the store's own screens (a purchase, a cancellation).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
@@ -64,12 +67,18 @@ export function init(s, name, appStore = false) {
 async function refresh(p = shop.plan()) {
   const r = await Promise.resolve(p).catch(() => ({}));
   if (typeof r.full === 'boolean') full = r.full;
-  if (r.price) price = r.price;
-  if (typeof r.full === 'boolean') {
+  // The trial comes with the price: an answer without the product (iOS
+  // offline) keeps both.
+  if (r.price) {
+    price = r.price;
     trial = typeof r.trial === 'string' ? r.trial : '';
+  }
+  if (typeof r.full === 'boolean') {
+    answered = true;
     store.setJSON('plan', { full, price, trial });
   }
   panels.refreshPrefs();
+  if (sheet?.body.isConnected) sheet.render();
 }
 
 // Whether a game against bots may start now: while today's game is not
@@ -77,11 +86,14 @@ async function refresh(p = shop.plan()) {
 export const allow = () => gate(left(), 'used');
 
 // Whether a table on the server, with other people, may be made or joined:
-// with a subscription only.
-export const allowOnline = () => gate(false, 'online');
+// with a subscription only (app.online).
+const allowOnline = () => gate(false, 'online');
 
+// Refused, the sheet says why; before the store's first answer it asks
+// again, and the sheet follows the answer (a subscriber on a new phone).
 function gate(ok, why) {
   if (!shop || full || ok) return true;
+  if (!answered) refresh();
   open(why);
   return false;
 }
@@ -108,7 +120,7 @@ function planRow() {
   const [line, note] = full
     ? ['Je hebt een abonnement', `Opzeggen doe je in ${storeName}.`]
     : left()
-      ? ['Vandaag nog één gratis spel', 'Zonder abonnement speel je één spel per dag.']
+      ? ['Vandaag nog één gratis spel', 'Zonder abonnement speel je één spel per dag tegen bots.']
       : ['Je spel van vandaag is gespeeld', 'Morgen kun je weer gratis spelen.'];
   return h('section', { class: 'set-group' },
     h('h3', { text: 'Onbeperkt spelen' }),
@@ -131,13 +143,12 @@ function open(reason) {
       toast(done);
     } else render();
   };
-  const free = trialWords(trial);
   const contact = globalThis.KJ_APP?.contact;
   const privacy = globalThis.KJ_APP?.privacy;
   const render = () => body.replaceChildren(...[
     why && !full ? h('p', { class: 'plan-why', text: why }) : null,
     full
-      ? h('p', { text: 'Bedankt voor je steun. Je speelt zo vaak je wilt, tegen sterkere bots en met de analyse van de AI.' })
+      ? h('p', { text: 'Bedankt voor je steun. Je speelt zo vaak je wilt, ook online met vrienden.' })
       : h('p', { text: 'Zonder abonnement speel je één potje per dag, tegen normale bots.' }),
     full ? null : h('p', { text: 'Steun ons met een abonnement en je kunt zo vaak spelen als je wilt, je krijgt een AI-spelanalyse en sterkere bots om tegen te spelen!' }),
     full ? null : h('button', {
@@ -145,11 +156,7 @@ function open(reason) {
       onclick: () => act(() => shop.buy(), 'Bedankt voor je steun.'),
     }, icon('play'), h('span', {}, h('b', { text: 'Onbeperkt spelen' }), price ? h('small', { text: `${price} per maand` }) : null)),
     full || price ? null : h('p', { class: 'sheet-note', text: `${capital(storeName)} is nu niet bereikbaar.` }),
-    // The price stays the plainest on the sheet (the App Store wants it so);
-    // a free month is told right below it.
-    h('p', { class: 'sheet-note', text: full ? `Opzeggen doe je in ${storeName}.`
-      : free ? `De ${free.what} ${free.is} gratis. Daarna betaal je per maand, tot je het abonnement opzegt in ${storeName}.`
-        : `Je betaalt per maand. Het abonnement loopt door tot je het opzegt in ${storeName}.` }),
+    h('p', { class: 'sheet-note', text: full ? `Opzeggen doe je in ${storeName}.` : renewal() }),
     h('button', { class: 'btn btn-ghost btn-block plan-act', type: 'button', onclick: () => act(() => shop.restore(), 'Je abonnement is hersteld.') }, 'Aankopen herstellen'),
     shop.test ? h('p', { class: 'sheet-note', text: 'Dit is een testwinkel. Je betaalt niets.' }) : null,
     shop.test && full ? h('button', { class: 'btn btn-ghost btn-block plan-act', type: 'button', onclick: () => { shop.stop(); full = false; refresh().then(render); } }, 'Testabonnement stoppen') : null,
@@ -159,18 +166,28 @@ function open(reason) {
       apple ? h('a', { href: APPLE_TERMS, text: 'Gebruiksvoorwaarden' }) : null) : null,
   ].filter(Boolean));
   const body = h('div', { class: 'plan-body' });
+  sheet = { body, render };
   render();
   const m = panels.openModal({ id: 'plan', title: 'Onbeperkt spelen', cls: 'm-plan', body });
 }
 
-// A free trial's length as the store gives it (ISO 8601: "P1M", "P2W") in
-// words: {what: 'eerste maand', is: 'is'}, or null for none.
-const UNITS = { D: ['dag', 'dagen'], W: ['week', 'weken'], M: ['maand', 'maanden'], Y: ['jaar', 'jaar'] };
+// The note below the buy button: a free trial, and how the subscription
+// renews. The price stays the plainest on the sheet (the App Store wants it
+// so), so a free month is told here.
+function renewal() {
+  const free = trialWords(trial);
+  return free ? `${capital(free)}. Daarna betaal je per maand, tot je het abonnement opzegt in ${storeName}.`
+    : `Je betaalt per maand. Het abonnement loopt door tot je het opzegt in ${storeName}.`;
+}
+
+// A free trial as the store gives its length (ISO 8601: "P1M", "P2W"), in
+// words: 'de eerste maand is gratis', or '' for none.
+const UNITS = { D: ['de', 'dag', 'dagen'], W: ['de', 'week', 'weken'], M: ['de', 'maand', 'maanden'], Y: ['het', 'jaar', 'jaar'] };
 function trialWords(iso) {
   const m = /^P([1-9][0-9]*)([DWMY])$/.exec(iso);
-  if (!m) return null;
-  const [one, more] = UNITS[m[2]];
-  return m[1] === '1' ? { what: `eerste ${one}`, is: 'is' } : { what: `eerste ${m[1]} ${more}`, is: 'zijn' };
+  if (!m) return '';
+  const [the, one, more] = UNITS[m[2]];
+  return m[1] === '1' ? `${the} eerste ${one} is gratis` : `de eerste ${m[1]} ${more} zijn gratis`;
 }
 
 // The test store of a build with no store to ask: a subscription is a word

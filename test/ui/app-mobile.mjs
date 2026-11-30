@@ -293,11 +293,10 @@ async function freeTier(browser) {
     await press(P, '#btn-new');
     await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'Nieuw spel\'s options after buying' });
     await closeModal(P);
-    // Stopped, the store offers no second free month.
-    await P.page.evaluate(() => localStorage.setItem('kj.testplan', '0'));
-    await P.page.reload({ waitUntil: 'networkidle0' });
-    await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home after stopping' });
+    // Stopped in the sheet, the store offers no second free month.
     await press(P, '#btn-plan');
+    await waitFor(P, () => [...document.querySelectorAll('.m-plan.open .plan-act')].some(b => b.textContent === 'Testabonnement stoppen'), { label: 'the sheet with the subscription' });
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-plan .plan-act')].find(b => b.textContent === 'Testabonnement stoppen').click());
     await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet after stopping' });
     const later = await P.page.$eval('.m-plan .plan-act.btn-go + .sheet-note', e => e.textContent);
     if (later.includes('gratis')) throw new Error(`after stopping, below the buy button: "${later}"`);

@@ -22,6 +22,9 @@ export const app = {
   locked: null,
   upsell: null,
   planRow: null,
+  // Whether a table with other people may be made or joined; in an app's
+  // free tier it may not, and the sheet says so (plan.js).
+  online: () => true,
 };
 
 // ---------- DOM ----------

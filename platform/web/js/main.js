@@ -240,9 +240,6 @@ app.send = send;
 app.leave = leave;
 app.create = create;
 app.join = join;
-// Whether a table with other people may be made or joined: in an app's
-// free tier, not without a subscription (the sheet says so).
-app.online = () => !mobile || mobile.allowOnline();
 
 function screen(name) {
   if (document.body.dataset.screen !== name) {
@@ -286,7 +283,7 @@ function send(m) {
 function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
   if (!name) return;
   if (mobile) {
-    if (!(start ? mobile.allow() : mobile.allowOnline())) return;
+    if (!(start ? mobile.allow() : app.online())) return;
     opts = mobile.fixOpts(opts);
   }
   // A game that starts at once has only bots: in an app it plays on the engine.
@@ -302,7 +299,11 @@ function join(code) {
   // In an app, the last game on the engine (after a reload it is gone with
   // the old worker, and the engine says so); any other code is the server's.
   const engine = !!mobile && store.get('engine', '') === code;
-  if (!engine && !app.online()) return;
+  if (!engine && !app.online()) {
+    // Refused at start-up (a room's address reopened): home, at its address.
+    if (!app.code && location.pathname !== '/') history.replaceState(history.state, '', '/');
+    return;
+  }
   const name = store.get('name', '') || DEFAULT_NAME;
   if (leaveLater?.code === code) leaveLater = null; // back to that seat after all
   net.use(engine ? 'engine' : 'server');

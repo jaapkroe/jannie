@@ -110,8 +110,12 @@ a match and Terugkijken stay.
   does not answer at the start leaves that page load without limits; the
   website has no limits anyway.
 - **Tables with other people** (`create` without `start`, a table joined
-  by its code or an invite) open the sheet instead, *Nieuw spel* before
-  its options; only the last game on the engine is joined without asking.
+  by its code or an invite) open the sheet instead (`app.online`), before
+  the options of *Nieuw spel* or a question for a name; only the last game
+  on the engine is joined without asking. A room's address reopened at the
+  start and refused leaves the home screen at `/`. Before the store's
+  first answer of the page load a refusal asks it again, and the sheet
+  follows the answer, so a subscriber on a new phone is let in.
 - **Locked choices** show a lock: Sterk in the options (a new game with a
   remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
   Instellingen opens with a line saying whether today's game is left, or
@@ -292,4 +296,6 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   shell sets it. Snel spelen plays a match with no connection to the
   server and its lobby shows no code, Oefenen and a lesson start on the
   engine, a reload comes home with the toast above, and *Nieuw spel*
-  makes a table on the server that a guest on the website joins.
+  makes a table on the server that a guest on the website joins. With the
+  test store, the free tier: one game a day, the locks (Sterk, *Analyse
+  van de AI*, *Nieuw spel*, a code), the free month, buying and stopping.

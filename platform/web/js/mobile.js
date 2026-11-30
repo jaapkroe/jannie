@@ -4,10 +4,10 @@
 // that starts at once (Snel spelen, Oefenen, a lesson) plays on the engine
 // in a worker; a table with other people plays on the server. An app from
 // a store has a free tier (plan.js, imported only then), whose checks
-// main.js asks here; without one they allow everything.
+// main.js asks here (and plan.js sets app.online); without one they allow
+// everything.
 let plan = null;
 export const allow = () => !plan || plan.allow();
-export const allowOnline = () => !plan || plan.allowOnline();
 export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
 export const seen = (prev, next) => plan?.seen(prev, next);
 

@@ -89,7 +89,7 @@ export function init(g) {
     if (document.body.classList.contains('busy')) return; // already joining
     if (!E.invite.hidden) {
       sound.unlock();
-      if (currentName()) app.join(E.inviteCode);
+      if (app.online() && currentName()) app.join(E.inviteCode);
     } else if (CODE_RE.test(E.code.value)) joinCode(E.code.value);
     else {
       saveName();
@@ -186,7 +186,7 @@ export function showInvite(code) {
   E.name.enterKeyHint = 'go';
   E.invite.replaceChildren(
     h('p', { class: 'invite-txt' }, 'Je bent uitgenodigd voor spel ', h('b', { class: 'code-inline', text: code })),
-    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (currentName()) app.join(code); } },
+    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (app.online() && currentName()) app.join(code); } },
       h('span', { class: 'hero-ico', 'aria-hidden': 'true' }, icon('enter')),
       h('span', { class: 'hero-txt' }, h('b', { text: 'Meedoen' }), h('small', { text: 'Vul je naam in en schuif aan' }))),
     h('button', { class: 'btn btn-link', type: 'button', onclick: () => { history.replaceState(history.state, '', '/'); show(); } }, 'Liever zelf een spel beginnen'));
@@ -217,7 +217,7 @@ function joinCode(v) {
     return;
   }
   sound.unlock();
-  if (!currentName()) return;
+  if (!app.online() || !currentName()) return;
   E.code.blur();
   app.join(code);
 }
