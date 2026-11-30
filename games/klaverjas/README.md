@@ -894,8 +894,8 @@ player's team's roem nobody called ([Roem melden](#roem-melden); [0,0] when
 roem is written automatically), `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
 moments each, those with the most points of expected value, in the order
-played: `{"hand":5,"trick":3,"played":{"card":"QD"},"better":{"card":"7D"},"inHand":7,
-"nat":[22,14],"why":"In deze slag brengt ♦7 minder op, …","table":Trick}`
+played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"inHand":9,
+"natThem":[34,45],"why":"De tegenstanders maken later in het potje roem in 22% …","table":Trick}`
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
@@ -907,9 +907,9 @@ same two options: `inHand` the points and roem of the hand, before nat and
 pit, that the stronger option (`better`, or the strong move) brings more,
 rounded, and `nat` and `natThem` the chance in percent that the player's
 team, or the opponents, played and went nat, with the weaker option and
-with the stronger one; each left out when the reason does not name it
-(`inHand` when the difference is not clear, a chance when it does not move
-by 10 percentage points in the stronger option's favour). While `pending` is
+with the stronger one; each left out when not named (`inHand` when the
+difference is under 3 or two paired standard errors, a chance when it
+moves by less than 10 percentage points). While `pending` is
 true only `id` and `pending` mean anything. `hands` is 0 for a player who
 took a seat over during a hand and saw no deal: no *Jouw kaarten* then.
 `speed` (null when none of the player's decisions was timed, [Spelanalyse on the server](#spelanalyse-on-the-server)), times in
@@ -924,7 +924,7 @@ trump), its tricks and the player's graded decisions in it
 ([Spelanalyse on the server](#spelanalyse-on-the-server); always an array, `[]` when none); the hand's result is the
 score sheet's row (`hand`). A choice is a moment without `hand`, `cards`
 and `table`, in trick order, within trick 0 a bid before a trump choice:
-`{"trick":3,"played":{"card":"QD"},"better":{"card":"7D"},"inHand":7,"nat":[22,14],"why":"…"}`.
+`{"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"inHand":9,"natThem":[34,45],"why":"…"}`.
 `trick` and `played` are always there; a decision listed as a fout or a
 verbeterpunt has `better` (and `fault` for a fout), a strong move `alt`,
 both with `inHand`, `nat`, `natThem` and `why` as in a moment; a decision
@@ -1383,8 +1383,8 @@ least 10 points more, the chance of nat counted, explained by that rule;
 better option the calculation found, or a rule's option less than 10
 points better; *Sterke zet (wit)*; under a moment what it makes up in
 this hand in points and roem, without nat and pit, and the chance of nat
-when it moves by at least 10 percentage points, from the weaker option
-to the stronger), potjes and keuzes, then
+when it moves by at least 10 percentage points either way, from the
+weaker option to the stronger), potjes and keuzes, then
 *Jouw kaarten* (*Boven gemiddeld (+8)*, *Gemiddeld (+1)* within ±4,
 *Onder gemiddeld (−6)*: points per potje, ⓘ), *Sterke zetten*, *Laten
 liggen* (a line per kind with a dot in its colour, *2 fouten* and *9
@@ -1401,19 +1401,20 @@ per zet* and *Jij wachtte op de anderen* (`timeText`: "0,8 s", "48 s",
 "6 min 10 s"). Below, the listed moments, each with a bar in the colour
 of its kind (red a fout, yellow a verbeterpunt, white a strong move) and
 its kind after the place, then the choice and the better option without a
-number and the reason (`missedLine`, 16 px): *Potje 3, slag 4 ·
-verbeterpunt* over *♦V gespeeld, ♦7 was beter geweest. In deze slag brengt
-♦7 minder op, maar dat haal je later terug. Jullie halen de laatste slag
-in 93% van de gevallen met ♦7, tegen 81% met ♦V.* (*♥ als troef, ♣ was
-beter geweest. …*, *Gepast, spelen was beter geweest. …*; a fout names the
-rule's option and gives its rule; a strong move *Potje 2, slag 7 · sterke
-zet* over ***♠8 gespeeld.*** and its reason), each with the line of figures
+number and the reason (`missedLine`, 16 px in this list): *Potje 3, slag 4
+· verbeterpunt* over *♦V gespeeld, ♦7 was beter geweest. In deze slag
+brengt ♦7 minder op, maar dat haal je later terug. Jullie halen de laatste
+slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.* (*♥ als troef
+gekozen, ♣ was beter geweest. …*, *Gepast, spelen was beter geweest. …*;
+a fout names the rule's option and gives its rule; a strong move *Potje
+2, slag 7 · sterke zet* over ***♠8 gespeeld**, ♠10 lag meer voor de hand.*
+and its reason, *♣ als troef gekozen, ♥ lag meer voor de hand.*,
+*Gespeeld, passen lag meer voor de hand.*), each with the line of figures
 under it (`outcomeLine`, in `--ink-2`): *Scheelt 9 punten in dit potje ·
-kans dat zij nat gaan 34% → 45%*, *Kans dat jullie nat gaan 41% → 35%*
-when only nat is clear, for a strong move *Tegenover ♠10: scheelt 23
-punten in dit potje*, and no line when the reason names neither. A screen
-reader hears a card by its full name (*♦V*: ruitenvrouw), a suit alone by
-its name and the arrow as *naar*. A tap
+kans dat zij nat gaan 34% → 45%*, *Kans dat jullie nat gaan 41% → 29%*
+when only nat is clear, and no line when neither is named. A screen
+reader hears a card by its name as on the table (`cardName`, *♦V*:
+ruiten vrouw), a suit alone by its name and the arrow as *naar*. A tap
 opens the replay (owner 'review', every hand of `replay`) at that moment;
 *Potjes terugkijken* opens it at the first hand. A moment is disabled
 when its hand is not in `replay` (looked up by number). The header line
@@ -1461,7 +1462,9 @@ trump choice. A step shows no choice of another trick: no box where the
 trick shown has none. A choice the review lists reads as in the
 Spelanalyse (*Potje 5, slag 3 · fout*, *♠10 gespeeld, ♠A was beter
 geweest. …*, its line of figures; *Potje 2, slag 7 · sterke zet*, *♠8
-gespeeld. …*); one it does not list has no text.
+gespeeld, ♠10 lag meer voor de hand. …*), at the box's own size, smaller
+than the list's, so that the hands and the bar stay in view on a phone;
+one it does not list has no text.
 Every graded decision has the robot on the right of its box (*Analyse
 van de AI*), where it shows: always at game over, in the 'review' replay
 and in a 'hand' replay from the score sheet, and in the 'hand' replay

@@ -2671,8 +2671,13 @@
 
 .rv-text {
   grid-column: 1;
-  font-size: 16px;
   color: var(--ink-2);
+}
+
+/* The Spelanalyse's list reads larger; the replay's box under the table
+   keeps its size, so the hands and the step bar stay in view. */
+.rv-moment .rv-text {
+  font-size: 16px;
 }
 
 .rv-text b {

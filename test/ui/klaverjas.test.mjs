@@ -225,14 +225,16 @@ test('the kinds of a review moment, and how many of each kind', () => {
 test('a review moment names the choice, the better one and the reason, without a number', () => {
   const why = 'Jullie halen de laatste slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.';
   assert.equal(missedLine({ played: { card: 'QD' }, better: { card: '7D' }, why }), `♦V gespeeld, ♦7 was beter geweest. ${why}`);
-  assert.equal(missedLine({ played: { suit: 'H' }, better: { suit: 'C' }, why: 'Je hebt de boer.' }), '♥ als troef, ♣ was beter geweest. Je hebt de boer.');
+  assert.equal(missedLine({ played: { suit: 'H' }, better: { suit: 'C' }, why: 'Je hebt de boer.' }), '♥ als troef gekozen, ♣ was beter geweest. Je hebt de boer.');
   assert.equal(missedLine({ played: { play: false }, better: { play: true }, why: 'X.' }), 'Gepast, spelen was beter geweest. X.');
   assert.equal(missedLine({ played: { play: true }, better: { play: false }, why: 'X.' }), 'Gespeeld, passen was beter geweest. X.');
   // Without a reason, the heading alone.
   assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' } }), '♥7 gespeeld, ♥10 was beter geweest.');
-  assert.deepEqual(strongLine({ played: { card: 'AS' }, why: 'De aas is hoog.' }), { what: '♠A gespeeld.', rest: ' De aas is hoog.' });
-  assert.deepEqual(strongLine({ played: { suit: 'C' }, why: '' }), { what: '♣ als troef gekozen.', rest: '' });
-  assert.deepEqual(strongLine({ played: { play: true }, why: 'X.' }), { what: 'Gespeeld.', rest: ' X.' });
+  // A strong move names the obvious option it beat.
+  assert.deepEqual(strongLine({ played: { card: 'AS' }, alt: { card: '8S' }, why: 'De aas is hoog.' }),
+    { what: '♠A gespeeld', rest: ', ♠8 lag meer voor de hand. De aas is hoog.' });
+  assert.deepEqual(strongLine({ played: { suit: 'C' }, alt: { suit: 'H' }, why: '' }), { what: '♣ als troef gekozen', rest: ', ♥ lag meer voor de hand.' });
+  assert.deepEqual(strongLine({ played: { play: true }, alt: { play: false }, why: 'X.' }), { what: 'Gespeeld', rest: ', passen lag meer voor de hand. X.' });
 });
 
 test('the line over a hand counts its choices, strong moves, fouten and verbeterpunten, and what is still being graded', () => {
@@ -255,13 +257,13 @@ test('the line over a hand counts its choices, strong moves, fouten and verbeter
 test('the line under a review moment: the points of this hand, and the chance of nat where it is named', () => {
   assert.equal(outcomeLine({ inHand: 9, natThem: [34, 45] }), 'Scheelt 9\u00a0punten in dit potje · kans dat zij nat gaan 34% → 45%');
   assert.equal(outcomeLine({ inHand: 1, nat: [0, 0] }), 'Scheelt 1\u00a0punt in dit potje');
-  // Nat alone when the points of the hand are not clear (inHand left out).
-  assert.equal(outcomeLine({ nat: [41, 35] }), 'Kans dat jullie nat gaan 41% → 35%');
-  // A strong move names the obvious option it beat.
-  assert.equal(outcomeLine({ inHand: 23, alt: { card: 'TS' } }), 'Tegenover ♠10: scheelt 23\u00a0punten in dit potje');
-  assert.equal(outcomeLine({ inHand: 8, alt: { suit: 'C' } }), 'Tegenover ♣ als troef: scheelt 8\u00a0punten in dit potje');
-  assert.equal(outcomeLine({ natThem: [20, 31], alt: { play: false } }), 'Tegenover passen: kans dat zij nat gaan 20% → 31%');
-  // Nothing it can back: no line.
+  // Nat alone when the points of the hand are not clear (inHand left out),
+  // and both chances of a bid.
+  assert.equal(outcomeLine({ nat: [41, 29] }), 'Kans dat jullie nat gaan 41% → 29%');
+  assert.equal(outcomeLine({ nat: [40, 0], natThem: [0, 22] }), 'Kans dat jullie nat gaan 40% → 0% · kans dat zij nat gaan 0% → 22%');
+  // A strong move's line is the same: its text names the option it beat.
+  assert.equal(outcomeLine({ inHand: 23, alt: { card: 'TS' } }), 'Scheelt 23\u00a0punten in dit potje');
+  // Nothing named: no line.
   assert.equal(outcomeLine({}), '');
   assert.equal(outcomeLine({ alt: { card: '8S' } }), '');
 });

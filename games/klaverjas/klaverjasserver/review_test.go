@@ -559,7 +559,7 @@ func TestReviewPerHand(t *testing.T) {
 func TestGradedOrder(t *testing.T) {
 	t.Parallel()
 	rv := &review{}
-	clubs, hearts, spades, no := game.Clubs, game.Hearts, game.Spades, false
+	clubs, hearts, spades, yes, no := game.Clubs, game.Hearts, game.Spades, true, false
 	cards := game.MustParseCards("7S AS")
 	before, first, second := &game.View{HandNo: 2}, &game.View{HandNo: 2, Tricks: []game.Trick{}}, &game.View{HandNo: 2, Tricks: make([]game.Trick, 1)}
 	rv.keep(second, Choice{Card: &cards[0]}, Grade{Stake: 20, Worlds: 400, Options: []Option{
@@ -569,7 +569,7 @@ func TestGradedOrder(t *testing.T) {
 		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, Line: Line{Hand: 11, Nat: [2]int{42, 20}}})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
 		Kind: "sterk", Why: fakeWhy, Line: Line{NatThem: [2]int{10, 25}}})
-	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &no}})
+	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &yes}})
 	want := `[{"trick":0,"played":{"play":false}},` +
 		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"inHand":11,"nat":[42,20],"why":"Zo kiest de vuistregel."},` +
 		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"natThem":[10,25],"why":"Met de eerste kaart die mag halen jullie meer."},` +

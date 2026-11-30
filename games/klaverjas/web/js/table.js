@@ -2,7 +2,7 @@
 // the animation for every server event (deal, play, trick, collect, ...),
 // and the table's overlays (score sheet, last trick, trump info, manual,
 // hand summary, game over, Spelanalyse, replay, the AI's reasoning).
-import { createCard, createBack, cardShort } from './cards.js';
+import { createCard, createBack, cardShort, cardName, SUITS, RANKS } from './cards.js';
 import { sound } from './sound.js';
 import {
   app, h, clear, prefs, savePrefs, toast, wait, dur, anim, sleep, EASE, seatCount, nameOf, suitSym, suitName, suitText, isRed,
@@ -2363,14 +2363,14 @@ const KIND_INFO = [
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de voor de hand liggende keuze minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
 const LINE_INFO = 'Onder elk moment staat wat het in dit potje scheelt aan punten en roem, zonder nat en pit. Verschuift de kans op nat minstens 10 procentpunt, dan staat die er ook, van de zwakkere naar de sterkere keuze. Is het verschil in het potje niet duidelijk, dan staat alleen de kans op nat er.';
 
-// Dutch names of a suit, alone and in a card's name, and of the ranks, as
-// a screen reader says them (spoken).
-const SUIT_NL = { '♣': ['klaveren', 'klaver'], '♦': ['ruiten', 'ruiten'], '♥': ['harten', 'harten'], '♠': ['schoppen', 'schoppen'] };
-const RANK_NL = { A: 'aas', H: 'heer', V: 'vrouw', B: 'boer', 10: 'tien', 9: 'negen', 8: 'acht', 7: 'zeven' };
+// The suit and rank codes of a card as the texts write it ("♦V": D, Q).
+const SUIT_OF = Object.fromEntries(Object.entries(SUITS).map(([code, s]) => [s.symbol, code]));
+const RANK_OF = Object.fromEntries(Object.entries(RANKS).map(([code, shown]) => [shown, code]));
 
 // A text of the Spelanalyse with its suit symbols coloured (suitify), and
-// for a screen reader every card named in full ("♦V": ruitenvrouw), a suit
-// alone by its name and the arrow of a chance as "naar".
+// for a screen reader every card named as on the table ("♦V": cardName,
+// "ruiten vrouw"), a suit alone by its name and the arrow of a chance as
+// "naar".
 function spoken(text) {
   const frag = document.createDocumentFragment();
   String(text).split(/([♣♦♥♠](?:10|[AHVB987])?|→)/).forEach((part, k) => {
@@ -2378,8 +2378,8 @@ function spoken(text) {
       if (part) frag.append(part);
       return;
     }
-    const [alone, of] = SUIT_NL[part[0]] || [];
-    const said = part === '→' ? 'naar' : part.length > 1 ? of + RANK_NL[part.slice(1)] : alone;
+    const suit = SUIT_OF[part[0]];
+    const said = part === '→' ? 'naar' : part.length > 1 ? cardName(RANK_OF[part.slice(1)] + suit) : SUITS[suit].name;
     frag.append(h('span', { 'aria-hidden': 'true' }, suitify(part)), h('span', { class: 'sr-only', text: said }));
   });
   return frag;

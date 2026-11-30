@@ -272,24 +272,24 @@ export function kindLines(faults, improvements) {
     .map(([kind, n]) => ({ kind, text: count(n, ...KINDS[kind]) }));
 }
 
-// A strong move: what was chosen ("♠A gespeeld.", "♣ als troef gekozen.",
-// "Gespeeld.", "Gepast.") and the rest of the line, the reason.
+// A choice as the review names it: "♠A gespeeld", "♣ als troef gekozen",
+// "Gespeeld", "Gepast"; an option it is measured against: "♠A", "♣",
+// "spelen", "passen".
+const chosenText = c => (c.card ? `${cardShort(c.card)} gespeeld` : c.suit ? `${suitSym(c.suit)} als troef gekozen` : c.play ? 'Gespeeld' : 'Gepast');
+const optionText = c => (c.card ? cardShort(c.card) : c.suit ? suitSym(c.suit) : c.play ? 'spelen' : 'passen');
+
+// A strong move: what was chosen ("♠8 gespeeld") and the rest of the line,
+// the obvious option it beat and the reason: ", ♠10 lag meer voor de hand.
+// …".
 export function strongLine(m) {
-  const c = m.played || {};
-  const what = c.card ? `${cardShort(c.card)} gespeeld` : c.suit ? `${suitSym(c.suit)} als troef gekozen` : c.play ? 'Gespeeld' : 'Gepast';
-  return { what: `${what}.`, rest: m.why ? ` ${m.why}` : '' };
+  return { what: chosenText(m.played || {}), rest: `, ${optionText(m.alt || {})} lag meer voor de hand.` + (m.why ? ` ${m.why}` : '') };
 }
 
 // Points left on the table: "♠10 gespeeld, ♠A was beter geweest.", "♥
-// als troef, ♣ was beter geweest.", "Gepast, spelen was beter geweest.",
-// then the reason.
+// als troef gekozen, ♣ was beter geweest.", "Gepast, spelen was beter
+// geweest.", then the reason.
 export function missedLine(m) {
-  const c = m.played || {};
-  const b = m.better || {};
-  let head;
-  if (c.card) head = `${cardShort(c.card)} gespeeld, ${cardShort(b.card)} was beter geweest.`;
-  else if (c.suit) head = `${suitSym(c.suit)} als troef, ${suitSym(b.suit)} was beter geweest.`;
-  else head = c.play ? 'Gespeeld, passen was beter geweest.' : 'Gepast, spelen was beter geweest.';
+  const head = `${chosenText(m.played || {})}, ${optionText(m.better || {})} was beter geweest.`;
   return m.why ? `${head} ${m.why}` : head;
 }
 
@@ -308,20 +308,16 @@ export function handSum(choices = [], pending = 0) {
   return parts.length ? `Volgens Juf Jannie: ${parts.join(' · ')}` : '';
 }
 
-// The figures under a review moment, of the two options its reason
+// The figures under a review moment, of the two options its text
 // compares: what the stronger brings more in this hand, in points and roem
-// before nat and pit, and the chance of nat where the reason names it,
-// from the weaker option to the stronger: "Scheelt 9 punten in dit potje
-// · kans dat zij nat gaan 34% → 45%", "Kans dat jullie nat gaan 41% →
-// 35%". A strong move names the obvious option it beat: "Tegenover ♠10:
-// scheelt 23 punten in dit potje". '' with neither.
+// before nat and pit, and the chance of nat where it is named, from the
+// weaker option to the stronger: "Scheelt 9 punten in dit potje · kans
+// dat zij nat gaan 34% → 45%", "Kans dat jullie nat gaan 41% → 29%"; ''
+// with neither.
 export function outcomeLine(m) {
   const nat = (pair, who) => (pair?.[0] || pair?.[1] ? `kans dat ${who} nat gaan ${pair[0]}% → ${pair[1]}%` : '');
-  const text = [m.inHand > 0 ? `scheelt ${pointsText(m.inHand)} in dit potje` : '', nat(m.nat, 'jullie'), nat(m.natThem, 'zij')]
-    .filter(Boolean).join(' · ');
-  const a = m.alt;
-  const alt = !a ? '' : a.card ? cardShort(a.card) : a.suit ? `${suitSym(a.suit)} als troef` : a.play ? 'spelen' : 'passen';
-  return !text ? '' : alt ? `Tegenover ${alt}: ${text}` : cap(text);
+  return cap([m.inHand > 0 ? `scheelt ${pointsText(m.inHand)} in dit potje` : '', nat(m.nat, 'jullie'), nat(m.natThem, 'zij')]
+    .filter(Boolean).join(' · '));
 }
 
 // A think time in ms: "0,8 s", "48 s", "6 min 10 s".
