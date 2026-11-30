@@ -164,7 +164,7 @@ func TestTeachPick(t *testing.T) {
 		{"noise: the rule's card", 3, 0.5, "8S", duck},
 		{"within two standard errors", 9, 6, "8S", duck},
 		{"a clear gain: the search's card, and where it gains", 9, 1, "AS",
-			"Speel ♠A: met ♠A wordt het verschil met de tegenstanders in dit potje 9 punten groter dan met ♠8, allemaal in de latere slagen."},
+			"Speel ♠A: met ♠A wordt het verschil in dit potje 9 punten beter voor jullie dan met ♠8, allemaal in de latere slagen."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestTeachPick(t *testing.T) {
 	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{ours: bit(card("KS")), now: 8, raw: 8}),
 		"TH": events(400, 0, playEvent{}, playEvent{ours: bit(card("TH"))})})
 	got, text := teachPick(&m, res, pref, r)
-	if want := "Speel ♠H: met ♠H wordt het verschil met de tegenstanders in dit potje 8 punten groter dan met ♥10, allemaal in deze slag."; got != card("KS") || text != want {
+	if want := "Speel ♠H: met ♠H wordt het verschil in dit potje 8 punten beter voor jullie dan met ♥10, allemaal in deze slag."; got != card("KS") || text != want {
 		t.Errorf("got %v %q\nwant ♠H %q", got, text, want)
 	}
 }
@@ -209,20 +209,22 @@ func withEvents(res []playResult, evs map[string][]playEvent) {
 	}
 }
 
-// TestPairReason: the reason of a card against another in its two layers,
-// as the review gives it (key and details, with its Line) and a hint (the
-// key with one detail, the position's fact first). The key is what the
-// playouts do differently, also when the hand shows no clear difference;
-// how often among the details, with a chance of nat after it that moves by
-// natNamed percentage points either way as the two are written (9 is not
-// named, 10 is, also from a difference of 9.25), in its own sentence. Nat
-// in the card's favour is the key when it is the only fact, or when its
-// part of the value is at least natLeads times what the event brings, the
-// event then after its chance; when one team goes nat either way, the key
-// is what then comes to the other team. Without a fact
-// there is no key, and a hint says how much larger the difference with the
-// opponents gets and in which tricks, or that nat and pit count. 400 fake
-// playouts per card, well under a millisecond.
+// TestPairReason: the reason of a card against another in its layers, as
+// the review gives it (the key, the fact the list shows with it, what a key
+// on nat means, the other details, and its Line) and a hint (the key with
+// the fact, else the first detail). The key is what the playouts do
+// differently, also when the hand shows no clear difference, with the
+// fact of the position that explains it; how often is a detail, with a
+// chance of nat after it that moves by natNamed percentage points either
+// way as the two are written (9 is not named, 10 is, also from a
+// difference of 9.25), in its own sentence. Nat in the card's favour is
+// the key when it is the only fact, its chance the fact, or when its part
+// of the value is at least natLeads times what the event brings, the event
+// and its fact then the fact; when one team goes nat either way, the key
+// is what then comes to the other team. Without a fact there is no key,
+// and a hint says how much better the difference with the opponents gets
+// and in which tricks, or that nat and pit count. 400 fake playouts per
+// card, well under a millisecond.
 func TestPairReason(t *testing.T) {
 	d := build(t, 0, [4]string{"AS TS 8S 7D 9D 7C 8C 9C", "", "", ""}, game.Hearts, game.Amsterdams, "")
 	v := turnView(d)
@@ -236,58 +238,61 @@ func TestPairReason(t *testing.T) {
 	theirRoem := func(k int, raw int16) []playEvent {
 		return events(n, k, playEvent{roemThem: 20, raw: raw}, playEvent{raw: raw})
 	}
-	lastKey, lastSaid, lastFact := "Met ♠10 bewaard halen jullie vaker de laatste slag.",
-		"Dat gebeurt in 60% van de gevallen als je ♠10 bewaart, tegen 20% als je hem nu speelt.", "Na ♠A is ♠10 de hoogste schoppen die er nog is."
-	ourNat := "Jullie gaan nat in 20% van de gevallen met ♠A, tegen 30% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
-	ourNatUp := "Jullie gaan nat in 30% van de gevallen met ♠A, tegen 20% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
-	theirNat := "De tegenstanders gaan nat in 45% van de gevallen met ♠A, tegen 34% met ♠10. Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
+	lastKey, lastSaid, lastFact := "Houd je ♠10, dan halen jullie vaker de laatste slag.",
+		"Jullie halen de laatste slag in 60% van de gevallen als je ♠10 houdt, tegen 20% als je hem nu speelt.", "Na ♠A is ♠10 de hoogste schoppen die er nog is."
+	ourChance, ourMeans := "Jullie gaan nat in 20% van de gevallen met ♠A, tegen 30% met ♠10.", "Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
+	ourNat := ourChance + " " + ourMeans
+	ourNatUp := "Jullie gaan nat in 30% van de gevallen met ♠A, tegen 20% met ♠10. " + ourMeans
+	theirChance, theirMeans := "De tegenstanders gaan nat in 45% van de gevallen met ♠A, tegen 34% met ♠10.", "Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
 	pitNat := "Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent."
 	for _, c := range []struct {
 		name     string
 		a, b     []playEvent // ♠A, ♠10
 		us, them [2]int      // nat in 400 deals with ♠A and with ♠10
 		key      string
-		more     []string
-		tip      string // the hint's reason, when not the key and the first detail
+		layers   []string // the fact, what a key on nat means, the other details, each left out when empty
+		tip      string   // the hint's reason, when not the key and the first layer
 		line     Line
 	}{
 		{"the hand, what differs and the position's fact", last(240, 10), last(80, 0), [2]int{}, [2]int{},
-			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+			lastKey, []string{lastFact, lastSaid}, "", Line{Hand: 10, Split: true}},
 		{"the hand and our nat after it", last(240, 10), last(80, 0), [2]int{80, 120}, [2]int{},
-			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+			lastKey, []string{lastFact, lastSaid, ourNat}, "", Line{Hand: 10, Split: true}},
 		{"nat by 9 points: not named", last(240, 10), last(80, 0), [2]int{84, 120}, [2]int{},
-			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+			lastKey, []string{lastFact, lastSaid}, "", Line{Hand: 10, Split: true}},
 		{"nat by 9.25 points, written 30% and 20%: named", last(240, 10), last(80, 0), [2]int{81, 118}, [2]int{},
-			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+			lastKey, []string{lastFact, lastSaid, ourNat}, "", Line{Hand: 10, Split: true}},
 		{"the event leads, nat's part under twice what it brings (6 against 8)", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
-			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 4, Split: true}},
-		{"nat leads, its part twice what the event brings or more (10 against 2)", last(120, 0), last(80, 0), [2]int{80, 120}, [2]int{},
-			"Met ♠A gaan jullie minder vaak nat.", []string{ourNat, lastKey, "Dat gebeurt in 30% van de gevallen als je ♠10 bewaart, tegen 20% als je hem nu speelt.", lastFact},
+			lastKey, []string{lastFact, lastSaid, ourNat}, "", Line{Hand: 4, Split: true}},
+		{"nat leads, its part twice what the event brings or more (10 against 2): the event and its fact the fact", last(120, 0), last(80, 0),
+			[2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.",
+			[]string{lastKey + " " + lastFact, ourNat, "Jullie halen de laatste slag in 30% van de gevallen als je ♠10 houdt, tegen 20% als je hem nu speelt."},
 			"", Line{}},
 		{"their roem, their nat up after it", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{180, 136},
-			"Met ♠10 maken de tegenstanders later vaker roem.", []string{"Dat gebeurt in 65% van de gevallen met ♠10, tegen 22% met ♠A.", theirNat},
-			"", Line{Hand: 10, Split: true}},
+			"Met ♠10 maken de tegenstanders later vaker roem.",
+			[]string{"De tegenstanders maken later roem in 65% van de gevallen met ♠10, tegen 22% met ♠A.", theirChance + " " + theirMeans}, "", Line{Hand: 10, Split: true}},
 		{"our nat up, named against", last(240, 10), last(80, 0), [2]int{120, 80}, [2]int{},
-			lastKey, []string{lastSaid, lastFact, ourNatUp}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+			lastKey, []string{lastFact, lastSaid, ourNatUp}, "", Line{Hand: 10, Split: true}},
 		{"an event without a clear difference in the hand, nat after it", last(240, 0), last(80, 0), [2]int{80, 120}, [2]int{},
-			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{}},
-		{"nat alone", nil, nil, [2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.", []string{ourNat}, "", Line{}},
-		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136}, "Met ♠A gaan de tegenstanders vaker nat.", []string{theirNat}, "", Line{}},
+			lastKey, []string{lastFact, lastSaid, ourNat}, "", Line{}},
+		{"nat alone: its chance the fact", nil, nil, [2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.", []string{ourChance, ourMeans},
+			"Met ♠A gaan jullie minder vaak nat. " + ourNat, Line{}},
+		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136}, "Met ♠A gaan de tegenstanders vaker nat.", []string{theirChance, theirMeans},
+			"Met ♠A gaan de tegenstanders vaker nat. " + theirChance + " " + theirMeans, Line{}},
 		{"nothing clear but our nat up", nil, nil, [2]int{120, 80}, [2]int{}, "", []string{ourNatUp}, pitNat, Line{}},
 		{"they go nat either way", events(n, n, playEvent{roem: -20, raw: -40}, playEvent{}), nil, [2]int{}, [2]int{400, 400},
 			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.",
-			[]string{"De tegenstanders gaan nat in 100% van de gevallen, met ♠A en met ♠10.", "Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10."},
-			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie. Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10.",
-			Line{}},
+			[]string{"Met ♠A valt er in deze slag vaker roem.", "De tegenstanders gaan nat in 100% van de gevallen, met ♠A en met ♠10.",
+				"Er valt in deze slag roem in 100% van de gevallen met ♠A, tegen 0% met ♠10."}, "", Line{}},
 		{"they go nat either way, nothing that differs", nil, nil, [2]int{}, [2]int{400, 384},
 			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.", []string{"De tegenstanders gaan nat in 100% van de gevallen met ♠A, tegen 96% met ♠10."},
 			"", Line{}},
 		{"no clear difference in the hand, but in the playouts", last(240, 0), last(80, 0), [2]int{}, [2]int{},
-			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{}},
+			lastKey, []string{lastFact, lastSaid}, "", Line{}},
 		{"the hand alone, in the later tricks", events(n, n, playEvent{raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A wordt het verschil met de tegenstanders in dit potje 10 punten groter dan met ♠10, allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
+			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10, allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
 		{"the hand alone, in this trick and later", events(n, n, playEvent{now: -4, raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A wordt het verschil met de tegenstanders in dit potje 10 punten groter dan met ♠10. In deze slag 4 punten kleiner, in de latere slagen 14 groter.",
+			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10. In deze slag 4 punten slechter, in de latere slagen 14 beter.",
 			Line{Hand: 10, Trick: -4, Split: true}},
 		{"nothing clear", nil, nil, [2]int{}, [2]int{}, "", nil, pitNat, Line{}},
 	} {
@@ -305,26 +310,30 @@ func TestPairReason(t *testing.T) {
 		res[i].out.natThem, res[j].out.natThem = c.them[0], c.them[1]
 		tip := c.tip
 		if tip == "" {
-			tip = c.key + " " + c.more[0]
+			tip = c.key + " " + c.layers[0]
 		}
 		if got := m.searchWhy(res, i, j); got != lower(tip) {
 			t.Errorf("%s, the hint: got %q\nwant %q", c.name, got, lower(tip))
 		}
 		f := cardFacts(res, i, j)
-		if key, more := m.reviewWhy(res, i, j, f); key != c.key || !slices.Equal(more, c.more) || f.line() != c.line {
-			t.Errorf("%s, the review: got %q %q %+v\nwant %q %q %+v", c.name, key, more, f.line(), c.key, c.more, c.line)
+		r := m.pairReason(res, i, j, f)
+		if layers := appendSome(nil, append([]string{r.fact, r.means}, r.more...)...); r.key != c.key || !slices.Equal(layers, c.layers) || f.line() != c.line {
+			t.Errorf("%s, the review: got %q %q %+v\nwant %q %q %+v", c.name, r.key, layers, f.line(), c.key, c.layers, c.line)
 		}
 	}
 }
 
 // TestPositionFacts: the facts of the position a reason adds to what the
-// playouts show, each a fact the player can check at the table: who had
-// the trick before the card (the mover last, so nobody can change it;
-// none when the two do not differ in the trick); that the card goes over
-// the opponents' card on the table and the other does not; which card
-// still out makes roem in this trick with the card and not with the
-// other, or which two make a run with a lead. Built positions, well under
-// a millisecond.
+// playouts show, each a fact the player can check at the table and one
+// that decides: who had the trick before the card (the mover last, so
+// nobody can change it; none when the two do not differ in the trick),
+// with the card that did not need to go on the partner's trick; that the
+// card goes over the opponents' card on the table and the other does not;
+// which cards still out make roem in this trick with the card, or which
+// runs with a lead, and the player's own card that keeps the other card
+// from one; no card still out of a suit nothing of which has been played;
+// for the last trick no "hoogste" of a side ace, but that all trumps are
+// out. Built positions, well under a millisecond.
 func TestPositionFacts(t *testing.T) {
 	mover := func(voorhand game.Seat, spec [4]string, plays string) *mover {
 		v := turnView(build(t, voorhand, spec, game.Hearts, game.Amsterdams, plays))
@@ -336,7 +345,10 @@ func TestPositionFacts(t *testing.T) {
 	// An opponent led ♦7 and the partner (seat 2) played ♦A; the mover
 	// plays last.
 	m := mover(1, [4]string{"TD 9D 7S 8S 9S TS JS QS", "7D", "AD", "8D"}, "7D AD 8D")
-	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "Je maat had de slag al." {
+	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "Je maat had de slag al, dus ♦10 hoefde er niet bij." {
+		t.Errorf("the partner's trick, ♦10 would have added points: %q", got)
+	}
+	if got := m.trickState(card("TD"), card("9D"), pairFacts{now: 10}); got != "Je maat had de slag al." {
 		t.Errorf("the partner's trick: %q", got)
 	}
 	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: 0.4}); got != "" {
@@ -353,15 +365,29 @@ func TestPositionFacts(t *testing.T) {
 		t.Errorf("over the card on the table: %q", got)
 	}
 	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣B or ♣8 still
-	// out, ♠7 not.
+	// out, ♠7 not: the player has ♠8 and ♠9.
 	m = mover(3, [4]string{"TC 7S 8S 9S TS JS QS KS", "", "", "9C"}, "9C")
-	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart. Met ♠7 kan dat niet, want ♠8 en ♠9 heb je zelf." {
 		t.Errorf("roem with a card still out: %q", got)
 	}
-	// The mover leads: ♦8 makes a run with ♦9 and ♦7 still out, ♣7 not.
+	// The mover leads: ♦8 makes a run with ♦7 and ♦9 or ♦9 and ♦10 still
+	// out, ♣7 not.
 	m = mover(0, [4]string{"8D 7C 7S 8S 9S TS JS QS", "", "", ""}, "")
-	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Vallen ♦9 en ♦7 nog in deze slag, dan maken ze met ♦8 erbij driekaart." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Met ♦8 erbij kan in deze slag nog driekaart vallen, met ♦7 ♦8 ♦9 of ♦8 ♦9 ♦10." {
 		t.Errorf("a run with a lead: %q", got)
+	}
+	// Nothing of spades played yet: that ♠A is still out says nothing.
+	if got := m.positionFact(event{kind: evLost, card: card("TS")}, card("7C"), card("8D")); got != "" {
+		t.Errorf("a card still out of a suit not played: %q", got)
+	}
+	// The last trick with every trump out: a side ace is always the
+	// highest, the trumps decide; a 10 after its ace is played.
+	m.hand, m.unk = setOf(game.MustParseCards("AS TS 8S")), setOf(game.MustParseCards("7S 9S 7D 8D 9D TD 7C 8C"))
+	if got := m.positionFact(event{kind: evLast}, card("8S"), card("AS")); got != "Alle troeven zijn al gespeeld." {
+		t.Errorf("the last trick, a side ace: %q", got)
+	}
+	if got := m.positionFact(event{kind: evLast}, card("AS"), card("TS")); got != "Na ♠A is ♠10 de hoogste schoppen die er nog is. Alle troeven zijn al gespeeld." {
+		t.Errorf("the last trick, the 10 after the ace: %q", got)
 	}
 }
 
@@ -377,8 +403,7 @@ func TestNatEitherWay(t *testing.T) {
 	}, game.Hearts, game.Amsterdams, "8C KC 7C JC AD 8D 7D 9D AS 9S QS TS KS JS JD 7H JH AH QH")
 	v := turnView(d)
 	a := Advise(v)
-	want := "Speel ♥10: de tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie. " +
-		"Met ♥10 valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♥8."
+	want := "Speel ♥10: de tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie. Met ♥10 valt er in deze slag vaker roem."
 	if a.Card == nil || *a.Card != card("TH") || a.Text != want {
 		t.Errorf("got %v %q\nwant ♥10 %q", a.Card, a.Text, want)
 	}

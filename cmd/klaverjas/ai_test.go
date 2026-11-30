@@ -58,8 +58,10 @@ func TestBotAI(t *testing.T) {
 				}
 				c := brains[s].Play(v)
 				g := ai.Grade(v, klaverjasserver.Choice{Card: &c})
-				shows := g.Why != "" || len(g.More) > 0 || g.Line.Hand != 0
-				if g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card) || (g.Kind == "") == shows {
+				// A listed decision has a key or a fact; one not listed has
+				// no reason at all.
+				shows, any := g.Why != "" || g.Fact != "", g.Why != "" || g.Fact != "" || len(g.More) > 0 || g.Line.Hand != 0
+				if g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card) || g.Kind != "" && !shows || g.Kind == "" && any {
 					t.Errorf("grade %+v of %v, advice %+v", g, c, a)
 				}
 				err = d.Play(s, c)

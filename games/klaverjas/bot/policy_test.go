@@ -258,7 +258,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7S", "JH 8H AC TC KC QC AD KD", "", ""},
 			plays: "7S",
 			want:  "8H",
-			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. ♥B houd je achter de hand.",
+			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. ♥B houd je voor later.",
 		},
 		{
 			name: "partner returns trump after kleintje boer", voorhand: 0, trump: game.Hearts,
@@ -295,10 +295,10 @@ func TestRuleTexts(t *testing.T) {
 			text:  "Speel ♠B: je maat gooide ♠7 bij en zei daarmee “speel schoppen, daar heb ik de hoogste van” (opseinen), dus zo speel je schoppen naar je maat toe.",
 		},
 		{
-			name: "pull trump with the highest trump", voorhand: 0, trump: game.Hearts,
+			name: "pull trump with the boer, which is always the highest", voorhand: 0, trump: game.Hearts,
 			spec: [4]string{"JH 9H 8H AS AD 7C 8C 9C", "", "", ""},
 			want: "JH",
-			text: "Speel ♥B: ♥B is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit.",
+			text: "Speel ♥B: jullie spelen, dus haal de troeven van de tegenstanders eruit.",
 		},
 		{
 			name: "smear a 10 on partner's trick", voorhand: 0, trump: game.Hearts,
@@ -398,16 +398,16 @@ func TestRuleTexts(t *testing.T) {
 			text: "Speel ♣7: met een kleintje laat je je maat weten dat jij de troefboer hebt (kleintje boer). Neemt je maat de slag, dan speelt die troef terug.",
 		},
 		{
-			name: "cash a side ace", voorhand: 0, trump: game.Clubs,
+			name: "cash a side ace: what is still out of the suit", voorhand: 0, trump: game.Clubs,
 			spec: [4]string{"7C AH KH TD JD AS KS QS", "", "", ""},
 			want: "AH",
-			text: "Speel ♥A: ♥A is de hoogste harten die er nog is. Haal de slag binnen voordat iemand kan troeven.",
+			text: "Speel ♥A: er zijn nog 6 harten buiten. Haal de slag binnen voordat iemand kan troeven.",
 		},
 		{
 			name: "pull trump low", voorhand: 0, trump: game.Diamonds,
 			spec: [4]string{"AD TD KD 9H TC 7C AS QS", "", "", ""},
 			want: "KD",
-			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦A en ♦10 houd je achter de hand.",
+			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦A en ♦10 houd je voor later.",
 		},
 		{
 			name: "must trump: the lowest trump that wins", voorhand: 0, trump: game.Hearts,
@@ -444,11 +444,11 @@ func TestRuleTexts(t *testing.T) {
 			text: "Speel ♣8: met een kleintje van een bijkleur zou je kleintje boer seinen (“ik heb de troefboer”), maar die heb je niet. Met troef gebeurt dat niet.",
 		},
 		{
-			name: "defender leads the highest trump", voorhand: 1, trump: game.Hearts,
+			name: "defender leads the boer", voorhand: 1, trump: game.Hearts,
 			spec:  [4]string{"AD JH 7C 8C 9C 7S 8S 9S", "7D", "8D", "9D"},
 			plays: "7D 8D 9D AD",
 			want:  "JH",
-			text:  "Speel ♥B: ♥B is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
+			text:  "Speel ♥B: als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
 		},
 		{
 			name: "trump in last, a trick without points", voorhand: 1, trump: game.Hearts,

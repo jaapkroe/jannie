@@ -20,12 +20,13 @@ import (
 // points on average and a quarter of what the one card brings more in
 // points and roem (before nat and pit, which can turn a few points into a
 // whole hand), and at least two standard errors of the paired difference. A
-// difference has two sentences: a key without numbers, "Met ♦7 halen
-// jullie vaker de laatste slag.", and after it how often, "Dat gebeurt in
-// 93% van de gevallen met ♦7, tegen 81% met ♦V.", the key's card first; a
-// card of the two compared, played now with the one and kept with the
-// other, in its own words. So a difference counts only when its shares, as
-// written, go the same way by at least shareMin: "24% tegen 23%" is no
+// difference has two sentences: a key without numbers, "Met ♦V halen
+// jullie vaker deze slag.", and how often, a sentence of its own, "Jullie
+// halen deze slag in 68% van de gevallen met ♦V, tegen 56% met ♣H.", the
+// key's card first; a card of the two compared, played now with the one
+// and kept with the other, in its own words ("Houd je ♦V, dan halen jullie
+// vaker de laatste slag."). So a difference counts only when its shares,
+// as written, go the same way by at least shareMin: "24% tegen 23%" is no
 // reason, though more roem at a time may be.
 
 // diffMin is the least a difference in the playouts must bring on average
@@ -69,16 +70,13 @@ func share(ev []playEvent, f func(e playEvent) bool) float64 {
 
 // event is a difference the playouts of two cards show (see pairEvents):
 // what it brings, what it is about (kind, theirs and card), and its two
-// sentences: key, without numbers, and say, how often, read after key;
-// for the last trick also keptSay, how often after a key about the other
-// card kept ("Dat gebeurt in 100% van de gevallen als je ♥9 bewaart, tegen
-// 0% als je hem nu speelt.").
+// sentences: key, without numbers, and say, how often.
 type event struct {
-	gain              float64
-	kind              eventKind
-	theirs            bool      // roem: the opponents'
-	card              game.Card // evLost: the player's card
-	key, say, keptSay string
+	gain     float64
+	kind     eventKind
+	theirs   bool      // roem: the opponents'
+	card     game.Card // evLost: the player's card
+	key, say string
 }
 
 // The kinds of events.
@@ -119,10 +117,10 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 		return g, g >= least && g >= 2*se
 	}
 	as, bs := game.CardShortNL(a), game.CardShortNL(b)
-	// often says how often the key happens: in share s1 with what x1 says
-	// ("met ♦7"), in s2 with x2.
-	often := func(s1 float64, x1 string, s2 float64, x2 string) string {
-		return "Dat gebeurt in " + percent(s1) + " van de gevallen " + x1 + ", tegen " + percent(s2) + " " + x2 + "."
+	// often says how often what happens happens: in share s1 with what x1
+	// says ("met ♦7"), in s2 with x2.
+	often := func(what string, s1 float64, x1 string, s2 float64, x2 string) string {
+		return what + " in " + percent(s1) + " van de gevallen " + x1 + ", tegen " + percent(s2) + " " + x2 + "."
 	}
 	ma, mb := "met "+as, "met "+bs
 	now, kept := "als je hem nu speelt", "als je hem houdt"
@@ -154,12 +152,13 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 		lost := func(e playEvent) bool { return !e.ours.has(c) }
 		la, lb := share(ea, lost), share(eb, lost)
 		cs := game.CardShortNL(c)
-		e := event{kind: evLost, card: c, key: "Met " + bs + " gaat je " + cs + " vaker naar de tegenstanders.", say: often(lb, mb, la, ma)}
+		goes := "Je " + cs + " gaat naar de tegenstanders"
+		e := event{kind: evLost, card: c, key: "Met " + bs + " gaat je " + cs + " vaker naar de tegenstanders.", say: often(goes, lb, mb, la, ma)}
 		switch c {
 		case a:
-			e.key, e.say = "Je "+cs+" gaat vaker naar de tegenstanders "+kept+".", often(lb, kept, la, now)
+			e.key, e.say = "Je "+cs+" gaat vaker naar de tegenstanders "+kept+".", often(goes, lb, kept, la, now)
 		case b:
-			e.key, e.say = "Je "+cs+" gaat vaker naar de tegenstanders "+now+".", often(lb, now, la, kept)
+			e.key, e.say = "Je "+cs+" gaat vaker naar de tegenstanders "+now+".", often(goes, lb, now, la, kept)
 		}
 		add(g, ok && more(lb, la), e)
 	}
@@ -187,7 +186,7 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 	takes := func(c game.Card) func(e playEvent) bool { return func(e playEvent) bool { return e.ours.has(c) } }
 	ta, tb := share(ea, takes(a)), share(eb, takes(b))
 	g, ok := gain(func(e playEvent) float64 { return float64(e.now) })
-	add(g, ok && more(ta, tb), event{kind: evTrick, key: "Met " + as + " halen jullie vaker deze slag.", say: often(ta, ma, tb, mb)})
+	add(g, ok && more(ta, tb), event{kind: evTrick, key: "Met " + as + " halen jullie vaker deze slag.", say: often("Jullie halen deze slag", ta, ma, tb, mb)})
 	last := func(e playEvent) bool { return e.last }
 	la, lb := share(ea, last), share(eb, last)
 	g, ok = gain(func(e playEvent) float64 {
@@ -196,8 +195,9 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 		}
 		return -game.LastTrickBonus
 	})
-	add(g, ok && more(la, lb), event{kind: evLast, key: "Met " + as + " halen jullie vaker de laatste slag.", say: often(la, ma, lb, mb),
-		keptSay: often(la, "als je "+bs+" bewaart", lb, now)})
+	// The last trick is about the card kept: b, kept when a is played now.
+	add(g, ok && more(la, lb), event{kind: evLast, key: "Houd je " + bs + ", dan halen jullie vaker de laatste slag.",
+		say: often("Jullie halen de laatste slag", la, "als je "+bs+" houdt", lb, now)})
 	// Roem, the opponents' and ours apart, in this trick and later: f is
 	// ours, or minus theirs (theirs). Less of theirs is a gain, so its
 	// sentence holds when its shares go down, and its key names b.
@@ -205,13 +205,14 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 		has := func(e playEvent) bool { return f(e) != 0 }
 		sa, sb := share(ea, has), share(eb, has)
 		g, ok := gain(f)
-		who, card, say := "jullie", as, often(sa, ma, sb, mb)
+		who, card, s1, s2, x1, x2 := "jullie", as, sa, sb, ma, mb
 		if theirs {
-			who, card, say = "de tegenstanders", bs, often(sb, mb, sa, ma)
+			who, card, s1, s2, x1, x2 = "de tegenstanders", bs, sb, sa, mb, ma
 		}
-		e := event{kind: kind, theirs: theirs, key: "Met " + card + " maken " + who + " vaker roem in deze slag.", say: say}
+		e := event{kind: kind, theirs: theirs, key: "Met " + card + " maken " + who + " vaker roem in deze slag.",
+			say: often(capital(who)+" maken roem in deze slag", s1, x1, s2, x2)}
 		if kind == evRoemLater {
-			e.key = "Met " + card + " maken " + who + " later vaker roem."
+			e.key, e.say = "Met "+card+" maken "+who+" later vaker roem.", often(capital(who)+" maken later roem", s1, x1, s2, x2)
 		}
 		add(g, ok && (theirs && more(sb, sa) || !theirs && more(sa, sb)), e)
 	}

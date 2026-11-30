@@ -168,20 +168,20 @@ func checkMoments(t *testing.T, seat int, ms []moment, n int, missed bool) {
 			t.Errorf("seat %d: moment %+v", seat, m)
 		}
 		// The figures of the fake grades (fakeLost, fakeGain; a fout's
-		// suit without the part in the trick), with the details.
-		want, more := fakeLost, fakeMore
+		// suit without the part in the trick), with the fact and details.
+		want, fact, more := fakeLost, fakeFact, fakeMore
 		switch {
 		case !missed:
 			want = fakeGain
 		case m.Played.Suit != nil:
-			want, more = Line{Hand: fakeLost.Hand}, nil
+			want, fact, more = Line{Hand: fakeLost.Hand}, "", nil
 		}
 		got := Line{Hand: m.InHand}
 		if m.InTrick != nil {
 			got.Trick, got.Split = *m.InTrick, true
 		}
-		if got != want || !slices.Equal(m.More, more) {
-			t.Errorf("seat %d: moment %+v, want the figures %+v and details %q", seat, m, want, more)
+		if got != want || m.Fact != fact || !slices.Equal(m.More, more) {
+			t.Errorf("seat %d: moment %+v, want the figures %+v, fact %q and details %q", seat, m, want, fact, more)
 		}
 		if missed == (m.Alt != nil) || !missed && (m.Alt.Card == nil || *m.Alt.Card == *m.Played.Card) {
 			t.Errorf("seat %d: moment %+v with alternative %+v", seat, m, m.Alt)
@@ -576,12 +576,13 @@ func TestGradedOrder(t *testing.T) {
 	rv.keep(before, Choice{Suit: &hearts}, Grade{Stake: 20, Lost: 10, Better: Choice{Suit: &clubs},
 		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, More: []string{"Daarnaast heb je drie azen."}, Line: Line{Hand: 11}})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
-		Kind: "sterk", Why: fakeWhy, More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
+		Kind: "sterk", Why: fakeWhy, Fact: fakeFact, Means: "Gaan zij nat, …", More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
 	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &yes}})
 	want := `[{"trick":0,"played":{"play":false}},` +
 		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"why":"Zo kiest de vuistregel.","more":["Daarnaast heb je drie azen."],"inHand":11},` +
 		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"why":"Met de eerste kaart die mag halen jullie meer.",` +
-		`"more":["Dat gebeurt in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."],"inHand":9,"inTrick":0},` +
+		`"fact":"De eerste kaart is de hoogste die er nog is.","means":"Gaan zij nat, …",` +
+		`"more":["Jullie halen meer in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."],"inHand":9,"inTrick":0},` +
 		`{"trick":2,"played":{"card":"7S"}}]`
 	if got := string(mustJSON(rv.choicesIn(2, false))); got != want {
 		t.Errorf("hand 2:\n got  %s\n want %s", got, want)

@@ -378,19 +378,17 @@ func (m *mover) leadRoem(c game.Card) int {
 
 // openRuns counts the runs of three in c's suit through c whose two other
 // cards are still out with two different players, and returns those cards
-// and the two of the lowest such run.
-func (m *mover) openRuns(c game.Card) (n int, cards, first cardSet) {
+// and the two of each such run, the lowest first.
+func (m *mover) openRuns(c game.Card) (n int, cards cardSet, runs [3]cardSet) {
 	for lo := max(int(c.Rank)-2, 0); lo <= int(c.Rank) && lo+2 < game.NumRanks; lo++ {
 		pair := cardSet(0b111) << (uint(c.Suit)*8 + uint(lo)) &^ bit(c)
 		if pair&^m.unk == 0 && m.apart(pair) {
-			if n == 0 {
-				first = pair
-			}
+			runs[n] = pair
 			n++
 			cards |= pair
 		}
 	}
-	return n, cards, first
+	return n, cards, runs
 }
 
 // apart reports whether the two cards of pair may be with two different

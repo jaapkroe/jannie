@@ -507,11 +507,11 @@ func (*scriptAI) Grade(v game.View, c klaverjasserver.Choice) klaverjasserver.Gr
 		c.Suit != nil && adv.Suit != nil && *c.Suit != *adv.Suit,
 		c.Play != nil && adv.Play != nil && *c.Play != *adv.Play:
 		g.Lost, g.Better = 10, better
-		g.Kind, g.Why, g.More = "verbeterpunt", "Zo valt het beter uit.", []string{"Dat gebeurt vaker."}
+		g.Kind, g.Why, g.Fact, g.More = "verbeterpunt", "Zo valt het beter uit.", "Die kaart is de hoogste.", []string{"Dat gebeurt vaker."}
 		g.Line = klaverjasserver.Line{Hand: 6, Trick: -2, Split: true}
 		if c.Suit != nil {
 			g.Fault = klaverjasserver.Fault{Rule: better, Points: 10}
-			g.Kind, g.Why, g.More, g.Line = "fout", "Zo kiest de vuistregel.", nil, klaverjasserver.Line{Hand: 6}
+			g.Kind, g.Why, g.Fact, g.More, g.Line = "fout", "Zo kiest de vuistregel.", "", nil, klaverjasserver.Line{Hand: 6}
 		}
 	case c.Card != nil && len(v.Current.Cards) == 0:
 		g.Gain = 12

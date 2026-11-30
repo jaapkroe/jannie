@@ -32,13 +32,18 @@ type Grade struct {
 	// A fout (Kind KindFault): the rule-based option.
 	Fault Fault
 	// How the review shows the choice; with a kind, the reason it gives,
-	// about the pair of options the kind is judged on, in two layers (Why,
-	// one key sentence without numbers, "" without a fact; More, the
-	// details, each a short fact), and the figures under it.
-	Kind Kind
-	Why  string
-	More []string
-	Line Line
+	// about the pair of options the kind is judged on, in layers: Why, one
+	// key sentence without numbers ("" without one); Fact, the one fact of
+	// the position the list shows with it (a rule's second sentence; for a
+	// key on nat, its chance); Means, what a key on nat means; More, the
+	// other details, each a short fact; and the figures under them. A
+	// listed choice has Why or Fact.
+	Kind  Kind
+	Why   string
+	Fact  string
+	Means string
+	More  []string
+	Line  Line
 	// Every option as the search found it, for the replay's analysis: as
 	// Explain's options without a card's parts and reason. Worlds is the
 	// number of sampled deals per option.
@@ -80,8 +85,9 @@ const (
 
 // Line is what the review shows under the reason of a choice, about the
 // same pair of options: by how many points and roem the stronger makes the
-// difference with the opponents larger in the hand (both sides count: a
-// trick of 20 that changes sides moves it by 40), rounded, 0 when that is
+// difference with the opponents better for the player's team in the hand
+// (both sides count: a trick of 20 that changes sides moves it by 40),
+// rounded, 0 when that is
 // under handClear or two paired standard errors; for a card with Split
 // also the part of it in the card's own trick, rounded (the later tricks
 // have Hand − Trick, so that the two add up as written).
@@ -138,7 +144,7 @@ func kindOf(lost bool, rule pairFacts, ruleOK bool, pair pairFacts) Kind {
 func (f pairFacts) shows(search bool) bool {
 	us, them := f.natIsNamed()
 	favUs, favThem := us && f.natUs[1] < f.natUs[0], them && f.natThem[1] > f.natThem[0]
-	return f.hand >= listedHand && f.handIsClear() || favUs || favThem || search && f.eitherRoem != "" && !f.handIsClear() && !us && !them
+	return f.hand >= listedHand && f.handIsClear() || favUs || favThem || search && f.either.key != "" && !f.handIsClear() && !us && !them
 }
 
 // gradeSearch is the search of Advise on one goroutine: the results do not
@@ -210,17 +216,17 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 		better := cardFacts(res, a, i)
 		if k := kindOf(true, rule, p >= 0 && p != i, better); k == KindFault {
 			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value}
-			g.list(k, func() (string, []string) {
-				key, more := textReason(m.ruleWhy(pref, r), "met "+game.CardShortNL(pref), "met "+game.CardShortNL(c), rule)
+			g.list(k, func() reason {
+				why := textReason(m.ruleWhy(pref, r), "met "+game.CardShortNL(pref), "met "+game.CardShortNL(c), rule)
 				if r == ruleSmear {
 					// What each card adds, and the roem a card still out may
 					// add after the rule's: the trick's part of the line.
-					more = appendSome(more, m.playedAdds(c), m.roemNowFact(pref, c))
+					why.more = appendSome(why.more, m.playedAdds(c), m.roemNowFact(pref, c))
 				}
-				return key, more
+				return why
 			}, rule)
 		} else {
-			g.list(k, func() (string, []string) { return m.reviewWhy(res, a, i, better) }, better)
+			g.list(k, func() reason { return m.pairReason(res, a, i, better) }, better)
 		}
 		return g
 	}
@@ -229,30 +235,41 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 			g.Gain, g.Text = gain, text
 			g.Obvious.Card = &pref
 			f := cardFacts(res, i, p)
-			g.list(kindOf(false, pairFacts{}, false, f), func() (string, []string) { return m.reviewWhy(res, i, p, f) }, f)
+			g.list(kindOf(false, pairFacts{}, false, f), func() reason { return m.pairReason(res, i, p, f) }, f)
 		}
 	}
 	return g
 }
 
 // list gives g kind k and, when the review lists it, the reason why makes
-// in its two layers and the figures of the pair f.
-func (g *Grade) list(k Kind, why func() (string, []string), f pairFacts) {
-	g.Kind = k
-	if k != KindNone {
-		g.Why, g.More = why()
-		g.Line = f.line()
+// in its layers and the figures of the pair f. A reason with nothing for
+// the list to show, no key and no fact, is not listed (the owner, 30
+// November 2026).
+func (g *Grade) list(k Kind, why func() reason, f pairFacts) {
+	if k == KindNone {
+		return
 	}
+	r := why()
+	if r.key == "" && r.fact == "" {
+		g.Fault = Fault{}
+		return
+	}
+	g.Kind, g.Why, g.Fact, g.Means, g.More, g.Line = k, r.key, r.fact, r.means, r.more, f.line()
 }
 
 // textReason is a reason given as text (a rule's, a trump or bid hint's)
-// in its two layers: its first sentence the key; the rest, and the chances
-// of nat of the pair f that are named (natReason, b and w its two options
-// as a detail names them: "met ♦V", "met ♣ als troef", "als je speelt"),
-// the details.
-func textReason(text, b, w string, f pairFacts) (string, []string) {
+// in its layers: its first sentence the key, its second the fact; the
+// rest, and the chances of nat of the pair f that are named (natReason, b
+// and w its two options as a detail names them: "met ♦V", "met ♣ als
+// troef", "als je speelt"), the details.
+func textReason(text, b, w string, f pairFacts) reason {
 	ss := sentences(capital(text))
-	return ss[0], append(ss[1:], natReason(b, w, f).more...)
+	r := reason{key: ss[0]}
+	if len(ss) > 1 {
+		r.fact, r.more = ss[1], ss[2:]
+	}
+	r.more = append(r.more, natReason(b, w, f).all...)
+	return r
 }
 
 // sentences splits text into its sentences, each ending in ". " or at the
@@ -289,11 +306,11 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 		played := "met " + s.Symbol() + " als troef"
 		if k := kindOf(true, rule, normal != s, better); k == KindFault {
 			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: rule.value}
-			g.list(k, func() (string, []string) {
+			g.list(k, func() reason {
 				return textReason(trumpWhy(v, normal, st[normal]), "met "+normal.Symbol()+" als troef", played, rule)
 			}, rule)
 		} else {
-			g.list(k, func() (string, []string) {
+			g.list(k, func() reason {
 				return textReason(trumpWhy(v, best, st[best]), "met "+best.Symbol()+" als troef", played, better)
 			}, better)
 		}
@@ -304,7 +321,7 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 			g.Gain, g.Text = gain, trumpText(v, s, st[s])
 			g.Obvious.Suit = &normal
 			f := optionFacts(st[s], st[normal], int(normal))
-			g.list(kindOf(false, pairFacts{}, false, f), func() (string, []string) {
+			g.list(kindOf(false, pairFacts{}, false, f), func() reason {
 				return textReason(trumpWhy(v, s, st[s]), "met "+s.Symbol()+" als troef", "met "+normal.Symbol()+" als troef", f)
 			}, f)
 		}
@@ -341,12 +358,12 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 		if k == KindFault {
 			g.Fault = Fault{Rule: g.Better, Points: gap}
 		}
-		g.list(k, func() (string, []string) { return textReason(bidWhy(v, best, yes), os, cs, f) }, f)
+		g.list(k, func() reason { return textReason(bidWhy(v, best, yes), os, cs, f) }, f)
 	case play == best && normal != play && gap >= max(strongGain, noise):
 		g.Gain, g.Text = gap, bidText(v, play, yes)
 		g.Obvious.Play = &normal
 		f := optionFacts(chosen, other, o)
-		g.list(kindOf(false, pairFacts{}, false, f), func() (string, []string) { return textReason(bidWhy(v, play, yes), cs, os, f) }, f)
+		g.list(kindOf(false, pairFacts{}, false, f), func() reason { return textReason(bidWhy(v, play, yes), cs, os, f) }, f)
 	}
 	return g
 }
