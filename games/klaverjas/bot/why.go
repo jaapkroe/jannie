@@ -128,7 +128,7 @@ func (m *mover) cashWhy(c game.Card) string {
 	switch {
 	case !m.oppsMayTrump():
 		return high + " De tegenstanders hebben geen troef meer, dus dat is een zekere slag."
-	case out.count() < 2 || m.oppMayRuff(c.Suit): // an opponent may already have none
+	case out.count() < 2: // fewer than two cards of the suit out: an opponent has none
 		return high + " Hoe later je " + cs + " speelt, hoe meer spelers kunnen troeven."
 	}
 	return high + " Haal de slag binnen voordat iemand kan troeven."
@@ -351,6 +351,9 @@ func (m *mover) keptWhy(p, c game.Card, toOpp bool) string {
 	case toOpp && m.roemGain(p) > 0:
 		return "met " + ps + " zou je de tegenstanders " + strconv.Itoa(m.roemGain(p)) + " roem geven (" + m.roemNames(p) + ")"
 	case p.Suit != t.trump && m.isBoss(p) && m.unk.inSuit(p.Suit) != 0:
+		if p.Rank == game.Ace { // always the highest
+			return ps + " kan zelf nog een slag halen"
+		}
 		return ps + " is de hoogste " + suit + " en kan zelf nog een slag halen"
 	case m.falseLow(p):
 		return "je maat zou " + ps + " lezen als “speel " + suit + ", daar heb ik de hoogste van” (opseinen), maar die heb je niet"
@@ -838,7 +841,7 @@ func (m *mover) positionFact(e event, b, w game.Card) string {
 // the trick: "Met ♥9 erbij kan in deze slag nog driekaart vallen, met ♥8
 // ♥9 ♥10 of ♥9 ♥10 ♥B." When o can make no such run for a card in the
 // player's own hand, it says so: "Met ♥7 kan dat niet, want ♥8 heb je
-// zelf." Else "".
+// zelf.", when o is in k's suit or k leads. Else "".
 func (m *mover) roemNowFact(k, o game.Card) string {
 	t := m.t
 	if t.n == 3 {
@@ -872,8 +875,8 @@ func (m *mover) roemNowFact(k, o game.Card) string {
 		var named []string
 		roem = ""
 		for _, run := range runs[:n] {
-			if slices.Contains(other[:on], run&^bit(k)|bit(o)) {
-				continue // o makes the same run
+			if slices.Contains(other[:on], run) {
+				continue // o makes a run with the same two cards
 			}
 			cs := (run | bit(k)).appendCards(nil)
 			named = append(named, strings.Join(cardNames(cs), " "))
@@ -890,7 +893,7 @@ func (m *mover) roemNowFact(k, o game.Card) string {
 	default:
 		return ""
 	}
-	if own := m.ownBlocks(o); own != 0 {
+	if own := m.ownBlocks(o); own != 0 && (o.Suit == k.Suit || t.n == 0) { // a discard of another suit draws no run
 		fact += " Met " + game.CardShortNL(o) + " kan dat niet, want " + joinNL(cardNames(own.appendCards(nil))) + " heb je zelf."
 	}
 	return fact

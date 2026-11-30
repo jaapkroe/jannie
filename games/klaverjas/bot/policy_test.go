@@ -244,7 +244,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"AS KS JH 9H 7C 8C 9C 8D", "7S 8S", "AD TC JC QD 7D 9D KD QC", "9S TS"},
 			plays: "AS 7S",
 			want:  "TC",
-			text:  "Speel ♣10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♣10 komen er 10 punten bij. ♦A is de hoogste ruiten en kan zelf nog een slag halen.",
+			text:  "Speel ♣10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♣10 komen er 10 punten bij. ♦A kan zelf nog een slag halen.",
 		},
 		{
 			name: "duck into the opponents' trick", voorhand: 0, trump: game.Spades,
@@ -285,7 +285,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"8D", "7C 8C 9C AS 7S 8S 9S 7H", "7D", "AD JS TC QD 8H KH"},
 			plays: "7D AD 8D",
 			want:  "7S",
-			text:  "Speel ♠7: je maat heeft de slag zeker, maar ♠A is de hoogste schoppen en kan zelf nog een slag halen. Je maat zou ♣7 lezen als “speel klaveren, daar heb ik de hoogste van” (opseinen), maar die heb je niet. Met ♠7 zeg je ook tegen je maat: “speel schoppen, daar heb ik de hoogste van” (opseinen).",
+			text:  "Speel ♠7: je maat heeft de slag zeker, maar ♠A kan zelf nog een slag halen. Je maat zou ♣7 lezen als “speel klaveren, daar heb ik de hoogste van” (opseinen), maar die heb je niet. Met ♠7 zeg je ook tegen je maat: “speel schoppen, daar heb ik de hoogste van” (opseinen).",
 		},
 		{
 			name: "lead to partner's opseinen", voorhand: 2, trump: game.Hearts,
@@ -421,7 +421,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7D", "7C 8C QC AS 7S 8S 9S KS", "8D", "AD JS 9C QD 8H 7H"},
 			plays: "AD 7D",
 			want:  "KS",
-			text:  "Speel ♠H: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♠H komen er 4 punten bij. ♠A is de hoogste schoppen en kan zelf nog een slag halen.",
+			text:  "Speel ♠H: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♠H komen er 4 punten bij. ♠A kan zelf nog een slag halen.",
 		},
 		{
 			name: "met de aas seinen on partner's trick", voorhand: 3, trump: game.Hearts,

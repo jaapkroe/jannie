@@ -21,9 +21,10 @@ var identityOut = flag.String("identity.out", "", "TestIdentity: write the recor
 // alter any decision (a speed-up) leaves the file byte for byte the same.
 // Run it before the change and after it, and compare (/src is the
 // repository inside scripts/go). What the review makes of a grade (its
-// kind, reason and Line) and the figures of the hand (Outcome.Hand) close
-// their lines after " | ", so a change of texts alone can be compared
-// with that part and the quoted texts left out:
+// kind, a fout's rule-based option, the reason and Line) and the figures
+// of the hand (Outcome.Hand) close their lines after " | ", so a change of
+// texts or kinds alone can be compared with that part and the quoted
+// texts left out:
 //
 //	scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-before.txt
 //	scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-after.txt
@@ -138,12 +139,13 @@ func fmtGrade(g Grade, c Choice) string {
 			hands = append(hands, o.Outcome)
 		}
 	}
+	fmt.Fprintf(&b, " | kind=%q", g.Kind)
 	if f := g.Fault; g.Kind == KindFault {
 		rule := optionOutcome(g, f.Rule)
-		fmt.Fprintf(&b, " fault=%s %v %q %s", fmtChoice(f.Rule), f.Points, "", fmtOutcome(rule))
+		fmt.Fprintf(&b, " fault=%s %v %s", fmtChoice(f.Rule), f.Points, fmtOutcome(rule))
 		hands = append(hands, rule)
 	}
-	fmt.Fprintf(&b, " | kind=%q why=%q more=%q line=%+v hands=%s", g.Kind, g.Why, g.More, g.Line, fmtHands(hands...))
+	fmt.Fprintf(&b, " why=%q fact=%q means=%q more=%q line=%+v hands=%s", g.Why, g.Fact, g.Means, g.More, g.Line, fmtHands(hands...))
 	return b.String()
 }
 

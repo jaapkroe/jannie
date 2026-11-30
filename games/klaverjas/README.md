@@ -517,7 +517,8 @@ the list shows ([the screen](#spelanalyse)), is one key sentence without
 numbers (`Why`) and the one fact of the position that explains it
 (`Fact`); the replay adds the other details (`More`: how often, who had
 the trick, the chance of nat, a signal) and the figures. A decision with
-neither a key nor a fact is not listed (the owner, 30 November 2026). The
+neither a key nor a fact is not listed (the owner, 30 November 2026), and
+the ⓘ says so: only a decision of which Juf Jannie can say why. The
 reason of a rule or of a trump or bid hint has its first sentence as the
 key, its second as the fact and the rest as details, with each named
 chance of nat after them. The reason of the search says, in short
@@ -1429,13 +1430,14 @@ average, the chance of nat counted, differences under 5 points or within
 the calculation's uncertainty not counted; *Fout (rood)*, what a simple
 rule of thumb chose would have brought at least 10 points more, the
 chance of nat counted, explained by that rule; *Verbeterpunt (geel)*,
-the other times points were left: a better option the calculation found,
-or a rule's option less than 10 points better; *Sterke zet (wit)*, the
+the other times points were left: a better option the calculation found;
+*Sterke zet (wit)*, the
 best choice where the rule's option brought at least 10 points less; the
 list and the counts, only the decisions that made at least 5 points of
 difference in the hand, clearly lowered the player's team's chance of
 nat or raised the opponents', or came in a hand where a team went nat
-either way and the roem differed, while the percentage also counts the
+either way and the roem differed, and only those of which Juf Jannie can
+say why, while the percentage also counts the
 smaller differences and the chance of nat;
 what the replay adds under a moment: how often, the chance of nat when
 it changes clearly, with both percentages and what nat means, and how
@@ -1466,7 +1468,8 @@ verbeterpunt* over *♦7 gespeeld, ♦V was beter geweest. Met ♦7 maken de
 tegenstanders later vaker roem. ♦H en ♦B zijn nog niet gespeeld. Houd je
 ♦V, dan kan later ♦B ♦V ♦H in één slag vallen.* The list is the summary:
 no percentages, no chance of nat but a key on nat's, no line of figures;
-what a key on nat means it gives once, at the first moment that has it.
+what a key on nat means it gives once per meaning, at the first moment
+that has it.
 The replay shows the rest ([Terugkijken](#terugkijken)). *♥ als troef
 gekozen, ♣ was beter geweest. …*, *Gepast, spelen was beter geweest. …*;
 a fout names the rule's option and gives its rule; a strong move *Potje

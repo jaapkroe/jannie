@@ -2358,10 +2358,10 @@ function showGameOver(s, ev) {
 const LOST_INFO = 'Laten liggen: de keuzes waarbij een betere keuze gemiddeld meer had opgeleverd, met de kans op nat meegerekend. Verschillen van minder dan 5 punten, of binnen de onzekerheid van de berekening, tellen niet mee.';
 const KIND_INFO = [
   'Fout (rood): wat een eenvoudige vuistregel koos, had minstens 10 punten meer opgeleverd dan jouw keuze, met de kans op nat meegerekend. De uitleg is die vuistregel.',
-  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze, of de keuze van een vuistregel was minder dan 10 punten beter.',
+  'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze.',
 ];
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de keuze van een vuistregel minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
-const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
+const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Een zet staat er alleen bij als Juf Jannie kan zeggen waarom. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
 const LINE_INFO = [
   'Bij een zet in de lijst staat waarom de andere keuze beter was, met wat je aan tafel kon zien. Tik op de zet: bij het terugkijken staat ook hoe vaak het gebeurt, de kans op nat en hoeveel beter het verschil in punten en roem met de tegenstanders in dit potje voor jullie wordt met de betere keuze, zonder nat. Bij een kaart staat erbij hoeveel daarvan in deze slag valt en hoeveel in de latere slagen.',
   'Het verschil telt naar beide kanten. Gaat een slag van 20 punten naar jullie in plaats van naar de tegenstanders, dan wordt het verschil 40 punten beter voor jullie.',
@@ -2383,17 +2383,22 @@ const momentRest = m => [
 
 // A text of the Spelanalyse with its suit symbols coloured (suitify), and
 // for a screen reader every card named as on the table ("♦V": cardName,
-// "ruiten vrouw") and a suit alone by its name.
+// "ruiten vrouw") and a suit alone by its name. A card and the punctuation
+// right after it stay on one line (.nobreak): the name for the screen
+// reader would otherwise let the line break between them.
 function spoken(text) {
   const frag = document.createDocumentFragment();
-  String(text).split(/([♣♦♥♠](?:10|[AHVB987])?)/).forEach((part, k) => {
+  const parts = String(text).split(/([♣♦♥♠](?:10|[AHVB987])?)/);
+  parts.forEach((part, k) => {
     if (k % 2 === 0) {
-      if (part) frag.append(part);
+      const rest = k > 0 ? part.replace(/^[,.;:)!?]+/, '') : part;
+      if (rest) frag.append(rest);
       return;
     }
     const suit = SUIT_OF[part[0]];
     const said = part.length > 1 ? cardName(RANK_OF[part.slice(1)] + suit) : SUITS[suit].name;
-    frag.append(h('span', { 'aria-hidden': 'true' }, suitify(part)), h('span', { class: 'sr-only', text: said }));
+    const punct = parts[k + 1].match(/^[,.;:)!?]*/)[0];
+    frag.append(h('span', { class: 'nobreak' }, h('span', { 'aria-hidden': 'true' }, suitify(part)), h('span', { class: 'sr-only', text: said }), punct));
   });
   return frag;
 }
@@ -2425,10 +2430,10 @@ function openReview() {
   const prev = reviewHistory(r);
   const row = (label, value, ib = null) => h('tr', {}, h('th', {}, label, ib), h('td', {}, value));
   const lost = kindLines(r.faults, r.improvements).map(k => h('span', { class: 'rv-kind ' + k.kind, text: k.text }));
-  // What a key on nat means, the list gives once: at the first moment
-  // that has it, in the order shown.
-  let meant = false;
-  const means = m => !meant && !!m.means && (meant = true);
+  // What a key on nat means, the list gives once per meaning (one for
+  // each team): at the first moment that has it, in the order shown.
+  const meant = new Set();
+  const means = m => !!m.means && !meant.has(m.means) && !!meant.add(m.means);
   const moments = (title, list, total, line) => (list?.length ? h('section', { class: 'rv-sec' },
     h('h3', {}, title, total > list.length ? h('small', { text: ` · de ${list.length > 1 ? list.length + ' ' : ''}grootste van ${total}` }) : null),
     h('ul', { class: 'rv-list' }, list.map(m => h('li', {},

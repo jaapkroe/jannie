@@ -365,9 +365,10 @@ func TestPositionFacts(t *testing.T) {
 		t.Errorf("over the card on the table: %q", got)
 	}
 	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣B or ♣8 still
-	// out, ♠7 not: the player has ♠8 and ♠9.
+	// out, ♠7 not. That the player has ♠8 and ♠9 says nothing: a spade on
+	// a club trick draws no run.
 	m = mover(3, [4]string{"TC 7S 8S 9S TS JS QS KS", "", "", "9C"}, "9C")
-	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart. Met ♠7 kan dat niet, want ♠8 en ♠9 heb je zelf." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
 		t.Errorf("roem with a card still out: %q", got)
 	}
 	// The mover leads: ♦8 makes a run with ♦7 and ♦9 or ♦9 and ♦10 still
@@ -375,6 +376,11 @@ func TestPositionFacts(t *testing.T) {
 	m = mover(0, [4]string{"8D 7C 7S 8S 9S TS JS QS", "", "", ""}, "")
 	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Met ♦8 erbij kan in deze slag nog driekaart vallen, met ♦7 ♦8 ♦9 of ♦8 ♦9 ♦10." {
 		t.Errorf("a run with a lead: %q", got)
+	}
+	// A lead of ♦7 or ♦10 with ♦8 and ♦9 still out: both make a run with
+	// those two, so that is no reason for the one.
+	if got := mover(0, [4]string{"7D TD 7S 8S 9S TS JS QS", "", "", ""}, "").positionFact(event{kind: evRoemNow}, card("7D"), card("TD")); got != "" {
+		t.Errorf("a run the other card makes too: %q", got)
 	}
 	// Nothing of spades played yet: that ♠A is still out says nothing.
 	if got := m.positionFact(event{kind: evLost, card: card("TS")}, card("7C"), card("8D")); got != "" {
