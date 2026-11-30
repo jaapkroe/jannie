@@ -426,7 +426,7 @@ export function overLine(s) {
   for (const ch of `${s.handNo}|${s.players.map(p => p?.name || '').join('|')}|${(s.points || []).join(',')}`) {
     x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0;
   }
-  return OVER_LINES[x % OVER_LINES.length](n);
+  return OVER_LINES[Math.floor(x / 2 ** 32 * OVER_LINES.length)](n); // the top bits: they mix every character
 }
 
 // The card Deel uitslag shares at game over (platform/web/js/resultcard.js),

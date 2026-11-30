@@ -29,8 +29,8 @@ panels, home, sound, cards) and 2 stylesheets (app.css, cards.css), and at
 most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
 sits at the table, `chart.js` with the first score chart
-([The score chart](#the-score-chart)) and `resultcard.js` with the first
-tap on *Deel uitslag* ([Game over](#game-over)), and a game's own extras (klaverjas's handleiding
+([The score chart](#the-score-chart)) and `resultcard.js` when a
+game-over screen opens ([Game over](#game-over)), and a game's own extras (klaverjas's handleiding
 `manual.js` and `why.js`, toepen's score sheet), so a page load never
 fetches them. `mobile.js` is imported only inside an app, which has no
 budget: its files are on the device
@@ -460,8 +460,9 @@ code, where the start guard runs again); everyone gets *Deel uitslag* and
 *Naar start*. What the screen shows of the scores is the game's.
 
 *Deel uitslag* shares the result as a picture, for an app group: a PNG of
-1080 × 1080 drawn on a canvas in the browser (`resultcard.js`, imported at
-the first tap); nothing goes to the server. Square, as a chat shows it
+1080 × 1080 drawn on a canvas in the browser (`resultcard.js`, imported
+when the game-over screen opens, so the tap does not wait for it: a share
+sheet needs the tap's activation); nothing goes to the server. Square, as a chat shows it
 whole. It looks like the game-over screen without its buttons, in the
 site's colours and font (its stylesheet's tokens, drawn once
 `document.fonts` is ready): above the panel the site's icon and the
@@ -473,8 +474,8 @@ under it the game's invitation and the site's address (*Zelf
 klaverjassen? klaverjas.kroes.dev*). The card is the same for everyone at
 the table: names, not *Wij*, *Zij* or *Jij*. The game gives the title,
 the line, the scores and the invitation (`shareCard` in its `rules.js`);
-the shell adds the game's name, the address, the date and the seed
-(`panels.shareResult`). A name too long for its place shortens with its
+the shell adds the game's name, the address and the seed
+(`panels.shareResult`), and `resultcard.js` the date. A name too long for its place shortens with its
 "(AI)" kept, and a long title takes two lines.
 
 The picture goes to `navigator.share` with the invitation and the address

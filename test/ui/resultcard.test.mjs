@@ -2,6 +2,7 @@
 // (a stand-in measure: wide letters 0.9 em, the others 0.56 em).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 // util.js, which resultcard.js imports, reads media queries and kj.prefs when it loads.
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -62,4 +63,16 @@ test('a long name shortens with its (AI) kept; a long title splits; the foot has
   const foot = c => layout(c, measure).filter(o => o.t === 'text' && o.text.startsWith('30 november')).map(o => o.text);
   assert.deepEqual(foot(boxes(2)), ['30 november 2026 · seed 482913']);
   assert.deepEqual(foot({ ...boxes(2), seed: '' }), ['30 november 2026']);
+});
+
+// The card reads the seed from the table's line at game over: the line
+// nameSeed writes (platform/server/matchlog.go) matches the pattern of
+// seedSaid in panels.js, so a change of either wording fails here. A few ms.
+test('the server\'s seed line is the one the card reads', () => {
+  const go = readFileSync(new URL('../../platform/server/matchlog.go', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../../platform/web/js/panels.js', import.meta.url), 'utf8');
+  const format = /nameSeed\(\) \{\s*r\.sysChat\("([^"]+)"/.exec(go)?.[1];
+  const pattern = /const m = \/(.+)\/\.exec\(log\[i\]\.text/.exec(js)?.[1];
+  assert.ok(format && pattern, `format ${format}, pattern ${pattern}`);
+  assert.equal(new RegExp(pattern).exec(format.replace('%d', '482913'))?.[1], '482913');
 });

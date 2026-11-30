@@ -138,8 +138,8 @@ try {
   };
   await press(P, '.btn-share');
   const sheet = await onTop('ChooserActivity');
-  const png = adb('shell', 'run-as', APP_ID, 'ls', '-l', 'cache/share/uitslag.png');
-  if (!sheet || !png.includes('uitslag.png')) throw new Error(`Deel uitslag: no share sheet with the picture (${png.trim()})`);
+  const png = adb('shell', 'run-as', APP_ID, 'ls', '-l', 'cache/share/');
+  if (!sheet || !/uitslag-\d+\.png/.test(png)) throw new Error(`Deel uitslag: no share sheet with the picture (${png.trim()})`);
   await sleep(1500);
   shot('share');
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');

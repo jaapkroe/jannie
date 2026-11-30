@@ -529,9 +529,13 @@ export function confetti(root) {
 // (resultcard.js's layout reads it) with the shell's part, the game's
 // name, the site's address and the seed of the match, drawn and shared by
 // resultcard.js, which the first tap loads.
+// The card's module, fetched when a game-over screen opens: the share sheet
+// needs the tap's activation, which a slow fetch after the tap could outlast.
+export const loadShare = () => import('./resultcard.js');
+
 export function shareResult(card) {
   sound.play('click');
-  import('./resultcard.js').then(m => m.share({ game: game.name, link: siteURL(), seed: seedSaid(), ...card }))
+  loadShare().then(m => m.share({ game: game.name, link: siteURL(), seed: seedSaid(), ...card }))
     .catch(() => toast('Delen lukte niet'));
 }
 

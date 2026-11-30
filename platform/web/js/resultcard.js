@@ -7,7 +7,7 @@
 // as shapes that paint() draws (test/ui/resultcard.test.mjs).
 import { toast, shareSheet, faceOf } from './util.js';
 
-export const SIZE = 1080;
+export const SIZE = 1080;                  // the card's width and height, in pixels
 const M = 60;                              // the margin around the panel
 const PAD = 40;                            // the panel's padding
 export const INNER = SIZE - 2 * (M + PAD); // the width inside the panel
@@ -25,7 +25,8 @@ export function fit(measure, text, w, max, min, weight) {
   }
   const [, head, ai = ''] = /^(.*?)( \(AI\))?$/.exec(text);
   let base = head;
-  while (base && measure(base.trimEnd() + '…' + ai, min, weight) > w) base = base.slice(0, -1);
+  // By characters, not code units: an emoji in a name stays whole.
+  while (base && measure(base.trimEnd() + '…' + ai, min, weight) > w) base = Array.from(base).slice(0, -1).join('');
   return { text: base.trimEnd() + '…' + ai, size: min };
 }
 
@@ -171,7 +172,8 @@ export function paint(ctx, ops, icon, font) {
       ctx.fillRect(0, 0, SIZE, SIZE);
     } else if (o.t === 'rect') {
       ctx.beginPath();
-      ctx.roundRect(o.x, o.y, o.w, o.h, o.r);
+      if (ctx.roundRect) ctx.roundRect(o.x, o.y, o.w, o.h, o.r);
+      else ctx.rect(o.x, o.y, o.w, o.h); // Safari before 16: square corners
       ctx.fillStyle = css(o.fill);
       ctx.fill();
       ctx.lineWidth = o.line;

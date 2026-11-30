@@ -590,6 +590,7 @@ function openCourse(s, k, from = null) {
 }
 
 function showOver(s) {
+  panels.loadShare().catch(() => {}); // Deel uitslag's module, before its tap
   if (app.toepOver?.round === s.handNo) return;
   const won = s.winner === s.you;
   const host = s.host === s.you;
@@ -601,7 +602,7 @@ function showOver(s) {
   } else {
     btns.push(h('p', { class: 'lb-hint', text: `${s.players[s.host]?.name || 'De host'} kan een nieuw spel starten.` }));
   }
-  btns.push(h('button', { class: 'btn btn-ghost btn-share', type: 'button', onclick: () => panels.shareResult(R.shareCard(app.s || s)) }, icon('share'), 'Deel uitslag'),
+  btns.push(h('button', { class: 'btn btn-ghost btn-share', type: 'button', onclick: () => panels.shareResult(R.shareCard(s)) }, icon('share'), 'Deel uitslag'),
     h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => app.leave() }, icon('leave'), 'Naar het begin'));
   const m = panels.openModal({
     id: 'tp-over', cls: 'm-over passive tp-over' + (won ? ' won' : ' lost'), closable: false, label: title, body: [

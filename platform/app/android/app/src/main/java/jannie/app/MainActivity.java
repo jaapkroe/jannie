@@ -270,11 +270,16 @@ public final class MainActivity extends Activity {
 
     // A PNG from the page (Deel uitslag, base64) as a file in the cache, which
     // the app chosen in the share sheet may read through the FileProvider;
-    // null without one, or when it cannot be written.
+    // null without one, or when it cannot be written. A name of its own each
+    // time, so an app that keeps files by their address shows this one; the
+    // earlier ones go.
     private Uri sharedPng(String base64) {
         if (base64.isEmpty()) return null;
-        File file = new File(getCacheDir(), "share/uitslag.png");
-        file.getParentFile().mkdirs();
+        File dir = new File(getCacheDir(), "share");
+        dir.mkdirs();
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        File file = new File(dir, "uitslag-" + System.currentTimeMillis() + ".png");
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(Base64.decode(base64, Base64.DEFAULT));
             return FileProvider.getUriForFile(this, getPackageName() + ".share", file);

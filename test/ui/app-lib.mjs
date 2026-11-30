@@ -319,6 +319,8 @@ export async function checkShare(P, label) {
   await waitFor(P, () => window.kjSaved, { label: 'the picture saved' });
   const saved = await P.page.evaluate(() => window.kjSaved);
   if (!/-uitslag\.png$/.test(saved.name) || !saved.href.startsWith('blob:')) throw new Error(`[${P.name}] saved ${JSON.stringify(saved)}`);
+  // Its toast would cover the shots that follow.
+  await P.page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
   console.log(`  ${P.name}: Deel uitslag shared ${label}.png ("${got.text}" ${got.url}) and saved ${saved.name}`);
 }
 

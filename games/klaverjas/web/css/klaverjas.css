@@ -3220,12 +3220,12 @@
   }
 
   /* And for Deel uitslag under the other buttons, the line under the
-     title and 4 px of each button. */
+     title, and the buttons under Nog een partij at 44 px. */
   .m-over.with-review .over-sub {
     display: none;
   }
 
-  .m-over.with-review .btn {
+  .m-over.with-review .btn:not(.btn-big) {
     min-height: 44px;
   }
 }

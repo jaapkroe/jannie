@@ -1316,9 +1316,10 @@ Kees winnen", "Kees wint", *Gelijkspel*), the number of hands and the
 variant, and a box per score as on the screen, in seat order and the
 chart's colours: the names, the total and the match's roem and pits
 ("140 roem · 1 pit"). On a phone under 680 px high with the review line,
-the line under the title gives way and the buttons are 44 px high, so
-*Deel uitslag* fits under them; in short landscape it sits beside
-*Spelers of regels wijzigen*.
+the line under the title gives way and the buttons under *Nog een partij*
+are 44 px high, which brings *Deel uitslag* into view (on a phone 548 px
+high it takes a scroll); in short landscape it sits beside *Spelers of
+regels wijzigen*.
 
 ### Feedback
 
@@ -1526,8 +1527,9 @@ je naam bewaard, net als de partij zelf: hooguit 12 maanden, voor
 statistieken en om het spel te verbeteren.* Apart from the verdict, the wording is plain and factual:
 numbers, cards and the engine's reasons, no praise or consolation. The game-over buttons stay in view with
 the line: on a short phone it takes the place of the emoji (portrait up to
-760 px high) and of *Laatste potje* (up to 680 px); in short landscape the
-sub-line goes and the title and score shrink.
+760 px high) and of *Laatste potje* and the sub-line (up to 680 px, with
+*Deel uitslag*, above); in short landscape the sub-line goes and the
+title and score shrink.
 
 ### Terugkijken
 

@@ -2281,6 +2281,7 @@ function natWhy(s, r, w) {
 // ---------- game over ----------
 
 function showGameOver(s, ev) {
+  panels.loadShare().catch(() => {}); // Deel uitslag's module, before its tap
   if (byId('over')) {
     byId('over').refresh?.(s);
     return;
