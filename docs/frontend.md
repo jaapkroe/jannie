@@ -474,6 +474,12 @@ it hold still while it is open (not a lesson spot in the top bar). The
 sheet is at most 900 px high, so in a taller window the table shows above
 it and they keep moving.
 
+A game's felt, the empty element under its table (klaverjas's `.felt`,
+toepen's `.tp-felt`), is a layer of its own (`will-change: transform`):
+its gradients and wide shadows are rastered once, not again with every
+repaint near them (a card, a seat, the score). For klaverjas in the app
+on a Fairphone 6 that took the late frames in play from 5.4% to 1.1%.
+
 ### Settings
 
 *Instellingen*, from the gear in the lobby bar and the tables' top bars
