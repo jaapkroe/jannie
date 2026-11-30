@@ -77,8 +77,6 @@ type review struct {
 
 	thinks []think // how long each decision took (see timeChoice)
 	logged bool    // the complete review is in the game log
-
-	feedbackN int // feedback lines given (cmdFeedback)
 }
 
 // think is how long a human took over one decision, from the turn opening.
@@ -631,27 +629,30 @@ const (
 )
 
 // cmdFeedback keeps a player's free text about the game in the game log
-// (games/klaverjas/README.md#client--server), at game over with a review.
-// A player alone with bots (play.reasoning) gives it while the match runs
-// too, also about one of their own decisions (hand and trick), from the
-// reasoning sheet.
+// (games/klaverjas/README.md#client--server): from anyone at the table,
+// in the match and at game over. A player alone with bots (play.reasoning)
+// may give more, also about one of their own decisions (hand and trick),
+// from the reasoning sheet.
 func (p *play) cmdFeedback(i game.Seat, m *inMsg) error {
-	rv := p.reviewAt(i)
+	if p.phase == phaseLobby {
+		return errors.New("Een opmerking geef je tijdens of na het spel.")
+	}
 	limit := maxFeedback
-	switch {
-	case p.reasoning() && p.phase != phaseLobby && rv != nil:
+	if p.reasoning() {
 		limit = maxReasoningFeedback
-	case p.phase != phaseGameOver || rv == nil:
-		return errors.New("Een opmerking geef je bij de spelanalyse, na het spel.")
 	}
 	text := cleanFeedback(m.Text)
 	if text == "" {
 		return errors.New("Schrijf eerst wat je kwijt wilt.")
 	}
-	if rv.feedbackN >= limit {
+	who := p.t.Person(i)
+	if p.remarks[who] >= limit {
 		return server.Limited(errors.New("Je hebt al genoeg opmerkingen gegeven bij dit spel."))
 	}
-	rv.feedbackN++
+	if p.remarks == nil {
+		p.remarks = map[uint64]int{}
+	}
+	p.remarks[who]++
 	ip, device := p.t.Client(i)
 	rec := logFeedback{T: "feedback", Match: p.t.MatchID(), At: time.Now().UTC(), Seat: int(i), Name: p.t.DisplayName(i),
 		IP: ip, Device: device, Text: text}

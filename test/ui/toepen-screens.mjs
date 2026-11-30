@@ -89,15 +89,19 @@ async function act(P, label) {
   return false;
 }
 
-// Plays a legal card: on a touch screen the first tap lifts it, the second
-// plays. A tap that did not take is tried again, until the card left the hand.
+// Plays a legal card: one tap, or on a touch screen with Twee tikken a
+// first tap that lifts it and a second that plays. A tap that did not take
+// is tried again, until the card left the hand.
 async function playCard(P) {
   for (let tries = 0; tries < 3; tries++) {
     const el = await P.page.$('.tp-hand.mine .card.legal');
     if (!el) return tries > 0;
     const code = await el.evaluate(e => e.dataset.card);
     await pressEl(P, el);
-    if (P.touch) {
+    const two = P.touch && await P.page.evaluate(() => {
+      try { const p = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); return !!p.v && p.tap === 'two'; } catch { return false; }
+    });
+    if (two) {
       await sleep(300);
       const again = await P.page.$(`.tp-hand .card.selected[data-card="${code}"]`);
       if (again) await pressEl(P, again);

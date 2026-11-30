@@ -1,5 +1,5 @@
 // The admin page's pure helpers, without the DOM (admin/test/fmt.test.mjs):
-// numbers, sizes and times in Dutch, days in Amsterdam, the periods and
+// numbers, sizes and times in Dutch, versions, days in Amsterdam, the periods and
 // the one before, the charts' buckets and scales, the state in the URL's
 // fragment, the games' colours, and cards as text.
 
@@ -14,6 +14,11 @@ const two = v => String(v).padStart(2, '0');
 
 // 1.234
 export const num = n => NUM.format(n);
+
+// A version with every commit cut to its first 7 characters, as git
+// shortens them: "5b5dc66" for a commit of 40, "5b5dc66.da4fba9" for a game
+// of the overlay (both commits); the rest ("-dirty", "dev") as it is.
+export const shortVersion = v => String(v ?? '').replace(/\b([0-9a-f]{7})[0-9a-f]+\b/g, '$1');
 
 // "44%" of part in whole; "–" without a whole.
 export const pct = (part, whole) => (whole ? `${Math.round((100 * part) / whole)}%` : '–');

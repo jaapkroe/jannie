@@ -366,7 +366,8 @@ function tap(code) {
     toast(led ? `Je moet bekennen: speel ${{ C: '♣', D: '♦', H: '♥', S: '♠' }[led]}.` : 'Die kaart mag niet.', { kind: 'warn', ms: 2200 });
     return;
   }
-  if (touch.matches && selected !== code) {
+  // Twee tikken (Instellingen): the first tap on a touchscreen lifts the card.
+  if (touch.matches && prefs.tap === 'two' && selected !== code) {
     selected = code;
     sound.play('click');
     renderHand(s);

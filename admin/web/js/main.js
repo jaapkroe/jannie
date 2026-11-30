@@ -1,7 +1,7 @@
 // The admin page (docs/admin.md#screens): the screens, each a module
 // loaded on its first visit; the state, kept in the URL's fragment across
 // screens; the navigation; and the requests to the API.
-import { formatHash, hues, parseHash } from './fmt.js';
+import { formatHash, hues, parseHash, shortVersion } from './fmt.js';
 import { h } from './ui.js';
 
 const MODULES = { start: 'start', statistieken: 'stats', klassement: 'klassement', partijen: 'matches', partij: 'match', feedback: 'feedback' };
@@ -75,5 +75,7 @@ async function render() {
 addEventListener('hashchange', render);
 api('/api/games').then(r => {
   games = r.games;
-  document.getElementById('version').textContent = `Beheer, versie ${r.version}`;
+  const v = document.getElementById('version');
+  v.textContent = `Beheer, versie ${shortVersion(r.version)}`;
+  v.title = r.version;
 }, () => {}).finally(render);

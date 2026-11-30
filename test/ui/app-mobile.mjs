@@ -58,11 +58,12 @@ function serveBundle() {
 // Before the page: KJ_APP as a shell may add to the bundle's app-config.js
 // (fast for the tests), and a note of every websocket the
 // page opens (window.__ws), so a game on the engine can show it opened none;
-// and Snel spelen's options of 4 potjes at tempo snel.
+// and Snel spelen's options of 4 potjes, at tempo snel (Instellingen).
 function shellInit(server, store) {
   window.KJ_APP = { server, fast: true, platform: 'test', ...(store ? { store } : {}) };
   // Snel spelen as the user last chose: short and quick.
-  if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' }));
+  if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
+  if (!localStorage.getItem('kj.prefs')) localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tempo: 'snel' }));
   window.__ws = [];
   const W = window.WebSocket;
   window.WebSocket = class extends W {

@@ -98,6 +98,15 @@ game's own options come after them in the state's `opts`:
 The seed seeds every deal of a match and nothing else (`dealRNG`), so the
 same seed and options give the same cards, whatever the players do.
 
+The host changes the options in the lobby (`opts`). The tempo alone is
+anyone's at the table, at any time: an `opts` with `tempo` and nothing
+else, from any human seated, in the lobby, in a match or at game over,
+sets it for everyone, with an update (none when it is the tempo already),
+and in a match or at game over with another person at the table the
+system line "Anna zet het tempo op snel."; a player changes it as often
+as they may chat (else `limiet`, "Limits" below). It holds from the next
+delay on ("Pacing" below).
+
 ### Table
 
 `*Table` is the game's handle on its room: reads (`Code`, `Opts`,
@@ -508,7 +517,8 @@ can rest on the seed alone.
 System chat lines (`sys`, seat -1) from the table: joining, a join refused
 because the table is full, leaving, an AI taking a seat with everyone's
 consent, a player back from a substitute ("… is terug."), a seat taken back
-on another device, host changes, rematch, back to the lobby (and a gone
+on another device, host changes, a tempo changed in a match ("Table
+options" above), rematch, back to the lobby (and a gone
 player's seat freed), and the seed of the match at game over ("The seed"
 above). Each game writes the start of every match, rematches included,
 without the seed (klaverjas:
@@ -619,7 +629,8 @@ only AI players are left and everyone at the table chose it
 WebSocket messages ≤ 16 KiB (a call's session description takes several);
 per connection ≤ 20 messages/s (excess:
 disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
-≤ 200 characters, 1 per second with burst 5; names 1–20 characters (nothing
+≤ 200 characters, 1 per second with burst 5, which a change of the tempo
+counts against too; names 1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
 width, look-alike letters or brackets, spaces or invisible characters in
 between): only bots carry it. Names and chat lose control and format

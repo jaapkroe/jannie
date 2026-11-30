@@ -14,7 +14,7 @@
 // --players: the table size for the solo games (default 4): with three the
 // auction and laying away, with two the piles.
 import {
-  args, connect, openPage, VIEWPORTS, press, pressEl, type, shot, waitFor, sleep, playLegal, addressProxy, ownAddress,
+  args, connect, openPage, VIEWPORTS, press, pressEl, type, shot, waitFor, sleep, playLegal, addressProxy, ownAddress, tempoSnel,
 } from './app-lib.mjs';
 
 const A = args();
@@ -44,7 +44,6 @@ async function newGame(P, players) {
   await pick(P, 1, String(players));
   await pick(P, 2, '4');
   if (A.has('gedraaid')) await pick(P, 3, 'Gedraaid');
-  await pick(P, 6, 'Snel');
   await press(P, '#btn-create');
   await waitFor(P, () => document.querySelector('#btn-start, .lb-wait'), { label: 'lobby' });
   await sleep(300);
@@ -179,6 +178,7 @@ async function chatShot(P, label) {
 async function run(name) {
   const browser = await connect(A.cdp);
   const P = await openPage(browser, VIEWPORTS[name], 'play-' + name);
+  await P.page.evaluateOnNewDocument(tempoSnel);
   await ownAddress(P, BASE);
   const t0 = Date.now();
   const stats = newStats();
@@ -225,6 +225,7 @@ async function run(name) {
 async function multi() {
   const browser = await connect(A.cdp);
   const H = await openPage(browser, VIEWPORTS.desktop, 'multi-host');
+  await H.page.evaluateOnNewDocument(tempoSnel);
   const G = await openPage(browser, VIEWPORTS.phone, 'multi-guest');
   await ownAddress(H, BASE);
   await ownAddress(G, BASE);
@@ -349,6 +350,7 @@ async function multi() {
 async function training() {
   const browser = await connect(A.cdp);
   const P = await openPage(browser, VIEWPORTS.iphone, 'train-iphone');
+  await P.page.evaluateOnNewDocument(tempoSnel);
   await ownAddress(P, BASE);
   // Counts the "tip" messages as they arrive.
   await P.page.evaluateOnNewDocument(() => {
@@ -370,11 +372,6 @@ async function training() {
     await sleep(300);
     // Hints and tips without a lesson (app-checks.mjs --only lessons has those).
     await press(P, '#train-lesson-vrij');
-    await press(P, '.train-opts > summary');
-    const fast = await P.page.$$('.m-train .opt-row[data-key="tempo"] .seg-btn');
-    await fast[2].evaluate(e => e.scrollIntoView({ block: 'center' }));
-    await sleep(150);
-    await pressEl(P, fast[2]);
     await press(P, '#btn-train-go');
     await waitFor(P, () => document.body.dataset.screen === 'game', { label: 'training table' });
     const partner = await P.page.$eval('.seat-top .nm', e => e.textContent);

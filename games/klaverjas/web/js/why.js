@@ -16,7 +16,6 @@ const drafts = new Map(); // hand/trick → the comment on it: {text, saved}
 let wait = null;          // the question out: {key, hand, trick, sent}
 let shown = null;         // the decision on the sheet, what a comment is about
 let form = null;          // the comment form: one for the page
-let formOpen = false;
 let redraw = null;        // shows the open sheet again
 let deals = 0;            // deals seen (onDeal): a sheet of an earlier hand keeps no draft
 
@@ -41,10 +40,10 @@ export function openWhy() {
   const m = panels.openModal({
     id: 'why', title: 'Redenering van de AI', cls: 'm-why', body: [
       h('div', { class: 'why-head' }, prev, h('p', { 'aria-live': 'polite' }, head), next),
+      // The engine of an app keeps no game log: no comment there.
+      app.engine ? null : h('section', { class: 'xp-fb' }, h('h3', { text: 'Commentaar bij deze zet' }), form,
+        h('p', { class: 'legend', text: panels.FEEDBACK_KEPT })),
       out,
-      h('details', { class: 'xp-fb', open: formOpen, ontoggle: e => { formOpen = e.target.open; } },
-        h('summary', { text: 'Commentaar bij deze zet' }), form,
-        h('p', { class: 'legend', text: 'Je opmerking wordt met je naam bewaard, net als de partij zelf: hooguit 12 maanden, voor statistieken en om het spel te verbeteren.' })),
     ],
   });
   // The decision at `at`, its reasoning asked for when not known yet (one

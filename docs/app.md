@@ -36,6 +36,8 @@ reads and writes the protocol as over a websocket, and pings are answered
 at once. Each such connection counts as an address of its own, so the
 limits per address, made for a public server, do not add up on one
 device. The engine keeps no game log; it logs warnings to the console.
+So a game on the engine offers no feedback (klaverjas:
+[games/klaverjas/README.md, "Feedback geven"](../games/klaverjas/README.md#feedback-geven)).
 
 The engine runs in a worker. The page fetches Go's `wasm_exec.js`, the
 worker's script (`platform/app/web/engine-worker.js`) and the engine, and

@@ -409,6 +409,11 @@ func TestToyMessages(t *testing.T) {
 	g := srv.Dial()
 	g.Join(h.Code, "Kees", "")
 	g.Sit(1)
+	// The tempo alone is anyone's in the lobby too.
+	g.Send(map[string]any{"t": "opts", "opts": map[string]any{"tempo": "normaal"}})
+	h.Until(5*time.Second, "tempo normaal", func(m *servertest.Msg) bool {
+		return m.T == "update" && strings.Contains(string(servertest.Field(t, m.S, "opts")), `"tempo":"normaal"`)
+	})
 	h.Send(map[string]any{"t": "start"})
 	m = g.WaitEvent("deal")
 	s = decodeToy(t, m)
@@ -423,6 +428,25 @@ func TestToyMessages(t *testing.T) {
 	if m := g.WaitError("ongeldig"); m.ErrMsg() != "Die kaart bestaat niet." {
 		t.Errorf("no card: %q", m.ErrMsg())
 	}
+	// In the match the other options are the host's in the lobby, but the
+	// tempo alone anyone sets, told in the chat.
+	g.Send(map[string]any{"t": "opts", "opts": map[string]any{"tempo": "rustig", "rounds": 2}})
+	g.WaitError("gestart")
+	g.Send(map[string]any{"t": "opts", "opts": map[string]any{"tempo": "traag"}})
+	if m := g.WaitError("ongeldig"); m.ErrMsg() != "Onbekend tempo." {
+		t.Errorf("tempo traag: %q", m.ErrMsg())
+	}
+	g.Send(map[string]any{"t": "opts", "opts": map[string]any{"tempo": "rustig"}})
+	g.Until(5*time.Second, "chat line", func(m *servertest.Msg) bool {
+		return m.T == "chat" && strings.Contains(string(m.Msg), `"text":"Kees zet het tempo op rustig."`)
+	})
+	m = g.Until(5*time.Second, "update", func(m *servertest.Msg) bool { return m.T == "update" && m.EvType() == "" })
+	if o := string(servertest.Field(t, m.S, "opts")); o != `{"players":3,"ai":"normaal","tempo":"rustig","seed":0,"rounds":1}` {
+		t.Errorf("after tempo: %s", o)
+	}
+	// h plays on the state of that update, its first card of the match.
+	m = h.Until(5*time.Second, "update", func(m *servertest.Msg) bool { return m.T == "update" && m.EvType() == "" })
+	h.Send(map[string]any{"t": "play", "card": decodeToy(t, m).Hand[0].String()})
 	over, _ := playToy(t, h, g)
 	if sum(over.Points) != 1 {
 		t.Errorf("one round, points %v", over.Points)

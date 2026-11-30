@@ -112,7 +112,10 @@ try {
   shot('home');
 
   // Short matches, as the player last chose them.
-  await P.page.evaluate(() => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })));
+  await P.page.evaluate(() => {
+    localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
+    localStorage.setItem('kj.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('kj.prefs') || '{}'), v: 2, tempo: 'snel' }));
+  });
   airplane(true);
   await P.page.reload({ waitUntil: 'load' });
   await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });

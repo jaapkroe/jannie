@@ -22,6 +22,10 @@ class FakeNode {
 }
 globalThis.Node = FakeNode;
 globalThis.document = { createElement: tag => new FakeNode(tag) };
+// Prefs saved before version 2: two taps with every save on a touchscreen,
+// and the tempo an option of a new game.
+data.set('kj.prefs', JSON.stringify({ tap: 'two', fourColor: true }));
+data.set('kj.opts', JSON.stringify({ hands: 8, tempo: 'snel' }));
 const {
   store, cap, playerName, keyboardOpen, textField, DEFAULT_NAME, countWord, versionText, supportURL, isMyTurn,
   turnOpens, aloneWithBots, prefs,
@@ -201,4 +205,14 @@ test('aloneWithBots: nobody else at the table is a person', () => {
 test('the robot is off at an ordinary table and on at a practice table by default', () => {
   assert.equal(prefs.why, false);
   assert.equal(prefs.whyPractice, true);
+});
+
+// One tap is the default: two taps saved before version 2 of
+// kj.prefs go back to it once, the tempo of a new game becomes the
+// device's, and the other settings stay.
+test('prefs saved before version 2 play a card with one tap', () => {
+  assert.equal(prefs.tap, 'one');
+  assert.equal(prefs.fourColor, true);
+  assert.equal(prefs.v, 2);
+  assert.equal(prefs.tempo, 'snel');
 });

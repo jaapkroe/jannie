@@ -132,8 +132,9 @@ function buildTopbar(bar) {
   // The call buttons (call.js), before the tools.
   E.callDock = h('div', { class: 'call-dock', role: 'group', 'aria-label': 'Bellen', hidden: true });
   bar.append(E.pill, E.potje, E.badge, h('span', { class: 'spacer' }), E.callDock,
-    ...panels.toolButtons(['why', 'last', 'chat', 'help', 'settings', 'menu']));
+    ...panels.toolButtons(['why', 'feedback', 'last', 'chat', 'help', 'settings', 'menu']));
   E.why = bar.querySelector('.tb-why');
+  E.feedback = bar.querySelector('.tb-feedback');
 }
 
 function buildSeat(pos) {
@@ -237,6 +238,7 @@ function renderTop(s) {
   if (E.pill.title !== title) E.pill.title = title;
   E.pill.classList.toggle('three', order.length === 3);
   E.why.hidden = !panels.whyOn(s) || seatCount(s) !== 4; // the reasoning: alone with bots, at a table of four
+  E.feedback.hidden = !!app.engine; // the engine keeps no game log
   E.potjeN.textContent = s.handNo || 1;
   E.potjeT.textContent = s.hands || s.opts?.hands || 16;
 
@@ -2455,7 +2457,8 @@ function openReview() {
           ...LINE_INFO,
         ])),
         h('small', { text: (r.hands ? `${r.hands} ${r.hands === 1 ? 'potje' : 'potjes'} · ` : '') + `${r.choices} ${r.choices === 1 ? 'keuze' : 'keuzes'}` +
-          (r.seed ? ` · seed ${r.seed}` : '') })),
+          (r.seed ? ` · seed ${r.seed}` : '') }),
+        app.engine ? null : h('button', { class: 'btn btn-ghost btn-sm rv-fb', type: 'button', onclick: openFeedback }, icon('feedback'), 'Feedback geven')),
       h('table', { class: 'rv-table' }, h('tbody', {},
         // A player who took a seat over during a hand has no dealt hand measured.
         r.hands ? row('Jouw kaarten', luckText(r.luck), infoBtn('Jouw kaarten', [
@@ -2491,9 +2494,29 @@ function openReview() {
         icon('history'), 'Potjes terugkijken') : null,
       prev.length ? h('p', { class: 'rv-prev' }, 'Vorige partijen ', h('b', { text: prev.map(p => `${p}%`).join(' · ') })) : null,
       h('p', { class: 'legend', text: 'Disclaimer: dit is slechts de mening van Juf Jannie.' }),
-      h('section', { class: 'rv-sec' }, h('h3', {}, 'Opmerkingen'),
-        feedbackForm(() => ({}), 'Opmerking over dit spel of de analyse'),
-        h('p', { class: 'legend', text: 'Je opmerking wordt met je naam bewaard, net als de partij zelf: hooguit 12 maanden, voor statistieken en om het spel te verbeteren.' })),
+    ],
+  });
+}
+
+// Feedback (games/klaverjas/README.md#feedback-geven): a remark about the game,
+// the AI players or the Spelanalyse, for the game log; from the top bar,
+// and at game over from the Spelanalyse. One form for the page: what was
+// typed and not sent stays when the sheet closes; once sent, the sheet
+// opens empty for the next remark.
+let feedback = null;
+// At the table, whether the top bar leaves Feedback out (a phone, beside
+// the robot or a call's button): then the menu has it. A game on an app's
+// engine has none: the engine keeps no game log.
+export const feedbackHidden = () => document.body.dataset.screen === 'game' && !app.engine && !E.feedback?.getClientRects().length;
+export function openFeedback() {
+  sound.play('click');
+  feedback ??= feedbackForm(() => ({}), 'Feedback', 'Wat viel je op? Wat klopt er volgens jou niet, of wat kan beter?');
+  if (feedback.value().saved) feedback.load(null);
+  openModal({
+    id: 'feedback', title: 'Feedback', cls: 'm-feedback', body: [
+      h('p', { text: 'Een opmerking over het spel, de AI-spelers of de spelanalyse.' }),
+      feedback,
+      h('p', { class: 'legend', text: panels.FEEDBACK_KEPT }),
     ],
   });
 }

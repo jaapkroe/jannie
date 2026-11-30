@@ -10,7 +10,7 @@
 import { WebSocket as NodeWS } from 'ws';
 import {
   args, connect, openPage, VIEWPORTS, press, pressEl, type, shot, waitFor, sleep, playLegal, addressProxy, nextIP, ownAddress, checkOverflow,
-  MANUAL, closeManual,
+  MANUAL, closeManual, tempoSnel,
 } from './app-lib.mjs';
 
 const A = args();
@@ -73,14 +73,19 @@ function netHooks() {
 // A game with other people proposes the call (call.js) in a dialog; the
 // checks about other things answer it in advance, as a player can under
 // Instellingen. With `call`, the page is asked.
-async function page(browser, vp, name, { hooks = false, init = null, call = false } = {}) {
+async function page(browser, vp, name, { hooks = false, init = null, call = false, snel = false } = {}) {
   const P = await openPage(browser, vp, name);
   await ownAddress(P, BASE);
   if (hooks) await P.page.evaluateOnNewDocument(netHooks);
   if (!call) await P.page.evaluateOnNewDocument(() => localStorage.setItem('kj.call', JSON.stringify({ ask: false })));
+  if (snel) await P.page.evaluateOnNewDocument(tempoSnel);
   if (init) await P.page.evaluateOnNewDocument(init);
   return P;
 }
+
+// Snel spelen's options of 4 potjes, for a page's init (with snel: at
+// tempo snel).
+const FOUR = () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
 
 async function home(P, name = 'Tester', path = '/') {
   await P.page.goto(BASE + path, { waitUntil: 'networkidle0' });
@@ -111,7 +116,6 @@ async function newGame(P, { players = 4, hands = 4 } = {}) {
   await sleep(300);
   await pickOpt(P, '.m-new', 'players', String(players));
   await pickOpt(P, '.m-new', 'hands', String(hands));
-  await pickOpt(P, '.m-new', 'tempo', 'Snel');
   await press(P, '#btn-create');
   await waitFor(P, () => document.body.dataset.screen === 'lobby' && document.querySelector('.code-big span'), { label: 'lobby' });
   return P.page.$$eval('.code-big span', els => els.map(e => e.textContent).join(''));
@@ -143,14 +147,13 @@ async function openFold(P) {
   await waitFor(P, () => document.querySelector('.train-opts').open, { label: 'Spelopties open' });
 }
 
-// Starts a training game at tempo Snel, by default Vrij spelen: hints and
-// explanations of tricks, no lesson.
+// Starts a training game, by default Vrij spelen: hints and explanations
+// of tricks, no lesson.
 async function training(P, trumpMode = 'Utrechts', { lesson = 'vrij' } = {}) {
   await trainSheet(P);
   await pickLesson(P, lesson);
   await openFold(P);
   if (trumpMode !== 'Utrechts') await pickOpt(P, '.m-train', 'trumpMode', trumpMode);
-  await pickOpt(P, '.m-train', 'tempo', 'Snel');
   await press(P, '#btn-train-go');
   await waitFor(P, () => document.body.dataset.screen === 'game', { label: 'training table' });
 }
@@ -455,7 +458,7 @@ CHECKS.lessonSheet = async browser => {
       tips: document.querySelector('#train-tips').checked,
       open: document.querySelector('#train-open').checked,
       seed: document.querySelector('.m-train .opt-row[data-key="seed"] input').value,
-      tempo: chosen('tempo'), hands: chosen('hands'), ai: chosen('ai'),
+      hands: chosen('hands'), ai: chosen('ai'),
       signals: [...document.querySelectorAll('.m-train .opt-row[data-key="signals"] [aria-pressed]')].map(e => e.getAttribute('aria-pressed')).join(),
     };
   });
@@ -493,7 +496,7 @@ CHECKS.lessonSheet = async browser => {
 
     // At first: Basisspel, the fold shut, its contents out of sight.
     let st = await sheet();
-    if (st.lesson !== 'basis' || st.fold || st.go !== 'Start les' || !st.tips || st.open || st.tempo !== 'Rustig' || st.seed !== '' || st.ai !== 'Normaal') throw new Error(`at first ${JSON.stringify(st)}`);
+    if (st.lesson !== 'basis' || st.fold || st.go !== 'Start les' || !st.tips || st.open || st.seed !== '' || st.ai !== 'Normaal') throw new Error(`at first ${JSON.stringify(st)}`);
     if (await P.page.$eval('#train-tips', e => e.checkVisibility())) throw new Error('Tips shows in the shut fold');
     if (await stored()) throw new Error('kj.train stored before any choice');
     // Keyboard: the rows take the focus and answer the space bar.
@@ -511,10 +514,10 @@ CHECKS.lessonSheet = async browser => {
     const small = await P.page.$$eval('.train-opts .set-txt small', els => els.map(e => e.textContent));
     if (String(small) !== 'Een tip bij elke beurt en uitleg na elke slag,Je ziet de kaarten van alle spelers') throw new Error(`switch texts ${small}`);
     for (const [lesson, rows, go] of [
-      ['basis', 'trumpMode,rules,ai,tempo,seed', 'Start les'],
-      ['roem', 'trumpMode,rules,ai,tempo,seed', 'Start les'],
-      ['vrij', 'hands,trumpMode,rules,ai,tempo,signals,seed', 'Start oefenspel'],
-      ['seinen', 'trumpMode,rules,ai,tempo,signals,seed', 'Start les'],
+      ['basis', 'trumpMode,rules,ai,seed', 'Start les'],
+      ['roem', 'trumpMode,rules,ai,seed', 'Start les'],
+      ['vrij', 'hands,trumpMode,rules,ai,signals,seed', 'Start oefenspel'],
+      ['seinen', 'trumpMode,rules,ai,signals,seed', 'Start les'],
     ]) {
       await pickLesson(P, lesson);
       st = await sheet();
@@ -534,14 +537,13 @@ CHECKS.lessonSheet = async browser => {
     await waitFor(P, () => !document.querySelector('#train-tips').checked, { label: 'tips off' });
     if ((await stored()).tips !== false) throw new Error(`Tips off not stored: ${JSON.stringify(await stored())}`);
     await pickOpt(P, '.m-train', 'ai', 'Makkelijk');
-    await pickOpt(P, '.m-train', 'tempo', 'Snel');
     await pickOpt(P, '.m-train', 'signals', 'Boer over boer');
     let kept = await stored();
-    if (kept.lesson !== 'seinen' || kept.tips !== false || kept.open !== false || kept.ai !== 'makkelijk' || kept.tempo !== 'snel' || kept.seed !== null || !kept.signals?.boerOverBoer) throw new Error(`stored ${JSON.stringify(kept)}`);
+    if (kept.lesson !== 'seinen' || kept.tips !== false || kept.open !== false || kept.ai !== 'makkelijk' || kept.seed !== null || !kept.signals?.boerOverBoer) throw new Error(`stored ${JSON.stringify(kept)}`);
     await close();
     await trainSheet(P);
     st = await sheet();
-    if (st.lesson !== 'seinen' || !st.fold || st.tips || st.ai !== 'Makkelijk' || st.tempo !== 'Snel' || st.go !== 'Start les' || st.signals !== 'true,true,true,true') throw new Error(`reopened ${JSON.stringify(st)}`);
+    if (st.lesson !== 'seinen' || !st.fold || st.tips || st.ai !== 'Makkelijk' || st.go !== 'Start les' || st.signals !== 'true,true,true,true') throw new Error(`reopened ${JSON.stringify(st)}`);
     await close();
 
     // What kj.train holds decides the fold; what makes no sense falls back.
@@ -549,7 +551,7 @@ CHECKS.lessonSheet = async browser => {
       if (t == null) localStorage.removeItem('kj.train'); else localStorage.setItem('kj.train', t);
       if (l == null) localStorage.removeItem('kj.lessons'); else localStorage.setItem('kj.lessons', l);
     }, train, lessons);
-    const DEFAULT = { lesson: 'basis', fold: false, tips: true, open: false, seed: '', tempo: 'Rustig', ai: 'Normaal', hands: '8', signals: 'true,true,true,false' };
+    const DEFAULT = { lesson: 'basis', fold: false, tips: true, open: false, seed: '', ai: 'Normaal', hands: '8', signals: 'true,true,true,false' };
     for (const [name, train, lessons, want] of [
       ['nothing to show', '{"lesson":"roem","tips":true,"open":false,"seed":null}', null, { lesson: 'roem' }],
       ['open cards', '{"open":true}', null, { fold: true, open: true }],
@@ -584,7 +586,7 @@ CHECKS.lessonSheet = async browser => {
         return data;
       };
     });
-    await put(JSON.stringify({ lesson: 'seinen', tips: false, ai: 'makkelijk', hands: 16, tempo: 'snel', signals: { aas: false, kleintjeBoer: false, hoogLaag: false, boerOverBoer: false } }));
+    await put(JSON.stringify({ lesson: 'seinen', tips: false, ai: 'makkelijk', hands: 16, signals: { aas: false, kleintjeBoer: false, hoogLaag: false, boerOverBoer: false } }));
     await trainSheet(P);
     await press(P, '#btn-train-go');
     await waitFor(P, () => document.body.dataset.screen === 'game' && window.__kj.opts, { label: 'the lesson at the table' });
@@ -806,7 +808,8 @@ function replayAt(rh, step, v, robot = false) {
 CHECKS.review = async browser => {
   const P = await page(browser, VP.iphone, 'review', {
     hooks: true,
-    init: () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })),
+    init: FOUR,
+    snel: true,
   });
   await run(P, async () => {
     await home(P);
@@ -1040,7 +1043,6 @@ CHECKS.why = async browser => {
       }
       if (!top) throw new Error(`no row says it is the best: ${JSON.stringify(start)}`);
     }
-    await press(P, '.m-why details.xp-fb > summary');
     await type(P, '.m-why .fb-text', 'Waarom deze kaart?');
     await press(P, '.m-why .fb .btn');
     // Saved: the text stays, marked, and Versturen waits for a change.
@@ -1175,7 +1177,8 @@ async function leaveTable(P) {
 CHECKS.solo = async browser => {
   const P = await page(browser, VP.phone, 'solo', {
     hooks: true,
-    init: () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })),
+    init: FOUR,
+    snel: true,
   });
   await run(P, async () => {
     const st = () => P.page.evaluate(() => ({
@@ -1270,7 +1273,6 @@ CHECKS.roem = async browser => {
       await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
       await sleep(300);
       await pickOpt(P, '.m-new', 'hands', '4');
-      await pickOpt(P, '.m-new', 'tempo', 'Snel');
       await pickOpt(P, '.m-new', 'roem', 'Iedereen meldt');
       await type(P, '.m-new .seed-field', '69610'); // app-screens.mjs's SEED: 70 roem in the first trick, which seat 1 takes
       await P.page.$eval('.m-new .opt-row[data-key="roem"]', e => e.scrollIntoView({ block: 'center' }));
@@ -1358,7 +1360,8 @@ CHECKS.roem = async browser => {
 CHECKS.summary = async browser => {
   const P = await page(browser, VP.phone, 'summary', {
     hooks: true,
-    init: () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })),
+    init: FOUR,
+    snel: true,
   });
   // Rewrites the next hand's result as seen by us (w): who played, nat, pit.
   const force = (playing, nat, pit) => P.page.evaluate((pl, na, pi) => {
@@ -1455,6 +1458,17 @@ CHECKS.prefs = async browser => {
     const on = await lines();
     if (on.bot < before.bot + 1) throw new Error(`lines of AI players with their chat on again: ${on.bot}, want ${before.bot + 1} or more`);
 
+    // Tempo: the table's, set from Instellingen, and kept as the device's;
+    // alone with bots nobody is told in the chat.
+    await press(P, '.topbar .tb-settings');
+    await waitFor(P, () => document.querySelector('.m-settings.open .seg[aria-label="Tempo"] [aria-checked="true"]')?.textContent === 'Normaal', { label: 'the table\'s tempo in Instellingen' });
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-settings.open .seg[aria-label="Tempo"] .seg-btn')].find(b => b.textContent === 'Snel').click());
+    await waitFor(P, async () => (await import('/js/util.js')).app.s.opts.tempo === 'snel', { label: 'the table at tempo snel' });
+    if (await P.page.evaluate(() => [...document.querySelectorAll('.msg.sys .msg-text')].some(e => e.textContent.includes('zet het tempo op')))) throw new Error('a line on the tempo alone with bots');
+    if (await P.page.evaluate(() => JSON.parse(localStorage.getItem('kj.prefs') ?? '{}').tempo) !== 'snel') throw new Error('the tempo is not kept on the device');
+    await P.page.keyboard.press('Escape');
+    await waitFor(P, () => !document.querySelector('.m-settings.open'), { label: 'settings closed' });
+
     // Analyse van de AI: off at an ordinary table, and with it the robot;
     // switched on, the robot shows (alone with bots), and off again it goes.
     const robot = () => P.page.evaluate(() => !!document.querySelector('.topbar .tb-why:not([hidden])'));
@@ -1480,7 +1494,7 @@ CHECKS.prefs = async browser => {
     // A training table: its own switch, off, and the coach's lines stay.
     await P.page.evaluate(async () => (await import('/js/util.js')).app.leave());
     await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home' });
-    await P.page.evaluate(async () => (await import('/js/util.js')).app.create({ opts: { tips: true, tempo: 'snel' }, training: true, start: true }));
+    await P.page.evaluate(async () => (await import('/js/util.js')).app.create({ opts: { tips: true }, training: true, start: true }));
     await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.hand .card'), { label: 'a training table' });
     await playUntil(P, () => document.querySelectorAll('.chat-list .msg.coach-msg').length > 0, { label: 'a coach line', timeout: 60000 });
     await say('Hallo.');
@@ -1496,6 +1510,45 @@ CHECKS.prefs = async browser => {
     await flip('Analyse van de AI');
     const kept = await P.page.evaluate(() => JSON.parse(localStorage.getItem('kj.prefs')));
     if (kept.botChat !== true || kept.botChatPractice !== true || kept.ruleTips !== true || kept.why !== false || kept.whyPractice !== true) throw new Error(`kj.prefs ${JSON.stringify(kept)}`);
+  });
+};
+
+// Feedback (games/klaverjas/README.md#feedback-geven): from the top bar at
+// a quick table, kept (Bewaard.), and the next sheet empty; on a phone at a
+// practice table, beside the robot, from the ⋯ menu instead.
+CHECKS.feedback = async browser => {
+  const form = P => P.page.evaluate(() => ({
+    text: document.querySelector('.m-feedback.open .fb-text')?.value, status: document.querySelector('.m-feedback.open .fb-status')?.textContent,
+  }));
+  const D = await page(browser, VP.desktop, 'feedback-desktop');
+  await run(D, async () => {
+    await home(D);
+    await quick(D);
+    await press(D, '.topbar .tb-feedback');
+    await waitFor(D, () => document.querySelector('.m-feedback.open .fb-text'), { label: 'the feedback sheet' });
+    await type(D, '.m-feedback.open .fb-text', 'Een opmerking.');
+    await press(D, '.m-feedback.open .fb .btn');
+    await waitFor(D, () => document.querySelector('.m-feedback.open .fb-status')?.textContent === 'Bewaard.', { label: 'the remark kept' });
+    await shot(D, 'kept');
+    await D.page.keyboard.press('Escape');
+    await waitFor(D, () => !document.querySelector('.m-feedback'), { label: 'the sheet closed' });
+    await press(D, '.topbar .tb-feedback');
+    await waitFor(D, () => document.querySelector('.m-feedback.open .fb-text'), { label: 'the feedback sheet again' });
+    const again = await form(D);
+    if (again.text !== '' || again.status !== '') throw new Error(`the sheet after a remark kept: ${JSON.stringify(again)}`);
+  });
+  const P = await page(browser, VP.phone, 'feedback-phone');
+  await run(P, async () => {
+    await home(P);
+    await training(P);
+    await waitFor(P, () => document.querySelector('.topbar .tb-why:not([hidden])'), { label: 'the robot' });
+    if (await P.page.evaluate(() => !!document.querySelector('.topbar .tb-feedback').getClientRects().length)) throw new Error('Feedback in the top bar beside the robot on a phone');
+    await press(P, '.topbar .tb-menu');
+    await waitFor(P, () => document.querySelector('.m-menu.open'), { label: 'menu' });
+    await sleep(250);
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-menu.open .menu-item')].find(b => b.textContent === 'Feedback')?.click());
+    await waitFor(P, () => document.querySelector('.m-feedback.open .fb-text'), { label: 'the feedback sheet from the menu' });
+    await shot(P, 'sheet');
   });
 };
 
@@ -1619,11 +1672,12 @@ CHECKS.support = async browser => {
   }
 };
 
-// Touch: a lifted card says how to play it, and a tap beside the hand puts
-// it down again, also one lifted while others play; a forced card plays on
-// one tap. The chat badge stays dark for bot and system lines.
+// Touch, with Twee tikken (one tap is the default): a lifted card says how
+// to play it, and a tap beside the hand puts it down again, also one lifted
+// while others play; a forced card plays on one tap. The chat badge stays
+// dark for bot and system lines.
 CHECKS.taps = async browser => {
-  const P = await page(browser, VP.phone, 'taps');
+  const P = await page(browser, VP.phone, 'taps', { init: () => localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tap: 'two' })) });
   // Taps an empty spot of the felt; returns what is lifted then.
   const tapAside = async () => {
     const pt = await P.page.evaluate(() => {
@@ -1767,7 +1821,8 @@ CHECKS.lost = async browser => {
 CHECKS.queue = async browser => {
   const P = await page(browser, VP.phone, 'queue', {
     hooks: true,
-    init: () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })),
+    init: FOUR,
+    snel: true,
   });
   await run(P, async () => {
     await home(P);
@@ -1900,7 +1955,8 @@ CHECKS.pause = async browser => {
 CHECKS.rematch = async browser => {
   const P = await page(browser, VP.desktop, 'rematch', {
     hooks: true,
-    init: () => localStorage.setItem('kj.opts', JSON.stringify({ hands: 4, tempo: 'snel' })),
+    init: FOUR,
+    snel: true,
   });
   await run(P, async () => {
     await home(P);
@@ -3252,7 +3308,8 @@ CHECKS.takeover = async browser => {
     await sleep(400);
     const v = await K2.page.evaluate(VOTE);
     if (v.title !== `${LONG} is vertrokken` || v.q !== `Mag een AI-speler de plaats van ${LONG} innemen? Jullie kunnen ook wachten tot iemand anders met de code aanschuift.`
-      || String(v.chips) !== 'Jij…,Lotte van der Linden…,Anna-Sophie de Groot…') {
+      // The others in the order of their seats, which the lobby drew.
+      || v.chips[0] !== 'Jij…' || String(v.chips.slice(1).sort()) !== 'Anna-Sophie de Groot…,Lotte van der Linden…') {
       throw new Error(`the question about who left: ${JSON.stringify(v)}`);
     }
     // Unanswered, on an upright phone the side seats show (on a big one the
@@ -3297,7 +3354,7 @@ CHECKS.takeover = async browser => {
     await waitFor(K2, () => [...document.querySelectorAll('.chat-list .msg.sys')].some(m => m.textContent === 'Joop neemt de plaats van Maximiliaan Wolfgang over.'), { label: 'Joop in the seat' });
     await Promise.all([A2, K2, L2].map(P => waitFor(P, () => document.querySelector('.panel-vote .panel-title')?.textContent === 'Joop is vertrokken', { label: 'the question about Joop' })));
     const j = await K2.page.evaluate(VOTE);
-    if (String(j.chips) !== 'Jij…,Lotte van der Linden…,Anna-Sophie de Groot…' || String(j.btns) !== 'AI laten spelen|false,Wachten|false') throw new Error(`the question about Joop: ${JSON.stringify(j)}`);
+    if (j.chips[0] !== 'Jij…' || String(j.chips.slice(1).sort()) !== 'Anna-Sophie de Groot…,Lotte van der Linden…' || String(j.btns) !== 'AI laten spelen|false,Wachten|false') throw new Error(`the question about Joop: ${JSON.stringify(j)}`);
 
     // Everyone agrees: a bot takes the seat.
     for (const P of [L2, A2, K2]) await vote(P, true);

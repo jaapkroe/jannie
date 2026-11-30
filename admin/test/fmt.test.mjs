@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   actsText, bucketOf, buckets, bytes, byHue, cardText, dateTime, delta, duration, flat, formatHash, hoursSpan, hues, instant, midnight,
   minutes, monthName, monthStep, num, parseHash, pct, periodKind, periodRange, periodWords, previousRange, previousWords, rankOrder,
-  scale, series, slices, spanDays, thisMonth, unitFor, uptime, valueText, when,
+  scale, series, shortVersion, slices, spanDays, thisMonth, unitFor, uptime, valueText, when,
 } from '../web/js/fmt.js';
 
 const at = s => Date.parse(s);
@@ -25,6 +25,18 @@ test('numbers, shares, sizes and durations in Dutch', () => {
   assert.deepEqual([0, 1430, 3900, -1].map(minutes), ['0 min', '24 min', '1 u 5 min', '–']);
   assert.deepEqual([600, 5 * 3600, 30 * 3600, 13 * 86400 + 5].map(uptime), ['10 min', '5 uur', '30 uur', '13 dagen']);
   assert.deepEqual([512, 15_568_735, 1_177_297, 8_634_346_897_408, 999_999].map(bytes), ['512 B', '15,6 MB', '1,2 MB', '8,6 TB', '1.000 kB']);
+});
+
+// Versions with each commit cut to 7 characters: a game's commit of 40, an
+// overlay game's two commits, -dirty, and what is no commit.
+test('versions with short commits', () => {
+  const sha = '5b5dc66f0e1d2c3b4a5968778695a4b3c2d1e0f9';
+  assert.equal(shortVersion(sha), '5b5dc66');
+  assert.equal(shortVersion(`${sha}.da4fba91f171`), '5b5dc66.da4fba9');
+  assert.equal(shortVersion(`${sha}.da4fba91f171-dirty`), '5b5dc66.da4fba9-dirty');
+  assert.equal(shortVersion('f2427b6'), 'f2427b6');
+  assert.equal(shortVersion('dev'), 'dev');
+  assert.equal(shortVersion(undefined), '');
 });
 
 test('Amsterdam days and times, summer and winter time', () => {

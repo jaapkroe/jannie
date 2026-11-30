@@ -23,7 +23,7 @@ table's messages is in [server.md](server.md).
 | `sit` | `seat` | Lobby: move to an empty seat |
 | `bot` | `seat`, `id` ("" = random) | Host, lobby: put a bot on an empty seat (or replace a bot) |
 | `unbot` | `seat` | Host, lobby: remove a bot |
-| `opts` | `opts` (partial) | Host, lobby |
+| `opts` | `opts` (partial) | Host, lobby; `tempo` alone: anyone at the table, any time ([server.md, "Table options"](server.md#table-options)) |
 | `start` | | Host, lobby |
 | `ready` | | Phase `handEnd`: continue now (ignored once the next hand is dealt: a late tap on the summary) |
 | `vote` | `seat`, `ai` bool, `left` bool (optional) | While state `takeover` is set, every connected human: may an AI play that seat (`true`), or wait (`false`)? `seat`, and `left` when sent, as in `takeover`: the question it answers (the client sends `left`, so a yes for a stand-in never counts for a seat given away). Can change while the question is open ([server.md, "Takeover consent"](server.md#takeover-consent)); the same answer again changes nothing, so no `update` follows |
