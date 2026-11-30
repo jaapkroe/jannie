@@ -324,21 +324,23 @@ export function handSum(choices = [], pending = 0) {
 }
 
 // The figures under a review moment, of the two options its text
-// compares: what the stronger brings more in this hand, in points and roem
-// between the teams, before nat, and for a card the part of it in this
-// trick, so that the two parts add up as written: "Met ♦V is het potje 9
-// punten beter. In deze slag 3 punten meer, in de latere slagen 6 meer.",
-// "…, allemaal in deze slag.", "Met ♣ als troef is het potje 12 punten
-// beter."; '' when the hand's points are not clear.
+// compares: how much the stronger makes the difference with the
+// opponents larger in this hand, in points and roem, before nat, and for a
+// card the part of it in this trick, so that the two parts add up as
+// written: "Met ♦B wordt het verschil met de tegenstanders in dit potje 11
+// punten groter. In deze slag 43 punten groter, in de latere slagen 32
+// kleiner.", "…, allemaal in deze slag.", "Met ♣ als troef wordt het
+// verschil met de tegenstanders in dit potje 12 punten groter."; '' when
+// the hand's points are not clear.
 export function outcomeLine(m) {
   if (!(m.inHand > 0)) return '';
-  const text = `Met ${strongerText((m.alt ? m.played : m.better) || {})} is het potje ${pointsText(m.inHand)} beter`;
+  const text = `Met ${strongerText((m.alt ? m.played : m.better) || {})} wordt het verschil met de tegenstanders in dit potje ${pointsText(m.inHand)} groter`;
   if (!Number.isInteger(m.inTrick)) return `${text}.`;
   const later = m.inHand - m.inTrick;
   if (m.inTrick === 0) return `${text}, allemaal in de latere slagen.`;
   if (later === 0) return `${text}, allemaal in deze slag.`;
-  const part = n => `${Math.abs(n)} ${n > 0 ? 'meer' : 'minder'}`;
-  return `${text}. In deze slag ${pointsText(Math.abs(m.inTrick))} ${m.inTrick > 0 ? 'meer' : 'minder'}, in de latere slagen ${part(later)}.`;
+  const way = n => (n > 0 ? 'groter' : 'kleiner');
+  return `${text}. In deze slag ${pointsText(Math.abs(m.inTrick))} ${way(m.inTrick)}, in de latere slagen ${Math.abs(later)} ${way(later)}.`;
 }
 
 // A think time in ms: "0,8 s", "48 s", "6 min 10 s".

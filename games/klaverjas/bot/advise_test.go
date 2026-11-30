@@ -164,7 +164,7 @@ func TestTeachPick(t *testing.T) {
 		{"noise: the rule's card", 3, 0.5, "8S", duck},
 		{"within two standard errors", 9, 6, "8S", duck},
 		{"a clear gain: the search's card, and where it gains", 9, 1, "AS",
-			"Speel ♠A: met ♠A is het potje 9 punten beter dan met ♠8, allemaal in de latere slagen."},
+			"Speel ♠A: met ♠A wordt het verschil met de tegenstanders in dit potje 9 punten groter dan met ♠8, allemaal in de latere slagen."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestTeachPick(t *testing.T) {
 	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{ours: bit(card("KS")), now: 8, raw: 8}),
 		"TH": events(400, 0, playEvent{}, playEvent{ours: bit(card("TH"))})})
 	got, text := teachPick(&m, res, pref, r)
-	if want := "Speel ♠H: met ♠H is het potje 8 punten beter dan met ♥10, allemaal in deze slag."; got != card("KS") || text != want {
+	if want := "Speel ♠H: met ♠H wordt het verschil met de tegenstanders in dit potje 8 punten groter dan met ♥10, allemaal in deze slag."; got != card("KS") || text != want {
 		t.Errorf("got %v %q\nwant ♠H %q", got, text, want)
 	}
 }
@@ -212,14 +212,15 @@ func withEvents(res []playResult, evs map[string][]playEvent) {
 // TestPairReason: the reason of a card against another in its two layers,
 // as the review gives it (key and details, with its Line) and a hint (the
 // key with one detail, the position's fact first). The key is what the
-// playouts do differently, how often among the details, with a chance of
-// nat after it that moves by natNamed percentage points either way as the
-// two are written (9 is not named, 10 is, also from a difference of
-// 9.25); nat leads when it carries more of the value than the hand, and
-// alone when the hand shows no clear difference and nat moves in the
-// card's favour; what comes to the other team when one goes nat either
-// way. Without a fact there is no key, and a hint says how much better
-// the hand goes and in which tricks, or that nat and pit count. 400 fake
+// playouts do differently, also when nat carries more of the value or the
+// hand shows no clear difference; how often among the details, with a
+// chance of nat after it that moves by natNamed percentage points either
+// way as the two are written (9 is not named, 10 is, also from a
+// difference of 9.25), in its own sentence. Nat is the key only when it is
+// the only fact and moves in the card's favour; when one team goes nat
+// either way, the key is what then comes to the other team. Without a fact
+// there is no key, and a hint says how much larger the difference with the
+// opponents gets and in which tricks, or that nat and pit count. 400 fake
 // playouts per card, well under a millisecond.
 func TestPairReason(t *testing.T) {
 	d := build(t, 0, [4]string{"AS TS 8S 7D 9D 7C 8C 9C", "", "", ""}, game.Hearts, game.Amsterdams, "")
@@ -236,9 +237,9 @@ func TestPairReason(t *testing.T) {
 	}
 	lastKey, lastSaid, lastFact := "Met ♠10 bewaard halen jullie vaker de laatste slag.",
 		"Dat gebeurt in 60% van de gevallen met ♠A, tegen 20% met ♠10.", "♠10 is de hoogste schoppen die er nog is."
-	ourNat := "Met ♠A gaan jullie minder vaak nat, in 20% van de gevallen. Met ♠10 is dat 30%. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
-	ourNatLead := "Dat gebeurt in 20% van de gevallen met ♠A, tegen 30% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
-	theirNatLead := "Dat gebeurt in 45% van de gevallen met ♠A, tegen 34% met ♠10. Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
+	ourNat := "Jullie gaan nat in 20% van de gevallen met ♠A, tegen 30% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
+	ourNatUp := "Jullie gaan nat in 30% van de gevallen met ♠A, tegen 20% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
+	theirNat := "De tegenstanders gaan nat in 45% van de gevallen met ♠A, tegen 34% met ♠10. Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
 	pitNat := "Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent."
 	for _, c := range []struct {
 		name     string
@@ -257,37 +258,32 @@ func TestPairReason(t *testing.T) {
 			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
 		{"nat by 9.25 points, written 30% and 20%: named", last(240, 10), last(80, 0), [2]int{81, 118}, [2]int{},
 			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
-		{"nat leads when it carries more of the value", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
-			"Met ♠A gaan jullie minder vaak nat.", []string{ourNatLead, lastKey, lastFact}, "", Line{Hand: 4, Split: true}},
+		{"the event leads, though nat carries more of the value", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
+			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 4, Split: true}},
 		{"their roem, their nat up after it", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{180, 136},
-			"Met ♠10 maken de tegenstanders later vaker roem.", []string{"Dat gebeurt in 65% van de gevallen met ♠10, tegen 22% met ♠A.",
-				"Met ♠A gaan de tegenstanders vaker nat, in 45% van de gevallen. Met ♠10 is dat 34%. Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."},
+			"Met ♠10 maken de tegenstanders later vaker roem.", []string{"Dat gebeurt in 65% van de gevallen met ♠10, tegen 22% met ♠A.", theirNat},
 			"", Line{Hand: 10, Split: true}},
 		{"our nat up, named against", last(240, 10), last(80, 0), [2]int{120, 80}, [2]int{},
-			lastKey, []string{lastSaid, lastFact,
-				"Met ♠A gaan jullie wel vaker nat, in 30% van de gevallen. Met ♠10 is dat 20%. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."},
-			lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
-		{"nat alone", last(240, 0), last(80, 0), [2]int{80, 120}, [2]int{},
-			"Met ♠A gaan jullie minder vaak nat.", []string{ourNatLead}, "", Line{}},
-		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136},
-			"Met ♠A gaan de tegenstanders vaker nat.", []string{theirNatLead}, "", Line{}},
-		{"nothing clear but our nat up", nil, nil, [2]int{120, 80}, [2]int{},
-			"", []string{"Met ♠A gaan jullie wel vaker nat, in 30% van de gevallen. Met ♠10 is dat 20%. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."},
-			pitNat, Line{}},
+			lastKey, []string{lastSaid, lastFact, ourNatUp}, lastKey + " " + lastFact, Line{Hand: 10, Split: true}},
+		{"an event without a clear difference in the hand, nat after it", last(240, 0), last(80, 0), [2]int{80, 120}, [2]int{},
+			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{}},
+		{"nat alone", nil, nil, [2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.", []string{ourNat}, "", Line{}},
+		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136}, "Met ♠A gaan de tegenstanders vaker nat.", []string{theirNat}, "", Line{}},
+		{"nothing clear but our nat up", nil, nil, [2]int{120, 80}, [2]int{}, "", []string{ourNatUp}, pitNat, Line{}},
 		{"they go nat either way", events(n, n, playEvent{roem: -20, raw: -40}, playEvent{}), nil, [2]int{}, [2]int{400, 400},
 			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.",
-			[]string{"Dat gebeurt in 100% van de gevallen, met ♠A en met ♠10.", "Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10."},
+			[]string{"De tegenstanders gaan nat in 100% van de gevallen, met ♠A en met ♠10.", "Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10."},
 			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie. Met ♠A valt er in deze slag roem in 100% van de gevallen, tegen 0% met ♠10.",
 			Line{}},
 		{"they go nat either way, nothing that differs", nil, nil, [2]int{}, [2]int{400, 384},
-			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.", []string{"Dat gebeurt in 100% van de gevallen met ♠A, tegen 96% met ♠10."},
+			"De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.", []string{"De tegenstanders gaan nat in 100% van de gevallen met ♠A, tegen 96% met ♠10."},
 			"", Line{}},
 		{"no clear difference in the hand, but in the playouts", last(240, 0), last(80, 0), [2]int{}, [2]int{},
 			lastKey, []string{lastSaid, lastFact}, lastKey + " " + lastFact, Line{}},
 		{"the hand alone, in the later tricks", events(n, n, playEvent{raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A is het potje 10 punten beter dan met ♠10, allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
+			"", nil, "Met ♠A wordt het verschil met de tegenstanders in dit potje 10 punten groter dan met ♠10, allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
 		{"the hand alone, in this trick and later", events(n, n, playEvent{now: -4, raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A is het potje 10 punten beter dan met ♠10. In deze slag 4 punten minder, in de latere slagen 14 meer.",
+			"", nil, "Met ♠A wordt het verschil met de tegenstanders in dit potje 10 punten groter dan met ♠10. In deze slag 4 punten kleiner, in de latere slagen 14 groter.",
 			Line{Hand: 10, Trick: -4, Split: true}},
 		{"nothing clear", nil, nil, [2]int{}, [2]int{}, "", nil, pitNat, Line{}},
 	} {

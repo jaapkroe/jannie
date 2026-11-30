@@ -79,11 +79,12 @@ const (
 )
 
 // Line is what the review shows under the reason of a choice, about the
-// same pair of options: the points and roem the stronger brings more in
-// the hand, rounded, 0 when that is under handClear or two paired standard
-// errors; for a card with Split also the part of it in the card's own
-// trick, rounded (the later tricks have Hand − Trick, so that the two add
-// up as written).
+// same pair of options: by how many points and roem the stronger makes the
+// difference with the opponents larger in the hand (both sides count: a
+// trick of 20 that changes sides moves it by 40), rounded, 0 when that is
+// under handClear or two paired standard errors; for a card with Split
+// also the part of it in the card's own trick, rounded (the later tricks
+// have Hand − Trick, so that the two add up as written).
 type Line struct {
 	Hand, Trick int
 	Split       bool
@@ -200,7 +201,7 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 		if k := kindOf(true, rule, p >= 0 && p != i, better); k == KindFault {
 			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value}
 			g.list(k, func() (string, []string) {
-				key, more := textReason(m.ruleWhy(pref, r), "Met "+game.CardShortNL(pref), "Met "+game.CardShortNL(c), rule)
+				key, more := textReason(m.ruleWhy(pref, r), "met "+game.CardShortNL(pref), "met "+game.CardShortNL(c), rule)
 				if r == ruleSmear {
 					// What each card adds, and the roem a card still out may
 					// add after the rule's: the trick's part of the line.
@@ -236,7 +237,8 @@ func (g *Grade) list(k Kind, why func() (string, []string), f pairFacts) {
 
 // textReason is a reason given as text (a rule's, a trump or bid hint's)
 // in its two layers: its first sentence the key; the rest, and the chances
-// of nat of the pair f that are named (natReason, b and w its two options),
+// of nat of the pair f that are named (natReason, b and w its two options
+// as a detail names them: "met ♦V", "met ♣ als troef", "als je speelt"),
 // the details.
 func textReason(text, b, w string, f pairFacts) (string, []string) {
 	ss := sentences(capital(text))
@@ -274,15 +276,15 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 		g.Lost, g.Text = gap, trumpText(v, best, st[best])
 		g.Better.Suit = &best
 		rule, better := optionFacts(st[normal], st[s], int(s)), optionFacts(st[best], st[s], int(s))
-		played := "Met " + s.Symbol() + " als troef"
+		played := "met " + s.Symbol() + " als troef"
 		if k := kindOf(true, rule, normal != s, better); k == KindFault {
 			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: rule.value}
 			g.list(k, func() (string, []string) {
-				return textReason(trumpWhy(v, normal, st[normal]), "Met "+normal.Symbol()+" als troef", played, rule)
+				return textReason(trumpWhy(v, normal, st[normal]), "met "+normal.Symbol()+" als troef", played, rule)
 			}, rule)
 		} else {
 			g.list(k, func() (string, []string) {
-				return textReason(trumpWhy(v, best, st[best]), "Met "+best.Symbol()+" als troef", played, better)
+				return textReason(trumpWhy(v, best, st[best]), "met "+best.Symbol()+" als troef", played, better)
 			}, better)
 		}
 		return g
@@ -293,7 +295,7 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 			g.Obvious.Suit = &normal
 			f := optionFacts(st[s], st[normal], int(normal))
 			g.list(kindOf(false, pairFacts{}, false, f), func() (string, []string) {
-				return textReason(trumpWhy(v, s, st[s]), "Met "+s.Symbol()+" als troef", "Met "+normal.Symbol()+" als troef", f)
+				return textReason(trumpWhy(v, s, st[s]), "met "+s.Symbol()+" als troef", "met "+normal.Symbol()+" als troef", f)
 			}, f)
 		}
 	}
@@ -315,7 +317,7 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 	normal := trumpValue(setOf(v.Hand), v.Turned) >= bidThreshold(0.5)
 	chosen, other := yes, no
 	c, o := 0, 1 // their indices: 0 spelen, 1 passen
-	cs, os := "Met spelen", "Met passen"
+	cs, os := "als je speelt", "als je past"
 	if !play {
 		chosen, other, c, o, cs, os = no, yes, 1, 0, os, cs
 	}

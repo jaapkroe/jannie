@@ -194,7 +194,7 @@ func TestGradeTrump(t *testing.T) {
 	// figures are those of hearts against spades.
 	why, more := "Je hebt de boer, de nel en de aas, in totaal vijf harten.", []string{
 		"Daarnaast heb je drie azen.", "Je haalt het zo naar schatting vrijwel altijd.",
-		"Met ♥ als troef gaan jullie minder vaak nat, in 0% van de gevallen. Met ♠ als troef is dat 44%. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem.",
+		"Jullie gaan nat in 0% van de gevallen met ♥ als troef, tegen 44% met ♠ als troef. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem.",
 	}
 	if g.Why != why || !slices.Equal(g.More, more) || g.Kind == KindNone || g.Line.Split ||
 		g.Line.Hand != int(math.Round(optionOutcome(g, g.Better).Hand-optionOutcome(g, Choice{Suit: ptr(game.Spades)}).Hand)) || g.Line.Hand < 50 {

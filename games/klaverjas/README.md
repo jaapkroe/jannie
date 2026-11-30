@@ -514,9 +514,8 @@ how often, the facts of the position, the chance of nat, a signal. The
 reason of a rule or of a trump or bid hint has its first sentence as the
 key and the rest as details, with each named chance of nat after them.
 The reason of the search says, in short sentences with card names, what
-happens differently at the table in the same deals. When the hand's
-points differ clearly (by at least 3 and two paired standard errors),
-the key is the event of the playouts that brings the most: a card of the
+happens differently at the table in the same deals. Its key is the
+event of the playouts that brings the most, when there is one: a card of the
 player's that goes to the opponents (*Met ♦A gaat je ♠10 vaker naar de
 tegenstanders.*; one of the two compared in its own words: *Je ♣A gaat
 vaker naar de tegenstanders als je hem houdt.*), who takes this trick or
@@ -536,30 +535,31 @@ still out (*Valt ♣8 nog in deze slag, dan maakt die met ♣7 erbij
 driekaart.*); and who had the trick before the card, when neither card
 changes that (*Je maat had de slag al.*). Then each chance of nat that
 moves by at least 10 percentage points either way, as the two whole
-percentages are written, with both and what nat means: *Met ♦V gaan de
-tegenstanders vaker nat, in 45% van de gevallen. Met ♦7 is dat 34%. Gaan
-zij nat, dan krijgen jullie alle punten en roem van het potje.* (*Met ♦V
-gaan jullie wel vaker nat, …* against). Nat leads when it carries more
-of the value than the hand: the key *Met ♦V gaan de tegenstanders vaker
-nat.*, then *Dat gebeurt in 45% van de gevallen met ♦V, tegen 34% met
-♦7. …*, and the event among the details without its numbers. When the
-hand's points do not differ clearly and nat moves in the better option's
-favour, the reason is nat alone; when the playing team goes nat with
-both options in at least 95% of the deals, it is what then goes to the
-other team (*De tegenstanders gaan toch nat, dus alle punten en roem
-zijn voor jullie.*, with the roem that differs); with nothing clear
-there is no key. What the better card signals and the other does not
-closes the details, a false signal with *Dat klopt niet, maar ♦7 levert
-toch meer op dan ♣B.* The figures (`Line`) are the hand's points and
-roem that the stronger option brings more, between the teams and before
-nat, when clear, and for a card the part of them in its own trick,
-rounded so that the parts add up as written. A rule's reason that names
+percentages are written, in a sentence of its own with the chance itself
+and what nat means: *De tegenstanders gaan nat in 45% van de gevallen
+met ♦V, tegen 34% met ♦7. Gaan zij nat, dan krijgen jullie alle punten
+en roem van het potje.* (the same when it goes against the better
+option). Nat is the key only when it is the only fact and moves in the
+better option's favour (*Met ♦V gaan de tegenstanders vaker nat.*); when
+the hand's points do not differ clearly and the playing team goes nat
+with both options in at least 95% of the deals, the key is what then
+goes to the other team (*De tegenstanders gaan toch nat, dus alle punten
+en roem zijn voor jullie.*, with the roem that differs); with nothing
+clear there is no key. What the better card signals and the other does
+not closes the details, a false signal with *Dat klopt niet, maar ♦7
+levert toch meer op dan ♣B.* The figures (`Line`) are by how many points
+and roem the stronger option makes the difference with the opponents
+larger, before nat, when clear (by at least 3 and two paired standard
+errors), and for a card the part of them in its own trick, rounded so
+that the parts add up as written. Both sides count: a trick of 20 points
+that goes to the player's team instead of the opponents makes the
+difference 40 larger. A rule's reason that names
 a trick's points says what the trick is worth, not a difference (*De
 slag is dan 14 punten waard.*). The training hint gives the key with
 one detail, the fact of the position first, for sterk's card against the
-rule's; without a key, how much better the hand goes and in which
-tricks, or that the option brings more with the chance of nat and pit
-counted. When the player chose a third card, the hint and the review
+rule's; without a key, how much larger the difference with the
+opponents gets and in which tricks, or that the option brings more with
+the chance of nat and pit counted. When the player chose a third card, the hint and the review
 word the same decision differently. A rule's reason names its card and
 tells it apart from another legal card that would do the same: a higher
 card that wins too stays in hand (*♠H houd je achter de hand.*), another
@@ -928,9 +928,9 @@ beat, same form) only in `strong`; `"fault":true` marks a fout in `missed`
 ([Spelanalyse on the server](#spelanalyse-on-the-server)). `why` is the
 grade's key sentence and `more` its details, the chance of nat among
 them; the rest are the figures under them, of the same two options:
-`inHand` the points and roem of the hand, between the teams and before
-nat, that the stronger option (`better`, or the strong move) brings
-more, rounded, and for a card `inTrick` the part of it in the card's own
+`inHand` by how many points and roem of the hand, before nat, the
+stronger option (`better`, or the strong move) makes the difference with
+the opponents larger, rounded, and for a card `inTrick` the part of it in the card's own
 trick, rounded so that `inHand` − `inTrick` is the later tricks' part;
 each left out when empty (`why` without a key, `inHand` and `inTrick`
 when the difference is under 3 or two paired standard errors). A listed
@@ -1410,10 +1410,12 @@ best choice where the rule's option brought at least 10 points less; the
 list and the counts, only the decisions that made at least 5 points of
 difference in the hand or clearly changed the chance of nat, while the
 percentage also counts the smaller differences and the chance of nat;
-the last line, the difference in points and roem in this hand between
-the teams, without nat, for a card with its part in this trick and in
-the later ones; a clear change in the chance of nat, in the text with
-both percentages and what nat means), potjes and keuzes, then
+the last line, how much larger the difference in points and roem with
+the opponents gets in this hand, without nat, for a card with its part
+in this trick and in the later ones, and that the difference counts both
+sides (a trick of 20 points that changes sides moves it by 40); a clear
+change in the chance of nat, in the text with both percentages and what
+nat means), potjes and keuzes, then
 *Jouw kaarten* (*Boven gemiddeld (+8)*, *Gemiddeld (+1)* within ±4,
 *Onder gemiddeld (−6)*: points per potje, ⓘ), *Sterke zetten*, *Laten
 liggen* (a line per kind with a dot in its colour, *2 fouten* and *9
@@ -1434,14 +1436,15 @@ better option without a number and the key sentence (`missedLine`, 16 px
 in this list); the details, smaller and lighter (`.rv-more`, in
 `--ink-2`), in the key's place and size when there is no key; and last
 the line of figures (`outcomeLine`, in `--ink-2`). *Potje 2, slag 3 ·
-verbeterpunt* over *♦7 gespeeld, ♦V was beter geweest. Met ♦V gaan de
-tegenstanders vaker nat.*, *Dat gebeurt in 45% van de gevallen met ♦V,
-tegen 34% met ♦7. Gaan zij nat, dan krijgen jullie alle punten en roem
-van het potje. …* and *Met ♦V is het potje 9 punten beter. In deze slag
-3 punten minder, in de latere slagen 12 meer.* (*…, allemaal in deze
-slag.* or *…, allemaal in de latere slagen.* when a part is 0; a trump
-choice or bid without the parts, *Met ♣ als troef is het potje 12 punten
-beter.*; no line when the hand's points are not clear). *♥ als troef
+verbeterpunt* over *♦7 gespeeld, ♦V was beter geweest. Met ♦7 maken de
+tegenstanders later vaker roem.*, *Dat gebeurt in 65% van de gevallen
+met ♦7, tegen 22% met ♦V. ♦B en ♦H zijn nog niet gespeeld. …* and *Met
+♦V wordt het verschil met de tegenstanders in dit potje 9 punten groter.
+In deze slag 3 punten kleiner, in de latere slagen 12 groter.* (*…,
+allemaal in deze slag.* or *…, allemaal in de latere slagen.* when a
+part is 0; a trump choice or bid without the parts, *Met ♣ als troef
+wordt het verschil met de tegenstanders in dit potje 12 punten
+groter.*; no line when the hand's points are not clear). *♥ als troef
 gekozen, ♣ was beter geweest. …*, *Gepast, spelen was beter geweest. …*;
 a fout names the rule's option and gives its rule; a strong move *Potje
 2, slag 7 · sterke zet* over ***♠8 gespeeld**. Dat was beter dan ♠10, de

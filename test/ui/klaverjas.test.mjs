@@ -262,19 +262,21 @@ test('the line over a hand counts its choices, strong moves, fouten and verbeter
   assert.equal(handSum(), '');
 });
 
-test('the line under a review moment: how much better the hand goes with the stronger option, for a card in this trick and later', () => {
+test('the line under a review moment: how much larger the stronger option makes the difference with the opponents, for a card in this trick and later', () => {
   const missed = { played: { card: '7D' }, better: { card: 'QD' } };
-  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: 3 }), 'Met ♦V is het potje 9\u00a0punten beter. In deze slag 3\u00a0punten meer, in de latere slagen 6 meer.');
-  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: -3 }), 'Met ♦V is het potje 9\u00a0punten beter. In deze slag 3\u00a0punten minder, in de latere slagen 12 meer.');
-  assert.equal(outcomeLine({ ...missed, inHand: 11, inTrick: 43 }), 'Met ♦V is het potje 11\u00a0punten beter. In deze slag 43\u00a0punten meer, in de latere slagen 32 minder.');
-  assert.equal(outcomeLine({ ...missed, inHand: 1, inTrick: -1 }), 'Met ♦V is het potje 1\u00a0punt beter. In deze slag 1\u00a0punt minder, in de latere slagen 2 meer.');
+  const head = n => `Met ♦V wordt het verschil met de tegenstanders in dit potje ${n}`;
+  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: 3 }), `${head('9\u00a0punten')} groter. In deze slag 3\u00a0punten groter, in de latere slagen 6 groter.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: -3 }), `${head('9\u00a0punten')} groter. In deze slag 3\u00a0punten kleiner, in de latere slagen 12 groter.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 11, inTrick: 43 }), `${head('11\u00a0punten')} groter. In deze slag 43\u00a0punten groter, in de latere slagen 32 kleiner.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 1, inTrick: -1 }), `${head('1\u00a0punt')} groter. In deze slag 1\u00a0punt kleiner, in de latere slagen 2 groter.`);
   // A part of 0: all in the other.
-  assert.equal(outcomeLine({ ...missed, inHand: 7, inTrick: 7 }), 'Met ♦V is het potje 7\u00a0punten beter, allemaal in deze slag.');
-  assert.equal(outcomeLine({ ...missed, inHand: 8, inTrick: 0 }), 'Met ♦V is het potje 8\u00a0punten beter, allemaal in de latere slagen.');
+  assert.equal(outcomeLine({ ...missed, inHand: 7, inTrick: 7 }), `${head('7\u00a0punten')} groter, allemaal in deze slag.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 8, inTrick: 0 }), `${head('8\u00a0punten')} groter, allemaal in de latere slagen.`);
   // A strong move names the choice; a trump choice or bid has no parts.
-  assert.equal(outcomeLine({ played: { card: 'AS' }, alt: { card: 'TS' }, inHand: 23, inTrick: 23 }), 'Met ♠A is het potje 23\u00a0punten beter, allemaal in deze slag.');
-  assert.equal(outcomeLine({ played: { suit: 'H' }, better: { suit: 'C' }, inHand: 12 }), 'Met ♣ als troef is het potje 12\u00a0punten beter.');
-  assert.equal(outcomeLine({ played: { play: false }, better: { play: true }, inHand: 30 }), 'Met spelen is het potje 30\u00a0punten beter.');
+  assert.equal(outcomeLine({ played: { card: 'AS' }, alt: { card: 'TS' }, inHand: 23, inTrick: 23 }),
+    'Met ♠A wordt het verschil met de tegenstanders in dit potje 23\u00a0punten groter, allemaal in deze slag.');
+  assert.equal(outcomeLine({ played: { suit: 'H' }, better: { suit: 'C' }, inHand: 12 }), 'Met ♣ als troef wordt het verschil met de tegenstanders in dit potje 12\u00a0punten groter.');
+  assert.equal(outcomeLine({ played: { play: false }, better: { play: true }, inHand: 30 }), 'Met spelen wordt het verschil met de tegenstanders in dit potje 30\u00a0punten groter.');
   // The hand's points not clear: no line.
   assert.equal(outcomeLine(missed), '');
   assert.equal(outcomeLine({ played: { card: 'AS' }, alt: { card: '8S' } }), '');

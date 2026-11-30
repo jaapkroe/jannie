@@ -18,11 +18,12 @@ import (
 // verbeterpunt's better card against the card played and a strong move's
 // card played against the rule's, the reasoning sheet the best card
 // against each other one. It has two layers: a key sentence without
-// numbers, what happens differently at the table (pairEvents) or the
-// chance of nat, and the details: how often, the facts of the position
-// that the player can check (positionFact, trickState), each chance of nat
-// that moves by natNamed percentage points either way, with both
-// percentages and what nat means, and what the card signals (pairSignal).
+// numbers, what happens differently at the table (pairEvents), or the
+// chance of nat when that is the only fact, and the details: how often,
+// the facts of the position that the player can check (positionFact,
+// trickState), each chance of nat that moves by natNamed percentage points
+// either way, as the chance itself with what nat means, and what the card
+// signals (pairSignal).
 // The review shows them as layers with the figures under them (Line); a
 // hint gives the key with one detail. A rule's reason is also the reason of
 // a fout in the review, under the card played, so it names its card, and
@@ -457,34 +458,34 @@ func (m *mover) searchWhy(res []playResult, i, j int) string {
 }
 
 // noFactWhy is a hint's reason for b against w where the search shows no
-// fact: how much better the hand goes, when that is clear, and in which
-// tricks, as the review's line says it (Line); else that b brings more
-// with nat and pit counted.
+// fact: how much larger b makes the difference with the opponents in the
+// hand, when that is clear, and in which tricks, as the review's line says
+// it (Line); else that b brings more with nat and pit counted.
 func noFactWhy(b, w game.Card, f pairFacts) string {
 	bs, ws := game.CardShortNL(b), game.CardShortNL(w)
 	if !f.handIsClear() {
 		return "Met " + bs + " halen jullie meer dan met " + ws + " als je de kans op nat en pit meerekent."
 	}
 	l := f.line()
-	text := "Met " + bs + " is het potje " + count(l.Hand, "punt", "punten") + " beter dan met " + ws
+	text := "Met " + bs + " wordt het verschil met de tegenstanders in dit potje " + count(l.Hand, "punt", "punten") + " groter dan met " + ws
 	switch later := l.Hand - l.Trick; {
 	case later == 0:
 		return text + ", allemaal in deze slag."
 	case l.Trick == 0:
 		return text + ", allemaal in de latere slagen."
 	default:
-		return text + ". In deze slag " + moreLess(count(max(l.Trick, -l.Trick), "punt", "punten"), l.Trick) + ", in de latere slagen " +
-			moreLess(strconv.Itoa(max(later, -later)), later) + "."
+		return text + ". In deze slag " + largerSmaller(count(max(l.Trick, -l.Trick), "punt", "punten"), l.Trick) + ", in de latere slagen " +
+			largerSmaller(strconv.Itoa(max(later, -later)), later) + "."
 	}
 }
 
-// moreLess is n, written as amount, with "meer" or "minder": "3 punten
-// meer", "1 punt minder".
-func moreLess(amount string, n int) string {
+// largerSmaller is n, written as amount, with "groter" or "kleiner": "3
+// punten groter", "1 punt kleiner".
+func largerSmaller(amount string, n int) string {
 	if n < 0 {
-		return amount + " minder"
+		return amount + " kleiner"
 	}
-	return amount + " meer"
+	return amount + " groter"
 }
 
 // handClear is how many points of the hand (points and roem, ours minus
@@ -588,48 +589,32 @@ type reason struct {
 }
 
 // pairReason is why res[i] brings more than res[j], two cards of one search
-// with the figures f, in what happens at the table. When the hand's points
-// differ clearly, its key is the event of the playouts that brings the
-// most (pairEvents); the details are how often, the fact of the position
-// that explains it (positionFact), who had the trick (trickState) and a
-// named chance of nat. Nat leads when it carries more of the value than
-// the hand, the event then among the details without its numbers. When
-// only nat moves clearly, in res[i]'s favour, the reason is nat alone;
-// when the playing team goes nat either way, it is what then comes to the
-// other team. What res[i] signals that res[j] does not closes the details
-// (pairSignal). A hint adds the position's fact to the key, else the first
-// detail.
+// with the figures f, in what happens at the table. Its key is the event of
+// the playouts that brings the most (pairEvents), when there is one; the
+// details are how often, the fact of the position that explains it
+// (positionFact), who had the trick (trickState), each named chance of nat
+// and what res[i] signals that res[j] does not (pairSignal). Nat is the key
+// only when it is the only fact and moves in res[i]'s favour; when the
+// playing team goes nat either way and the hand shows no clear difference,
+// the reason is what then comes to the other team. A hint adds the
+// position's fact to the key, else the first detail.
 func (m *mover) pairReason(res []playResult, i, j int, f pairFacts) reason {
 	b, w := res[i], res[j]
 	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
-	nat := natReason("Met "+bs, "Met "+ws, f)
+	nat := natReason("met "+bs, "met "+ws, f)
 	us, them := f.natIsNamed()
 	var r reason
-	switch {
-	case !f.handIsClear() && nat.key != "":
-		r = reason{key: nat.key, more: nat.lead}
-	case !f.handIsClear() && !us && !them && f.natEither():
+	if !f.handIsClear() && !us && !them && f.natEither() {
 		r = eitherWayReason(b, w, f)
-	default:
-		var key, fact string
-		ev, hasEv := bestEvent(pairEvents(b.card, w.card, b.ev, w.ev, m.hand, m.t.trump))
-		if hasEv {
-			key, fact = ev.key, m.positionFact(ev, b.card, w.card)
-			if fact != "" && ev.kind == evLast {
-				key = "Met " + ws + " bewaard halen jullie vaker de laatste slag."
-			}
+	} else if ev, ok := bestEvent(pairEvents(b.card, w.card, b.ev, w.ev, m.hand, m.t.trump)); ok {
+		fact := m.positionFact(ev, b.card, w.card)
+		r = reason{key: ev.key, tip: fact, more: appendSome([]string{ev.say}, fact, m.trickState(b.card, w.card, f))}
+		if fact != "" && ev.kind == evLast {
+			r.key = "Met " + ws + " bewaard halen jullie vaker de laatste slag."
 		}
-		if nat.key != "" && (!hasEv || f.value-f.hand > f.hand) {
-			r = reason{key: nat.key, more: nat.lead}
-			r.more = appendSome(r.more, key, fact)
-		} else {
-			r = reason{key: key, tip: fact}
-			if hasEv {
-				r.more = appendSome([]string{ev.say}, fact)
-			}
-			r.more = append(r.more, nat.more...)
-		}
-		r.more = appendSome(r.more, m.trickState(b.card, w.card, f))
+		r.more = append(r.more, nat.more...)
+	} else {
+		r = reason{key: nat.key, more: appendSome(nat.more, m.trickState(b.card, w.card, f))}
 	}
 	r.more = appendSome(r.more, m.pairSignal(b.card, w.card))
 	if r.tip == "" && r.key != "" && len(r.more) > 0 {
@@ -650,24 +635,20 @@ func appendSome(list []string, ss ...string) []string {
 
 // natParts is what a reason says of the chances of nat that are named:
 // key, a sentence without numbers on one that moves in the stronger
-// option's favour ("" without one); more, the details after another key,
-// per chance named both percentages and what nat means; lead, the details
-// after key, its own chance first.
+// option's favour ("" without one), and the details, per chance named
+// both percentages and what nat means, the key's chance first.
 type natParts struct {
-	key        string
-	more, lead []string
+	key  string
+	more []string
 }
 
-// natReason is natParts for the stronger option, called b ("Met ♦V", "Met
-// ♣ als troef"), against w, with the figures f: after another key "Met ♦V
-// gaan de tegenstanders vaker nat, in 45% van de gevallen. Met ♦7 is dat
-// 34%. Gaan zij nat, dan krijgen jullie alle punten en roem van het
-// potje."; after its own key, "Met ♦V gaan de tegenstanders vaker nat.",
-// "Dat gebeurt in 45% van de gevallen met ♦V, tegen 34% met ♦7. Gaan
-// zij nat, …".
+// natReason is natParts for the stronger option, called b ("met ♦V", "met
+// ♣ als troef"), against w, with the figures f: the key "Met ♦V gaan de
+// tegenstanders vaker nat.", the detail "De tegenstanders gaan nat in 45%
+// van de gevallen met ♦V, tegen 34% met ♦7. Gaan zij nat, dan krijgen
+// jullie alle punten en roem van het potje."
 func natReason(b, w string, f pairFacts) natParts {
 	var n natParts
-	var keyed string
 	us, them := f.natIsNamed()
 	for _, team := range []struct {
 		named, us bool
@@ -677,47 +658,42 @@ func natReason(b, w string, f pairFacts) natParts {
 			continue
 		}
 		more := team.pair[1] > team.pair[0]
-		how := map[bool]string{true: "vaker", false: "minder vaak"}[more]
-		favours := team.us != more
-		if !favours {
-			how = "wel " + how
-		}
 		who, means := "de tegenstanders", "Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
 		if team.us {
 			who, means = "jullie", "Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
 		}
-		pb, pw := strconv.Itoa(team.pair[1])+"%", strconv.Itoa(team.pair[0])+"%"
-		full := b + " gaan " + who + " " + how + " nat, in " + pb + " van de gevallen. " + w + " is dat " + pw + ". " + means
-		n.more = append(n.more, full)
-		if favours && n.key == "" {
-			n.key = b + " gaan " + who + " " + how + " nat."
-			keyed = "Dat gebeurt in " + pb + " van de gevallen " + lower(b) + ", tegen " + pw + " " + lower(w) + ". " + means
+		detail := natShares(who, team.pair, b, w) + " " + means
+		if team.us != more && n.key == "" {
+			n.key = capital(b) + " gaan " + who + " " + map[bool]string{true: "vaker", false: "minder vaak"}[more] + " nat."
+			n.more = append([]string{detail}, n.more...)
 			continue
 		}
-		n.lead = append(n.lead, full)
-	}
-	if keyed != "" {
-		n.lead = append([]string{keyed}, n.lead...)
+		n.more = append(n.more, detail)
 	}
 	return n
+}
+
+// natShares says how often team who goes nat with option b and with w
+// (pair: with w, with b): "Jullie gaan nat in 65% van de gevallen met ♦B,
+// tegen 100% met ♣V."; "… in 100% van de gevallen, met ♠9 en met ♠H."
+// when the two are written alike.
+func natShares(who string, pair [2]int, b, w string) string {
+	if pair[0] == pair[1] {
+		return capital(who) + " gaan nat in " + strconv.Itoa(pair[1]) + "% van de gevallen, " + b + " en " + w + "."
+	}
+	return capital(who) + " gaan nat in " + strconv.Itoa(pair[1]) + "% van de gevallen " + b + ", tegen " + strconv.Itoa(pair[0]) + "% " + w + "."
 }
 
 // eitherWayReason is the reason for b against w when the playing team goes
 // nat with both: all the hand's points and roem go to the other team, so
 // what counts is the roem that comes with it (eitherRoem).
 func eitherWayReason(b, w playResult, f pairFacts) reason {
-	bs, ws := game.CardShortNL(b.card), game.CardShortNL(w.card)
-	pair := f.natThem
-	r := reason{key: "De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie."}
+	bs, ws := "met "+game.CardShortNL(b.card), "met "+game.CardShortNL(w.card)
+	r := reason{key: "De tegenstanders gaan toch nat, dus alle punten en roem zijn voor jullie.", more: []string{natShares("de tegenstanders", f.natThem, bs, ws)}}
 	if f.usEither() {
-		pair = f.natUs
-		r.key = "Jullie gaan toch nat, dus alle punten en roem zijn voor de tegenstanders."
+		r = reason{key: "Jullie gaan toch nat, dus alle punten en roem zijn voor de tegenstanders.", more: []string{natShares("jullie", f.natUs, bs, ws)}}
 	}
-	how := strconv.Itoa(pair[1]) + "% van de gevallen met " + bs + ", tegen " + strconv.Itoa(pair[0]) + "% met " + ws
-	if pair[0] == pair[1] {
-		how = strconv.Itoa(pair[1]) + "% van de gevallen, met " + bs + " en met " + ws
-	}
-	r.more = appendSome([]string{"Dat gebeurt in " + how + "."}, f.eitherRoem)
+	r.more = appendSome(r.more, f.eitherRoem)
 	r.tip = r.more[len(r.more)-1]
 	return r
 }
