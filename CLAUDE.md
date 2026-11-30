@@ -234,6 +234,10 @@ scripts/android-emulator                               # podman stop kj-android
 cd test/ui && node app-android.mjs
 ```
 
+iOS cannot be built here: `.github/workflows/ios.yml` builds it on the
+public mirror and runs its probe on a simulator (docs/app.md#ios); the
+run's errors are its annotations, readable without signing in.
+
 `app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs`,
 `app-mobile.mjs` and `app-android.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
 shares (pages and viewports, presses and waits, `holdHook`, screenshots,

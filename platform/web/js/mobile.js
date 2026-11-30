@@ -154,14 +154,20 @@ function workerConnect(recv, closed) {
   });
 }
 
-// The native shell's side (docs/app.md#android): KJNative, a web message
-// listener the Android shell gives the app's origin alone.
-const bridge = globalThis.KJNative;
+// The native shell's side: KJNative, a web message listener the Android
+// shell gives the app's origin alone (docs/app.md#android), or the iOS
+// shell's message handler kj (docs/app.md#ios).
+const android = globalThis.KJNative;
+const ios = globalThis.webkit?.messageHandlers?.kj;
+const bridge = android || ios;
 function post(m) {
-  try { bridge?.postMessage(JSON.stringify(m)); } catch { /* no shell */ }
+  try {
+    if (android) android.postMessage(JSON.stringify(m));
+    else ios?.postMessage(m)?.catch?.(() => {});
+  } catch { /* no shell */ }
 }
 if (bridge) {
-  // Android's WebView has no Web Share: the shell's share sheet instead.
+  // A webview without Web Share: the shell's share sheet instead.
   if (!navigator.share) navigator.share = async ({ title = '', text = '', url = '' } = {}) => post({ op: 'share', text: text || title, url });
   // The screen stays on at a table (main.js sets in-room on the body).
   let awake = false;

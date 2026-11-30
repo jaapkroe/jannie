@@ -4,8 +4,9 @@ node_modules
 *.test
 *.prof
 *.png
-# The sites' images and the docs' screenshots are kept.
+# The sites' images, the apps' icons and the docs' screenshots are kept.
 !**/web/**/*.png
+!games/*/app/*.png
 !docs/**/*.png
 /test/ui/out/
 # Each checkout's own: worktrees, editor and assistant settings, the
@@ -13,6 +14,8 @@ node_modules
 # overlay, a checkout of a repository of private games
 # (docs/adding-a-game.md#the-overlay).
 .worktrees/
+# The iOS project, made for one game at a time by scripts/app-ios.
+/platform/app/ios/Shell.xcodeproj/
 .claude/
 .vscode/
 CLAUDE.local.md

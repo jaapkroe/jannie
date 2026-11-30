@@ -173,6 +173,43 @@ which is free software but run by the developer: F-Droid may mark that as
 choose another server; the app has no such setting yet. F-Droid signs the
 app with its own key.
 
+## iOS
+
+`platform/app/ios` is one project for every game's app, written as
+`project.yml` for XcodeGen. `scripts/app-ios GAME`, on a Mac, makes the
+bundle and the game's asset catalog (its icon, `<folder>/app/icon-1024.png`,
+opaque as the App Store wants it, and its `background_color` for the launch
+screen) in `build/app/GAME/ios`, and `platform/app/ios/Shell.xcodeproj`
+for that game, with its settings in the Info.plist. The project lies next
+to its spec so that XcodeGen and Xcode resolve its paths alike; git
+ignores it. The development machine cannot build iOS: the builds run
+on GitHub's macOS runners, and the owner's iPhone and iPad test them.
+
+- **The shell** (`Shell/`, SwiftUI with one scene) is a `WKWebView` whose
+  scheme handler serves the bundle as `jannie://<game>/`; a room's address
+  (`/ABCD`) is the page too. Links elsewhere open in Safari. The page
+  reaches under the notch and the home indicator and keeps clear of them
+  with its CSS (`viewport-fit=cover`), as on an iPhone's home screen. When
+  iOS ends the page's process, the shell loads its address again, as a
+  reload, and when iOS ended the app in the background, it opens the
+  page's last address, as on Android; a page whose process ends again
+  within 10 s gets a message to close and open the app instead (an iOS app
+  does not quit itself).
+- **Calls** have no camera or microphone in the app yet, as on Android.
+- **iOS 16.0 to 16.3** lack two CSS features the site uses (`color-mix`,
+  `@property`): some colours and transitions look plainer there.
+- **The bridge** is the message handler `kj`: the same `share`, `awake` and
+  `hello` as on Android, its replies the promise of `postMessage`.
+- **The probe** (`UITests/`) runs on a simulator: the page comes up from the
+  bundle, and Snel spelen deals a hand, which takes the engine in its
+  worker.
+- **CI.** `.github/workflows/ios.yml` on the public mirror makes the
+  project, builds it and runs the probe on a simulator, and archives it
+  unsigned for a device, when the shell, the site, the engine or a game's
+  settings change, by hand, and on a release tag. Errors become the run's
+  annotations, readable without signing in. Signing and TestFlight need
+  the owner's Apple Developer account and come as secrets.
+
 ## Checks
 
 - `TestLocalConn` (`platform/server`): a connection in the same process
@@ -181,6 +218,7 @@ app with its own key.
   `test/e2e/engine.mjs` plays the same suite against its engine in Node,
   through the page's own `EngineSocket`.
 - `TestAppOrigins` (`platform/serve`): the apps' origins a server allows.
+- The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
   Android emulator (`scripts/android-emulator`: API 36 with Google's
   WebView and the system bars), over the WebView's DevTools, with

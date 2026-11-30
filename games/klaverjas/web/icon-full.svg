@@ -5,6 +5,7 @@
        maskable safe zone). The PNGs are rendered once and committed:
          rsvg-convert -b '#0f4a2d' -w 180 -h 180 web/icon-full.svg -o web/apple-touch-icon.png
          rsvg-convert -b '#0f4a2d' -w 512 -h 512 web/icon-full.svg -o web/icon-maskable-512.png
+         rsvg-convert -b '#0f4a2d' -w 1024 -h 1024 web/icon-full.svg -o app/icon-1024.png   (iOS, no alpha)
          rsvg-convert -w 192 -h 192 web/favicon.svg -o web/icon-192.png
          rsvg-convert -w 512 -h 512 web/favicon.svg -o web/icon-512.png
        test/ui/app-icons.test.mjs checks the result. -->
