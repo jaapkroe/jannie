@@ -2,7 +2,6 @@ package bot
 
 import (
 	"math/rand/v2"
-	"sync"
 
 	"jannie/games/klaverjas/game"
 )
@@ -273,30 +272,17 @@ func playFromDeal(d *game.Deal, w *[4]cardSet, team int) int {
 	return r.Score[team] - r.Score[1-team]
 }
 
-// luckBases holds, per trump mode and rules, the mean score difference for
-// the team of voorhand over random deals: what an average hand is worth in
-// that team (and, negated, in the other).
-var luckBases [2][2]struct {
-	once sync.Once
-	v    float64
+// luckBaseSums holds, by trump mode and rules, the score difference for the
+// team of voorhand summed over luckBaseDeals random deals (luckBaseSum):
+// what an average hand is worth in that team (and, negated, in the other).
+// They are fixed numbers because working them out takes 80 ms on the
+// server, and about a second in an app's engine on a phone, at the first
+// deal (TestLuckBaseSums keeps them in step with the policy).
+var luckBaseSums = [2][2]int64{
+	game.Utrechts: {game.Amsterdams: 344962, game.Rotterdams: 172930},
+	game.Gedraaid: {game.Amsterdams: -66666, game.Rotterdams: -129462},
 }
 
 func luckBase(mode game.TrumpMode, rules game.Rules) float64 {
-	b := &luckBases[mode&1][rules&1]
-	b.once.Do(func() {
-		rng := rand.New(rand.NewPCG(uint64(mode)*2+uint64(rules)+1, 0x62617365))
-		var sum int64
-		for range luckBaseDeals {
-			hands := game.Shuffle(rng)
-			turned := game.Suit(rng.IntN(game.NumSuits))
-			var w [4]cardSet
-			for s := range w {
-				w[s] = setOf(hands[s])
-			}
-			d := game.NewDeal(game.Seat(3), hands, mode, rules, turned) // voorhand is seat 0
-			sum += int64(playFromDeal(d, &w, 0))
-		}
-		b.v = float64(sum) / luckBaseDeals
-	})
-	return b.v
+	return float64(luckBaseSums[mode&1][rules&1]) / luckBaseDeals
 }

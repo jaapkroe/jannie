@@ -224,6 +224,38 @@ func TestHandLuck(t *testing.T) {
 	}
 }
 
+// TestLuckBaseSums checks the fixed baselines of HandLuck (luckBaseSums)
+// against the random deals they come from, played with today's rule-based
+// policy: a change to the policy that moves them fails here with the new
+// numbers. 80,000 playouts, about 0.3 s.
+func TestLuckBaseSums(t *testing.T) {
+	for _, mode := range []game.TrumpMode{game.Utrechts, game.Gedraaid} {
+		for _, rules := range []game.Rules{game.Amsterdams, game.Rotterdams} {
+			if got, want := luckBaseSum(mode, rules), luckBaseSums[mode][rules]; got != want {
+				t.Errorf("luckBaseSums[%d][%d] is %d, the deals give %d", mode, rules, want, got)
+			}
+		}
+	}
+}
+
+// luckBaseSum plays luckBaseDeals random deals of mode and rules with the
+// rule-based policy and sums the score difference for the team of voorhand.
+func luckBaseSum(mode game.TrumpMode, rules game.Rules) int64 {
+	rng := rand.New(rand.NewPCG(uint64(mode)*2+uint64(rules)+1, 0x62617365))
+	var sum int64
+	for range luckBaseDeals {
+		hands := game.Shuffle(rng)
+		turned := game.Suit(rng.IntN(game.NumSuits))
+		var w [4]cardSet
+		for s := range w {
+			w[s] = setOf(hands[s])
+		}
+		d := game.NewDeal(game.Seat(3), hands, mode, rules, turned) // voorhand is seat 0
+		sum += int64(playFromDeal(d, &w, 0))
+	}
+	return sum
+}
+
 var gradeGames = flag.Int("grade.games", 24, "grade levels: 16-hand games per level")
 
 var breakdownDeals = flag.Int("grade.breakdown", 0, "grade breakdown: deals to play (0 skips the test)")
