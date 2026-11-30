@@ -3,7 +3,7 @@
 // headline, the score sheet's marks and its chart, the lines of the
 // Spelanalyse, and the manual's sections.
 // Node tests import it (test/ui/klaverjas.test.mjs).
-import { store, seatCount, nameOf, suitSym, cap } from './util.js';
+import { store, seatCount, nameOf, suitSym } from './util.js';
 import { cardShort } from './cards.js';
 
 // ---------- places and sides ----------
@@ -274,24 +274,39 @@ export function kindLines(faults, improvements) {
 
 // A choice as the review names it: "♠A gespeeld", "♣ als troef gekozen",
 // "Gespeeld", "Gepast"; an option it is measured against: "♠A", "♣",
-// "spelen", "passen".
+// "spelen", "passen"; the stronger option of a moment as the line names
+// it: "♠A", "♣ als troef", "spelen", "passen".
 const chosenText = c => (c.card ? `${cardShort(c.card)} gespeeld` : c.suit ? `${suitSym(c.suit)} als troef gekozen` : c.play ? 'Gespeeld' : 'Gepast');
 const optionText = c => (c.card ? cardShort(c.card) : c.suit ? suitSym(c.suit) : c.play ? 'spelen' : 'passen');
+const strongerText = c => (c.suit ? `${suitSym(c.suit)} als troef` : optionText(c));
 
-// A strong move: what was chosen ("♠8 gespeeld") and the rest of the line,
-// the obvious option it beat and the reason: ", ♠10 lag meer voor de hand.
-// …".
+// What the review says after a moment's heading, in its layers
+// (games/klaverjas/README.md#spelanalyse): the key sentence (why), and the
+// details (more), joined; without a key, the details take its place.
+function reasonLayers(m) {
+  const more = (m.more || []).join(' ');
+  return m.why ? { key: ` ${m.why}`, more } : { key: more ? ` ${more}` : '', more: '' };
+}
+
+// A strong move: what was chosen ("♠8 gespeeld") and the rest of its
+// first layer, the option a rule of thumb chooses and the key sentence:
+// ". Dat was beter dan ♠10, de kaart die een vuistregel kiest. …".
 export function strongLine(m) {
-  return { what: chosenText(m.played || {}), rest: `, ${optionText(m.alt || {})} lag meer voor de hand.` + (m.why ? ` ${m.why}` : '') };
+  const a = m.alt || {};
+  const what = a.card ? 'de kaart die een vuistregel kiest' : a.suit ? 'de kleur die een vuistregel kiest' : 'wat een vuistregel kiest';
+  return { what: chosenText(m.played || {}), rest: `. Dat was beter dan ${optionText(a)}, ${what}.` + reasonLayers(m).key };
 }
 
-// Points left on the table: "♠10 gespeeld, ♠A was beter geweest.", "♥
-// als troef gekozen, ♣ was beter geweest.", "Gepast, spelen was beter
-// geweest.", then the reason.
+// Points left on the table, the first layer: "♠10 gespeeld, ♠A was beter
+// geweest.", "♥ als troef gekozen, ♣ was beter geweest.", "Gepast, spelen
+// was beter geweest.", then the key sentence.
 export function missedLine(m) {
-  const head = `${chosenText(m.played || {})}, ${optionText(m.better || {})} was beter geweest.`;
-  return m.why ? `${head} ${m.why}` : head;
+  return `${chosenText(m.played || {})}, ${optionText(m.better || {})} was beter geweest.` + reasonLayers(m).key;
 }
+
+// The details of a moment, its second layer, '' when they took the key's
+// place (reasonLayers) or there are none.
+export const momentMore = m => reasonLayers(m).more;
 
 // The line over a hand in the replay, from its graded choices: "Volgens
 // Juf Jannie: 7 keuzes · 1 sterke zet · 1 fout · 2 verbeterpunten", parts
@@ -310,14 +325,20 @@ export function handSum(choices = [], pending = 0) {
 
 // The figures under a review moment, of the two options its text
 // compares: what the stronger brings more in this hand, in points and roem
-// before nat and pit, and the chance of nat where it is named, from the
-// weaker option to the stronger: "Scheelt 9 punten in dit potje · kans
-// dat zij nat gaan 34% → 45%", "Kans dat jullie nat gaan 41% → 29%"; ''
-// with neither.
+// between the teams, before nat, and for a card the part of it in this
+// trick, so that the two parts add up as written: "Met ♦V is het potje 9
+// punten beter. In deze slag 3 punten meer, in de latere slagen 6 meer.",
+// "…, allemaal in deze slag.", "Met ♣ als troef is het potje 12 punten
+// beter."; '' when the hand's points are not clear.
 export function outcomeLine(m) {
-  const nat = (pair, who) => (pair?.[0] || pair?.[1] ? `kans dat ${who} nat gaan ${pair[0]}% → ${pair[1]}%` : '');
-  return cap([m.inHand > 0 ? `scheelt ${pointsText(m.inHand)} in dit potje` : '', nat(m.nat, 'jullie'), nat(m.natThem, 'zij')]
-    .filter(Boolean).join(' · '));
+  if (!(m.inHand > 0)) return '';
+  const text = `Met ${strongerText((m.alt ? m.played : m.better) || {})} is het potje ${pointsText(m.inHand)} beter`;
+  if (!Number.isInteger(m.inTrick)) return `${text}.`;
+  const later = m.inHand - m.inTrick;
+  if (m.inTrick === 0) return `${text}, allemaal in de latere slagen.`;
+  if (later === 0) return `${text}, allemaal in deze slag.`;
+  const part = n => `${Math.abs(n)} ${n > 0 ? 'meer' : 'minder'}`;
+  return `${text}. In deze slag ${pointsText(Math.abs(m.inTrick))} ${m.inTrick > 0 ? 'meer' : 'minder'}, in de latere slagen ${part(later)}.`;
 }
 
 // A think time in ms: "0,8 s", "48 s", "6 min 10 s".
