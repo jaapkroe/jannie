@@ -475,13 +475,10 @@ sheet is at most 900 px high, so in a taller window the table shows above
 it and they keep moving.
 
 Klaverjas's felt (`.felt`, the wood rim and the cloth) is a layer of its
-own (`will-change: transform`), rastered once. Its fine repeating
-gradients and wide inset shadows are most of what a full repaint costs,
-and on the page's own layer every change near them (a card, a seat, the
-score) rastered them again, at three device pixels to one on a phone. In
-Android's WebView a frame waits for that raster: on a Fairphone 6 the
-table stood still for up to 100 ms about twice a second, 5.4% of the
-frames late in 20 s of play against 1.1% with the layer.
+own (`will-change: transform`): its fine gradients and wide shadows are
+rastered once, not again with every repaint near them (a card, a seat,
+the score). In the app on a Fairphone 6 that took the late frames in play
+from 5.4% to 1.1%.
 
 ### Settings
 
