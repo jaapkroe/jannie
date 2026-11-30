@@ -576,12 +576,12 @@ func TestGradedOrder(t *testing.T) {
 	rv.keep(before, Choice{Suit: &hearts}, Grade{Stake: 20, Lost: 10, Better: Choice{Suit: &clubs},
 		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, More: []string{"Daarnaast heb je drie azen."}, Line: Line{Hand: 11}})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
-		Kind: "sterk", Why: fakeWhy, Fact: fakeFact, Means: "Gaan zij nat, …", More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
+		Kind: "sterk", Why: fakeWhy, Fact: fakeFact, More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
 	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &yes}})
 	want := `[{"trick":0,"played":{"play":false}},` +
 		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"why":"Zo kiest de vuistregel.","more":["Daarnaast heb je drie azen."],"inHand":11},` +
 		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"why":"Met de eerste kaart die mag halen jullie meer.",` +
-		`"fact":"De eerste kaart is de hoogste die er nog is.","means":"Gaan zij nat, …",` +
+		`"fact":"De eerste kaart is de hoogste die er nog is.",` +
 		`"more":["Jullie halen meer in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."],"inHand":9,"inTrick":0},` +
 		`{"trick":2,"played":{"card":"7S"}}]`
 	if got := string(mustJSON(rv.choicesIn(2, false))); got != want {

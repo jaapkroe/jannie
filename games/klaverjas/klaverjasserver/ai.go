@@ -48,14 +48,13 @@ type Grade struct {
 	Fault Fault
 	// How the review shows the decision (see bot.Kind: "fout",
 	// "verbeterpunt", "sterk", or "" for not listed), its reason in layers
-	// (see bot.Grade: a key sentence, the fact the list shows with it, what
-	// a key on nat means, the other details) and the figures under it.
-	Kind  string
-	Why   string
-	Fact  string
-	Means string
-	More  []string
-	Line  Line
+	// (see bot.Grade: a key sentence, the fact the list shows with it, the
+	// other details) and the figures under it.
+	Kind string
+	Why  string
+	Fact string
+	More []string
+	Line Line
 	// Every option as the search found it (value, SE against the best,
 	// outcome; no parts or reason), and the deals sampled per option: the
 	// replay's analysis of the decision.

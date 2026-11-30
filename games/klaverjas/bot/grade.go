@@ -2,6 +2,7 @@ package bot
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 
 	"jannie/games/klaverjas/game"
@@ -33,17 +34,15 @@ type Grade struct {
 	Fault Fault
 	// How the review shows the choice; with a kind, the reason it gives,
 	// about the pair of options the kind is judged on, in layers: Why, one
-	// key sentence without numbers ("" without one); Fact, the one fact of
-	// the position the list shows with it (a rule's second sentence; for a
-	// key on nat, its chance); Means, what a key on nat means; More, the
+	// key sentence without numbers ("" without one); Fact, the facts of the
+	// position the list shows with it (a rule's second sentence); More, the
 	// other details, each a short fact; and the figures under them. A
-	// listed choice has Why or Fact.
-	Kind  Kind
-	Why   string
-	Fact  string
-	Means string
-	More  []string
-	Line  Line
+	// listed choice has Fact, or a rule's or hint's Why.
+	Kind Kind
+	Why  string
+	Fact string
+	More []string
+	Line Line
 	// Every option as the search found it, for the replay's analysis: as
 	// Explain's options without a card's parts and reason. Worlds is the
 	// number of sampled deals per option.
@@ -218,15 +217,22 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value}
 			g.list(k, func() reason {
 				why := textReason(m.ruleWhy(pref, r), "met "+game.CardShortNL(pref), "met "+game.CardShortNL(c), rule)
-				if r == ruleSmear {
+				switch r {
+				case ruleSmear:
 					// What each card adds, and the roem a card still out may
 					// add after the rule's: the trick's part of the line.
 					why.more = appendSome(why.more, m.playedAdds(c), m.roemNowFact(pref, c))
+				case ruleSecure, ruleLastWin, ruleSafeWin:
+					// The trick changes hands: where its points go.
+					worth := strings.TrimSpace(m.trickWorth(pref))
+					if at := slices.Index(why.more, worth); at >= 0 && takes(res[p]) >= swapTakes && takes(res[i]) <= 1-swapTakes {
+						why.more[at] = m.trickSwap(pref)
+					}
 				}
 				return why
 			}, rule)
 		} else {
-			g.list(k, func() reason { return m.pairReason(res, a, i, better) }, better)
+			g.list(k, func() reason { return m.pairReason(res, a, i, better, i) }, better)
 		}
 		return g
 	}
@@ -235,26 +241,37 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 			g.Gain, g.Text = gain, text
 			g.Obvious.Card = &pref
 			f := cardFacts(res, i, p)
-			g.list(kindOf(false, pairFacts{}, false, f), func() reason { return m.pairReason(res, i, p, f) }, f)
+			g.list(kindOf(false, pairFacts{}, false, f), func() reason { return m.pairReason(res, i, p, f, i) }, f)
 		}
 	}
 	return g
 }
 
 // list gives g kind k and, when the review lists it, the reason why makes
-// in its layers and the figures of the pair f. A reason with nothing for
-// the list to show, no key and no fact, is not listed (the owner, 30
-// November 2026).
+// in its layers and the figures of the pair f. A reason of the search
+// without a fact of the position is not listed, a key alone included (the
+// owner, 30 November 2026); a rule's or hint's reason is.
 func (g *Grade) list(k Kind, why func() reason, f pairFacts) {
 	if k == KindNone {
 		return
 	}
 	r := why()
-	if r.key == "" && r.fact == "" {
+	if r.fact == "" && !r.rule {
 		g.Fault = Fault{}
 		return
 	}
-	g.Kind, g.Why, g.Fact, g.Means, g.More, g.Line = k, r.key, r.fact, r.means, r.more, f.line()
+	g.Kind, g.Why, g.Fact, g.More, g.Line = k, r.key, r.fact, r.more, f.line()
+}
+
+// swapTakes is the share of the deals in which the rule's card must take
+// its trick, and the card played lose it, for a fout's reason to say that
+// the trick's points change sides.
+const swapTakes = 0.9
+
+// takes is the share of r's playouts in which the player's team takes the
+// trick of r's card.
+func takes(r playResult) float64 {
+	return share(r.ev, func(e playEvent) bool { return e.ours.has(r.card) })
 }
 
 // textReason is a reason given as text (a rule's, a trump or bid hint's)
@@ -264,7 +281,7 @@ func (g *Grade) list(k Kind, why func() reason, f pairFacts) {
 // troef", "als je speelt"), the details.
 func textReason(text, b, w string, f pairFacts) reason {
 	ss := sentences(capital(text))
-	r := reason{key: ss[0]}
+	r := reason{key: ss[0], rule: true}
 	if len(ss) > 1 {
 		r.fact, r.more = ss[1], ss[2:]
 	}

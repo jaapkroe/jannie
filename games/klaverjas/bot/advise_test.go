@@ -164,7 +164,7 @@ func TestTeachPick(t *testing.T) {
 		{"noise: the rule's card", 3, 0.5, "8S", duck},
 		{"within two standard errors", 9, 6, "8S", duck},
 		{"a clear gain: the search's card, and where it gains", 9, 1, "AS",
-			"Speel ♠A: met ♠A wordt het verschil in dit potje 9 punten beter voor jullie dan met ♠8, allemaal in de latere slagen."},
+			"Speel ♠A: met ♠A wordt het verschil in dit potje 9 punten beter voor jullie dan met ♠8 (zonder nat), allemaal in de latere slagen."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestTeachPick(t *testing.T) {
 	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{ours: bit(card("KS")), now: 8, raw: 8}),
 		"TH": events(400, 0, playEvent{}, playEvent{ours: bit(card("TH"))})})
 	got, text := teachPick(&m, res, pref, r)
-	if want := "Speel ♠H: met ♠H wordt het verschil in dit potje 8 punten beter voor jullie dan met ♥10, allemaal in deze slag."; got != card("KS") || text != want {
+	if want := "Speel ♠H: met ♠H wordt het verschil in dit potje 8 punten beter voor jullie dan met ♥10 (zonder nat), allemaal in deze slag."; got != card("KS") || text != want {
 		t.Errorf("got %v %q\nwant ♠H %q", got, text, want)
 	}
 }
@@ -275,9 +275,9 @@ func TestPairReason(t *testing.T) {
 			lastKey, []string{lastFact, lastSaid, ourNatUp}, "", Line{Hand: 10, Split: true}},
 		{"an event without a clear difference in the hand, nat after it", last(240, 0), last(80, 0), [2]int{80, 120}, [2]int{},
 			lastKey, []string{lastFact, lastSaid, ourNat}, "", Line{}},
-		{"nat alone: its chance the fact", nil, nil, [2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.", []string{ourChance, ourMeans},
+		{"nat alone: no fact, its chance a detail", nil, nil, [2]int{80, 120}, [2]int{}, "Met ♠A gaan jullie minder vaak nat.", []string{ourNat},
 			"Met ♠A gaan jullie minder vaak nat. " + ourNat, Line{}},
-		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136}, "Met ♠A gaan de tegenstanders vaker nat.", []string{theirChance, theirMeans},
+		{"nat alone, they play", nil, nil, [2]int{}, [2]int{180, 136}, "Met ♠A gaan de tegenstanders vaker nat.", []string{theirChance + " " + theirMeans},
 			"Met ♠A gaan de tegenstanders vaker nat. " + theirChance + " " + theirMeans, Line{}},
 		{"nothing clear but our nat up", nil, nil, [2]int{120, 80}, [2]int{}, "", []string{ourNatUp}, pitNat, Line{}},
 		{"they go nat either way", events(n, n, playEvent{roem: -20, raw: -40}, playEvent{}), nil, [2]int{}, [2]int{400, 400},
@@ -290,9 +290,9 @@ func TestPairReason(t *testing.T) {
 		{"no clear difference in the hand, but in the playouts", last(240, 0), last(80, 0), [2]int{}, [2]int{},
 			lastKey, []string{lastFact, lastSaid}, "", Line{}},
 		{"the hand alone, in the later tricks", events(n, n, playEvent{raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10, allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
+			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10 (zonder nat), allemaal in de latere slagen.", Line{Hand: 10, Split: true}},
 		{"the hand alone, in this trick and later", events(n, n, playEvent{now: -4, raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
-			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10. In deze slag 4 punten slechter, in de latere slagen 14 beter.",
+			"", nil, "Met ♠A wordt het verschil in dit potje 10 punten beter voor jullie dan met ♠10 (zonder nat). In deze slag 4 punten slechter, in de latere slagen 14 beter.",
 			Line{Hand: 10, Trick: -4, Split: true}},
 		{"nothing clear", nil, nil, [2]int{}, [2]int{}, "", nil, pitNat, Line{}},
 	} {
@@ -316,8 +316,8 @@ func TestPairReason(t *testing.T) {
 			t.Errorf("%s, the hint: got %q\nwant %q", c.name, got, lower(tip))
 		}
 		f := cardFacts(res, i, j)
-		r := m.pairReason(res, i, j, f)
-		if layers := appendSome(nil, append([]string{r.fact, r.means}, r.more...)...); r.key != c.key || !slices.Equal(layers, c.layers) || f.line() != c.line {
+		r := m.pairReason(res, i, j, f, -1)
+		if layers := appendSome(nil, append([]string{r.fact}, r.more...)...); r.key != c.key || !slices.Equal(layers, c.layers) || f.line() != c.line {
 			t.Errorf("%s, the review: got %q %q %+v\nwant %q %q %+v", c.name, r.key, layers, f.line(), c.key, c.layers, c.line)
 		}
 	}
@@ -333,7 +333,10 @@ func TestPairReason(t *testing.T) {
 // runs with a lead, and the player's own card that keeps the other card
 // from one; no card still out of a suit nothing of which has been played;
 // for the last trick no "hoogste" of a side ace, but that all trumps are
-// out. Built positions, well under a millisecond.
+// out; a run the weaker option keeps as a fact about that choice; the
+// cards' own facts, a side ace kept with no trump out, the highest trump
+// kept and a lead of the last card of its suit; and a trick whose points
+// change sides. Built positions, well under a millisecond.
 func TestPositionFacts(t *testing.T) {
 	mover := func(voorhand game.Seat, spec [4]string, plays string) *mover {
 		v := turnView(build(t, voorhand, spec, game.Hearts, game.Amsterdams, plays))
@@ -345,7 +348,7 @@ func TestPositionFacts(t *testing.T) {
 	// An opponent led ♦7 and the partner (seat 2) played ♦A; the mover
 	// plays last.
 	m := mover(1, [4]string{"TD 9D 7S 8S 9S TS JS QS", "7D", "AD", "8D"}, "7D AD 8D")
-	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "Je maat had de slag al, dus ♦10 hoefde er niet bij." {
+	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "Je maat had de slag al. Toch is ♦10 houden hier beter dan spekken." {
 		t.Errorf("the partner's trick, ♦10 would have added points: %q", got)
 	}
 	if got := m.trickState(card("TD"), card("9D"), pairFacts{now: 10}); got != "Je maat had de slag al." {
@@ -359,41 +362,76 @@ func TestPositionFacts(t *testing.T) {
 	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "De tegenstanders hadden de slag al met ♦A." {
 		t.Errorf("the opponents' trick: %q", got)
 	}
+	// Taking that trick instead of losing it: its points change sides.
+	if got := m.trickSwap(card("TD")); got != "In deze slag zitten 21 punten. Die gaan dan naar jullie in plaats van naar de tegenstanders." {
+		t.Errorf("the trick's points change sides: %q", got)
+	}
 	// An opponent led ♦B: ♦10 goes over it, ♦9 does not.
 	m = mover(1, [4]string{"TD 9D 7S 8S 9S TS JS QS", "JD", "7D", "8D"}, "JD 7D 8D")
-	if got := m.positionFact(event{kind: evTrick}, card("TD"), card("9D")); got != "♦10 gaat over ♦B op tafel heen, ♦9 niet." {
+	if got := m.positionFact(event{kind: evTrick}, card("TD"), card("9D"), byNobody); got != "♦10 gaat over ♦B op tafel heen, ♦9 niet." {
 		t.Errorf("over the card on the table: %q", got)
 	}
 	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣B or ♣8 still
 	// out, ♠7 not. That the player has ♠8 and ♠9 says nothing: a spade on
 	// a club trick draws no run.
 	m = mover(3, [4]string{"TC 7S 8S 9S TS JS QS KS", "", "", "9C"}, "9C")
-	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S"), byNobody); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
 		t.Errorf("roem with a card still out: %q", got)
 	}
 	// The mover leads: ♦8 makes a run with ♦7 and ♦9 or ♦9 and ♦10 still
 	// out, ♣7 not.
 	m = mover(0, [4]string{"8D 7C 7S 8S 9S TS JS QS", "", "", ""}, "")
-	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Met ♦8 erbij kan in deze slag nog driekaart vallen, met ♦7 ♦8 ♦9 of ♦8 ♦9 ♦10." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C"), byNobody); got != "Met ♦8 erbij kan in deze slag nog driekaart vallen, met ♦7 ♦8 ♦9 of ♦8 ♦9 ♦10." {
 		t.Errorf("a run with a lead: %q", got)
+	}
+	// The opponents' roem later in a run with ♦8, which the weaker option
+	// keeps: a fact about that choice, the player's or the rule's, and
+	// with nobody's choice what that option does.
+	for _, c := range []struct {
+		worse chooser
+		want  string
+	}{
+		{byPlayer, "♦9 en ♦7 zijn nog niet gespeeld. Je hield ♦8. Daarmee kan later ♦7 ♦8 ♦9 in één slag vallen."},
+		{byRule, "♦9 en ♦7 zijn nog niet gespeeld. Met ♣7 had je ♦8 gehouden. Daarmee kan later ♦7 ♦8 ♦9 in één slag vallen."},
+		{byNobody, "♦9 en ♦7 zijn nog niet gespeeld. Met ♣7 houd je ♦8. Daarmee kan later ♦7 ♦8 ♦9 in één slag vallen."},
+	} {
+		if got := m.positionFact(event{kind: evRoemLater, theirs: true}, card("8D"), card("7C"), c.worse); got != c.want {
+			t.Errorf("their roem later, the weaker option chosen by %d: %q", c.worse, got)
+		}
 	}
 	// A lead of ♦7 or ♦10 with ♦8 and ♦9 still out: both make a run with
 	// those two, so that is no reason for the one.
-	if got := mover(0, [4]string{"7D TD 7S 8S 9S TS JS QS", "", "", ""}, "").positionFact(event{kind: evRoemNow}, card("7D"), card("TD")); got != "" {
+	if got := mover(0, [4]string{"7D TD 7S 8S 9S TS JS QS", "", "", ""}, "").positionFact(event{kind: evRoemNow}, card("7D"), card("TD"), byNobody); got != "" {
 		t.Errorf("a run the other card makes too: %q", got)
 	}
 	// Nothing of spades played yet: that ♠A is still out says nothing.
-	if got := m.positionFact(event{kind: evLost, card: card("TS")}, card("7C"), card("8D")); got != "" {
+	if got := m.positionFact(event{kind: evLost, card: card("TS")}, card("7C"), card("8D"), byNobody); got != "" {
 		t.Errorf("a card still out of a suit not played: %q", got)
 	}
 	// The last trick with every trump out: a side ace is always the
 	// highest, the trumps decide; a 10 after its ace is played.
 	m.hand, m.unk = setOf(game.MustParseCards("AS TS 8S")), setOf(game.MustParseCards("7S 9S 7D 8D 9D TD 7C 8C"))
-	if got := m.positionFact(event{kind: evLast}, card("8S"), card("AS")); got != "Alle troeven zijn al gespeeld." {
+	if got := m.positionFact(event{kind: evLast}, card("8S"), card("AS"), byNobody); got != "Alle troeven zijn al gespeeld." {
 		t.Errorf("the last trick, a side ace: %q", got)
 	}
-	if got := m.positionFact(event{kind: evLast}, card("AS"), card("TS")); got != "Na ♠A is ♠10 de hoogste schoppen die er nog is. Alle troeven zijn al gespeeld." {
+	if got := m.positionFact(event{kind: evLast}, card("AS"), card("TS"), byNobody); got != "Na ♠A is ♠10 de hoogste schoppen die er nog is. Alle troeven zijn al gespeeld." {
 		t.Errorf("the last trick, the 10 after the ace: %q", got)
+	}
+	// Who takes this trick, a lead of ♣H with no other club out: anyone
+	// may trump it.
+	ml := mover(0, [4]string{"KC QD 7S 8S 9S TS JS QS", "", "", ""}, "")
+	ml.hand, ml.unk = setOf(game.MustParseCards("KC QD 7S")), setOf(game.MustParseCards("7D 9D 7H 8H JH"))
+	if got := ml.decisiveFact(&event{kind: evTrick}, card("QD"), card("KC"), byPlayer); got != "♣H is de laatste klaveren die er nog is." {
+		t.Errorf("the last card of its suit: %q", got)
+	}
+	// The cards' own facts beside any event, or beside nat: the side ace
+	// kept with no trump out, and the highest trump still out kept.
+	if got := m.decisiveFact(nil, card("8S"), card("AS"), byNobody); got != "Niemand anders heeft nog troef." {
+		t.Errorf("a side ace kept with no trump out: %q", got)
+	}
+	m.hand, m.unk = setOf(game.MustParseCards("9H AS")), setOf(game.MustParseCards("7S 8S 7D"))
+	if got := m.decisiveFact(nil, card("AS"), card("9H"), byNobody); got != "♥9 is de hoogste troef die er nog is." {
+		t.Errorf("the highest trump kept: %q", got)
 	}
 }
 

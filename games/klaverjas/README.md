@@ -514,11 +514,13 @@ choice, with the reason of the rule; a verbeterpunt's better option
 against the choice; a strong move's choice against the rule-based option
 (a trump choice or bid: the reason of its hint). The first layer, which
 the list shows ([the screen](#spelanalyse)), is one key sentence without
-numbers (`Why`) and the one fact of the position that explains it
-(`Fact`); the replay adds the other details (`More`: how often, who had
-the trick, the chance of nat, a signal) and the figures. A decision with
-neither a key nor a fact is not listed (the owner, 30 November 2026), and
-the ⓘ says so: only a decision of which Juf Jannie can say why. The
+numbers (`Why`) and the facts of the position that explain it (`Fact`),
+never a percentage; the replay adds the other details (`More`: how
+often, who had the trick, the chance of nat, a signal) and the figures. A
+reason of the search without such a fact is not listed, a key alone
+included (the owner, 30 November 2026); a rule's or hint's reason is. The
+ⓘ says so: only a decision of which Juf Jannie can say why with the
+cards. The
 reason of a rule or of a trump or bid hint has its first sentence as the
 key, its second as the fact and the rest as details, with each named
 chance of nat after them. The reason of the search says, in short
@@ -528,7 +530,8 @@ when there is one: a card of the player's that goes to the opponents
 (*Met ♦A gaat je ♠10 vaker naar de tegenstanders.*; one of the two
 compared in its own words: *Je ♣A gaat vaker naar de tegenstanders als
 je hem houdt.*), who takes this trick or the last (*Houd je ♦V, dan
-halen jullie vaker de laatste slag.*, about the card kept), or roem of
+halen jullie vaker de laatste slag.*, about the card the better choice
+keeps), or roem of
 either team in this trick or later. Its fact is one that decides, not one
 that always holds, and that the player can check at the table: the
 higher cards still out, once something of the suit has been played (*♠A
@@ -537,17 +540,26 @@ the table and the other does not; that the card kept for the last trick
 is the highest of its suit still out, unless it always is (a side ace,
 the trump boer), with *Alle troeven zijn al gespeeld.* when that is why a
 side card wins; the run of three the card kept can still make roem in,
-for the opponents' roem only a run with a card that beats it (*♦H en ♦B
-zijn nog niet gespeeld. Houd je ♦V, dan kan later ♦B ♦V ♦H in één slag
-vallen.*, a run low to high, the cards still out highest first); the roem
+for the opponents' roem only a run with a card that beats it, as advice
+for the card the better choice keeps (*Houd je ♦V, dan kan later …*) and
+as a fact about the choice for the card the weaker one keeps, the
+player's (*♦H en ♦B zijn nog niet gespeeld. Je hield ♦V. Daarmee kan later
+♦B ♦V ♦H in één slag vallen.*, a run low to high, the cards still out
+highest first) or the rule's (*Met ♠B had je ♣V gehouden. …*); the roem
 the card makes in this trick, with the table or with the cards still out,
 every run named (*Met ♥9 erbij kan in deze slag nog driekaart vallen,
 met ♥8 ♥9 ♥10 of ♥9 ♥10 ♥B.*), and the player's own card that keeps the
-other card from it (*Met ♥7 kan dat niet, want ♥8 heb je zelf.*). Without
-one, the fact is who had the trick before the card, when neither card
-changes that (*Je maat had de slag al.*; *Je maat had de slag al, dus ♦V
-hoefde er niet bij.* when the card that went on the partner's trick gave
-up a later one). The details say how often, a sentence of its own (*Jullie
+other card from it (*♥7 past niet in zo'n rij, want ♥8 heb je zelf.*).
+Beside any event come the cards' own facts the player could count: the
+card the better choice keeps is the highest trump still out (*♠9 is de
+hoogste troef die er nog is.*), or the highest of its side suit with no
+trump out elsewhere (*Niemand anders heeft nog troef.*); and, for who
+takes this trick, the card played is the last of its suit (*♣H is de
+laatste klaveren die er nog is.*). Without any, the fact is who had the
+trick before the card, when neither card changes that (*Je maat had de
+slag al.*; *Je maat had de slag al. Toch is ♦V houden hier beter dan
+spekken.* when the card that went on the partner's trick gave up a later
+one). The details say how often, a sentence of its own (*Jullie
 halen de laatste slag in 93% van de gevallen als je ♦V houdt, tegen 81%
 als je hem nu speelt.*), then each chance of nat that moves by at least
 10 percentage points either way, as the two whole percentages are
@@ -558,8 +570,8 @@ goes against the better option). Nat in the better option's favour is the
 key (*Met ♦B gaan jullie minder vaak nat.*) when it is the only fact, or
 when its part of the value (the value less the hand's points) is at least
 twice what the event brings (the owner, 30 November 2026): the fact is
-then the event's key with its fact, when it has one, else nat's chance,
-with what it means (`Means`, which the list gives once per analysis).
+then the event's key with its facts, or the cards' own facts, never nat's
+chance, which stays a detail.
 When the hand's points do not differ clearly and the playing team goes
 nat with both options in at least 95% of the deals, the key is what then
 goes to the other team (*De tegenstanders gaan toch nat, dus alle punten
@@ -573,9 +585,13 @@ team, before nat, when clear (by at least 3 and two paired standard
 errors), and for a card the part of them in its own trick, rounded so
 that the parts add up as written. Both sides count: a trick of 20 points
 that goes to the player's team instead of the opponents makes the
-difference 40 better. A rule's reason that names a trick's points says
+difference 40 better; the replay's line says it before nat (*… beter voor
+jullie (zonder nat).*). A rule's reason that names a trick's points says
 what the trick is worth, not a difference (*De slag is dan 14 punten
-waard.*), and a cash rule says what is still out of the suit when its
+waard.*), and for a fout where the trick changes hands between the two
+cards (the rule's takes it in 90% of the deals, the card played loses it
+in 90%) where its points go (*In deze slag zitten 20 punten. Die gaan dan
+naar jullie in plaats van naar de tegenstanders.*); a cash rule says what is still out of the suit when its
 card is an ace (*♣9 is de enige klaveren die nog buiten is.*), and only
 what is true of the trumps (*Hoe later je ♣A speelt, hoe meer spelers
 kunnen troeven.* when an opponent may already have none). The training
@@ -943,7 +959,7 @@ roem is written automatically), `risky` [bids to play with more than
 moments each, those with the most points of expected value, in the order
 played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"Met ♦7 maken de
 tegenstanders later vaker roem.","fact":"♦H en ♦B zijn nog niet gespeeld. …","more":["De tegenstanders maken later roem in 65% …",
-"De tegenstanders gaan nat in 45% …"],"inHand":9,"inTrick":-3,"table":Trick}` (with nat as the key, `fact` may be its chance and `means` what it means)
+"De tegenstanders gaan nat in 45% …"],"inHand":9,"inTrick":-3,"table":Trick}`
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
@@ -951,7 +967,7 @@ beat, same form) only in `strong`; `"fault":true` marks a fout in `missed`
 (left out for a verbeterpunt), whose `better` is the rule-based option
 ([Spelanalyse on the server](#spelanalyse-on-the-server)). `why` is the
 grade's key sentence, `fact` the one fact of the position that the list
-shows with it, `means` what a key on nat means, and `more` the other
+shows with it, and `more` the other
 details, the chance of nat among them; the rest are the figures under
 them, of the same two options: `inHand` by how many points and roem of
 the hand, before nat, the stronger option (`better`, or the strong move)
@@ -960,7 +976,7 @@ rounded, and for a card `inTrick` the part of it in the card's own trick,
 rounded so that `inHand` − `inTrick` is the later tricks' part; each left
 out when empty (`why` without a key, `inHand` and `inTrick` when the
 difference is under 3 or two paired standard errors). A listed decision
-has `why`, `fact` or both. While `pending` is
+has a `fact`, or the `why` of a rule's or hint's reason. While `pending` is
 true only `id` and `pending` mean anything. `hands` is 0 for a player who
 took a seat over during a hand and saw no deal: no *Jouw kaarten* then.
 `speed` (null when none of the player's decisions was timed, [Spelanalyse on the server](#spelanalyse-on-the-server)), times in
@@ -978,7 +994,7 @@ and `table`, in trick order, within trick 0 a bid before a trump choice:
 `{"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"…","fact":"…","more":["…"],"inHand":9,"inTrick":-3}`.
 `trick` and `played` are always there; a decision listed as a fout or a
 verbeterpunt has `better` (and `fault` for a fout), a strong move `alt`,
-both with `why`, `fact`, `means`, `more`, `inHand` and `inTrick` as in a moment; a decision
+both with `why`, `fact`, `more`, `inHand` and `inTrick` as in a moment; a decision
 the review does not list (no points lost or gained, or no reason to show) has only
 `trick` and `played`. In a `handReview`, where it applies, a choice also
 has `options`, what the grade's search found every option worth,

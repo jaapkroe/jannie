@@ -79,8 +79,10 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 					g.Kind != KindFault && g.Fault != Fault{}:
 					t.Fatalf("fout %s of %s", fmtGrade(g, c), fmtChoice(c))
 				case g.Kind == KindImprove && g.Lost == 0, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
-					g.Kind != KindNone && g.Why == "" && len(g.More) == 0 && g.Line.Hand == 0,
-					g.Kind == KindNone && (g.Why != "" || g.More != nil || g.Line != Line{}):
+					// Listed: a card's reason of the search with a fact, a rule's
+					// or hint's with its key; not listed: no reason at all.
+					g.Kind != KindNone && (g.Why == "" && g.Fact == "" || c.Card != nil && g.Kind != KindFault && g.Fact == ""),
+					g.Kind == KindNone && (g.Why != "" || g.Fact != "" || g.More != nil || g.Line != Line{}):
 					t.Fatalf("kind of %s of %s", fmtGrade(g, c), fmtChoice(c))
 				case !optionsAgree(g, c, options):
 					t.Fatalf("grade %s of %s: the options are not the figures it was graded by", fmtGrade(g, c), fmtChoice(c))

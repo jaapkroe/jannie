@@ -90,9 +90,9 @@ type think struct {
 // moment is a decision the review lists (games/klaverjas/README.md#the-review),
 // by the kind of its grade: points left against the better option (a
 // verbeterpunt), or against the rule-based option (a fout: then that is
-// Better), or a strong move against the obvious one (Alt). Why, Fact,
-// Means and More are the grade's reason in its layers (the list shows Why
-// and Fact, the replay all), about the same two options as the figures
+// Better), or a strong move against the obvious one (Alt). Why, Fact and
+// More are the grade's reason in its layers (the list shows Why and Fact,
+// the replay all), about the same two options as the figures
 // under it: by how many points and roem of the hand the stronger one makes
 // the difference with the opponents better for the player's team (InHand,
 // 0 when not clear) and, for a card, the part of them in its own trick
@@ -107,7 +107,6 @@ type moment struct {
 	Alt     *choiceJSON `json:"alt,omitempty"` // a strong move: the obvious option it beat
 	Why     string      `json:"why,omitempty"`
 	Fact    string      `json:"fact,omitempty"`
-	Means   string      `json:"means,omitempty"`
 	More    []string    `json:"more,omitempty"`
 	InHand  int         `json:"inHand,omitempty"`
 	InTrick *int        `json:"inTrick,omitempty"`
@@ -129,7 +128,6 @@ type gradedJSON struct {
 	Alt     *choiceJSON  `json:"alt,omitempty"`
 	Why     string       `json:"why,omitempty"`
 	Fact    string       `json:"fact,omitempty"`
-	Means   string       `json:"means,omitempty"`
 	More    []string     `json:"more,omitempty"`
 	InHand  int          `json:"inHand,omitempty"`
 	InTrick *int         `json:"inTrick,omitempty"`
@@ -436,7 +434,7 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, listed bool) {
 	default:
 		return m, false
 	}
-	m.Why, m.Fact, m.Means, m.More, m.InHand = g.Why, g.Fact, g.Means, g.More, g.Line.Hand
+	m.Why, m.Fact, m.More, m.InHand = g.Why, g.Fact, g.More, g.Line.Hand
 	if g.Line.Split && g.Line.Hand != 0 {
 		in := g.Line.Trick
 		m.InTrick = &in
@@ -454,7 +452,7 @@ func (rv *review) keep(v *game.View, c Choice, g Grade) {
 		d.Options = append(d.Options, figureOf(o))
 	}
 	if listed {
-		d.Better, d.Fault, d.Alt, d.Why, d.Fact, d.Means, d.More, d.InHand, d.InTrick = m.Better, m.Fault, m.Alt, m.Why, m.Fact, m.Means, m.More, m.InHand, m.InTrick
+		d.Better, d.Fault, d.Alt, d.Why, d.Fact, d.More, d.InHand, d.InTrick = m.Better, m.Fault, m.Alt, m.Why, m.Fact, m.More, m.InHand, m.InTrick
 	}
 	if rv.graded == nil {
 		rv.graded = make(map[int][]gradedJSON)

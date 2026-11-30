@@ -145,7 +145,7 @@ func fmtGrade(g Grade, c Choice) string {
 		fmt.Fprintf(&b, " fault=%s %v %s", fmtChoice(f.Rule), f.Points, fmtOutcome(rule))
 		hands = append(hands, rule)
 	}
-	fmt.Fprintf(&b, " why=%q fact=%q means=%q more=%q line=%+v hands=%s", g.Why, g.Fact, g.Means, g.More, g.Line, fmtHands(hands...))
+	fmt.Fprintf(&b, " why=%q fact=%q more=%q line=%+v hands=%s", g.Why, g.Fact, g.More, g.Line, fmtHands(hands...))
 	return b.String()
 }
 
