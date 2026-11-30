@@ -12,7 +12,7 @@
 // trick has roem.
 import {
   args, VIEWPORTS, press, type, snap, has, closeModal, MANUAL, closeManual, waitFor, sleep, playLegal, addressProxy, countdownPatch,
-  scenario, perViewport, finish,
+  scenario, perViewport, finish, tempoSnel,
 } from './app-lib.mjs';
 
 const A = args();
@@ -73,7 +73,7 @@ async function playUntil(P, stop, { timeout = 180000, ready = true } = {}) {
   throw new Error(`[${P.name}] timeout playing until ${stop}`);
 }
 
-async function newGame(P, { players = 4, hands = 4, tempo = 'snel', trumpMode = '', seed = '' } = {}, label = '') {
+async function newGame(P, { players = 4, hands = 4, trumpMode = '', seed = '' } = {}, label = '') {
   await press(P, '#btn-new');
   await waitFor(P, () => document.querySelector('.m-new.open'), { label: 'new game sheet' });
   const pickOpt = async (row, value) => {
@@ -95,7 +95,6 @@ async function newGame(P, { players = 4, hands = 4, tempo = 'snel', trumpMode = 
   await pickOpt(1, String(players));
   await pickOpt(2, String(hands));
   if (trumpMode) await pickOpt(3, trumpMode);
-  await pickOpt(6, tempo[0].toUpperCase() + tempo.slice(1));
   if (seed) await type(P, '.m-new .seed-field', seed);
   await press(P, '#btn-create');
   await waitFor(P, () => document.body.dataset.screen === 'lobby' && document.querySelector('.code-big span'), { label: 'lobby' });
@@ -137,7 +136,7 @@ async function mainFlow(P) {
   await type(P, '#name', 'Piet');
 
   // New game sheet → lobby → start.
-  await newGame(P, { hands: 4, tempo: 'snel', seed: SEED }, '02-new-game');
+  await newGame(P, { hands: 4, seed: SEED }, '02-new-game');
   await sitSouth(P);
   await sleep(300);
   await snap(P, '03-lobby');
@@ -264,7 +263,7 @@ async function mainFlow(P) {
 // Gedraaid: the bidding panel.
 async function bidFlow(P) {
   await home(P);
-  await newGame(P, { hands: 4, tempo: 'snel', trumpMode: 'Gedraaid' });
+  await newGame(P, { hands: 4, trumpMode: 'Gedraaid' });
   await press(P, '#btn-start:not(:disabled)');
   await playUntil(P, '.panel-bid .btn-go:not(:disabled)');
   await sleep(500);
@@ -292,7 +291,10 @@ async function trainingFlow(P) {
 
 const errors = await perViewport(A.cdp, names, async (browser, name) => {
   const errors = [];
-  for (const flow of [mainFlow, bidFlow, trainingFlow]) errors.push(...(await scenario(browser, name, BASE, flow, { dpr: A.dpr })));
+  // The games of Nieuw spel at tempo snel; the training table at the default.
+  for (const flow of [mainFlow, bidFlow, trainingFlow]) {
+    errors.push(...(await scenario(browser, name, BASE, flow, { dpr: A.dpr, init: flow === trainingFlow ? undefined : tempoSnel })));
+  }
   return errors;
 });
 proxy.close();

@@ -15,11 +15,15 @@ type pacing struct {
 // validLevels are the bots' strengths of option ai.
 var validLevels = map[string]bool{"makkelijk": true, "normaal": true, "sterk": true}
 
+// pacings are the tempos of option tempo, by name.
 var pacings = map[string]pacing{
 	"rustig":  {1500 * time.Millisecond, 2000 * time.Millisecond, 1200 * time.Millisecond, 2200 * time.Millisecond, 15 * time.Second},
 	"normaal": {900 * time.Millisecond, 1500 * time.Millisecond, 900 * time.Millisecond, 1500 * time.Millisecond, 12 * time.Second},
 	"snel":    {450 * time.Millisecond, 900 * time.Millisecond, 500 * time.Millisecond, 800 * time.Millisecond, 8 * time.Second},
 }
+
+// validTempo reports whether s names a tempo of option tempo.
+func validTempo(s string) bool { _, ok := pacings[s]; return ok }
 
 const (
 	maxNameRunes = 20

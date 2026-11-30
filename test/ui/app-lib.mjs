@@ -377,7 +377,16 @@ export async function diag(P) {
   }
 }
 
-// Plays one legal card from the hand: two taps on touch, one click with a mouse.
+// For a page's evaluateOnNewDocument: tempo Snel, the device's setting in
+// Instellingen (kj.prefs), the other settings kept.
+export function tempoSnel() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem('kj.prefs')) || {}; } catch { /* corrupt: start over */ }
+  localStorage.setItem('kj.prefs', JSON.stringify({ ...p, v: 2, tempo: 'snel' }));
+}
+
+// Plays one legal card from the hand: one tap or click, or two taps on a
+// touchscreen with Twee tikken.
 export async function playLegal(P, prefer = '') {
   const sel = prefer ? `.hand .card.legal[data-card="${prefer}"]` : '.hand .card.hint.legal, .hand .card.legal';
   const el = (await P.page.$(sel)) || (await P.page.$('.hand .card.legal'));
@@ -385,10 +394,10 @@ export async function playLegal(P, prefer = '') {
   const code = await el.evaluate(e => e.dataset.card);
   await pressEl(P, el);
   if (P.touch) {
-    const tap = await P.page.evaluate(() => {
-      try { return JSON.parse(localStorage.getItem('kj.prefs') || '{}').tap; } catch { return ''; }
+    const two = await P.page.evaluate(() => {
+      try { const p = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); return !!p.v && p.tap === 'two'; } catch { return false; }
     });
-    if (tap !== 'one') {
+    if (two) {
       await sleep(350); // let the lift transition finish, like a human would
       const again = await P.page.$(`.hand .card.selected[data-card="${code}"]`);
       if (again) await pressEl(P, again);
