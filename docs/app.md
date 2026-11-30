@@ -114,8 +114,9 @@ subscription; the Spelanalyse after a match and Terugkijken stay.
 - **Locked choices** show a lock: Sterk in the options (a new game with a
   remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
   Instellingen opens with a line saying whether today's game is left, or
-  that the player has the subscription, and opens the sheet, as does *Onbeperkt spelen*
-  on the home screen, where the website has *Support deze app*.
+  that the player has the subscription, and opens the sheet, as does
+  *Onbeperkt spelen* on the home screen, where the website has *Support
+  deze app*.
 - **The sheet** names the price the store gives, buys, restores a purchase
   and says how the subscription renews and is cancelled; it links to the
   privacy policy (`APP_PRIVACY`) and, in the App Store, to Apple's

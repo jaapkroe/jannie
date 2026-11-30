@@ -9,7 +9,7 @@ import * as panels from './panels.js';
 
 // Why the sheet opened: today's game played, or a locked choice.
 const WHY = {
-  used: 'Je hebt je gratis potje van vandaag gespeeld.',
+  used: 'Je hebt je gratis spel van vandaag gespeeld.',
   sterk: 'Tegen sterke bots speel je met een abonnement.',
   why: 'De analyse van de AI krijg je met een abonnement.',
 };
@@ -100,8 +100,8 @@ function planRow() {
   const [line, note] = full
     ? ['Je hebt een abonnement', `Opzeggen doe je in ${storeName}.`]
     : left()
-      ? ['Vandaag nog één gratis potje', 'Zonder abonnement speel je één potje per dag.']
-      : ['Je potje van vandaag is gespeeld', 'Morgen kun je weer gratis spelen.'];
+      ? ['Vandaag nog één gratis spel', 'Zonder abonnement speel je één spel per dag.']
+      : ['Je spel van vandaag is gespeeld', 'Morgen kun je weer gratis spelen.'];
   return h('section', { class: 'set-group' },
     h('h3', { text: 'Onbeperkt spelen' }),
     h('div', { class: 'set-row col' },
@@ -154,8 +154,8 @@ function open(reason) {
 // in this device's storage (kj.testplan), bought and stopped by a tap.
 export const testShop = () => ({
   test: true,
-  plan: async () => ({ full: store.get('testplan', '') === '1', price: '€ 0,99' }),
-  buy: async () => { store.set('testplan', '1'); return { full: true, price: '€ 0,99' }; },
-  restore: async () => ({ full: store.get('testplan', '') === '1', price: '€ 0,99' }),
+  plan: async () => ({ full: store.get('testplan', '') === '1', price: '€\u00a00,99' }),
+  buy: async () => { store.set('testplan', '1'); return { full: true, price: '€\u00a00,99' }; },
+  restore: async () => ({ full: store.get('testplan', '') === '1', price: '€\u00a00,99' }),
   stop: () => store.del('testplan'),
 });

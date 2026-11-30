@@ -242,21 +242,33 @@ async function freeTier(browser) {
     await playToEnd(P);
     await sleep(800);
     await press(P, '.m-over .btn-go:not(:disabled)');
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis potje van vandaag'), { label: 'the sheet for Nog een partij' });
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis spel van vandaag'), { label: 'the sheet for Nog een partij' });
     await closeModal(P);
     const again = await P.page.$eval('.m-over .btn-go', e => ({ disabled: e.disabled, text: e.textContent }));
     if (again.disabled || again.text !== 'Nog een partij') throw new Error(`after the sheet, the button: ${JSON.stringify(again)}`);
     await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
     await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home after the match' });
     console.log('  free tier: Nog een partij after today\'s game opens the sheet; its button works again');
-    // Today's game played: a match, an Oefenen match and a lesson each open
-    // the sheet instead.
+    // Today's game played (the count set again, so that midnight cannot
+    // fall in between): a match, an Oefenen match and a lesson each open the
+    // sheet instead.
+    const played = day => P.page.evaluate(d => {
+      const t = new Date();
+      d ||= `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      localStorage.setItem('kj.free', JSON.stringify({ day: d, played: 1, room: '' }));
+    }, day);
+    await played();
     for (const kind of ['quick', 'vrij', 'lesson']) {
       const why = await startGame(P, kind);
-      if (!why.includes('gratis potje van vandaag')) throw new Error(`${kind} after today's game gave "${why}"`);
+      if (!why.includes('gratis spel van vandaag')) throw new Error(`${kind} after today's game gave "${why}"`);
     }
+    // A new day: a lesson is its game, and a match after it opens the sheet.
+    await played('2000-01-01');
+    if (await startGame(P, 'lesson')) throw new Error('a lesson on a new day did not start');
+    const after = await startGame(P, 'quick');
+    if (!after.includes('gratis spel van vandaag')) throw new Error(`a match after the day's lesson gave "${after}"`);
     await noServer(P, 'the free tier');
-    console.log('  free tier: after today\'s game, a match, an Oefenen match and a lesson open the sheet');
+    console.log('  free tier: after today\'s game, a match, an Oefenen match and a lesson open the sheet; on a new day a lesson is the game');
     // The sheet from the home screen: the store's price; bought, a match starts.
     await press(P, '#btn-plan');
     await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from home' });
