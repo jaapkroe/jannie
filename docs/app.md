@@ -76,7 +76,7 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 - **A game on the engine ends with the app.** A reload (the app was
   closed, or its webview restarted) starts a new engine, which answers
   the old code with `onbekend`: the page goes home and says "Dit spel is
-  gestopt: de app was afgesloten."
+  gestopt omdat de app was afgesloten."
 - **No connection before it is needed.** The website connects when the
   page loads; the app connects to the server only for the first message
   to it, so a game against bots never contacts the server.
@@ -93,19 +93,18 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 
 An app from Google Play or the App Store is free with limits, or unlimited
 with the subscription *Onbeperkt spelen* (€1 a month); the F-Droid build
-and the website have no limits. Without the subscription a player plays,
-each week from Monday to Sunday (the device's clock), one match, one lesson
-and one Oefenen match, each counted apart; a match at a table with other
-people counts as the week's match. AI-sterkte Sterk and *Analyse van de AI*
-(the robot at the table and in the replay) need the subscription; the
-Spelanalyse after a match and Terugkijken stay.
+and the website have no limits. Without the subscription a player plays
+one game a day (the device's clock): a match, an Oefenen match or a
+lesson, at a table with bots or with other people. AI-sterkte Sterk and
+*Analyse van de AI* (the robot at the table and in the replay) need the
+subscription; the Spelanalyse after a match and Terugkijken stay.
 
-- **Counting** (`plan.js`, kept in `kj.free`): a match counts when it starts,
+- **Counting** (`plan.js`, kept in `kj.free`): a game counts when it starts,
   seen to begin (from the lobby or the end of the last one) or found
   running in a room other than the last one counted, so a rejoin counts
   nothing. A new game (`create`), a table joined by its code and a new
-  match (`start`, `rematch`) wait for one to be left; else the sheet
-  *Onbeperkt spelen* opens and says what is used up, and a refused start
+  match (`start`, `rematch`) wait for today's game to be unplayed; else
+  the sheet *Onbeperkt spelen* opens and says so, and a refused start
   frees its button. A match someone else starts (a host on the website)
   is counted and played; only the last counted room is remembered, so
   coming back to an earlier table by its code counts as a new one.
@@ -114,8 +113,8 @@ Spelanalyse after a match and Terugkijken stay.
   has no limits anyway.
 - **Locked choices** show a lock: Sterk in the options (a new game with a
   remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
-  Instellingen opens with a line saying what is left this week, or that the
-  player plays unlimited, and opens the sheet, as does *Onbeperkt spelen*
+  Instellingen opens with a line saying whether today's game is left, or
+  that the player has the subscription, and opens the sheet, as does *Onbeperkt spelen*
   on the home screen, where the website has *Support deze app*.
 - **The sheet** names the price the store gives, buys, restores a purchase
   and says how the subscription renews and is cancelled; it links to the

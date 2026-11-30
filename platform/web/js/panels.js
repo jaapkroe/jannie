@@ -334,7 +334,7 @@ function openSettings() {
       // tier, a line that opens its sheet.
       !game.why ? null : app.locked?.('why')
         ? h('button', { class: 'set-row set-locked', type: 'button', onclick: () => app.upsell?.('why') },
-          h('span', { class: 'set-txt' }, h('b', { text: 'Analyse van de AI' }), h('small', { text: 'Hoort bij Onbeperkt spelen.' })), icon('lock'))
+          h('span', { class: 'set-txt' }, h('b', { text: 'Analyse van de AI' }), h('small', { text: 'Alleen met een abonnement.' })), icon('lock'))
         : practice()
         ? toggleRow('Analyse van de AI', 'De robot bovenin legt je eigen keuzes uit aan een oefentafel.', prefs.whyPractice,
           on => { prefs.whyPractice = on; savePrefs(); redraw(); })

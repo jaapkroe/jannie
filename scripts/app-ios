@@ -63,7 +63,7 @@ cat > "$out/Store.storekit" <<STOREKIT
           "groupNumber" : 1,
           "internalID" : "61500001",
           "introductoryOffer" : null,
-          "localizations" : [ { "description" : "Elke partij, les en oefenpartij, met Sterk en Analyse van de AI", "displayName" : "Onbeperkt spelen", "locale" : "nl" } ],
+          "localizations" : [ { "description" : "Zo vaak spelen als je wilt, met sterkere bots", "displayName" : "Onbeperkt spelen", "locale" : "nl" } ],
           "productID" : "$APP_ID.onbeperkt",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Onbeperkt spelen",

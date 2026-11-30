@@ -10,9 +10,9 @@
 //     server;
 //   - Nieuw spel makes the table on the server, where a guest on the
 //     website joins it by its code;
-//   - with a store (the test store), the free tier: one match, one lesson and
-//     one Oefenen match, then the sheet Onbeperkt spelen saying which is
-//     used up; Sterk and Analyse van de AI locked; bought, all of it free.
+//   - with a store (the test store), the free tier: one game a day, then
+//     the sheet Onbeperkt spelen for a match, an Oefenen match and a lesson
+//     alike; Sterk and Analyse van de AI locked; bought, all of it free.
 //
 //   APP_SERVER=http://127.0.0.1:18300 scripts/app-bundle klaverjas
 //   GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
@@ -229,39 +229,34 @@ async function freeTier(browser) {
     const sterk = await P.page.$$eval('.m-new .seg-btn', els => els.filter(e => e.textContent === 'Sterk').map(e => e.classList.contains('locked')));
     if (String(sterk) !== 'true') throw new Error(`Sterk in Nieuw spel: locked ${sterk}`);
     await P.page.evaluate(() => [...document.querySelectorAll('.m-new .seg-btn')].find(e => e.textContent === 'Sterk').click());
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('Sterk'), { label: 'the sheet for Sterk' });
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('sterke bots'), { label: 'the sheet for Sterk' });
     await closeModal(P);
     await closeModal(P);
     const why = await P.page.evaluate(() => Promise.all([import('/js/util.js'), import('/js/panels.js')]).then(([u, p]) => ({ locked: u.app.locked('why'), on: p.whyOn() })));
     if (!why.locked || why.on) throw new Error(`Analyse van de AI: ${JSON.stringify(why)}`);
     console.log('  free tier: Sterk and Analyse van de AI are locked; Sterk opens the sheet');
-    // The week's match played to the end: Nog een partij opens the sheet,
-    // and its button works again after it.
+    // Today's game played to the end: Nog een partij opens the sheet, and
+    // its button works again after it.
     await press(P, '#btn-quick');
     await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.hand .card'), { label: 'the free match' });
     await playToEnd(P);
     await sleep(800);
     await press(P, '.m-over .btn-go:not(:disabled)');
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis partij van deze week'), { label: 'the sheet for Nog een partij' });
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis potje van vandaag'), { label: 'the sheet for Nog een partij' });
     await closeModal(P);
     const again = await P.page.$eval('.m-over .btn-go', e => ({ disabled: e.disabled, text: e.textContent }));
     if (again.disabled || again.text !== 'Nog een partij') throw new Error(`after the sheet, the button: ${JSON.stringify(again)}`);
     await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
     await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home after the match' });
-    console.log('  free tier: Nog een partij after the week\'s match opens the sheet; its button works again');
-    // One of each kind, then the sheet says it is used up.
-    for (const [kind, word] of [['quick', 'partij'], ['vrij', 'oefenpartij'], ['lesson', 'les']]) {
-      if (kind === 'quick') {
-        const why = await startGame(P, kind);
-        if (!why.includes('gratis partij van deze week')) throw new Error(`a second match gave "${why}"`);
-        continue;
-      }
-      if (await startGame(P, kind)) throw new Error(`${kind}: the first one this week did not start`);
+    console.log('  free tier: Nog een partij after today\'s game opens the sheet; its button works again');
+    // Today's game played: a match, an Oefenen match and a lesson each open
+    // the sheet instead.
+    for (const kind of ['quick', 'vrij', 'lesson']) {
       const why = await startGame(P, kind);
-      if (!why.includes(`gratis ${word} van deze week`)) throw new Error(`${kind}: the second one gave "${why}"`);
+      if (!why.includes('gratis potje van vandaag')) throw new Error(`${kind} after today's game gave "${why}"`);
     }
     await noServer(P, 'the free tier');
-    console.log('  free tier: one match, one Oefenen match and one lesson, then the sheet for each');
+    console.log('  free tier: after today\'s game, a match, an Oefenen match and a lesson open the sheet');
     // The sheet from the home screen: the store's price; bought, a match starts.
     await press(P, '#btn-plan');
     await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from home' });

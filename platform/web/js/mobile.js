@@ -6,10 +6,8 @@
 // a store has a free tier (plan.js, imported only then), whose checks
 // main.js asks here; without one they allow everything.
 let plan = null;
-export const allow = kind => !plan || plan.allow(kind);
-export const allowRoom = (code, kind) => !plan || plan.allowRoom(code, kind);
-export const kindOf = o => (plan ? plan.kindOf(o) : 'match');
-export const kindOfState = s => (plan ? plan.kindOfState(s) : 'match');
+export const allow = () => !plan || plan.allow();
+export const allowRoom = code => !plan || plan.allowRoom(code);
 export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
 export const seen = (prev, next) => plan?.seen(prev, next);
 
