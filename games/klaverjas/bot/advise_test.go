@@ -454,6 +454,15 @@ func TestPositionFacts(t *testing.T) {
 	if got := m.decisiveFact(nil, card("JH"), card("9H"), byNobody); got != "Na ♥B is ♥9 de hoogste troef die er nog is." {
 		t.Errorf("the highest trump kept after the one played: %q", got)
 	}
+	// A higher card of the suit in the player's own hand: the 10 is not
+	// the highest, or only after the ace played.
+	m.hand, m.unk = setOf(game.MustParseCards("AC TC 7S")), setOf(game.MustParseCards("7C 8C 7D"))
+	if got := m.decisiveFact(nil, card("7S"), card("TC"), byNobody); got != "" {
+		t.Errorf("the ace of the suit still in hand: %q", got)
+	}
+	if got := m.decisiveFact(nil, card("AC"), card("TC"), byNobody); got != "Na ♣A is ♣10 de hoogste klaveren, en niemand anders heeft nog troef." {
+		t.Errorf("the 10 after the ace played: %q", got)
+	}
 }
 
 // TestNatEitherWay: the opponents go nat whatever the player does, so the

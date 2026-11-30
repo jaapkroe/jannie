@@ -910,8 +910,14 @@ func (m *mover) decisiveFact(e *event, b, w game.Card, worse chooser) string {
 		}
 	case e != nil && e.kind == evTrick && t.n == 0 && (out&^bit(w)).inSuit(w.Suit) == 0 && m.oppsMayTrump():
 		facts = append(facts, ws+" is de laatste "+game.SuitNameNL(w.Suit)+" die er nog is.")
-	case later && m.unk.inSuit(trump) == 0 && m.unk.higher(w, trump) == 0 && !said("troeven"):
-		facts = append(facts, ws+" blijft de hoogste "+game.SuitNameNL(w.Suit)+", en niemand anders heeft nog troef.")
+	case later && m.unk.inSuit(trump) == 0 && out.higher(w, trump) == 0 && !said("troeven"):
+		// No higher card of the suit with the others or in hand, b apart:
+		// after b, when b is higher, w is the highest.
+		if bit(b).higher(w, trump) != 0 {
+			facts = append(facts, "Na "+game.CardShortNL(b)+" is "+ws+" de hoogste "+game.SuitNameNL(w.Suit)+", en niemand anders heeft nog troef.")
+		} else {
+			facts = append(facts, ws+" blijft de hoogste "+game.SuitNameNL(w.Suit)+", en niemand anders heeft nog troef.")
+		}
 	}
 	return strings.Join(appendSome(nil, facts...), " ")
 }

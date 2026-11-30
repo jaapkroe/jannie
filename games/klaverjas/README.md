@@ -554,7 +554,9 @@ Beside any event come the cards' own facts the player could count: the
 card the better choice keeps is the highest trump still out (*♠9 is de
 hoogste troef die er nog is.*), or the highest of its side suit with no
 trump out elsewhere, when it is about that card winning later (*♣A
-blijft de hoogste klaveren, en niemand anders heeft nog troef.*); and,
+blijft de hoogste klaveren, en niemand anders heeft nog troef.*, or
+*Na ♣A is ♣10 …* when the higher card is the one the better choice
+plays); a higher card in the player's own hand rules both out; and,
 for who takes this trick, the weaker option's card, led, is the last of
 its suit (*♣H is de laatste klaveren die er nog is.*). Without any, the
 fact is who had the
