@@ -2361,7 +2361,7 @@ const KIND_INFO = [
   'Verbeterpunt (geel): de andere keren dat je punten liet liggen. Juf Jannie vond met rekenen een betere keuze, of de keuze van een vuistregel was minder dan 10 punten beter.',
 ];
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de keuze van een vuistregel minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
-const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, of waarbij de kans op nat duidelijk veranderde. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
+const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
 const LINE_INFO = [
   'De laatste regel bij een zet zegt hoeveel groter het verschil in punten en roem met de tegenstanders in dit potje wordt met de betere keuze, zonder nat. Bij een kaart staat erbij hoeveel daarvan in deze slag valt en hoeveel in de latere slagen.',
   'Het verschil telt naar beide kanten. Gaat een slag van 20 punten naar jullie in plaats van naar de tegenstanders, dan wordt het verschil 40 punten groter.',

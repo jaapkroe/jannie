@@ -69,13 +69,16 @@ func share(ev []playEvent, f func(e playEvent) bool) float64 {
 
 // event is a difference the playouts of two cards show (see pairEvents):
 // what it brings, what it is about (kind, theirs and card), and its two
-// sentences: key, without numbers, and say, how often, read after key.
+// sentences: key, without numbers, and say, how often, read after key;
+// for the last trick also keptSay, how often after a key about the other
+// card kept ("Dat gebeurt in 100% van de gevallen als je ♥9 bewaart, tegen
+// 0% als je hem nu speelt.").
 type event struct {
-	gain     float64
-	kind     eventKind
-	theirs   bool      // roem: the opponents'
-	card     game.Card // evLost: the player's card
-	key, say string
+	gain              float64
+	kind              eventKind
+	theirs            bool      // roem: the opponents'
+	card              game.Card // evLost: the player's card
+	key, say, keptSay string
 }
 
 // The kinds of events.
@@ -193,7 +196,8 @@ func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Sui
 		}
 		return -game.LastTrickBonus
 	})
-	add(g, ok && more(la, lb), event{kind: evLast, key: "Met " + as + " halen jullie vaker de laatste slag.", say: often(la, ma, lb, mb)})
+	add(g, ok && more(la, lb), event{kind: evLast, key: "Met " + as + " halen jullie vaker de laatste slag.", say: often(la, ma, lb, mb),
+		keptSay: often(la, "als je "+bs+" bewaart", lb, now)})
 	// Roem, the opponents' and ours apart, in this trick and later: f is
 	// ours, or minus theirs (theirs). Less of theirs is a gain, so its
 	// sentence holds when its shares go down, and its key names b.

@@ -225,7 +225,7 @@ func TestGradeThreeCards(t *testing.T) {
 	g := GradeChoice(v, Choice{Card: ptr(card("8H"))})
 	why, more := "Met ♦7 maken jullie later vaker roem.", []string{
 		"Dat gebeurt in 45% van de gevallen met ♦7, tegen 36% met ♥8.",
-		"♥7 en ♥9 zijn nog niet gespeeld. Houd je ♥8, dan kan later ♥7 ♥8 ♥9 in één slag vallen.",
+		"♥9 en ♥7 zijn nog niet gespeeld. Houd je ♥8, dan kan later ♥9 ♥8 ♥7 in één slag vallen.",
 		"Met ♦7 zeg je ook tegen je maat: “speel ruiten, daar heb ik de hoogste van” (opseinen).",
 	}
 	if g.Kind != KindImprove || g.Better.Card == nil || *g.Better.Card != card("7D") || g.Why != why || !slices.Equal(g.More, more) ||
@@ -242,8 +242,10 @@ func TestGradeThreeCards(t *testing.T) {
 // rule-based option beats the choice by faultGain and two standard errors,
 // else a verbeterpunt; listed only with a reason it can show on its own
 // pair (a fout's the rule's): listedHand points of the hand, clearly, a
-// chance of nat named either way, or nat either way with the roem that
-// differs. Well under a millisecond.
+// chance of nat named in the stronger option's favour, or, for a reason of
+// the search with no clear difference in the hand, nat either way with the
+// roem that differs. A fout without such a reason is a verbeterpunt when
+// the better option's pair has one. Well under a millisecond.
 func TestKindOf(t *testing.T) {
 	hand := func(value, hand float64) pairFacts { return pairFacts{value: value, valueSE: 1, hand: hand, handSE: 1} }
 	nat := func(f pairFacts, us [2]int) pairFacts { f.natUs = us; return f }
@@ -262,17 +264,21 @@ func TestKindOf(t *testing.T) {
 		{"a strong move without", false, pairFacts{}, hand(12, 4), false, KindNone},
 		{"the rule's option clearly better", true, hand(faultGain, 6), hand(faultGain, 6), true, KindFault},
 		{"a fout listed on the rule's pair", true, hand(faultGain, 6), hand(12, 2), true, KindFault},
-		{"a fout without a reason on the rule's pair", true, hand(faultGain, 2), hand(12, 8), true, KindNone},
+		{"a fout without a reason on the rule's pair: the better option's", true, hand(faultGain, 2), hand(12, 8), true, KindImprove},
+		{"a fout without a reason on either pair", true, hand(faultGain, 2), hand(12, 2), true, KindNone},
+		{"a fout on nat either way: not its reason", true, either(nat(hand(faultGain, 1), [2]int{100, 96})), hand(12, 2), true, KindNone},
 		{"the rule's option under faultGain", true, hand(faultGain-0.1, 6), hand(12, 6), true, KindImprove},
 		{"the rule's option within two standard errors", true, pairFacts{value: faultGain + 2, valueSE: 7}, hand(12, 6), true, KindImprove},
 		{"no rule's option apart from the choice", true, hand(30, 30), hand(30, 30), false, KindImprove},
 		{"under listedHand", true, pairFacts{}, hand(9, listedHand-0.1), false, KindNone},
 		{"listedHand within two standard errors", true, pairFacts{}, pairFacts{value: 9, hand: 6, handSE: 3.5}, false, KindNone},
-		{"nat named", true, pairFacts{}, nat(hand(9, 1), [2]int{40, 30}), false, KindImprove},
-		{"nat named against", true, pairFacts{}, nat(hand(9, 1), [2]int{30, 40}), false, KindImprove},
+		{"our nat named in the better option's favour", true, pairFacts{}, nat(hand(9, 1), [2]int{40, 30}), false, KindImprove},
+		{"our nat named against it", true, pairFacts{}, nat(hand(9, 1), [2]int{30, 40}), false, KindNone},
+		{"their nat named in its favour", true, pairFacts{}, pairFacts{value: 9, natThem: [2]int{30, 40}}, false, KindImprove},
 		{"nat by 9", true, pairFacts{}, nat(hand(9, 1), [2]int{39, 30}), false, KindNone},
 		{"nat either way, with the roem that differs", true, pairFacts{}, either(nat(hand(9, -10), [2]int{100, 96})), false, KindImprove},
 		{"nat either way, nothing that differs", true, pairFacts{}, nat(hand(9, -10), [2]int{100, 96}), false, KindNone},
+		{"nat either way with a clear difference in the hand: not the reason", true, pairFacts{}, either(nat(hand(9, 4), [2]int{100, 96})), false, KindNone},
 	} {
 		if got := kindOf(c.lost, c.rule, c.ruleOK, c.pair); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

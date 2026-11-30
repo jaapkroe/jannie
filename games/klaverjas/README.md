@@ -493,9 +493,13 @@ Otherwise it is a **verbeterpunt**. A **strong move** (`Gain > 0`) is
 the better option where the rule-based one did at least 10 points worse.
 The review lists a decision only with a reason it can show on its own
 pair of options (the owner, 30 November 2026): the hand's points differ
-by at least 5, clearly (two paired standard errors), a chance of nat
-moves by at least 10 percentage points either way, or the playing team
-goes nat either way and the roem that comes with it differs. One that is
+by at least 5, clearly (two paired standard errors); a chance of nat
+moves by at least 10 percentage points in the stronger option's favour;
+or, for a card's verbeterpunt or strong move with no clear difference in
+the hand and no chance of nat named, the playing team goes nat either
+way and the roem that comes with it differs (the toch-nat reason below).
+A fout without such a reason on the rule's pair is a verbeterpunt when
+the better option's pair has one. One that is
 not listed has no moment, no mark in the replay and is not counted, but
 its `Lost` counts in the percentage as before: the percentage also holds
 the smaller differences and the chance of nat that the list does not
@@ -921,8 +925,9 @@ player's team's roem nobody called ([Roem melden](#roem-melden); [0,0] when
 roem is written automatically), `risky` [bids to play with more than
 40% chance of nat, of which nat]. `strong` and `missed` list at most three
 moments each, those with the most points of expected value, in the order
-played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"Met ♦V gaan de
-tegenstanders vaker nat.","more":["Dat gebeurt in 45% …","♦B en ♦H zijn nog niet gespeeld. …"],"inHand":9,"inTrick":-3,"table":Trick}`
+played: `{"hand":2,"trick":3,"played":{"card":"7D"},"better":{"card":"QD"},"why":"Met ♦7 maken de
+tegenstanders later vaker roem.","more":["Dat gebeurt in 65% …","♦H en ♦B zijn nog niet gespeeld. …","De tegenstanders gaan nat in 45% …"],
+"inHand":9,"inTrick":-3,"table":Trick}` (with nat as the key, `more` starts with its chance)
 — `trick` 0 and `cards` (the player's hand, display-sorted) instead of
 `table` for a trump choice or bid; `played` and `better` hold one of `card`,
 `suit` or `play`; `better` only in `missed`, and `alt` (the normaal option it
@@ -1411,8 +1416,10 @@ the other times points were left: a better option the calculation found,
 or a rule's option less than 10 points better; *Sterke zet (wit)*, the
 best choice where the rule's option brought at least 10 points less; the
 list and the counts, only the decisions that made at least 5 points of
-difference in the hand or clearly changed the chance of nat, while the
-percentage also counts the smaller differences and the chance of nat;
+difference in the hand, clearly lowered the player's team's chance of
+nat or raised the opponents', or came in a hand where a team went nat
+either way and the roem differed, while the percentage also counts the
+smaller differences and the chance of nat;
 the last line, how much larger the difference in points and roem with
 the opponents gets in this hand, without nat, for a card with its part
 in this trick and in the later ones, and that the difference counts both

@@ -237,7 +237,7 @@ func TestPairReason(t *testing.T) {
 		return events(n, k, playEvent{roemThem: 20, raw: raw}, playEvent{raw: raw})
 	}
 	lastKey, lastSaid, lastFact := "Met ♠10 bewaard halen jullie vaker de laatste slag.",
-		"Dat gebeurt in 60% van de gevallen met ♠A, tegen 20% met ♠10.", "♠10 is de hoogste schoppen die er nog is."
+		"Dat gebeurt in 60% van de gevallen als je ♠10 bewaart, tegen 20% als je hem nu speelt.", "Na ♠A is ♠10 de hoogste schoppen die er nog is."
 	ourNat := "Jullie gaan nat in 20% van de gevallen met ♠A, tegen 30% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
 	ourNatUp := "Jullie gaan nat in 30% van de gevallen met ♠A, tegen 20% met ♠10. Gaan jullie nat, dan krijgen de tegenstanders alle punten en roem."
 	theirNat := "De tegenstanders gaan nat in 45% van de gevallen met ♠A, tegen 34% met ♠10. Gaan zij nat, dan krijgen jullie alle punten en roem van het potje."
@@ -262,7 +262,7 @@ func TestPairReason(t *testing.T) {
 		{"the event leads, nat's part under twice what it brings (6 against 8)", last(240, 4), last(80, 0), [2]int{80, 120}, [2]int{},
 			lastKey, []string{lastSaid, lastFact, ourNat}, lastKey + " " + lastFact, Line{Hand: 4, Split: true}},
 		{"nat leads, its part twice what the event brings or more (10 against 2)", last(120, 0), last(80, 0), [2]int{80, 120}, [2]int{},
-			"Met ♠A gaan jullie minder vaak nat.", []string{ourNat, lastKey, "Dat gebeurt in 30% van de gevallen met ♠A, tegen 20% met ♠10.", lastFact},
+			"Met ♠A gaan jullie minder vaak nat.", []string{ourNat, lastKey, "Dat gebeurt in 30% van de gevallen als je ♠10 bewaart, tegen 20% als je hem nu speelt.", lastFact},
 			"", Line{}},
 		{"their roem, their nat up after it", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{180, 136},
 			"Met ♠10 maken de tegenstanders later vaker roem.", []string{"Dat gebeurt in 65% van de gevallen met ♠10, tegen 22% met ♠A.", theirNat},
@@ -352,15 +352,15 @@ func TestPositionFacts(t *testing.T) {
 	if got := m.positionFact(event{kind: evTrick}, card("TD"), card("9D")); got != "♦10 gaat over ♦B op tafel heen, ♦9 niet." {
 		t.Errorf("over the card on the table: %q", got)
 	}
-	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣8 or ♣B still
+	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣B or ♣8 still
 	// out, ♠7 not.
 	m = mover(3, [4]string{"TC 7S 8S 9S TS JS QS KS", "", "", "9C"}, "9C")
-	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣8 of ♣B nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("TC"), card("7S")); got != "Valt ♣B of ♣8 nog in deze slag, dan maakt die met ♣10 erbij driekaart." {
 		t.Errorf("roem with a card still out: %q", got)
 	}
-	// The mover leads: ♦8 makes a run with ♦7 and ♦9 still out, ♣7 not.
+	// The mover leads: ♦8 makes a run with ♦9 and ♦7 still out, ♣7 not.
 	m = mover(0, [4]string{"8D 7C 7S 8S 9S TS JS QS", "", "", ""}, "")
-	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Vallen ♦7 en ♦9 nog in deze slag, dan maken ze met ♦8 erbij driekaart." {
+	if got := m.positionFact(event{kind: evRoemNow}, card("8D"), card("7C")); got != "Vallen ♦9 en ♦7 nog in deze slag, dan maken ze met ♦8 erbij driekaart." {
 		t.Errorf("a run with a lead: %q", got)
 	}
 }
@@ -521,7 +521,7 @@ func TestAddedRoemNames(t *testing.T) {
 		{"TH JH QH", "9H", "vierkaart in plaats van driekaart"},
 	}
 	for _, c := range cases {
-		if got := addedRoemNames(game.MustParseCards(c.before), card(c.c), game.Spades); got != c.want {
+		if got := addedRoemNames(game.MustParseCards(c.before), []game.Card{card(c.c)}, game.Spades); got != c.want {
 			t.Errorf("%s + %s: got %q, want %q", c.before, c.c, got, c.want)
 		}
 	}

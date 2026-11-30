@@ -2,6 +2,7 @@ package bot
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -107,7 +108,7 @@ func (m *mover) cashWhy(c game.Card) string {
 	if ace := aceOf(c.Suit); c.Rank == game.Ten && m.hand.has(ace) {
 		as := game.CardShortNL(ace)
 		text := "je hebt " + as + " zelf, dus de 10 wint net zo goed."
-		if n, _ := m.openRuns(c); n > 0 && m.noRuns(ace) {
+		if n, _, _ := m.openRuns(c); n > 0 && m.noRuns(ace) {
 			text += " Met de 10 kan er nog roem in de slag komen, met de aas niet."
 		}
 		return text + " Daarna is je " + as + " de hoogste " + suit + "."
@@ -150,13 +151,10 @@ func (m *mover) leadWhy(c game.Card) string {
 }
 
 // runCards says which cards still out could make roem with c in its
-// trick: "♠9, ♠10 en ♠B zijn nog in het spel".
+// trick, the highest first: "♠B, ♠10 en ♠9 zijn nog in het spel".
 func (m *mover) runCards(c game.Card) string {
-	_, cards := m.openRuns(c)
-	var names []string
-	for _, x := range cards.appendCards(nil) {
-		names = append(names, game.CardShortNL(x))
-	}
+	_, cards, _ := m.openRuns(c)
+	names := cardNames(runFirst(cards))
 	if len(names) == 1 {
 		return names[0] + " is nog in het spel"
 	}
@@ -362,14 +360,11 @@ func (m *mover) trickWorth(c game.Card) string {
 // trumps in hand higher than c, which playing c keeps: " ♠H houd je achter
 // de hand."; "" without one.
 func (m *mover) higherTrumpsKept(c game.Card) string {
-	var names []string
-	for _, x := range m.hand.inSuit(m.t.trump).higher(c, m.t.trump).appendCards(nil) {
-		names = append(names, game.CardShortNL(x))
-	}
-	if names == nil {
+	kept := m.hand.inSuit(m.t.trump).higher(c, m.t.trump)
+	if kept == 0 {
 		return ""
 	}
-	return " " + joinNL(names) + " houd je achter de hand."
+	return " " + joinNL(cardNames(highFirst(kept, m.t.trump))) + " houd je achter de hand."
 }
 
 // roemNote is the sentence, starting with a space, on the roem that c adds
@@ -618,7 +613,7 @@ func (m *mover) pairReason(res []playResult, i, j int, f pairFacts) reason {
 		fact := m.positionFact(ev, b.card, w.card)
 		r = reason{key: ev.key, tip: fact, more: appendSome([]string{ev.say}, fact, m.trickState(b.card, w.card, f))}
 		if fact != "" && ev.kind == evLast {
-			r.key = "Met " + ws + " bewaard halen jullie vaker de laatste slag."
+			r.key, r.more[0] = "Met "+ws+" bewaard halen jullie vaker de laatste slag.", ev.keptSay
 		}
 		if nat.key != "" && f.value-f.hand >= natLeads*ev.gain {
 			r = reason{key: nat.key, more: append(append(nat.more, r.key), r.more...)}
@@ -722,10 +717,7 @@ func (m *mover) positionFact(e event, b, w game.Card) string {
 	t, trump := m.t, m.t.trump
 	switch e.kind {
 	case evLost:
-		var names []string
-		for _, x := range m.unk.higher(e.card, trump).appendCards(nil) {
-			names = append(names, game.CardShortNL(x))
-		}
+		names := cardNames(highFirst(m.unk.higher(e.card, trump), trump))
 		switch len(names) {
 		case 0:
 			return ""
@@ -741,28 +733,25 @@ func (m *mover) positionFact(e event, b, w game.Card) string {
 		if (m.unk|m.hand&^bit(b)).higher(w, trump) != 0 {
 			return ""
 		}
+		suit := game.SuitNameNL(w.Suit)
 		if w.Suit == trump {
-			return game.CardShortNL(w) + " is de hoogste troef die er nog is."
+			suit = "troef"
 		}
-		return game.CardShortNL(w) + " is de hoogste " + game.SuitNameNL(w.Suit) + " die er nog is."
+		if bit(b).higher(w, trump) != 0 { // b is still in hand: w is the highest after it
+			return "Na " + game.CardShortNL(b) + " is " + game.CardShortNL(w) + " de hoogste " + suit + " die er nog is."
+		}
+		return game.CardShortNL(w) + " is de hoogste " + suit + " die er nog is."
 	case evRoemLater:
 		k := w // our roem: the card the better option keeps
 		if e.theirs {
 			k = b // theirs: the card the better option gives now, kept by the other
 		}
-		pair, ok := m.openRun(k)
-		if !ok || e.theirs && pair.higher(k, trump) == 0 {
+		n, _, pair := m.openRuns(k)
+		if n == 0 || e.theirs && pair.higher(k, trump) == 0 {
 			return "" // theirs: a run that k would take is no reason
 		}
-		var others, run []string
-		for _, x := range (pair | bit(k)).appendCards(nil) {
-			run = append(run, game.CardShortNL(x))
-			if x != k {
-				others = append(others, game.CardShortNL(x))
-			}
-		}
-		return joinNL(others) + " zijn nog niet gespeeld. Houd je " + game.CardShortNL(k) + ", dan kan later " + strings.Join(run, " ") +
-			" in één slag vallen."
+		return joinNL(cardNames(runFirst(pair))) + " zijn nog niet gespeeld. Houd je " + game.CardShortNL(k) + ", dan kan later " +
+			strings.Join(cardNames(runFirst(pair|bit(k))), " ") + " in één slag vallen."
 	case evRoemNow:
 		k, o := b, w
 		if e.theirs {
@@ -780,8 +769,9 @@ func (m *mover) positionFact(e event, b, w game.Card) string {
 // trick, add roem that they do not add after o: "Valt ♣8 nog in deze
 // slag, dan maakt die met ♣7 erbij driekaart." Without one, and with two
 // players after the mover or more, it names the run of three through k
-// (openRun) that o has not: "Vallen ♦8 en ♦9 nog in deze slag, dan maken
-// ze met ♦7 erbij driekaart." Else "".
+// (openRuns) that o has not, with the roem it adds to the trick: "Vallen
+// ♦9 en ♦8 nog in deze slag, dan maken ze met ♦7 erbij driekaart." Else
+// "".
 func (m *mover) roemNowFact(k, o game.Card) string {
 	t := m.t
 	if t.n == 3 {
@@ -789,43 +779,54 @@ func (m *mover) roemNowFact(k, o game.Card) string {
 	}
 	withK := append(t.trick[:t.n:t.n], k)
 	withO := append(t.trick[:t.n:t.n], o)
-	var names []string
+	var adds cardSet
 	roem := ""
 	for x := m.unk; x != 0; x &= x - 1 {
 		c := game.CardFromIndex(trailing(x))
 		if game.RoemAdded(withK, c, t.trump) <= game.RoemAdded(withO, c, t.trump) {
 			continue
 		}
-		names = append(names, game.CardShortNL(c))
-		if r := addedRoemNames(withK, c, t.trump); roem == "" || roem == r {
+		adds |= bit(c)
+		if r := addedRoemNames(withK, []game.Card{c}, t.trump); roem == "" || roem == r {
 			roem = r
 		} else {
 			roem = "roem"
 		}
 	}
-	if len(names) > 0 {
-		return "Valt " + strings.Join(names, " of ") + " nog in deze slag, dan maakt die met " + game.CardShortNL(k) + " erbij " + roem + "."
+	if adds != 0 {
+		return "Valt " + strings.Join(cardNames(runFirst(adds)), " of ") + " nog in deze slag, dan maakt die met " + game.CardShortNL(k) + " erbij " + roem + "."
 	}
-	pair, ok := m.openRun(k)
-	if other, oOK := m.openRun(o); t.n > 1 || !ok || oOK && other|bit(o) == pair|bit(k) {
+	n, _, pair := m.openRuns(k)
+	if on, _, other := m.openRuns(o); t.n > 1 || n == 0 || on > 0 && other|bit(o) == pair|bit(k) {
 		return ""
 	}
-	for x := pair; x != 0; x &= x - 1 {
-		names = append(names, game.CardShortNL(game.CardFromIndex(trailing(x))))
-	}
-	return "Vallen " + joinNL(names) + " nog in deze slag, dan maken ze met " + game.CardShortNL(k) + " erbij driekaart."
+	run := runFirst(pair)
+	return "Vallen " + joinNL(cardNames(run)) + " nog in deze slag, dan maken ze met " + game.CardShortNL(k) + " erbij " +
+		addedRoemNames(t.trick[:t.n], append(run, k), t.trump) + "."
 }
 
-// openRun is the first run of three in c's suit through c whose two other
-// cards are still out with two different players (as openRuns): those two.
-func (m *mover) openRun(c game.Card) (cardSet, bool) {
-	for lo := max(int(c.Rank)-2, 0); lo <= int(c.Rank) && lo+2 < game.NumRanks; lo++ {
-		pair := cardSet(0b111) << (uint(c.Suit)*8 + uint(lo)) &^ bit(c)
-		if pair&^m.unk == 0 && m.apart(pair) {
-			return pair, true
-		}
+// highFirst is the cards of s, of one suit, the strongest in a trick first.
+func highFirst(s cardSet, trump game.Suit) []game.Card {
+	cs := s.appendCards(nil)
+	slices.SortFunc(cs, func(a, b game.Card) int { return game.Order(b, trump) - game.Order(a, trump) })
+	return cs
+}
+
+// runFirst is the cards of s, of one suit, the highest in a run first
+// ("♦H ♦V ♦B").
+func runFirst(s cardSet) []game.Card {
+	cs := s.appendCards(nil)
+	slices.Reverse(cs)
+	return cs
+}
+
+// cardNames names cards cs as the texts write them ("♦V").
+func cardNames(cs []game.Card) []string {
+	names := make([]string, len(cs))
+	for i, c := range cs {
+		names[i] = game.CardShortNL(c)
 	}
-	return 0, false
+	return names
 }
 
 // trickState is who had the trick for sure before the mover played, when
@@ -929,7 +930,7 @@ func wholePercent(f float64) int { return int(math.Round(100 * f)) }
 
 // noRuns reports whether c has no open run (see openRuns).
 func (m *mover) noRuns(c game.Card) bool {
-	n, _ := m.openRuns(c)
+	n, _, _ := m.openRuns(c)
 	return n == 0
 }
 
@@ -973,7 +974,7 @@ func (m *mover) highDiscard(c game.Card) bool {
 
 // roemNames names the roem that c adds to the trick ("driekaart en stuk").
 func (m *mover) roemNames(c game.Card) string {
-	return addedRoemNames(m.t.trick[:m.t.n], c, m.t.trump)
+	return addedRoemNames(m.t.trick[:m.t.n], []game.Card{c}, m.t.trump)
 }
 
 // sterkReason says why sterk plays res[i] although the search valued

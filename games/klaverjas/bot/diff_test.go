@@ -116,7 +116,7 @@ func TestEventsGame(t *testing.T) {
 		game.Hearts, "")
 	// ♥A brings more mostly through nat, by 3 percentage points: no
 	// clear difference in the hand, nat not named, so the roem is the reason.
-	key, fact := "met ♥10 maken de tegenstanders vaker roem in deze slag.", "Vallen ♥B en ♥V nog in deze slag, dan maken ze met ♥10 erbij driekaart."
+	key, fact := "met ♥10 maken de tegenstanders vaker roem in deze slag.", "Vallen ♥V en ♥B nog in deze slag, dan maken ze met ♥10 erbij driekaart."
 	why := key + " " + fact
 	e := Explain(v)
 	if a := Advise(v); a.Card == nil || *a.Card != card("AH") || a.Text != "Speel ♥A: "+why {

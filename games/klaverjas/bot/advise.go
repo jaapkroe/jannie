@@ -317,13 +317,14 @@ func onlyCardReason(t *table, hand cardSet, seat game.Seat, c game.Card) string 
 	return "je kunt niet bekennen en niet overtroeven, en ondertroeven mag niet"
 }
 
-// addedRoemNames names the roem that c adds to the cards before. Roem that
-// c turns into more is named too, so the names add up to the points
-// added: "vierkaart en stuk in plaats van driekaart" (50 + 20 - 20).
-func addedRoemNames(before []game.Card, c game.Card, trump game.Suit) string {
+// addedRoemNames names the roem that the cards add add to the cards
+// before. Roem that they turn into more is named too, so the names add up
+// to the points added: "vierkaart en stuk in plaats van driekaart" (50 +
+// 20 - 20).
+func addedRoemNames(before, add []game.Card, trump game.Suit) string {
 	had := game.TrickRoem(before, trump)
 	var names []string
-	for _, r := range game.TrickRoem(append(append([]game.Card(nil), before...), c), trump) {
+	for _, r := range game.TrickRoem(append(append([]game.Card(nil), before...), add...), trump) {
 		if i := slices.Index(had, r); i >= 0 {
 			had = slices.Delete(had, i, i+1)
 			continue

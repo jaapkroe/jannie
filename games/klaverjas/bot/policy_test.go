@@ -272,7 +272,7 @@ func TestRuleTexts(t *testing.T) {
 			spec: [4]string{"8S QS KS 7H 9D KD QD JC", "", "", ""},
 			sig:  &game.Signals{Aas: true, HoogLaag: true},
 			want: "KD",
-			text: "Speel ♦H: met ♠8 kunnen de tegenstanders in deze slag roem maken, want ♠7, ♠9 en ♠10 zijn nog in het spel.",
+			text: "Speel ♦H: met ♠8 kunnen de tegenstanders in deze slag roem maken, want ♠10, ♠9 en ♠7 zijn nog in het spel.",
 		},
 		{
 			name: "with the ace and the 10, lead the 10 first", voorhand: 0, trump: game.Hearts,
@@ -407,7 +407,7 @@ func TestRuleTexts(t *testing.T) {
 			name: "pull trump low", voorhand: 0, trump: game.Diamonds,
 			spec: [4]string{"AD TD KD 9H TC 7C AS QS", "", "", ""},
 			want: "KD",
-			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦10 en ♦A houd je achter de hand.",
+			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦A en ♦10 houd je achter de hand.",
 		},
 		{
 			name: "must trump: the lowest trump that wins", voorhand: 0, trump: game.Hearts,

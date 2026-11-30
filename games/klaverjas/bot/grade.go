@@ -112,23 +112,33 @@ const listedHand = 5
 // expected value, a fout when the rule-based option beats the choice by
 // faultGain and two paired standard errors, else a verbeterpunt; a strong
 // move as GradeChoice finds it. The review lists it only with a reason it
-// can show on its own pair (a fout's: the rule's option against the
-// choice): listedHand points of the hand, clearly, a chance of nat that is
-// named, or nat either way with the roem that differs. Lost, Gain and the
-// percentage do not depend on it.
+// can show on its own pair (shows; a fout's: the rule's option against the
+// choice). A fout without one is a verbeterpunt when the better option's
+// pair has one. Lost, Gain and the percentage do not depend on it.
 func kindOf(lost bool, rule pairFacts, ruleOK bool, pair pairFacts) Kind {
-	k, f := KindImprove, pair
 	switch {
+	case !lost && pair.shows(true):
+		return KindStrong
 	case !lost:
-		k = KindStrong
-	case ruleOK && rule.value >= max(faultGain, 2*rule.valueSE):
-		k, f = KindFault, rule
-	}
-	us, them := f.natIsNamed()
-	if f.hand >= listedHand && f.handIsClear() || us || them || f.eitherRoem != "" {
-		return k
+		return KindNone
+	case ruleOK && rule.value >= max(faultGain, 2*rule.valueSE) && rule.shows(false):
+		return KindFault
+	case pair.shows(true):
+		return KindImprove
 	}
 	return KindNone
+}
+
+// shows reports whether the review can show a reason on the pair f:
+// listedHand points of the hand, clearly; a chance of nat named in the
+// stronger option's favour; or, for a reason of the search (search), the
+// playing team nat either way with the roem that differs, where that is
+// the reason (pairReason: no clear difference in the hand, no chance of
+// nat named).
+func (f pairFacts) shows(search bool) bool {
+	us, them := f.natIsNamed()
+	favUs, favThem := us && f.natUs[1] < f.natUs[0], them && f.natThem[1] > f.natThem[0]
+	return f.hand >= listedHand && f.handIsClear() || favUs || favThem || search && f.eitherRoem != "" && !f.handIsClear() && !us && !them
 }
 
 // gradeSearch is the search of Advise on one goroutine: the results do not
