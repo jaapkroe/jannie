@@ -553,9 +553,11 @@ other card from it (*♥7 past niet in zo'n rij, want ♥8 heb je zelf.*).
 Beside any event come the cards' own facts the player could count: the
 card the better choice keeps is the highest trump still out (*♠9 is de
 hoogste troef die er nog is.*), or the highest of its side suit with no
-trump out elsewhere (*Niemand anders heeft nog troef.*); and, for who
-takes this trick, the card played is the last of its suit (*♣H is de
-laatste klaveren die er nog is.*). Without any, the fact is who had the
+trump out elsewhere, when it is about that card winning later (*♣A
+blijft de hoogste klaveren, en niemand anders heeft nog troef.*); and,
+for who takes this trick, the weaker option's card, led, is the last of
+its suit (*♣H is de laatste klaveren die er nog is.*). Without any, the
+fact is who had the
 trick before the card, when neither card changes that (*Je maat had de
 slag al.*; *Je maat had de slag al. Toch is ♦V houden hier beter dan
 spekken.* when the card that went on the partner's trick gave up a later
@@ -590,8 +592,9 @@ jullie (zonder nat).*). A rule's reason that names a trick's points says
 what the trick is worth, not a difference (*De slag is dan 14 punten
 waard.*), and for a fout where the trick changes hands between the two
 cards (the rule's takes it in 90% of the deals, the card played loses it
-in 90%) where its points go (*In deze slag zitten 20 punten. Die gaan dan
-naar jullie in plaats van naar de tegenstanders.*); a cash rule says what is still out of the suit when its
+in 90%) where its points go, among the replay's details (*Met ♦A gaat
+deze slag met 15 punten naar jullie. Met ♦9 gaat hij met 4 punten naar
+de tegenstanders.*); a cash rule says what is still out of the suit when its
 card is an ace (*♣9 is de enige klaveren die nog buiten is.*), and only
 what is true of the trumps (*Hoe later je ♣A speelt, hoe meer spelers
 kunnen troeven.* when an opponent may already have none). The training

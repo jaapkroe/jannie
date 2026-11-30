@@ -223,10 +223,16 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 					// add after the rule's: the trick's part of the line.
 					why.more = appendSome(why.more, m.playedAdds(c), m.roemNowFact(pref, c))
 				case ruleSecure, ruleLastWin, ruleSafeWin:
-					// The trick changes hands: where its points go.
-					worth := strings.TrimSpace(m.trickWorth(pref))
-					if at := slices.Index(why.more, worth); at >= 0 && takes(res[p]) >= swapTakes && takes(res[i]) <= 1-swapTakes {
-						why.more[at] = m.trickSwap(pref)
+					// The trick changes hands: where its points go, in the
+					// worth's place among the details, or after it when the
+					// worth is the fact the list keeps.
+					if takes(res[p]) >= swapTakes && takes(res[i]) <= 1-swapTakes {
+						worth, swap := strings.TrimSpace(m.trickWorth(pref)), m.trickSwap(pref, c)
+						if at := slices.Index(why.more, worth); at >= 0 {
+							why.more[at] = swap
+						} else if why.fact == worth {
+							why.more = append([]string{swap}, why.more...)
+						}
 					}
 				}
 				return why

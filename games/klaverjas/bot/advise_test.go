@@ -335,8 +335,9 @@ func TestPairReason(t *testing.T) {
 // for the last trick no "hoogste" of a side ace, but that all trumps are
 // out; a run the weaker option keeps as a fact about that choice; the
 // cards' own facts, a side ace kept with no trump out, the highest trump
-// kept and a lead of the last card of its suit; and a trick whose points
-// change sides. Built positions, well under a millisecond.
+// kept (after a higher one played) and a lead of the last card of its
+// suit, each only beside what it explains; and a trick whose points change
+// sides. Built positions, well under a millisecond.
 func TestPositionFacts(t *testing.T) {
 	mover := func(voorhand game.Seat, spec [4]string, plays string) *mover {
 		v := turnView(build(t, voorhand, spec, game.Hearts, game.Amsterdams, plays))
@@ -362,14 +363,22 @@ func TestPositionFacts(t *testing.T) {
 	if got := m.trickState(card("9D"), card("TD"), pairFacts{now: -10}); got != "De tegenstanders hadden de slag al met ♦A." {
 		t.Errorf("the opponents' trick: %q", got)
 	}
-	// Taking that trick instead of losing it: its points change sides.
-	if got := m.trickSwap(card("TD")); got != "In deze slag zitten 21 punten. Die gaan dan naar jullie in plaats van naar de tegenstanders." {
-		t.Errorf("the trick's points change sides: %q", got)
-	}
 	// An opponent led ♦B: ♦10 goes over it, ♦9 does not.
 	m = mover(1, [4]string{"TD 9D 7S 8S 9S TS JS QS", "JD", "7D", "8D"}, "JD 7D 8D")
 	if got := m.positionFact(event{kind: evTrick}, card("TD"), card("9D"), byNobody); got != "♦10 gaat over ♦B op tafel heen, ♦9 niet." {
 		t.Errorf("over the card on the table: %q", got)
+	}
+	// Taking that trick instead of losing it: where its points go, as each
+	// card makes them.
+	if got := m.trickSwap(card("TD"), card("9D")); got != "Met ♦10 gaat deze slag met 12 punten naar jullie. Met ♦9 gaat hij met 2 punten naar de tegenstanders." {
+		t.Errorf("the trick's points change sides: %q", got)
+	}
+	// Not leading, the last card of a suit says nothing about who takes
+	// this trick.
+	mt := mover(1, [4]string{"TD 9D KC 8S 9S TS JS QS", "JD", "7D", "8D"}, "JD 7D 8D")
+	mt.hand, mt.unk = setOf(game.MustParseCards("TD KC")), setOf(game.MustParseCards("7S 8S 7H 8H"))
+	if got := mt.decisiveFact(&event{kind: evTrick}, card("TD"), card("KC"), byPlayer); got != "♦10 gaat over ♦B op tafel heen, ♣H niet." {
+		t.Errorf("the last club, not led: %q", got)
 	}
 	// An opponent (seat 3) led ♣9; ♣10 makes a run with ♣B or ♣8 still
 	// out, ♠7 not. That the player has ♠8 and ♠9 says nothing: a spade on
@@ -426,12 +435,19 @@ func TestPositionFacts(t *testing.T) {
 	}
 	// The cards' own facts beside any event, or beside nat: the side ace
 	// kept with no trump out, and the highest trump still out kept.
-	if got := m.decisiveFact(nil, card("8S"), card("AS"), byNobody); got != "Niemand anders heeft nog troef." {
+	if got := m.decisiveFact(nil, card("8S"), card("AS"), byNobody); got != "♠A blijft de hoogste schoppen, en niemand anders heeft nog troef." {
 		t.Errorf("a side ace kept with no trump out: %q", got)
+	}
+	if got := m.decisiveFact(&event{kind: evRoemLater, theirs: true}, card("8S"), card("AS"), byNobody); got != "" {
+		t.Errorf("no trump out, beside an event it does not explain: %q", got)
 	}
 	m.hand, m.unk = setOf(game.MustParseCards("9H AS")), setOf(game.MustParseCards("7S 8S 7D"))
 	if got := m.decisiveFact(nil, card("AS"), card("9H"), byNobody); got != "♥9 is de hoogste troef die er nog is." {
 		t.Errorf("the highest trump kept: %q", got)
+	}
+	m.hand = setOf(game.MustParseCards("JH 9H"))
+	if got := m.decisiveFact(nil, card("JH"), card("9H"), byNobody); got != "Na ♥B is ♥9 de hoogste troef die er nog is." {
+		t.Errorf("the highest trump kept after the one played: %q", got)
 	}
 }
 

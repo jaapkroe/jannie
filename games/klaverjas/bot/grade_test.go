@@ -238,6 +238,22 @@ func TestGradeThreeCards(t *testing.T) {
 	}
 }
 
+// TestGradeTrickSwap: playing last, ♦9 lets the opponents' ♦H take the
+// trick where the rule's ♦A takes it for the player's team: a fout whose
+// list keeps the rule's worth of the trick as its fact, and whose replay
+// says where the points go with each card. One search, a few
+// milliseconds.
+func TestGradeTrickSwap(t *testing.T) {
+	d := build(t, 0, [4]string{"KD JH 9H 7C 8C 9C 7S 8S", "7D TD JD QD KC AC 9S TS", "8D AH TH KH QH 8H 7H JS", "AD 9D QS KS AS TC JC QC"},
+		game.Hearts, game.Amsterdams, "KD 7D 8D")
+	g := GradeChoice(turnView(d), Choice{Card: ptr(card("9D"))})
+	why, fact, swap := "Je speelt als laatste, dus met ♦A is de slag van jou.", "De slag is dan 15 punten waard.",
+		"Met ♦A gaat deze slag met 15 punten naar jullie. Met ♦9 gaat hij met 4 punten naar de tegenstanders."
+	if g.Kind != KindFault || g.Why != why || g.Fact != fact || len(g.More) == 0 || g.More[0] != swap {
+		t.Errorf("♦9: %v %q %q %q\nwant fout %q %q %q …", g.Kind, g.Why, g.Fact, g.More, why, fact, swap)
+	}
+}
+
 // TestKindOf: the kind of a choice from the figures of its pairs, as the
 // review shows it: on expected value a strong move, a fout when the
 // rule-based option beats the choice by faultGain and two standard errors,

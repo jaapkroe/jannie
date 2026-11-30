@@ -373,11 +373,14 @@ func capital(s string) string {
 	return string(s[0]-'a'+'A') + s[1:]
 }
 
-// trickSwap says, for a trick that c takes and the card played would have
-// lost, what goes where: "In deze slag zitten 20 punten. Die gaan dan naar
-// jullie in plaats van naar de tegenstanders."
-func (m *mover) trickSwap(c game.Card) string {
-	return "In deze slag zitten " + count(m.t.points+game.Points(c, m.t.trump), "punt", "punten") + ". Die gaan dan naar jullie in plaats van naar de tegenstanders."
+// trickSwap says, for a trick that c takes and p, the card played, would
+// have lost, what goes where, the trick's points as each card makes them:
+// "Met ♦A gaat deze slag met 15 punten naar jullie. Met ♦9 gaat hij met 4
+// punten naar de tegenstanders."
+func (m *mover) trickSwap(c, p game.Card) string {
+	t := m.t
+	return "Met " + game.CardShortNL(c) + " gaat deze slag met " + count(t.points+game.Points(c, t.trump), "punt", "punten") + " naar jullie. Met " +
+		game.CardShortNL(p) + " gaat hij met " + count(t.points+game.Points(p, t.trump), "punt", "punten") + " naar de tegenstanders."
 }
 
 // trickWorth is the sentence, starting with a space, on the card points
@@ -874,28 +877,36 @@ func (m *mover) positionFact(e event, b, w game.Card, worse chooser) string {
 // b and w (positionFact; none without an event, for a key on nat), with
 // those about the cards themselves that the player could count: that w,
 // the card the stronger option keeps, is the highest trump still out ("♠9
-// is de hoogste troef die er nog is."); that nobody else has a trump left
-// when w is the highest of its side suit ("Niemand anders heeft nog
-// troef."); and, for who takes this trick, that w is the last of its side
-// suit, so that anyone may trump it ("♣H is de laatste klaveren die er nog
-// is."). Each only when it is not said yet.
+// is de hoogste troef die er nog is.", "Na ♥B is ♥9 …" while b is a higher
+// one); that w stays the highest of its side suit with no trump out
+// elsewhere, for an event about w winning later (the last trick, w lost,
+// our later roem): "♣A blijft de hoogste klaveren, en niemand anders heeft
+// nog troef."; and, for who takes this trick, that w, led, is the last of
+// its side suit, so that anyone may trump it ("♣H is de laatste klaveren
+// die er nog is."). Each only when it is not said yet.
 func (m *mover) decisiveFact(e *event, b, w game.Card, worse chooser) string {
-	trump := m.t.trump
+	t, trump := m.t, m.t.trump
 	var facts []string
 	if e != nil {
 		facts = append(facts, m.positionFact(*e, b, w, worse))
 	}
 	out := m.unk | m.hand&^bit(b)
 	said := func(s string) bool { return strings.Contains(strings.Join(facts, " "), s) }
+	later := e == nil || e.kind == evLast || e.kind == evLost && e.card == w || e.kind == evRoemLater && !e.theirs
+	ws := game.CardShortNL(w)
 	switch {
 	case w.Suit == trump:
 		if w.Rank != game.Jack && out.higher(w, trump) == 0 && !said("hoogste troef") {
-			facts = append(facts, game.CardShortNL(w)+" is de hoogste troef die er nog is.")
+			if bit(b).higher(w, trump) != 0 {
+				facts = append(facts, "Na "+game.CardShortNL(b)+" is "+ws+" de hoogste troef die er nog is.")
+			} else {
+				facts = append(facts, ws+" is de hoogste troef die er nog is.")
+			}
 		}
-	case e != nil && e.kind == evTrick && (out&^bit(w)).inSuit(w.Suit) == 0 && m.oppsMayTrump():
-		facts = append(facts, game.CardShortNL(w)+" is de laatste "+game.SuitNameNL(w.Suit)+" die er nog is.")
-	case m.unk.inSuit(trump) == 0 && m.unk.higher(w, trump) == 0 && !said("troeven"):
-		facts = append(facts, "Niemand anders heeft nog troef.")
+	case e != nil && e.kind == evTrick && t.n == 0 && (out&^bit(w)).inSuit(w.Suit) == 0 && m.oppsMayTrump():
+		facts = append(facts, ws+" is de laatste "+game.SuitNameNL(w.Suit)+" die er nog is.")
+	case later && m.unk.inSuit(trump) == 0 && m.unk.higher(w, trump) == 0 && !said("troeven"):
+		facts = append(facts, ws+" blijft de hoogste "+game.SuitNameNL(w.Suit)+", en niemand anders heeft nog troef.")
 	}
 	return strings.Join(appendSome(nil, facts...), " ")
 }
