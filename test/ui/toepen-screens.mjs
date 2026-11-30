@@ -14,7 +14,7 @@
 // those shots (holdHook in app-lib.mjs).
 import {
   args, VIEWPORTS, press, pressEl, type, snap, has, shown, closeModal, MANUAL, closeManual, waitFor, sleep, addressProxy,
-  holdEvent, release, scenario, perViewport, finish,
+  holdEvent, release, scenario, perViewport, finish, checkShare,
 } from './app-lib.mjs';
 
 const A = args();
@@ -282,7 +282,8 @@ async function passFlow(P) {
   await release(P);
 }
 
-// Two players to the end, toeping where it can: game over.
+// Two players to the end, toeping where it can: game over, and Deel
+// uitslag (checkShare).
 async function overFlow(P) {
   await home(P);
   await newGame(P, { players: '2', tempo: 'Snel' });
@@ -290,6 +291,7 @@ async function overFlow(P) {
   await playUntil(P, '.m-over.open', { toep: true, timeout: 420000, shots: { koning: { label: '16-koning' } } });
   await sleep(1200);
   await snap(P, '15-game-over');
+  await checkShare(P, '15c-result-card');
   // The course of the score, between the standings and the rounds.
   await P.page.$eval('.tp-over .chart', e => e.scrollIntoView({ block: 'center' }));
   await sleep(300);

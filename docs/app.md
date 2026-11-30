@@ -191,7 +191,9 @@ open in the browser.
   ([The free tier](#the-free-tier)). Both are built from the same source.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
-  no Web Share, so `navigator.share` goes to Android's share sheet),
+  no Web Share, so `navigator.share` goes to Android's share sheet; the
+  picture of *Deel uitslag* comes along as base64, which the shell writes
+  to its cache and shares through a `FileProvider`),
   `awake` (the screen stays on while the page is at a table), `hello`
   (the shell's platform, flavor and version) and the store's `plan`,
   `buy` and `restore` ([The free tier](#the-free-tier)). A question
@@ -264,7 +266,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   `@property`): some colours and transitions look plainer there.
 - **The bridge** is the message handler `kj`: the same `share`, `awake`,
   `hello`, `plan`, `buy` and `restore` as on Android, its answers the
-  promise of `postMessage`.
+  promise of `postMessage`. Its `share` takes text and a link, no picture:
+  where the WebView has no Web Share of its own, *Deel uitslag* shares
+  the invitation and the address without the picture.
 - **The probe** (`UITests/`) runs on a simulator: the page comes up from the
   bundle, and Snel spelen deals a hand, which takes the engine in its
   worker.
@@ -288,7 +292,8 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   Android emulator (`scripts/android-emulator`: API 36 with Google's
   WebView and the system bars), over the WebView's DevTools, with
   screenshots. The page has `KJ_APP` and the bridge and stays clear of the
-  bars; in flight mode Snel spelen plays a whole match; Back closes a
+  bars; in flight mode Snel spelen plays a whole match, and *Deel
+  uitslag* opens the share sheet with the picture; Back closes a
   sheet; with the network back, *Nieuw spel* makes a table on the server
   that a guest on the website joins; after Home and the end of the app's
   process, the app comes back at that table.

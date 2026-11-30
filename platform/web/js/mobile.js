@@ -174,6 +174,14 @@ function post(m) {
   } catch { /* no shell */ }
 }
 
+// A file's bytes as base64, for a message to the shell.
+const base64 = f => new Promise((done, fail) => {
+  const r = new FileReader();
+  r.onload = () => done(String(r.result).split(',')[1] || '');
+  r.onerror = fail;
+  r.readAsDataURL(f);
+});
+
 // Asks the shell: a promise of its answer, {} without one within ms. On
 // Android the answer comes back as a message with the question's id; on
 // iOS as the promise of postMessage.
@@ -223,8 +231,13 @@ const STORE_NAMES = { play: 'Google Play', appstore: 'de App Store', test: 'de t
   }
 }
 if (bridge) {
-  // A webview without Web Share: the shell's share sheet instead.
-  if (!navigator.share) navigator.share = async ({ title = '', text = '', url = '' } = {}) => post({ op: 'share', text: text || title, url });
+  // A webview without Web Share: the shell's share sheet instead. Android's
+  // shell also takes a PNG (Deel uitslag), as base64.
+  if (!navigator.share) {
+    navigator.share = async ({ title = '', text = '', url = '', files = [] } = {}) =>
+      post({ op: 'share', text: text || title, url, png: files[0] && android ? await base64(files[0]) : '' });
+    if (android) navigator.canShare = ({ files = [] } = {}) => files.length <= 1 && files.every(f => f.type === 'image/png');
+  }
   // The screen stays on at a table (main.js sets in-room on the body).
   let awake = false;
   new MutationObserver(() => {

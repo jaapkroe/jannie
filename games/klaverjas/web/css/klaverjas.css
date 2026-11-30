@@ -3218,6 +3218,16 @@
   .m-over.with-review .over-last {
     display: none;
   }
+
+  /* And for Deel uitslag under the other buttons, the line under the
+     title and 4 px of each button. */
+  .m-over.with-review .over-sub {
+    display: none;
+  }
+
+  .m-over.with-review .btn {
+    min-height: 44px;
+  }
 }
 
 /* ---------- responsive table ---------- */
@@ -3415,10 +3425,14 @@
     font-size: 30px;
   }
 
-  /* Under the other two, across both columns. */
-  :where(html:not(.kb)) .m-over .btn-setup {
-    grid-column: 1 / -1;
+  /* Under the other two: Deel uitslag, and beside it the host's Spelers of
+     regels wijzigen. */
+  :where(html:not(.kb)) .m-over .btn-share {
     order: 1;
+  }
+
+  :where(html:not(.kb)) .m-over .btn-setup {
+    order: 2;
   }
 
   :where(html:not(.kb)) .table {

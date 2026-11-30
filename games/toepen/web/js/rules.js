@@ -404,6 +404,24 @@ export function chartSpec(s) {
   };
 }
 
+// The card Deel uitslag shares at game over (platform/web/js/resultcard.js),
+// the same for everyone at the table: who won after how many rounds, and
+// every player by name with their penalty points, the fewest first, ties
+// in seat order.
+export function shareCard(s) {
+  const who = seat => s.players[seat]?.name || 'Speler';
+  const pts = seat => s.points?.[seat] ?? 0;
+  return {
+    title: `${who(s.winner)} wint het spel`,
+    win: true,
+    sub: `Na ${s.handNo} ${s.handNo === 1 ? 'potje' : 'potjes'} is er nog één speler over.`,
+    cta: 'Zelf toepen?',
+    rows: s.players.map((p, seat) => seat).sort((a, b) => pts(a) - pts(b) || a - b).map(seat => ({
+      name: who(seat), player: s.players[seat], value: pts(seat), limit: limitOf(s), top: seat === s.winner, out: isOut(s, seat),
+    })),
+  };
+}
+
 // "Toepen tot 10 strafpunten, met vuile was, armoede, koningsspel en boer eraf"
 // (as the server's variant).
 export function variantText(o) {
@@ -542,6 +560,7 @@ export function manual(o = {}, { touch = false, table = true } = {}) {
       ['Stand en meer', [
         'Bovenaan staan jouw strafpunten, het potje en de inzet. Tik op je punten voor de stand van iedereen en elk potje.',
         'Na het laatste potje tik je in de tabel op een potje om terug te zien wat er gebeurde: de vuile was, armoede, wie toepte, wie meeging of paste, en elke slag. Je ziet alleen wat op tafel kwam: handen die niemand zag, blijven verborgen.',
+        'Met Deel uitslag deel je de eindstand als plaatje, bijvoorbeeld in een appgroep: met de namen, de strafpunten, de datum en het adres van de site. Kan je browser geen plaatje delen, dan wordt het opgeslagen.',
         'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid, de chat van AI-spelers en de uitleg van de regels onder de tafel aan of uit. Met het ballonnetje open je de chat.']],
       ['Alleen AI-spelers over', [
         'Ligt iedereen aan tafel eruit en spelen alleen AI-spelers nog, dan kies je onder de tafel: Toekijken, Versnellen (de AI-spelers spelen het spel snel uit, zodra iedereen aan tafel dat kiest) of Nieuw spel (je verlaat de tafel en begint meteen een spel met AI-spelers en dezelfde regels).']],

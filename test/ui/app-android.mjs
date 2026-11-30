@@ -2,7 +2,8 @@
 // build of the fdroid flavor, driven over the WebView's DevTools. Checks that
 //   - the shell shows the page from its assets, with KJ_APP and its bridge
 //     (share through the shell), clear of the system bars;
-//   - in flight mode, Snel spelen plays a whole match (4 potjes) on the engine;
+//   - in flight mode, Snel spelen plays a whole match (4 potjes) on the engine,
+//     and Deel uitslag opens the share sheet with the picture;
 //   - Back closes a sheet;
 //   - with the network back, Nieuw spel makes a table on the server, where a
 //     guest on the website joins it by its code;
@@ -126,6 +127,24 @@ try {
   const score = await P.page.$$eval('.os b', els => els.map(e => e.textContent).join('-'));
   console.log(`  android: in flight mode, Snel spelen played to game over (${score})`);
   shot('game-over');
+  // Deel uitslag: the shell writes the picture to its cache and opens the
+  // share sheet with it; Back closes the sheet, and the app is on top again.
+  const onTop = async what => {
+    for (let i = 0; i < 50; i++) {
+      if (new RegExp(`ResumedActivity[^\\n]*${what}`).test(adb('shell', 'dumpsys', 'activity', 'activities'))) return true;
+      await sleep(200);
+    }
+    return false;
+  };
+  await press(P, '.btn-share');
+  const sheet = await onTop('ChooserActivity');
+  const png = adb('shell', 'run-as', APP_ID, 'ls', '-l', 'cache/share/uitslag.png');
+  if (!sheet || !png.includes('uitslag.png')) throw new Error(`Deel uitslag: no share sheet with the picture (${png.trim()})`);
+  await sleep(1500);
+  shot('share');
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  if (!(await onTop('MainActivity'))) throw new Error('Deel uitslag: Back left the share sheet open');
+  console.log('  android: Deel uitslag opened the share sheet with the picture, Back closed it');
   await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
   airplane(false);
 

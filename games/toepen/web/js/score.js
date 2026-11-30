@@ -5,7 +5,7 @@
 // No seats, no bots, no chat, no call: its own websocket (/api/score,
 // games/toepen/scoresheet) and its own overlay. Loaded on demand
 // (game.js), so a page load stays within its requests.
-import { h, icon, toast, store, avatar, playerName, vibrate, copyText, chartBox } from './util.js';
+import { h, icon, toast, store, avatar, playerName, vibrate, copyText, shareSheet, chartBox } from './util.js';
 import * as panels from './panels.js';
 import { sound } from './sound.js';
 import { meter } from './table.js';
@@ -393,9 +393,7 @@ async function share() {
   const code = S.sheet.code;
   const url = link(code);
   const text = `Kijk mee met de stand van ons toepen, code ${code}:`;
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Toepen: de stand', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
-  }
+  if (await shareSheet({ title: 'Toepen: de stand', text, url })) return;
   if (await copyText(url)) toast('Link gekopieerd', { sub: url });
   else toast(`Code ${code}`, { sub: url, ms: 6000 });
 }

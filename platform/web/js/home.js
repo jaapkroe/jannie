@@ -5,7 +5,7 @@
 // (klaverjas: Oefenen), the help button, the texts that name the game, and
 // how the lobby places its seats.
 import { sound } from './sound.js';
-import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, countWord, copyText, DEFAULT_NAME, versionText, supportURL } from './util.js';
+import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, countWord, copyText, DEFAULT_NAME, versionText, supportURL, siteURL, shareSheet } from './util.js';
 import * as panels from './panels.js';
 
 const E = {};
@@ -275,7 +275,7 @@ function buildLobby() {
   E.lbCodeCard = h('section', { class: 'lb-card lb-code' },
     h('div', { class: 'lb-lbl', text: 'Spelcode' }), E.lbCode,
     h('div', { class: 'btn-row' },
-      h('button', { class: 'btn btn-ghost', type: 'button', onclick: copyLink }, icon('copy'), 'Kopieer link'),
+      h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { sound.play('click'); copyLink(); } }, icon('copy'), 'Kopieer link'),
       h('button', { class: 'btn btn-ghost', type: 'button', onclick: shareLink }, icon('share'), 'Delen')),
     E.lbHint = h('p', { class: 'lb-hint' }));
   E.lbTable = h('div', { class: 'mini-table' }, h('div', { class: 'mini-felt' }));
@@ -292,11 +292,9 @@ function buildLobby() {
     h('div', { class: 'lb-col' }, E.lbOpts)), E.lbFoot);
 }
 
-// In an app the link is the server's (KJ_APP.server), whose site opens the table.
-const link = () => `${globalThis.KJ_APP?.server || location.origin}/${app.code}`;
+const link = () => `${siteURL()}/${app.code}`;
 
 async function copyLink() {
-  sound.play('click');
   if (await copyText(link())) {
     toast('Link gekopieerd', { sub: 'Plak hem in een appje naar je vrienden.' });
     return;
@@ -314,15 +312,7 @@ async function copyLink() {
 
 async function shareLink() {
   sound.play('click');
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: game.name, text: game.home.shareText(app.code), url: link() });
-      return;
-    } catch (e) {
-      if (e?.name === 'AbortError') return;
-    }
-  }
-  copyLink();
+  if (!(await shareSheet({ title: game.name, text: game.home.shareText(app.code), url: link() }))) copyLink();
 }
 
 let lastOptsKey = '';

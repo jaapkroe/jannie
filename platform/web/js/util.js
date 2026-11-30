@@ -338,6 +338,10 @@ export function supportURL(v) {
   return /^https:\/\/[^\s"'<>]+$/.test(v || '') ? v : '';
 }
 
+// The site's address, for an invite and Deel uitslag: in an app its
+// game's server (KJ_APP.server), whose site opens a table and plays.
+export const siteURL = () => globalThis.KJ_APP?.server || location.origin;
+
 // ---------- game helpers ----------
 
 // The number of seats at the table of state s: four without a state yet.
@@ -408,8 +412,10 @@ export function avatar(p, cls = '') {
   fillAvatar(el, p);
   return el;
 }
+// What an avatar shows of player p: a bot's emoji, else the name's initial.
+export const faceOf = p => (p?.bot ? p.emoji || '🤖' : (p?.name || '?').trim().charAt(0).toUpperCase() || '?');
 export function fillAvatar(el, p) {
-  const face = p?.bot ? (p.emoji || '🤖') : (p?.name || '?').trim().charAt(0).toUpperCase() || '?';
+  const face = faceOf(p);
   if (el.dataset.face !== face) {
     el.dataset.face = face;
     el.textContent = face;
@@ -491,4 +497,17 @@ export async function copyText(text) {
     ta.remove();
     return ok;
   }
+}
+
+// Hands data to the device's share sheet (navigator.share): true once it
+// is shared or the player closed the sheet, false where there is none or
+// it failed, so the caller copies or saves instead.
+export async function shareSheet(data) {
+  if (!navigator.share) return false;
+  try {
+    await navigator.share(data);
+  } catch (e) {
+    return e?.name === 'AbortError';
+  }
+  return true;
 }

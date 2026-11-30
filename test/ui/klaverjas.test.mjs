@@ -18,7 +18,7 @@ siteImports();
 const {
   roemText, handHeadline, posOf, lobbyPos, WIND, sideOf, isWij, teamName, scorerOf, scorerOrder, scorerName, handNow, handNowTitle, variantText,
   reviewVerdict, luckText, momentWhere, momentKind, kindLines, strongLine, missedLine, momentMore, outcomeLine, handSum, timeText, reviewHistory,
-  MANUAL_SECTIONS, chartSpec,
+  MANUAL_SECTIONS, chartSpec, shareCard,
 } = await import('../../games/klaverjas/web/js/rules.js');
 const { store } = await import('../../platform/web/js/util.js');
 const { SECTIONS } = await import('../../games/klaverjas/web/js/manual.js');
@@ -157,6 +157,29 @@ test('the chart of a match: Wij and Zij in their colours, a ring where a side we
   assert.deepEqual(c3.colors, ['var(--wij)', 'var(--zij)', '#9085e9']);
   assert.deepEqual(c3.pts, [[0, 0, 0], [26, 26, 110]]);
   assert.equal(c3.tips[1].title, 'Na potje 1 · ♦ Kees voor 100');
+});
+
+// Deel uitslag's card: the same whoever shares it (no Wij, Zij or Jij), the
+// scores in seat order with their names, the match's roem and pits per
+// score; a shared top is a draw. Four, three and two players; a few ms.
+test('the result card names the players and is the same for everyone', () => {
+  const row = o => ({ players: 4, nat: false, pit: false, pitTeam: -1, bid: 0, roem: [0, 0], ...o, gains: o.score });
+  const four = { ...table(4, 1), winner: 1, total: [124, 444], opts: { players: 4 }, scores: [
+    row({ hand: 1, playingTeam: 0, trumpBy: 2, trump: 'H', points: [104, 58], roem: [20, 0], score: [124, 58] }),
+    row({ hand: 2, playingTeam: 1, trumpBy: 3, trump: 'C', points: [0, 162], roem: [0, 120], score: [0, 386], pit: true, pitTeam: 1 }),
+  ] };
+  const c = shareCard(four);
+  assert.deepEqual(shareCard({ ...four, you: 2 }), c);
+  assert.equal(c.title, 'Opa Dirk (AI) en Bram (AI) winnen');
+  assert.equal(c.sub, '2 potjes · Utrechts/Amsterdams');
+  assert.deepEqual(c.scores.map(b => [b.names, b.value, b.note, b.top]), [
+    [['Anna', 'Kees'], 124, '20 roem', false], [['Opa Dirk (AI)', 'Bram (AI)'], 444, '120 roem · 1 pit', true]]);
+  assert.ok(c.win && c.emoji === '🏆');
+  const three = shareCard({ ...table(3, 0), winner: 2, total: [26, 26, 110], opts: { players: 3 }, scores: [] });
+  assert.deepEqual(three.scores.map(b => b.names), [['Anna'], ['Opa Dirk (AI)'], ['Kees']]);
+  assert.equal(three.title, 'Kees wint');
+  const draw = shareCard({ ...table(2, 1), winner: -1, total: [700, 700], opts: { players: 2 }, scores: [] });
+  assert.deepEqual([draw.title, draw.win, draw.scores.map(b => b.top)], ['Gelijkspel', false, [true, true]]);
 });
 
 test('the variant names the table size where it matters', () => {

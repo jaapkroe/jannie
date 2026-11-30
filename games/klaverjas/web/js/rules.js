@@ -231,6 +231,32 @@ export function chartSpec(s) {
   };
 }
 
+// The card Deel uitslag shares at game over (platform/web/js/resultcard.js),
+// the same for everyone at the table, so the scores go by names, not Wij
+// and Zij, in seat order, in the colours of the chart: who won, the hands
+// and the variant, and per score the names, the total and the match's roem
+// and pits.
+export function shareCard(s) {
+  const rows = s.scores || [];
+  const total = s.total || [];
+  const best = Math.max(...total);
+  const names = k => (seatCount(s) === 4 ? [k, k + 2] : [k]).map(seat => nameOf(s, seat, false));
+  const note = k => {
+    const roem = rows.reduce((n, r) => n + rowMarks(s, r, k).roem, 0);
+    const pits = rows.filter(r => rowMarks(s, r, k).pit).length;
+    return [roem ? `${roem} roem` : '', pits ? `${pits} ${pits === 1 ? 'pit' : 'pitten'}` : ''].filter(Boolean).join(' · ');
+  };
+  const won = s.winner >= 0 ? names(s.winner) : null;
+  return {
+    emoji: won ? '🏆' : '🤝',
+    title: !won ? 'Gelijkspel' : won.length > 1 ? `${won.join(' en ')} winnen` : `${won[0]} wint`,
+    win: !!won,
+    sub: `${rows.length} ${rows.length === 1 ? 'potje' : 'potjes'} · ${variantText(s.opts || {})}`,
+    cta: 'Zelf klaverjassen?',
+    scores: total.map((v, k) => ({ names: names(k), value: v, note: note(k), color: LINE_COLORS[k], top: v === best })),
+  };
+}
+
 // ---------- spelanalyse (the review at the end of a match, and per hand) ----------
 
 // The verdict on the review's percentage. The bounds fit the bots' averages

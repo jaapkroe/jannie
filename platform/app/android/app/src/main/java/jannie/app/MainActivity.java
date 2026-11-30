@@ -2,6 +2,7 @@ package jannie.app;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
@@ -9,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -22,6 +24,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewAssetLoader;
@@ -32,6 +35,8 @@ import androidx.webkit.WebViewFeature;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
@@ -246,6 +251,11 @@ public final class MainActivity extends Activity {
                 Intent send = new Intent(Intent.ACTION_SEND)
                         .setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, url.isEmpty() ? text : text.isEmpty() ? url : text + "\n" + url);
+                Uri png = sharedPng(m.optString("png"));
+                if (png != null) {
+                    send.setType("image/png").putExtra(Intent.EXTRA_STREAM, png).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(ClipData.newRawUri(null, png));
+                }
                 startActivity(Intent.createChooser(send, null));
                 break;
             }
@@ -255,6 +265,21 @@ public final class MainActivity extends Activity {
                 break;
             default:
                 break;
+        }
+    }
+
+    // A PNG from the page (Deel uitslag, base64) as a file in the cache, which
+    // the app chosen in the share sheet may read through the FileProvider;
+    // null without one, or when it cannot be written.
+    private Uri sharedPng(String base64) {
+        if (base64.isEmpty()) return null;
+        File file = new File(getCacheDir(), "share/uitslag.png");
+        file.getParentFile().mkdirs();
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(Base64.decode(base64, Base64.DEFAULT));
+            return FileProvider.getUriForFile(this, getPackageName() + ".share", file);
+        } catch (IOException | IllegalArgumentException e) {
+            return null;
         }
     }
 

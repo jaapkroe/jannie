@@ -28,8 +28,9 @@ the websocket), the shell's 6 modules (main.js with the websocket, util,
 panels, home, sound, cards) and 2 stylesheets (app.css, cards.css), and at
 most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
-sits at the table and `chart.js` with the first score chart
-([The score chart](#the-score-chart)), and a game's own extras (klaverjas's handleiding
+sits at the table, `chart.js` with the first score chart
+([The score chart](#the-score-chart)) and `resultcard.js` with the first
+tap on *Deel uitslag* ([Game over](#game-over)), and a game's own extras (klaverjas's handleiding
 `manual.js` and `why.js`, toepen's score sheet), so a page load never
 fetches them. `mobile.js` is imported only inside an app, which has no
 budget: its files are on the device
@@ -114,8 +115,8 @@ built from the same shell:
   toasts, motion, the on-screen keyboard, names, suits, avatars,
   whether a turn is the player's and the box of the score chart),
   `panels.js` (modals, back button, settings, bot picker, menu, feedback,
-  chat, the side column), `home.js` (home, invite, lobby), `sound.js`, `cards.js`, `call.js`
-  and `chart.js` (both lazy); `platform/web/css`: `app.css`, `cards.css`.
+  chat, the side column), `home.js` (home, invite, lobby), `sound.js`, `cards.js`, `call.js`,
+  `chart.js` and `resultcard.js` (all three lazy); `platform/web/css`: `app.css`, `cards.css`.
 - the game's `web/`: `index.html`, `manifest.webmanifest`, `favicon.svg`,
   `icon-full.svg`, the PNG icons, `og.png`, and `js/game.js`, the game
   module, with the game's other modules and its stylesheet. A game's own
@@ -455,8 +456,35 @@ them works only after a reload.
 
 The host gets *Nog een partij* (`rematch`) and, where the room has a lobby,
 *Spelers of regels wijzigen* (`lobby`: back to *Klaarzetten* under the same
-code, where the start guard runs again); everyone gets *Naar start*. What
-the screen shows of the scores is the game's.
+code, where the start guard runs again); everyone gets *Deel uitslag* and
+*Naar start*. What the screen shows of the scores is the game's.
+
+*Deel uitslag* shares the result as a picture, for an app group: a PNG of
+1080 × 1080 drawn on a canvas in the browser (`resultcard.js`, imported at
+the first tap); nothing goes to the server. Square, as a chat shows it
+whole. It looks like the game-over screen without its buttons, in the
+site's colours and font (its stylesheet's tokens, drawn once
+`document.fonts` is ready): above the panel the site's icon and the
+game's name in gold; in the panel the game's title (who won, in gold, or
+*Gelijkspel*), the line under it, the scores as on the screen, and small
+and muted the date and the seed of the match (from the table's line at
+game over in the chat, [server.md, "The seed"](server.md#the-seed));
+under it the game's invitation and the site's address (*Zelf
+klaverjassen? klaverjas.kroes.dev*). The card is the same for everyone at
+the table: names, not *Wij*, *Zij* or *Jij*. The game gives the title,
+the line, the scores and the invitation (`shareCard` in its `rules.js`);
+the shell adds the game's name, the address, the date and the seed
+(`panels.shareResult`). A name too long for its place shortens with its
+"(AI)" kept, and a long title takes two lines.
+
+The picture goes to `navigator.share` with the invitation and the address
+as text and link. Where the browser cannot share a file (desktop Firefox)
+the picture is saved (`klaverjas-uitslag.png`). The address is the
+site's, also in an app: its game's server (`KJ_APP.server`), whose site
+plays in the browser, as an invite does, while there are no store links
+yet. Android's shell shares the picture through its own share sheet
+([app.md, "Android"](app.md#android)); an iOS shell whose WebView has no
+Web Share shares the text and the link ([app.md, "iOS"](app.md#ios)).
 
 ### Motion and glows
 

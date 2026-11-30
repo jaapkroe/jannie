@@ -1309,7 +1309,16 @@ button is open (the hand summary, the score sheet).
 
 Final score with the team names (with three or two players one score per
 player, the top one marked); the host's *Spelers of regels wijzigen* is
-missing in training; everyone also gets *Scorebord*.
+missing in training; everyone also gets *Scorebord* and *Deel uitslag*
+([docs/frontend.md, "Game over"](../../docs/frontend.md#game-over)). The
+shared card has the trophy (🤝 for a draw), who won by name ("Anna en
+Kees winnen", "Kees wint", *Gelijkspel*), the number of hands and the
+variant, and a box per score as on the screen, in seat order and the
+chart's colours: the names, the total and the match's roem and pits
+("140 roem · 1 pit"). On a phone under 680 px high with the review line,
+the line under the title gives way and the buttons are 44 px high, so
+*Deel uitslag* fits under them; in short landscape it sits beside
+*Spelers of regels wijzigen*.
 
 ### Feedback
 

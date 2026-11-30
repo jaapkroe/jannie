@@ -5,7 +5,7 @@
 // own modules; useGame gives this module the game's tools, menu items and
 // texts (its game.js).
 import { sound } from './sound.js';
-import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify, aloneWithBots } from './util.js';
+import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify, aloneWithBots, siteURL } from './util.js';
 
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
@@ -523,6 +523,26 @@ export function confetti(root) {
     jobs.push(a.finished.catch(() => {}));
   }
   Promise.all(jobs).then(() => layer.remove());
+}
+
+// Deel uitslag at game over (docs/frontend.md#game-over): the game's card
+// (resultcard.js's layout reads it) with the shell's part, the game's
+// name, the site's address and the seed of the match, drawn and shared by
+// resultcard.js, which the first tap loads.
+export function shareResult(card) {
+  sound.play('click');
+  import('./resultcard.js').then(m => m.share({ game: game.name, link: siteURL(), seed: seedSaid(), ...card }))
+    .catch(() => toast('Delen lukte niet'));
+}
+
+// The seed of the match from the table's line at game over in the chat
+// (docs/server.md#the-seed), '' when the log no longer has it.
+function seedSaid() {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const m = /^De seed van dit spel was (\d+)\.$/.exec(log[i].text || '');
+    if (m && (log[i].sys || log[i].seat < 0)) return m[1];
+  }
+  return '';
 }
 
 // ---------- chat ----------

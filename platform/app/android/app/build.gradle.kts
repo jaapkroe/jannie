@@ -58,6 +58,7 @@ android {
 }
 
 dependencies {
+    // It brings androidx.core, whose FileProvider shares the picture of Deel uitslag.
     implementation("androidx.webkit:webkit:1.18.0")
     // Google Play's billing, in the play flavor alone: F-Droid's has no store's code.
     "playImplementation"("com.android.billingclient:billing:9.1.0")
