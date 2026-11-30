@@ -12,20 +12,23 @@ import (
 // deals, so per deal it keeps what a player can check at the table
 // (playEvent): which of their own cards their team wins, who takes the
 // card's own trick and who the last trick, and the roem of each team in
-// the card's own trick and in the later ones. diffWhy compares two cards
-// on these and names the difference that brings the most points, when it
-// is clear and large enough to be a reason: at least diffMin points on
-// average and a quarter of what the one card brings more in points and
-// roem (before nat and pit, which can turn a few points into a whole
-// hand), and at least two standard errors of the paired difference. A
+// the card's own trick and in the later ones. pairEvents compares two
+// cards on these and gives every difference that is clear and large
+// enough to be a reason, marked when it is about the later tricks alone
+// and when its sentence is about the opponents; diffWhy names the one that
+// brings the most points. Clear and large enough is at least diffMin
+// points on average and a quarter of what the one card brings more in
+// points and roem (before nat and pit, which can turn a few points into a
+// whole hand), and at least two standard errors of the paired difference. A
 // sentence says how often something happens, so a difference counts only
 // when its shares, as written, go the same way by at least shareMin: "24%
 // tegen 23%" is no reason, though more roem at a time may be. It names the
 // better card first, in the form "Jullie halen de laatste slag in 93% van
-// de gevallen met ♦7, tegen 81% met ♦V."
+// de gevallen met ♦7, tegen 81% met ♦V.", but a card of the two compared,
+// played now with the one and kept with the other, in its own words.
 
 // diffMin is the least a difference in the playouts must bring on average
-// for diffWhy to name it, and shareMin the least, in percentage points,
+// for pairEvents to give it, and shareMin the least, in percentage points,
 // that its shares must differ by as written.
 const (
 	diffMin  = 2.0
@@ -63,12 +66,43 @@ func share(ev []playEvent, f func(e playEvent) bool) float64 {
 	return float64(k) / float64(max(len(ev), 1))
 }
 
-// diffWhy is what playing a instead of b does differently, in one sentence,
-// or "": ea and eb are their playouts in the same deals, hand the player's
-// cards and trump the trump suit.
+// event is a difference the playouts of two cards show (see pairEvents):
+// what it brings, whether it is about the later tricks alone (not the
+// card's own trick), whether its sentence is about the opponents, and the
+// sentence.
+type event struct {
+	gain  float64
+	later bool
+	them  bool
+	say   func() string
+}
+
+// diffWhy is the sentence of the event between a and b that brings the
+// most (pairEvents), or "".
 func diffWhy(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Suit) string {
+	if e, ok := bestEvent(pairEvents(a, b, ea, eb, hand, trump), nil); ok {
+		return e.say()
+	}
+	return ""
+}
+
+// bestEvent is the event of evs that brings the most, of those that keep
+// (nil: any); ok false without one.
+func bestEvent(evs []event, keep func(e event) bool) (best event, ok bool) {
+	for _, e := range evs {
+		if (keep == nil || keep(e)) && (!ok || e.gain > best.gain) {
+			best, ok = e, true
+		}
+	}
+	return best, ok
+}
+
+// pairEvents is what playing a instead of b does clearly differently: ea
+// and eb are their playouts in the same deals, hand the player's cards and
+// trump the trump suit.
+func pairEvents(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Suit) []event {
 	if len(ea) < 2 || len(eb) != len(ea) {
-		return ""
+		return nil
 	}
 	raw, _ := pairStat(ea, eb, func(e playEvent) float64 { return float64(e.raw) })
 	least := max(diffMin, raw/4)
@@ -96,18 +130,31 @@ func diffWhy(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Suit) 
 		}
 	}
 
-	best, text := 0.0, ""
-	consider := func(g float64, ok bool, say func() string) {
-		if ok && g > best {
-			best, text = g, say()
+	var evs []event
+	add := func(g float64, ok, later, them bool, say func() string) {
+		if ok {
+			evs = append(evs, event{gain: g, later: later, them: them, say: say})
 		}
 	}
-	// cardLost considers card c of the player going to the opponents less
-	// often with a, a gain of g.
+	// cardLost adds card c of the player going to the opponents less often
+	// with a, a gain of g: one of the two compared, played now with one and
+	// kept with the other, has a sentence of its own.
 	cardLost := func(c game.Card, g float64, ok bool) {
 		lost := func(e playEvent) bool { return !e.ours.has(c) }
 		la, lb := share(ea, lost), share(eb, lost)
-		consider(g, ok && more(lb, la), func() string { return "Je " + game.CardShortNL(c) + " gaat naar de tegenstanders" + often(la, lb) })
+		cs := game.CardShortNL(c)
+		say := func() string { return "Je " + cs + " gaat naar de tegenstanders" + often(la, lb) }
+		switch c {
+		case a:
+			say = func() string {
+				return "Je " + cs + " gaat in " + percent(la) + " van de gevallen naar de tegenstanders als je hem nu speelt, tegen " + percent(lb) + " als je hem houdt."
+			}
+		case b:
+			say = func() string {
+				return "Je " + cs + " gaat in " + percent(la) + " van de gevallen naar de tegenstanders als je hem houdt, tegen " + percent(lb) + " als je hem nu speelt."
+			}
+		}
+		add(g, ok && more(lb, la), c != a && c != b, false, say)
 	}
 	// The player's other cards, each on its own.
 	for x := hand &^ bit(a) &^ bit(b); x != 0; x &= x - 1 {
@@ -133,7 +180,7 @@ func diffWhy(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Suit) 
 	takes := func(c game.Card) func(e playEvent) bool { return func(e playEvent) bool { return e.ours.has(c) } }
 	ta, tb := share(ea, takes(a)), share(eb, takes(b))
 	g, ok := gain(func(e playEvent) float64 { return float64(e.now) })
-	consider(g, ok && more(ta, tb), func() string { return "Jullie halen deze slag" + often(ta, tb) })
+	add(g, ok && more(ta, tb), false, false, func() string { return "Jullie halen deze slag" + often(ta, tb) })
 	last := func(e playEvent) bool { return e.last }
 	la, lb := share(ea, last), share(eb, last)
 	g, ok = gain(func(e playEvent) float64 {
@@ -142,19 +189,19 @@ func diffWhy(a, b game.Card, ea, eb []playEvent, hand cardSet, trump game.Suit) 
 		}
 		return -game.LastTrickBonus
 	})
-	consider(g, ok && more(la, lb), func() string { return "Jullie halen de laatste slag" + often(la, lb) })
+	add(g, ok && more(la, lb), true, false, func() string { return "Jullie halen de laatste slag" + often(la, lb) })
 	// Roem, the opponents' and ours apart, in this trick and later: f is
 	// ours, or minus theirs (theirs). Less of theirs is a gain, so its
 	// sentence holds when its shares go down.
-	roem := func(whose string, theirs bool, f func(e playEvent) float64) {
+	roem := func(whose string, theirs, later bool, f func(e playEvent) float64) {
 		has := func(e playEvent) bool { return f(e) != 0 }
 		sa, sb := share(ea, has), share(eb, has)
 		g, ok := gain(f)
-		consider(g, ok && (theirs && more(sb, sa) || !theirs && more(sa, sb)), func() string { return whose + often(sa, sb) })
+		add(g, ok && (theirs && more(sb, sa) || !theirs && more(sa, sb)), later, theirs, func() string { return whose + often(sa, sb) })
 	}
-	roem("De tegenstanders maken roem in deze slag", true, func(e playEvent) float64 { return float64(min(e.roem, 0)) })
-	roem("Jullie maken roem in deze slag", false, func(e playEvent) float64 { return float64(max(e.roem, 0)) })
-	roem("De tegenstanders maken later in het potje roem", true, func(e playEvent) float64 { return -float64(e.roemThem) })
-	roem("Jullie maken later in het potje roem", false, func(e playEvent) float64 { return float64(e.roemUs) })
-	return text
+	roem("De tegenstanders maken roem in deze slag", true, false, func(e playEvent) float64 { return float64(min(e.roem, 0)) })
+	roem("Jullie maken roem in deze slag", false, false, func(e playEvent) float64 { return float64(max(e.roem, 0)) })
+	roem("De tegenstanders maken later in het potje roem", true, true, func(e playEvent) float64 { return -float64(e.roemThem) })
+	roem("Jullie maken later in het potje roem", false, true, func(e playEvent) float64 { return float64(e.roemUs) })
+	return evs
 }

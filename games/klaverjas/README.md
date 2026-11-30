@@ -505,30 +505,41 @@ choice; a strong move's choice against the rule-based option (a trump
 choice or bid: the reason of its hint). The reason of the search says
 in short sentences, with card names, what happens differently at the
 table in the same deals. First the points and roem of the hand, before
-nat and pit, with the one event that brings the most (a card of the
-player's that goes to the opponents, who takes this trick or the last,
-roem of either team in this trick or later: *Jullie halen de laatste
-slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.*), after *In
-deze slag brengt ♦7 minder op, maar dat haal je later terug.* when the
-better card does worse in its own trick, which is why a rule of thumb
-such as spekken does not hold there. Then the chance of nat, only when
-it moves by at least 10 percentage points as the two whole percentages
-are written (*Zij gaan zo ook vaker nat.*). When the hand's points
-differ by less than 3, or than two paired standard errors, the reason is
-the chance of nat alone (*Met ♠H gaan jullie minder vaak nat.*); when
-the playing team goes nat with both options in at least 95% of the
-deals, it is what then goes to the other team (*De tegenstanders gaan
-toch nat (100%). …*); with nothing clear, an event of the playouts if
-one is, else that the option brings more with the chance of nat and pit
-counted. The figures are the hand's points that the stronger option
-brings more, when clear, and the chances of nat that the reason names:
-nothing the reason cannot back. The training hint gives the same kind
-of reason for sterk's card against the rule's, with the chances of nat
-in numbers, as no figures go under it; when the player chose a third
-card, the hint and the review word the same decision differently. A
-rule's reason names its card and tells it apart from another legal card
-that would do the same: a higher card that wins too stays in hand,
-another card would add roem.
+nat and pit, with the one event that brings the most: a card of the
+player's that goes to the opponents (one of the two compared in its own
+words: *Je ♣A gaat in 25% van de gevallen naar de tegenstanders als je
+hem nu speelt, tegen 83% als je hem houdt.*), who takes this trick or
+the last, roem of either team in this trick or later (*Jullie halen de
+laatste slag in 93% van de gevallen met ♦7, tegen 81% met ♦V.*). When
+the better card does clearly worse in its own trick (at least 3 points
+and a third of what it brings more), the reason sets that against an
+event of the later tricks: *In deze slag brengt ♦7 minder op, maar dat
+haal je later terug.*, or *Met ♦10 geef je deze slag vaker weg, …* when
+it takes the trick at least 5 percentage points less often; that is why
+a rule of thumb such as spekken does not hold there. Without such an
+event it says only that the later tricks go better (*Met ♠B lopen de
+latere slagen beter voor jullie dan met ♠A.*), and without any event
+where the points come from: this trick, as fewer points for the
+opponents or more for us, or the later tricks. Then the chance of nat,
+when it moves by at least 10 percentage points either way as the two
+whole percentages are written (*Zij gaan zo ook vaker nat.*, *Jullie
+gaan zo wel vaker nat.*). When the hand's points differ by less than 3,
+or than two paired standard errors, and the chance of nat moves in the
+better option's favour, the reason is that chance alone (*Met ♠H gaan
+jullie minder vaak nat.*); when the playing team goes nat with both
+options in at least 95% of the deals, it is what then goes to the other
+team (*De tegenstanders gaan toch nat (100%). …*); with nothing clear,
+an event of the playouts if one is, else that the option brings more
+with the chance of nat and pit counted. The figures are the hand's
+points that the stronger option brings more, when clear, and each
+chance of nat that moves by 10: a reason of the search names them, and
+the reason of a rule or of a trump or bid hint stands beside them. The
+training hint gives the same kind of reason for sterk's card against the
+rule's, with the chances of nat in numbers, as no figures go under it;
+when the player chose a third card, the hint and the review word the
+same decision differently. A rule's reason names its card and tells it
+apart from another legal card that would do the same: a higher card that
+wins too stays in hand, another card would add roem.
 Every graded decision is also kept with its hand, by hand number, with
 what its grade says (`choices` of the hand in `replay`, [The review](#the-review)): in trick
 order, within trick 0 a bid before a trump choice (gedraaid: the pass,

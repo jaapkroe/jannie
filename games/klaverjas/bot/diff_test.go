@@ -19,7 +19,8 @@ func events(n, k int, ev, rest playEvent) []playEvent {
 }
 
 // TestDiffWhy: the difference named is the one that brings the most, in
-// the terms of a player's cards, who takes this trick or the last one, or
+// the terms of a player's cards (one of the two compared in a sentence of
+// its own), who takes this trick or the last one, or
 // the roem of each team in this trick and later; only when it is at least
 // diffMin and a quarter of what the card brings more in points and roem,
 // clear of the noise of the sampled deals, and its shares as written differ
@@ -37,7 +38,10 @@ func TestDiffWhy(t *testing.T) {
 	}{
 		{"the card kept is lost later", tc, nc,
 			events(100, 50, playEvent{ours: bit(tc)}, none), events(100, 0, none, none),
-			"Je ♣10 gaat naar de tegenstanders in 50% van de gevallen met ♣10, tegen 100% met ♣9."},
+			"Je ♣10 gaat in 50% van de gevallen naar de tegenstanders als je hem nu speelt, tegen 100% als je hem houdt."},
+		{"the card played with the other, kept", nc, tc,
+			events(100, 100, playEvent{ours: bit(tc)}, none), events(100, 50, playEvent{ours: bit(tc)}, none),
+			"Je ♣10 gaat in 0% van de gevallen naar de tegenstanders als je hem houdt, tegen 50% als je hem nu speelt."},
 		{"another card of the player", nc, tc,
 			events(100, 80, playEvent{ours: bit(as)}, none), events(100, 20, playEvent{ours: bit(as)}, none),
 			"Je ♠A gaat naar de tegenstanders in 20% van de gevallen met ♣9, tegen 80% met ♣10."},
@@ -65,7 +69,7 @@ func TestDiffWhy(t *testing.T) {
 			"Jullie maken later in het potje roem in 36% van de gevallen met ♠A, tegen 8% met ♣10."},
 		{"the largest of two", tc, nc,
 			events(100, 50, playEvent{ours: bit(tc), last: true}, none), events(100, 40, playEvent{last: true}, none),
-			"Je ♣10 gaat naar de tegenstanders in 50% van de gevallen met ♣10, tegen 100% met ♣9."},
+			"Je ♣10 gaat in 50% van de gevallen naar de tegenstanders als je hem nu speelt, tegen 100% als je hem houdt."},
 		{"under diffMin", tc, nc,
 			events(100, 5, playEvent{last: true}, none), events(100, 0, none, none), ""},
 		{"under a quarter of the points and roem", tc, nc,
@@ -98,7 +102,7 @@ func TestDiffWhyGame(t *testing.T) {
 	v := dealt(t, 2, game.Diamonds, [4]string{"8D AH 9H 7D 9C QS TC TD", "QD AC 7C KS QC 8C TH KH", "9S QH TS KC JS 7S 8H AS", "9D KD AD JH JC JD 8S 7H"},
 		game.Diamonds, "JD 8D QD 7S 9D 7D TH 8H AD TD KH 9S 8S QS KS AS QH 7H AH 7C 9H 8C KC JH JC")
 	want := "♣10 brengt gemiddeld 12,6 punten meer dan ♣9, met de kans op nat meegerekend. " +
-		"Je ♣10 gaat naar de tegenstanders in 51% van de gevallen met ♣10, tegen 100% met ♣9."
+		"Je ♣10 gaat in 51% van de gevallen naar de tegenstanders als je hem nu speelt, tegen 100% als je hem houdt."
 	if got := optionWhy(t, Explain(v), "9C"); got != want {
 		t.Errorf("hand 1, ♣9: got %q\nwant %q", got, want)
 	}

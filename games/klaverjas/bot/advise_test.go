@@ -163,7 +163,7 @@ func TestTeachPick(t *testing.T) {
 		{"noise: the rule's card", 3, 0.5, "8S", duck},
 		{"within two standard errors", 9, 6, "8S", duck},
 		{"a clear gain: the search's card, and where it gains", 9, 1, "AS",
-			"Speel ♠A: met ♠A halen jullie later in het potje meer punten dan met ♠8."},
+			"Speel ♠A: met ♠A lopen de latere slagen beter voor jullie dan met ♠8."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -188,7 +188,8 @@ func TestTeachPick(t *testing.T) {
 		t.Fatalf("setup: pref %v, ♣7 fake %v", pref, m.fakeSignal(card("7C")))
 	}
 	res := fakeResults(&v, map[string]float64{"7C": 36, "KS": 30, "TH": 22}, 0.5)
-	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{now: 8, raw: 8})})
+	withEvents(res, map[string][]playEvent{"KS": events(400, 0, playEvent{}, playEvent{ours: bit(card("KS")), now: 8, raw: 8}),
+		"TH": events(400, 0, playEvent{}, playEvent{ours: bit(card("TH"))})})
 	got, text := teachPick(&m, res, pref, r)
 	if want := "Speel ♠H: met ♠H halen jullie in deze slag meer punten dan met ♥10."; got != card("KS") || text != want {
 		t.Errorf("got %v %q\nwant ♠H %q", got, text, want)
@@ -210,11 +211,13 @@ func withEvents(res []playResult, evs map[string][]playEvent) {
 // TestPairWhy: the reason of a card against another, as a hint gives it
 // and as the review does with its Line. The difference in the hand comes
 // first, with what the playouts do differently, then a chance of nat that
-// moves by natNamed percentage points as the two are written (9 is not
-// named, 10 is, also from a difference of 9.25); nat alone when the hand
-// shows no clear difference; what comes to the other team when one goes
-// nat either way; a trick given up for more later. 400 fake playouts per
-// card, well under a millisecond.
+// moves by natNamed percentage points either way as the two are written
+// (9 is not named, 10 is, also from a difference of 9.25); nat alone when
+// the hand shows no clear difference and nat moves in the card's favour;
+// what comes to the other team when one goes nat either way; a trick given
+// up only with what comes back in the later tricks; without a fact, the
+// later tricks, or this trick as the team its points go to. 400 fake
+// playouts per card, well under a millisecond.
 func TestPairWhy(t *testing.T) {
 	d := build(t, 0, [4]string{"AS TS 8S 7D 9D 7C 8C 9C", "", "", ""}, game.Hearts, game.Amsterdams, "")
 	v := turnView(d)
@@ -269,6 +272,25 @@ func TestPairWhy(t *testing.T) {
 			events(n, 80, playEvent{ours: bit(card("TS")), now: 20, last: true}, playEvent{ours: bit(card("TS")), now: 20}), [2]int{}, [2]int{},
 			"Met ♠A geef je deze slag vaker weg, maar dat haal je later terug. " + lastSaid, "Met ♠A geef je deze slag vaker weg, maar dat haal je later terug. " + lastSaid,
 			Line{Hand: 10}},
+		{"less in this trick, nothing clear later", events(n, n, playEvent{now: -10, raw: 10}, playEvent{}), nil, [2]int{}, [2]int{},
+			"Met ♠A lopen de latere slagen beter voor jullie dan met ♠10.", "Met ♠A lopen de latere slagen beter voor jullie dan met ♠10.", Line{Hand: 10}},
+		{"more of this trick for us", events(n, n, playEvent{ours: bit(card("AS")), now: 10, raw: 10}, playEvent{}),
+			events(n, n, playEvent{ours: bit(card("TS"))}, playEvent{}), [2]int{}, [2]int{},
+			"Met ♠A halen jullie in deze slag meer punten dan met ♠10.", "Met ♠A halen jullie in deze slag meer punten dan met ♠10.", Line{Hand: 10}},
+		{"less of this trick for the opponents", events(n, n, playEvent{now: -2, raw: 10}, playEvent{}),
+			events(n, n, playEvent{now: -12}, playEvent{}), [2]int{}, [2]int{},
+			"Met ♠A gaan er in deze slag minder punten naar de tegenstanders dan met ♠10.",
+			"Met ♠A gaan er in deze slag minder punten naar de tegenstanders dan met ♠10.", Line{Hand: 10}},
+		{"our nat up, named too", last(240, 10), last(80, 0), [2]int{120, 80}, [2]int{},
+			lastSaid + " Jullie gaan zo wel vaker nat (30% tegen 20%).", lastSaid + " Jullie gaan zo wel vaker nat.",
+			Line{Hand: 10, Nat: [2]int{20, 30}}},
+		{"their nat down after their roem", theirRoem(88, 10), theirRoem(260, 0), [2]int{}, [2]int{136, 180},
+			"De tegenstanders maken later in het potje roem in 22% van de gevallen met ♠A, tegen 65% met ♠10. Zij gaan zo wel minder vaak nat (34% tegen 45%).",
+			"De tegenstanders maken later in het potje roem in 22% van de gevallen met ♠A, tegen 65% met ♠10. Zij gaan zo wel minder vaak nat.",
+			Line{Hand: 10, NatThem: [2]int{45, 34}}},
+		{"nothing clear but our nat up", nil, nil, [2]int{120, 80}, [2]int{},
+			"Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent. Jullie gaan zo wel vaker nat (30% tegen 20%).",
+			"Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent. Jullie gaan zo wel vaker nat.", Line{Nat: [2]int{20, 30}}},
 		{"no clear difference in the hand, but in the playouts", last(240, 0), last(80, 0), [2]int{}, [2]int{}, lastSaid, lastSaid, Line{}},
 		{"nothing clear", nil, nil, [2]int{}, [2]int{},
 			"Met ♠A halen jullie meer dan met ♠10 als je de kans op nat en pit meerekent.",
@@ -289,7 +311,8 @@ func TestPairWhy(t *testing.T) {
 		if got := m.searchWhy(res, i, j); got != lower(c.tip) {
 			t.Errorf("%s, the hint: got %q\nwant %q", c.name, got, lower(c.tip))
 		}
-		if got, line := m.pairWhy(res, i, j, forReview); got != c.review || line != c.line {
+		f := cardFacts(res, i, j)
+		if got, line := m.reviewWhy(res, i, j, f), f.line(); got != c.review || line != c.line {
 			t.Errorf("%s, the review: got %q %+v\nwant %q %+v", c.name, got, line, c.review, c.line)
 		}
 	}

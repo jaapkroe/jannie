@@ -105,11 +105,32 @@ func fmtHands(os ...Outcome) string {
 	return fmt.Sprint(h)
 }
 
-func fmtGrade(g Grade) string {
+// optionOutcome is the outcome of option x among the options of g; zero
+// without it.
+func optionOutcome(g Grade, x Choice) Outcome {
+	for _, o := range g.Options {
+		if fmtChoice(o.Choice) == fmtChoice(x) {
+			return o.Outcome
+		}
+	}
+	return Outcome{}
+}
+
+// fmtGrade is grade g of choice c. The outcomes of the choice and of the
+// option it is measured against, and of a fout's rule-based option, come
+// from the options, as the grade carried them before it left them there.
+func fmtGrade(g Grade, c Choice) string {
 	var b strings.Builder
+	var played, other Outcome
+	switch {
+	case g.Lost > 0:
+		played, other = optionOutcome(g, c), optionOutcome(g, g.Better)
+	case g.Gain > 0:
+		played, other = optionOutcome(g, c), optionOutcome(g, g.Obvious)
+	}
 	fmt.Fprintf(&b, "{%v %v %v %s %s %q %v %s %s}", g.Stake, g.Lost, g.Gain, fmtChoice(g.Better), fmtChoice(g.Obvious), g.Text, g.Nat,
-		fmtOutcome(g.Played), fmtOutcome(g.Other))
-	hands := []Outcome{g.Played, g.Other}
+		fmtOutcome(played), fmtOutcome(other))
+	hands := []Outcome{played, other}
 	if len(g.Options) > 0 {
 		fmt.Fprintf(&b, " worlds=%d", g.Worlds)
 		for _, o := range g.Options {
@@ -118,8 +139,9 @@ func fmtGrade(g Grade) string {
 		}
 	}
 	if f := g.Fault; g.Kind == KindFault {
-		fmt.Fprintf(&b, " fault=%s %v %q %s", fmtChoice(f.Rule), f.Points, f.Text, fmtOutcome(f.Outcome))
-		hands = append(hands, f.Outcome)
+		rule := optionOutcome(g, f.Rule)
+		fmt.Fprintf(&b, " fault=%s %v %q %s", fmtChoice(f.Rule), f.Points, "", fmtOutcome(rule))
+		hands = append(hands, rule)
 	}
 	fmt.Fprintf(&b, " | kind=%q why=%q line=%+v hands=%s", g.Kind, g.Why, g.Line, fmtHands(hands...))
 	return b.String()
@@ -244,7 +266,7 @@ func identityFour(w *bufio.Writer, i int, cfg searchConfig) {
 		if hands != "" {
 			fmt.Fprintf(w, " | hands=%s", hands)
 		}
-		fmt.Fprintf(w, "\n  advise %s\n  grade %s\n  explain %s\n", fmtAdvice(Advise(v)), fmtGrade(GradeChoice(v, c)), fmtExplain(Explain(v)))
+		fmt.Fprintf(w, "\n  advise %s\n  grade %s\n  explain %s\n", fmtAdvice(Advise(v)), fmtGrade(GradeChoice(v, c), c), fmtExplain(Explain(v)))
 		var err error
 		switch v.Phase {
 		case game.PhaseBid:

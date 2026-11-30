@@ -527,6 +527,14 @@ func TestRuleTexts(t *testing.T) {
 			text:  "Speel ♠7: je maat heeft de slag nog niet zeker, dus geef er geen punten bij. ♠7 is niets waard. Met ♠B zou er 20 roem bij komen (driekaart), voor wie de slag haalt.",
 		},
 		{
+			// ♠H wins as well, with fewer points.
+			name: "take the trick last, with the most points", voorhand: 1, trump: game.Hearts,
+			spec:  [4]string{"TS KS 7D 8D 9D JD QD KD", "7S", "8S", "QS"},
+			plays: "7S 8S QS",
+			want:  "TS",
+			text:  "Speel ♠10: je speelt als laatste, dus met ♠10 is de slag van jou (13 punten). Zo komen er de meeste punten in de slag.",
+		},
+		{
 			// ♣9 wins as well: the reason is the higher trump kept.
 			name: "take the trick last, keeping the higher trump", voorhand: 1, trump: game.Clubs,
 			spec:  [4]string{"9C AC 7D 8D 9D TD JD QD", "QS", "7S", "8S"},
@@ -828,5 +836,38 @@ func TestSignalsHonest(t *testing.T) {
 	}
 	if allAces == 0 || allLows == 0 {
 		t.Errorf("%d ace discards and %d small discards read as signals; want some of each", allAces, allLows)
+	}
+}
+
+// TestRoemRisk: the roem the other legal cards would add to a trick either
+// team may take, with how much and which roem when they all add the same,
+// and only that it is roem when they do not (another amount, or the same
+// amount of another roem). Under a millisecond.
+func TestRoemRisk(t *testing.T) {
+	d := build(t, 0, [4]string{"7S 8S TS JS QS 7D 8D 9D", "", "", ""}, game.Hearts, game.Amsterdams, "")
+	v := turnView(d)
+	for _, c := range []struct {
+		name         string
+		trump        game.Suit
+		trick, legal string
+		c            string // the card played, which adds no roem
+		want         string
+	}{
+		{"the same roem", game.Hearts, "9S TS", "7S 8S JS", "7S",
+			" Met ♠8 of ♠B zou er 20 roem bij komen (driekaart), voor wie de slag haalt."},
+		{"another amount", game.Spades, "9S JS KS", "7S TS QS", "7S", " Met ♠10 of ♠V zou er roem bij komen, voor wie de slag haalt."},
+		{"the same amount of another roem", game.Spades, "8S 9S KS", "AS TS QS", "AS", " Met ♠10 of ♠V zou er roem bij komen, voor wie de slag haalt."},
+		{"none", game.Hearts, "9S TS", "7S", "7S", ""},
+	} {
+		tab := tableFromView(&v)
+		tab.trump, tab.n = c.trump, 0
+		for _, x := range game.MustParseCards(c.trick) {
+			tab.trick[tab.n] = x
+			tab.n++
+		}
+		m := newMover(&tab, v.Seat, setOf(v.Hand), setOf(game.MustParseCards(c.legal)), 0.5)
+		if got := m.roemRisk(card(c.c)); got != c.want {
+			t.Errorf("%s: got %q\nwant %q", c.name, got, c.want)
+		}
 	}
 }

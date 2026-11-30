@@ -75,17 +75,15 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 					t.Fatalf("nat chance %v for %+v", g.Nat, c)
 				case (g.Gain > 0) != (g.Obvious != Choice{}):
 					t.Fatalf("strong grade %+v names the obvious option %+v", g, g.Obvious)
-				case g.Kind == KindFault && (g.Lost == 0 || g.Fault.Rule == Choice{} || g.Fault.Text == ""),
+				case g.Kind == KindFault && (g.Lost == 0 || g.Fault.Rule == Choice{}),
 					g.Kind != KindFault && g.Fault != Fault{}:
-					t.Fatalf("fout %s of %s", fmtGrade(g), fmtChoice(c))
+					t.Fatalf("fout %s of %s", fmtGrade(g, c), fmtChoice(c))
 				case g.Kind == KindImprove && g.Lost < shownGain, g.Kind == KindStrong && g.Gain == 0, g.Lost == 0 && g.Gain == 0 && g.Kind != KindNone,
 					g.Lost >= shownGain && g.Kind == KindNone,
 					(g.Kind == KindNone) != (g.Why == ""), g.Kind == KindNone && g.Line != Line{}:
-					t.Fatalf("kind of %s of %s", fmtGrade(g), fmtChoice(c))
-				case !outcomesAdd(g):
-					t.Fatalf("grade %+v: the outcomes do not add up to its points", g)
+					t.Fatalf("kind of %s of %s", fmtGrade(g, c), fmtChoice(c))
 				case !optionsAgree(g, c, options):
-					t.Fatalf("grade %s of %s: the options are not the figures it was graded by", fmtGrade(g), fmtChoice(c))
+					t.Fatalf("grade %s of %s: the options are not the figures it was graded by", fmtGrade(g, c), fmtChoice(c))
 				}
 				if g.Lost > 0 {
 					lost++
@@ -95,7 +93,7 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 				}
 			}
 			last := options[len(options)-1]
-			if a, b := GradeChoice(v, last), GradeChoice(v, last); !sameGrade(a, b) {
+			if a, b := GradeChoice(v, last), GradeChoice(v, last); !sameGrade(a, b, last) {
 				t.Fatalf("grade not deterministic: %+v then %+v", a, b)
 			}
 			var err error
@@ -125,27 +123,12 @@ func TestGradeAgreesWithAdvise(t *testing.T) {
 	}
 }
 
-// outcomesAdd reports whether the outcomes of a grade explain its points:
-// the score difference of the better option minus that of the worse one,
-// both nat chances within [0, 1]; and no outcomes without points.
-func outcomesAdd(g Grade) bool {
-	diff := func(o Outcome) float64 { return o.Us - o.Them }
-	ok := func(o Outcome) bool { return o.NatUs >= 0 && o.NatThem >= 0 && o.NatUs+o.NatThem <= 1 }
-	switch {
-	case g.Lost > 0:
-		f := g.Fault
-		return math.Abs(diff(g.Other)-diff(g.Played)-g.Lost) < 1e-6 && ok(g.Played) && ok(g.Other) &&
-			(g.Kind != KindFault || math.Abs(diff(f.Outcome)-diff(g.Played)-f.Points) < 1e-6 && ok(f.Outcome))
-	case g.Gain > 0:
-		return math.Abs(diff(g.Played)-diff(g.Other)-g.Gain) < 1e-6 && ok(g.Played) && ok(g.Other)
-	}
-	return g.Played == Outcome{} && g.Other == Outcome{}
-}
-
 // optionsAgree reports whether the options of grade g of choice c, of the
 // choices allowed, are the figures it was graded by: every allowed choice
-// once, with worlds, the stake between the best and the worst value, and
-// the points lost, gained or of a fout the difference of two of them.
+// once, with worlds, its outcome's score difference its value and its
+// chances of nat within [0, 1], the stake between the best and the worst
+// value, and the points lost, gained or of a fout the difference of two of
+// them.
 func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 	value := func(x Choice) (float64, bool) {
 		for _, o := range g.Options {
@@ -157,6 +140,11 @@ func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 	}
 	if len(g.Options) != len(allowed) || g.Worlds == 0 {
 		return false
+	}
+	for _, o := range g.Options {
+		if math.Abs(o.Us-o.Them-o.Value) > 1e-6 || o.NatUs < 0 || o.NatThem < 0 || o.NatUs+o.NatThem > 1 {
+			return false
+		}
 	}
 	lo, hi := math.Inf(1), math.Inf(-1)
 	for _, x := range allowed {
@@ -174,8 +162,9 @@ func optionsAgree(g Grade, c Choice, allowed []Choice) bool {
 		(g.Gain == 0 || math.Abs(played-obvious-g.Gain) < 1e-6) && (g.Kind != KindFault || math.Abs(rule-played-g.Fault.Points) < 1e-6)
 }
 
-// sameGrade reports whether two grades are the same in every field.
-func sameGrade(a, b Grade) bool { return fmtGrade(a) == fmtGrade(b) }
+// sameGrade reports whether two grades of choice c are the same in every
+// field.
+func sameGrade(a, b Grade, c Choice) bool { return fmtGrade(a, c) == fmtGrade(b, c) }
 
 // dealFor deals hand to seat 0 (voorhand, utrechts) and the remaining cards
 // at random to the others.
@@ -203,8 +192,8 @@ func TestGradeTrump(t *testing.T) {
 	// The review's reason is the hint's, without its opening, and the
 	// figures are those of hearts against spades.
 	if why := "Je hebt de boer, de nel en de aas, in totaal vijf harten. Daarnaast heb je drie azen. Je haalt het zo naar schatting vrijwel altijd."; g.Why != why ||
-		g.Kind == KindNone || g.Line.Hand != int(math.Round(g.Other.Hand-g.Played.Hand)) || g.Line.Hand < 50 {
-		t.Errorf("spades with only the ace, the review: %q %+v %v\nwant %q, the hand %.1f", g.Why, g.Line, g.Kind, why, g.Other.Hand-g.Played.Hand)
+		g.Kind == KindNone || g.Line.Hand != int(math.Round(optionOutcome(g, g.Better).Hand-optionOutcome(g, Choice{Suit: ptr(game.Spades)}).Hand)) || g.Line.Hand < 50 {
+		t.Errorf("spades with only the ace, the review: %q %+v %v\nwant %q", g.Why, g.Line, g.Kind, why)
 	}
 }
 
@@ -363,7 +352,7 @@ func TestGradeBreakdown(t *testing.T) {
 					c = m.choose()
 					g := GradeChoice(v, Choice{Card: &c})
 					lost = append(lost, g.Lost)
-					if p, o := g.Played, g.Other; g.Lost >= 30 {
+					if p, o := optionOutcome(g, Choice{Card: &c}), optionOutcome(g, g.Better); g.Lost >= 30 {
 						lines = append(lines, fmt.Sprintf("%5.1f: %s (%d) for %s (%d), trump %s, trick %d | us %+5.1f them %+5.1f, in the hand %+5.1f | nat us %3.0f%% → %3.0f%%, them %3.0f%% → %3.0f%%",
 							g.Lost, game.CardShortNL(c), game.Points(c, v.Trump), game.CardShortNL(*g.Better.Card), game.Points(*g.Better.Card, v.Trump),
 							v.Trump.Symbol(), len(v.Tricks)+1, o.Us-p.Us, o.Them-p.Them, o.Hand-p.Hand, 100*p.NatUs, 100*o.NatUs, 100*p.NatThem, 100*o.NatThem))

@@ -28,11 +28,7 @@ type Grade struct {
 	Obvious Choice  // the rule-based option, when Gain > 0
 	Text    string  // the hint for Better (Lost > 0) or for the choice (Gain > 0)
 	Nat     float64 // a bid to play: the chance of going nat
-	// What the choice and the option it is measured against (Better or
-	// Obvious) led to, when Lost or Gain is set: Lost is Other's score
-	// difference minus Played's, Gain the other way round.
-	Played, Other Outcome
-	// A fout (Kind KindFault): the rule-based option and what it brought.
+	// A fout (Kind KindFault): the rule-based option.
 	Fault Fault
 	// How the review shows the choice; with a kind, the reason it gives,
 	// about the pair of options the kind is judged on, and the figures
@@ -50,13 +46,10 @@ type Grade struct {
 // Fault is the rule-based option of a choice that is a fout
 // (games/klaverjas/README.md#spelanalyse-on-the-server): the option the
 // policy plays (the card of the hint's rule, bestTrumpNormal, the bid
-// threshold), the points of expected value it brings over the choice, its
-// hint by that rule, and what it led to.
+// threshold) and the points of expected value it brings over the choice.
 type Fault struct {
 	Rule   Choice
 	Points float64
-	Text   string
-	Outcome
 }
 
 // Outcome is what an option leads to, averaged over the sampled deals: the
@@ -74,20 +67,23 @@ type Outcome struct {
 // verbeterpunt or a strong move, or not at all.
 type Kind string
 
+// The kinds (see kindOf).
 const (
-	KindNone    Kind = ""
-	KindFault   Kind = "fout"
-	KindImprove Kind = "verbeterpunt"
-	KindStrong  Kind = "sterk"
+	KindNone    Kind = ""             // not listed: neither lost nor gained, or lost too little
+	KindFault   Kind = "fout"         // lost, and a simple rule of thumb did clearly better
+	KindImprove Kind = "verbeterpunt" // lost, against the better option
+	KindStrong  Kind = "sterk"        // the better option, where the obvious one did clearly worse
 )
 
 // Line is what the review shows under the reason of a choice, about the
 // same pair of options: the points and roem the stronger brings more in
 // the hand, rounded, and the chance in percent that our team (Nat), or the
 // opponents, play and go nat, with the weaker option and with the
-// stronger. Each is zero when the reason does not name it: the points
-// when the difference is not clear, a chance when it does not move by
-// natNamed in the stronger option's favour.
+// stronger. Each is zero when not clear enough to name: the points when
+// the difference is under handClear or two paired standard errors, a
+// chance when it moves by less than natNamed. A reason of the search
+// (pairWhy) names what the line shows; the reason of a rule (a fout) or of
+// a trump or bid hint stands beside it.
 type Line struct {
 	Hand         int
 	Nat, NatThem [2]int
@@ -191,18 +187,16 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 	if gap := res[a].mean() - res[i].mean(); gap >= max(teachTolerance, 2*pairSE(res, a, i)) {
 		g.Lost, g.Text = gap, text
 		g.Better.Card = &adv
-		g.Played, g.Other = res[i].outcome(), res[a].outcome()
 		var rule pairFacts
 		if p >= 0 && p != i {
 			rule = cardFacts(res, p, i)
 		}
-		switch g.Kind = kindOf(true, rule, p >= 0 && p != i, cardFacts(res, a, i)); g.Kind {
-		case KindFault:
-			why := m.ruleWhy(pref, r)
-			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value, Text: hintText(pref, why), Outcome: res[p].outcome()}
-			g.Why, g.Line = capital(why), rule.line()
-		case KindImprove:
-			g.Why, g.Line = m.pairWhy(res, a, i, forReview)
+		better := cardFacts(res, a, i)
+		if k := kindOf(true, rule, p >= 0 && p != i, better); k == KindFault {
+			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value}
+			g.list(k, func() string { return capital(m.ruleWhy(pref, r)) }, rule)
+		} else {
+			g.list(k, func() string { return m.reviewWhy(res, a, i, better) }, better)
 		}
 		return g
 	}
@@ -210,13 +204,20 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 		if gain := res[i].mean() - res[p].mean(); gain >= max(strongGain, 2*pairSE(res, i, p)) {
 			g.Gain, g.Text = gain, text
 			g.Obvious.Card = &pref
-			g.Played, g.Other = res[i].outcome(), res[p].outcome()
-			if g.Kind = kindOf(false, pairFacts{}, false, cardFacts(res, i, p)); g.Kind != KindNone {
-				g.Why, g.Line = m.pairWhy(res, i, p, forReview)
-			}
+			f := cardFacts(res, i, p)
+			g.list(kindOf(false, pairFacts{}, false, f), func() string { return m.reviewWhy(res, i, p, f) }, f)
 		}
 	}
 	return g
+}
+
+// list gives g kind k and, when the review lists it, the reason why makes
+// and the figures of the pair f.
+func (g *Grade) list(k Kind, why func() string, f pairFacts) {
+	g.Kind = k
+	if k != KindNone {
+		g.Why, g.Line = why(), f.line()
+	}
 }
 
 func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
@@ -236,14 +237,12 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 	if gap := st[best].mean() - st[s].mean(); gap >= max(teachTolerance, 2*st[best].pairSE(st[s], int(s))) {
 		g.Lost, g.Text = gap, trumpText(v, best, st[best])
 		g.Better.Suit = &best
-		g.Played, g.Other = st[s].outcome(), st[best].outcome()
 		rule, better := optionFacts(st[normal], st[s], int(s)), optionFacts(st[best], st[s], int(s))
-		switch g.Kind = kindOf(true, rule, normal != s, better); g.Kind {
-		case KindFault:
-			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: rule.value, Text: trumpText(v, normal, st[normal]), Outcome: st[normal].outcome()}
-			g.Why, g.Line = capital(trumpWhy(v, normal, st[normal])), rule.line()
-		case KindImprove:
-			g.Why, g.Line = capital(trumpWhy(v, best, st[best])), better.line()
+		if k := kindOf(true, rule, normal != s, better); k == KindFault {
+			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: rule.value}
+			g.list(k, func() string { return capital(trumpWhy(v, normal, st[normal])) }, rule)
+		} else {
+			g.list(k, func() string { return capital(trumpWhy(v, best, st[best])) }, better)
 		}
 		return g
 	}
@@ -251,11 +250,8 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 		if gain := st[s].mean() - st[normal].mean(); gain >= max(strongGain, 2*st[s].pairSE(st[normal], int(normal))) {
 			g.Gain, g.Text = gain, trumpText(v, s, st[s])
 			g.Obvious.Suit = &normal
-			g.Played, g.Other = st[s].outcome(), st[normal].outcome()
 			f := optionFacts(st[s], st[normal], int(normal))
-			if g.Kind = kindOf(false, pairFacts{}, false, f); g.Kind != KindNone {
-				g.Why, g.Line = capital(trumpWhy(v, s, st[s])), f.line()
-			}
+			g.list(kindOf(false, pairFacts{}, false, f), func() string { return capital(trumpWhy(v, s, st[s])) }, f)
 		}
 	}
 	return g
@@ -283,24 +279,18 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 	case play != best && gap >= max(teachTolerance, noise):
 		g.Lost, g.Text = gap, bidText(v, best, yes)
 		g.Better.Play = &best
-		g.Played, g.Other = chosen.outcome(), other.outcome()
 		// Of two options, the rule's is the better one when it is not the choice.
 		f := optionFacts(other, chosen, c)
-		switch g.Kind = kindOf(true, f, normal == best, f); g.Kind {
-		case KindFault:
-			g.Fault = Fault{Rule: g.Better, Points: gap, Text: g.Text, Outcome: g.Other}
-			fallthrough
-		case KindImprove:
-			g.Why, g.Line = capital(bidWhy(v, best, yes)), f.line()
+		k := kindOf(true, f, normal == best, f)
+		if k == KindFault {
+			g.Fault = Fault{Rule: g.Better, Points: gap}
 		}
+		g.list(k, func() string { return capital(bidWhy(v, best, yes)) }, f)
 	case play == best && normal != play && gap >= max(strongGain, noise):
 		g.Gain, g.Text = gap, bidText(v, play, yes)
 		g.Obvious.Play = &normal
-		g.Played, g.Other = chosen.outcome(), other.outcome()
 		f := optionFacts(chosen, other, o)
-		if g.Kind = kindOf(false, pairFacts{}, false, f); g.Kind != KindNone {
-			g.Why, g.Line = capital(bidWhy(v, play, yes)), f.line()
-		}
+		g.list(kindOf(false, pairFacts{}, false, f), func() string { return capital(bidWhy(v, play, yes)) }, f)
 	}
 	return g
 }
