@@ -142,15 +142,22 @@ func chanceText(rate float64) string {
 	return "in " + strconv.Itoa(n) + " van de 10 potjes"
 }
 
+// trumpText is the hint to choose s as trump: "Kies ♥ als troef: " and
+// trumpWhy, after who must choose when everyone passed.
 func trumpText(v *game.View, s game.Suit, st optionStats) string {
+	text := "Kies " + s.Symbol() + " als troef: " + trumpWhy(v, s, st)
+	if v.Forced {
+		text = "Iedereen heeft gepast, dus jij moet kiezen (niet " + v.Turned.Symbol() + "). " + text
+	}
+	return text
+}
+
+// trumpWhy is the reason of trumpText; st is the search outcome of s.
+func trumpWhy(v *game.View, s game.Suit, st optionStats) string {
 	h := setOf(v.Hand)
 	n := h.countSuit(s)
 	name := game.SuitNameNL(s)
 	var b strings.Builder
-	if v.Forced {
-		b.WriteString("Iedereen heeft gepast, dus jij moet kiezen (niet " + v.Turned.Symbol() + "). ")
-	}
-	b.WriteString("Kies " + s.Symbol() + " als troef: ")
 	hon := trumpHonours(h, s)
 	switch {
 	case len(hon) > 0 && n == 1:
@@ -178,8 +185,17 @@ func sideAcesText(h cardSet, s game.Suit) string {
 	return ""
 }
 
-// bidText explains the bid advice; st is the search outcome of spelen.
+// bidText is the hint to play or pass: "Spelen: " or "Passen: " and
+// bidWhy.
 func bidText(v *game.View, play bool, st optionStats) string {
+	if play {
+		return "Spelen: " + bidWhy(v, play, st)
+	}
+	return "Passen: " + bidWhy(v, play, st)
+}
+
+// bidWhy is the reason of bidText; st is the search outcome of spelen.
+func bidWhy(v *game.View, play bool, st optionStats) string {
 	s := v.Turned
 	h := setOf(v.Hand)
 	n := h.countSuit(s)
@@ -194,9 +210,9 @@ func bidText(v *game.View, play bool, st optionStats) string {
 		case len(hon) > 0:
 			what = joinNL(hon) + " van " + s.Symbol() + " (" + numberNL(n) + " troeven in totaal)"
 		}
-		head := "Spelen: met " + what + " is je hand sterk genoeg."
+		head := "met " + what + " is je hand sterk genoeg."
 		if n == 0 {
-			head = "Spelen: ook zonder " + name + " is je hand sterk genoeg."
+			head = "ook zonder " + name + " is je hand sterk genoeg."
 		}
 		return head + sideAcesText(h, s) + " Je haalt het naar schatting " + chance + "."
 	}
@@ -215,14 +231,14 @@ func bidText(v *game.View, play bool, st optionStats) string {
 	default:
 		why = "je hebt " + joinNL(hon) + " van " + s.Symbol() + " en " + numberNL(n) + " " + name + ", maar de rest van je hand is te zwak"
 	}
-	head := "Passen: " + why + ". Als je speelt, haal je het naar schatting " + chance
+	head := why + ". Als je speelt, haal je het naar schatting " + chance
 	// The advice compares expected scores, not the chance of making it.
 	// At "6 van de 10" or worse nat is the reason; with better odds it
 	// is that passing scores more on average.
 	if st.madeRate() < 0.65 && st.mean() <= 0 {
-		return head + "; de kans op nat is te groot."
+		return head + ". De kans op nat is te groot."
 	}
-	return head + ", maar passen levert gemiddeld meer op: " + passReason(v, h) + "."
+	return head + ", maar passen levert gemiddeld meer op. " + capital(passReason(v, h)) + "."
 }
 
 // passReason says why passing pays although playing would usually succeed.
@@ -250,7 +266,7 @@ const teachTolerance = 5
 // res of m's legal cards and the rule-based card pref, chosen by rule r.
 // It is pref with the reason of its rule, unless the sterk card is better
 // by at least teachTolerance points and two paired standard errors: then
-// it is the sterk card, with how much more it brings and where (searchWhy).
+// it is the sterk card, with what it does better than pref (searchWhy).
 // So the hint's reason is always what chose its card.
 func teachPick(m *mover, res []playResult, pref game.Card, r rule) (game.Card, string) {
 	i, j := sterkPick(m, res, pref), resultIndex(res, pref)
@@ -301,13 +317,14 @@ func onlyCardReason(t *table, hand cardSet, seat game.Seat, c game.Card) string 
 	return "je kunt niet bekennen en niet overtroeven, en ondertroeven mag niet"
 }
 
-// addedRoemNames names the roem that c adds to the cards before. Roem that
-// c turns into more is named too, so the names add up to the points
-// added: "vierkaart en stuk in plaats van driekaart" (50 + 20 - 20).
-func addedRoemNames(before []game.Card, c game.Card, trump game.Suit) string {
+// addedRoemNames names the roem that the cards add add to the cards
+// before. Roem that they turn into more is named too, so the names add up
+// to the points added: "vierkaart en stuk in plaats van driekaart" (50 +
+// 20 - 20).
+func addedRoemNames(before, add []game.Card, trump game.Suit) string {
 	had := game.TrickRoem(before, trump)
 	var names []string
-	for _, r := range game.TrickRoem(append(append([]game.Card(nil), before...), c), trump) {
+	for _, r := range game.TrickRoem(append(append([]game.Card(nil), before...), add...), trump) {
 		if i := slices.Index(had, r); i >= 0 {
 			had = slices.Delete(had, i, i+1)
 			continue

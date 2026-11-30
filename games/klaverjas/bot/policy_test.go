@@ -244,7 +244,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"AS KS JH 9H 7C 8C 9C 8D", "7S 8S", "AD TC JC QD 7D 9D KD QC", "9S TS"},
 			plays: "AS 7S",
 			want:  "TC",
-			text:  "Speel ♣10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem: 10 punten erbij; ♦A is de hoogste ruiten en kan zelf nog een slag halen.",
+			text:  "Speel ♣10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♣10 komen er 10 punten bij. ♦A kan zelf nog een slag halen.",
 		},
 		{
 			name: "duck into the opponents' trick", voorhand: 0, trump: game.Spades,
@@ -258,7 +258,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7S", "JH 8H AC TC KC QC AD KD", "", ""},
 			plays: "7S",
 			want:  "8H",
-			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. Je hoge troeven houd je achter de hand.",
+			text:  "Speel ♥8: je kunt niet bekennen en de slag is weinig waard, dus troef met je laagste troef die wint. ♥B houd je voor later.",
 		},
 		{
 			name: "partner returns trump after kleintje boer", voorhand: 0, trump: game.Hearts,
@@ -272,7 +272,7 @@ func TestRuleTexts(t *testing.T) {
 			spec: [4]string{"8S QS KS 7H 9D KD QD JC", "", "", ""},
 			sig:  &game.Signals{Aas: true, HoogLaag: true},
 			want: "KD",
-			text: "Speel ♦H: met ♠8 kunnen de tegenstanders in deze slag roem maken: ♠7, ♠9 en ♠10 zijn nog in het spel.",
+			text: "Speel ♦H: met ♠8 kunnen de tegenstanders in deze slag roem maken, want ♠10, ♠9 en ♠7 zijn nog in het spel.",
 		},
 		{
 			name: "with the ace and the 10, lead the 10 first", voorhand: 0, trump: game.Hearts,
@@ -285,7 +285,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"8D", "7C 8C 9C AS 7S 8S 9S 7H", "7D", "AD JS TC QD 8H KH"},
 			plays: "7D AD 8D",
 			want:  "7S",
-			text:  "Speel ♠7: je maat heeft de slag zeker, maar ♠A is de hoogste schoppen en kan zelf nog een slag halen. Je maat zou ♣7 lezen als “speel klaveren, daar heb ik de hoogste van” (opseinen), maar die heb je niet. Zo zeg je ook tegen je maat: “speel schoppen, daar heb ik de hoogste van” (opseinen).",
+			text:  "Speel ♠7: je maat heeft de slag zeker, maar ♠A kan zelf nog een slag halen. Je maat zou ♣7 lezen als “speel klaveren, daar heb ik de hoogste van” (opseinen), maar die heb je niet. Met ♠7 zeg je ook tegen je maat: “speel schoppen, daar heb ik de hoogste van” (opseinen).",
 		},
 		{
 			name: "lead to partner's opseinen", voorhand: 2, trump: game.Hearts,
@@ -295,38 +295,38 @@ func TestRuleTexts(t *testing.T) {
 			text:  "Speel ♠B: je maat gooide ♠7 bij en zei daarmee “speel schoppen, daar heb ik de hoogste van” (opseinen), dus zo speel je schoppen naar je maat toe.",
 		},
 		{
-			name: "pull trump with the highest trump", voorhand: 0, trump: game.Hearts,
+			name: "pull trump with the boer, which is always the highest", voorhand: 0, trump: game.Hearts,
 			spec: [4]string{"JH 9H 8H AS AD 7C 8C 9C", "", "", ""},
 			want: "JH",
-			text: "Speel ♥B: dit is de hoogste troef die er nog is. Jullie spelen, dus haal de troeven van de tegenstanders eruit.",
+			text: "Speel ♥B: jullie spelen, dus haal de troeven van de tegenstanders eruit.",
 		},
 		{
 			name: "smear a 10 on partner's trick", voorhand: 0, trump: game.Hearts,
 			spec:  [4]string{"AS JH 9H 7C 8C 9C 7D 8D", "7S 8S", "TS QS 9S", "JS"},
 			plays: "AS 7S",
 			want:  "TS",
-			text:  "Speel ♠10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem: 10 punten erbij.",
+			text:  "Speel ♠10: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♠10 komen er 10 punten bij.",
 		},
 		{
 			name: "smear roem on partner's sure trick", voorhand: 0, trump: game.Clubs,
 			spec:  [4]string{"JC 9C AS AD AH 7S 7D 7H", "KC 8S 8D 8H", "QC 7C 9S 9D", ""},
 			plays: "JC KC",
 			want:  "QC",
-			text:  "Speel ♣V: je maat heeft de slag zeker, dus spek hem: 3 punten en 40 roem (driekaart en stuk) erbij.",
+			text:  "Speel ♣V: je maat heeft de slag zeker, dus spek hem. Met ♣V komen er 3 punten en 40 roem bij (driekaart en stuk).",
 		},
 		{
 			name: "take the trick last", voorhand: 0, trump: game.Hearts,
 			spec:  [4]string{"KD JH 9H 7C 8C 9C 7S 8S", "7D TD JD QD KC AC 9S TS", "8D AH TH KH QH 8H 7H JS", "AD 9D QS KS AS TC JC QC"},
 			plays: "KD 7D 8D",
 			want:  "AD",
-			text:  "Speel ♦A: je speelt als laatste, dus daarmee is de slag van jou (15 punten).",
+			text:  "Speel ♦A: je speelt als laatste, dus met ♦A is de slag van jou. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "trump in last", voorhand: 0, trump: game.Hearts,
 			spec:  [4]string{"AD JH 9H 7C 8C 9C 7S 8S", "7D TD JD QD KC AC 9S TS", "8D 9D KD AH TH KH QH JS", "7H 8H QS KS AS TC JC QC"},
 			plays: "AD 7D 8D",
 			want:  "7H",
-			text:  "Speel ♥7: je speelt als laatste, dus daarmee is de slag van jou (11 punten).",
+			text:  "Speel ♥7: je speelt als laatste, dus met ♥7 is de slag van jou. De slag is dan 11 punten waard.",
 		},
 		{
 			name: "only one legal card", voorhand: 0, trump: game.Hearts,
@@ -354,7 +354,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7H 8H TH 7C 8C 9C 7D 8D", "7S 8S 9S TS JS QS KS AS", "JH 9H AC KC QC AD KD QD", ""},
 			plays: "7H 7S",
 			want:  "9H",
-			text:  "Speel ♥9: je maat heeft de slag nog niet zeker. Daarmee neem je hem over, en niemand na je kan er nog overheen (14 punten).",
+			text:  "Speel ♥9: je maat heeft de slag nog niet zeker. Met ♥9 neem je hem over, en niemand na je kan er nog overheen. De slag is dan 14 punten waard. Zo houd je de hogere ♥B over.",
 		},
 		{
 			name: "rotterdams: undertrump an opponent", voorhand: 0, trump: game.Hearts, rules: game.Rotterdams,
@@ -382,7 +382,7 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"KS", "7S", "AS 8S", ""},
 			plays: "KS 7S",
 			want:  "AS",
-			text:  "Speel ♠A: je maat heeft de slag nog niet zeker. Daarmee neem je hem over, tenzij iemand na je troeft (15 punten).",
+			text:  "Speel ♠A: je maat heeft de slag nog niet zeker. Met ♠A neem je hem over, tenzij iemand na je troeft. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "the 10 before its ace: only the 10 can make roem", voorhand: 0, trump: game.Spades,
@@ -398,16 +398,16 @@ func TestRuleTexts(t *testing.T) {
 			text: "Speel ♣7: met een kleintje laat je je maat weten dat jij de troefboer hebt (kleintje boer). Neemt je maat de slag, dan speelt die troef terug.",
 		},
 		{
-			name: "cash a side ace", voorhand: 0, trump: game.Clubs,
+			name: "cash a side ace: what is still out of the suit", voorhand: 0, trump: game.Clubs,
 			spec: [4]string{"7C AH KH TD JD AS KS QS", "", "", ""},
 			want: "AH",
-			text: "Speel ♥A: dit is de hoogste harten die er nog is: haal de slag binnen voordat iemand kan troeven.",
+			text: "Speel ♥A: er zijn nog 6 harten buiten. Haal de slag binnen voordat iemand kan troeven.",
 		},
 		{
 			name: "pull trump low", voorhand: 0, trump: game.Diamonds,
 			spec: [4]string{"AD TD KD 9H TC 7C AS QS", "", "", ""},
 			want: "KD",
-			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. Je hoge troeven houd je achter de hand.",
+			text: "Speel ♦H: jullie spelen, dus haal de troeven van de tegenstanders eruit. ♦A en ♦10 houd je voor later.",
 		},
 		{
 			name: "must trump: the lowest trump that wins", voorhand: 0, trump: game.Hearts,
@@ -421,14 +421,14 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"7D", "7C 8C QC AS 7S 8S 9S KS", "8D", "AD JS 9C QD 8H 7H"},
 			plays: "AD 7D",
 			want:  "KS",
-			text:  "Speel ♠H: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem: 4 punten erbij; ♠A is de hoogste schoppen en kan zelf nog een slag halen.",
+			text:  "Speel ♠H: je maat heeft de slag (alleen een troef kan er nog overheen), dus spek hem. Met ♠H komen er 4 punten bij. ♠A kan zelf nog een slag halen.",
 		},
 		{
 			name: "met de aas seinen on partner's trick", voorhand: 3, trump: game.Hearts,
 			spec:  [4]string{"AD 8S QS 7C 8C 9C KD QD", "8D", "AS TS 7H 8H 9H JC QC KC", "7D"},
 			plays: "7D AD 8D",
 			want:  "AS",
-			text:  "Speel ♠A: je maat heeft de slag zeker, dus spek hem: 11 punten erbij. Je hebt ook ♠10, en dat weet je maat nu (met de aas seinen): zonder de aas is je 10 de hoogste schoppen en kan die nog een slag halen.",
+			text:  "Speel ♠A: je maat heeft de slag zeker, dus spek hem. Met ♠A komen er 11 punten bij. Met ♠A zeg je ook dat je ♠10 hebt (met de aas seinen). Zonder de aas is je 10 de hoogste schoppen en kan die nog een slag halen.",
 		},
 		{
 			name: "lead to partner's met de aas seinen", voorhand: 3, trump: game.Hearts,
@@ -444,18 +444,18 @@ func TestRuleTexts(t *testing.T) {
 			text: "Speel ♣8: met een kleintje van een bijkleur zou je kleintje boer seinen (“ik heb de troefboer”), maar die heb je niet. Met troef gebeurt dat niet.",
 		},
 		{
-			name: "defender leads the highest trump", voorhand: 1, trump: game.Hearts,
+			name: "defender leads the boer", voorhand: 1, trump: game.Hearts,
 			spec:  [4]string{"AD JH 7C 8C 9C 7S 8S 9S", "7D", "8D", "9D"},
 			plays: "7D 8D 9D AD",
 			want:  "JH",
-			text:  "Speel ♥B: dit is de hoogste troef die er nog is. Als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
+			text:  "Speel ♥B: als tegenpartij kom je meestal niet met troef uit, maar zo pak je de slag en haal je troeven weg bij de spelende partij.",
 		},
 		{
 			name: "trump in last, a trick without points", voorhand: 1, trump: game.Hearts,
 			spec:  [4]string{"7H 8H 7S 8S 9S TS JS QS", "7C", "7D 8D 9D TD JD QD KD AD", "8C"},
 			plays: "7C 7D 8C",
 			want:  "7H",
-			text:  "Speel ♥7: je speelt als laatste, dus daarmee is de slag van jou.",
+			text:  "Speel ♥7: je speelt als laatste, dus met ♥7 is de slag van jou.",
 		},
 		{
 			name: "duck: the cheapest card would give roem", voorhand: 3, trump: game.Spades, rules: game.Rotterdams,
@@ -488,21 +488,21 @@ func TestRuleTexts(t *testing.T) {
 			name: "no trump, only small cards: a false kleintje boer", voorhand: 0, trump: game.Hearts,
 			spec: [4]string{"7C 8C 7D 8D 9S 8S 7S 9D", "", "", ""},
 			want: "7C",
-			text: "Speel ♣7: een lage kaart kost weinig, en je hoge kaarten bewaar je voor later. Let op: je maat kan dit lezen als kleintje boer (“ik heb de troefboer”), maar die heb je niet.",
+			text: "Speel ♣7: een lage kaart kost weinig, en je hoge kaarten bewaar je voor later. Je maat kan ♣7 lezen als kleintje boer (“ik heb de troefboer”), maar die heb je niet.",
 		},
 		{
 			name: "high discard on partner's trick", voorhand: 1, trump: game.Hearts,
 			spec:  [4]string{"KS 7S 7C 8C 9C QC JC 7H", "7D", "AD", "8D"},
 			plays: "7D AD 8D",
 			want:  "KS",
-			text:  "Speel ♠H: je maat heeft de slag zeker, dus spek hem: 4 punten erbij. Met deze bijkaart zeg je ook dat je de hoogste schoppen niet hebt (afseinen).",
+			text:  "Speel ♠H: je maat heeft de slag zeker, dus spek hem. Met ♠H komen er 4 punten bij. Met ♠H zeg je ook dat je de hoogste schoppen niet hebt (afseinen).",
 		},
 		{
 			name: "take the trick, nobody after can beat it", voorhand: 3, trump: game.Hearts,
 			spec:  [4]string{"AS 7S 7C 8C 9C QC JC KC", "", "", "KS"},
 			plays: "KS",
 			want:  "AS",
-			text:  "Speel ♠A: daarmee pak je de slag, tenzij iemand na je troeft (15 punten).",
+			text:  "Speel ♠A: met ♠A pak je de slag, tenzij iemand na je troeft. De slag is dan 15 punten waard.",
 		},
 		{
 			name: "every legal card wins", voorhand: 3, trump: game.Hearts,
@@ -516,7 +516,31 @@ func TestRuleTexts(t *testing.T) {
 			spec:  [4]string{"AC 7C TC 8D 9D QD JD KD", "", "QS", "8S"},
 			plays: "QS 8S",
 			want:  "7C",
-			text:  "Speel ♣7: je maat heeft de slag nog niet zeker, dus geef er geen punten bij. ♣7 is niets waard. Zo zeg je ook tegen je maat: “speel klaveren, daar heb ik de hoogste van” (opseinen).",
+			text:  "Speel ♣7: je maat heeft de slag nog niet zeker, dus geef er geen punten bij. ♣7 is niets waard. Met ♣7 zeg je ook tegen je maat: “speel klaveren, daar heb ik de hoogste van” (opseinen).",
+		},
+		{
+			// The played ♠B would differ from ♠7 in its roem, not its points.
+			name: "partner's trick not sure: no roem either", voorhand: 2, trump: game.Hearts,
+			spec:  [4]string{"JS 7S 8D 9D QD KD 7C 8C", "", "TS", "9S"},
+			plays: "TS 9S",
+			want:  "7S",
+			text:  "Speel ♠7: je maat heeft de slag nog niet zeker, dus geef er geen punten bij. ♠7 is niets waard. Met ♠B zou er 20 roem bij komen (driekaart), voor wie de slag haalt.",
+		},
+		{
+			// ♠H wins as well, with fewer points.
+			name: "take the trick last, with the most points", voorhand: 1, trump: game.Hearts,
+			spec:  [4]string{"TS KS 7D 8D 9D JD QD KD", "7S", "8S", "QS"},
+			plays: "7S 8S QS",
+			want:  "TS",
+			text:  "Speel ♠10: je speelt als laatste, dus met ♠10 is de slag van jou. De slag is dan 13 punten waard. Zo komen er de meeste punten in de slag.",
+		},
+		{
+			// ♣9 wins as well: the reason is the higher trump kept.
+			name: "take the trick last, keeping the higher trump", voorhand: 1, trump: game.Clubs,
+			spec:  [4]string{"9C AC 7D 8D 9D TD JD QD", "QS", "7S", "8S"},
+			plays: "QS 7S 8S",
+			want:  "AC",
+			text:  "Speel ♣A: je speelt als laatste, dus met ♣A is de slag van jou. De slag is dan 14 punten waard. Zo houd je de hogere ♣9 over.",
 		},
 	}
 	for _, c := range cases {
@@ -545,7 +569,7 @@ func TestHighDiscard(t *testing.T) {
 		want        string
 	}{
 		{"the ace is out", [4]string{"KS QS 7C 8C 9C JC 8H 7H", "7D", "AD", "8D"}, "7D AD 8D", "KS",
-			" Met deze bijkaart zeg je ook dat je de hoogste schoppen niet hebt (afseinen)."},
+			" Met ♠H zeg je ook dat je de hoogste schoppen niet hebt (afseinen)."},
 		{"the 10 in hand is the highest", [4]string{"KS TS 7S 7C 8C 9C 8H 7H", "AS 7D", "9S AD", "8S 8D"}, "AS 9S 8S 7S 7D AD 8D", "KS", ""},
 	} {
 		d := build(t, 1, c.spec, game.Hearts, game.Amsterdams, c.plays)
@@ -611,20 +635,20 @@ func TestBidAndTrumpWording(t *testing.T) {
 		{"pass: likely to make it, but passing scores more",
 			bidText(ptr(view("JC QC AH TH 7H QS AD TD", game.Clubs, 2)), false, stats(26, 0.78)),
 			"Passen: je hebt wel de boer van ♣, maar met alleen twee klaveren is dat te weinig. Als je speelt, haal je het naar schatting in 8 van de 10 potjes, " +
-				"maar passen levert gemiddeld meer op: gaat het mis, dan krijgen de tegenstanders 162 punten en alle roem, en met je azen verdedig je sterk."},
+				"maar passen levert gemiddeld meer op. Gaat het mis, dan krijgen de tegenstanders 162 punten en alle roem, en met je azen verdedig je sterk."},
 		{"pass as voorhand",
 			bidText(ptr(view("JC QC AH TH 7H QS AD TD", game.Clubs, 1)), false, stats(26, 0.78)),
 			"Passen: je hebt wel de boer van ♣, maar met alleen twee klaveren is dat te weinig. Als je speelt, haal je het naar schatting in 8 van de 10 potjes, " +
-				"maar passen levert gemiddeld meer op: passen de anderen ook, dan kies jij een andere kleur als troef."},
+				"maar passen levert gemiddeld meer op. Passen de anderen ook, dan kies jij een andere kleur als troef."},
 		{"pass: nat is too likely",
 			bidText(ptr(view("7C 8C AH TH 7H QS 9D TD", game.Clubs, 2)), false, stats(-40, 0.4)),
-			"Passen: je hebt geen boer, nel of aas van ♣ en maar twee klaveren. Als je speelt, haal je het naar schatting in 4 van de 10 potjes; de kans op nat is te groot."},
+			"Passen: je hebt geen boer, nel of aas van ♣ en maar twee klaveren. Als je speelt, haal je het naar schatting in 4 van de 10 potjes. De kans op nat is te groot."},
 		{"pass: none of the suit",
 			bidText(ptr(view("7S 8S AH TH 7H QS 9D TD", game.Clubs, 2)), false, stats(-80, 0.1)),
-			"Passen: je hebt geen klaveren. Als je speelt, haal je het naar schatting in 1 van de 10 potjes; de kans op nat is te groot."},
+			"Passen: je hebt geen klaveren. Als je speelt, haal je het naar schatting in 1 van de 10 potjes. De kans op nat is te groot."},
 		{"pass: one card of the suit",
 			bidText(ptr(view("7C 8S AH TH 7H QS 9D TD", game.Clubs, 2)), false, stats(-80, 0.1)),
-			"Passen: je hebt geen boer, nel of aas van ♣ en maar één kaart in klaveren. Als je speelt, haal je het naar schatting in 1 van de 10 potjes; de kans op nat is te groot."},
+			"Passen: je hebt geen boer, nel of aas van ♣ en maar één kaart in klaveren. Als je speelt, haal je het naar schatting in 1 van de 10 potjes. De kans op nat is te groot."},
 		{"play on a bare boer",
 			bidText(ptr(view("JC AS AH TH 7H QS AD TD", game.Clubs, 2)), true, stats(30, 0.7)),
 			"Spelen: met de boer van ♣ (je enige troef) is je hand sterk genoeg. Daarnaast heb je drie azen. Je haalt het naar schatting in 7 van de 10 potjes."},
@@ -812,5 +836,38 @@ func TestSignalsHonest(t *testing.T) {
 	}
 	if allAces == 0 || allLows == 0 {
 		t.Errorf("%d ace discards and %d small discards read as signals; want some of each", allAces, allLows)
+	}
+}
+
+// TestRoemRisk: the roem the other legal cards would add to a trick either
+// team may take, with how much and which roem when they all add the same,
+// and only that it is roem when they do not (another amount, or the same
+// amount of another roem). Under a millisecond.
+func TestRoemRisk(t *testing.T) {
+	d := build(t, 0, [4]string{"7S 8S TS JS QS 7D 8D 9D", "", "", ""}, game.Hearts, game.Amsterdams, "")
+	v := turnView(d)
+	for _, c := range []struct {
+		name         string
+		trump        game.Suit
+		trick, legal string
+		c            string // the card played, which adds no roem
+		want         string
+	}{
+		{"the same roem", game.Hearts, "9S TS", "7S 8S JS", "7S",
+			" Met ♠8 of ♠B zou er 20 roem bij komen (driekaart), voor wie de slag haalt."},
+		{"another amount", game.Spades, "9S JS KS", "7S TS QS", "7S", " Met ♠10 of ♠V zou er roem bij komen, voor wie de slag haalt."},
+		{"the same amount of another roem", game.Spades, "8S 9S KS", "AS TS QS", "AS", " Met ♠10 of ♠V zou er roem bij komen, voor wie de slag haalt."},
+		{"none", game.Hearts, "9S TS", "7S", "7S", ""},
+	} {
+		tab := tableFromView(&v)
+		tab.trump, tab.n = c.trump, 0
+		for _, x := range game.MustParseCards(c.trick) {
+			tab.trick[tab.n] = x
+			tab.n++
+		}
+		m := newMover(&tab, v.Seat, setOf(v.Hand), setOf(game.MustParseCards(c.legal)), 0.5)
+		if got := m.roemRisk(card(c.c)); got != c.want {
+			t.Errorf("%s: got %q\nwant %q", c.name, got, c.want)
+		}
 	}
 }

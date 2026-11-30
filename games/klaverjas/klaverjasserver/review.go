@@ -87,14 +87,17 @@ type think struct {
 	hand, trick int // trick 0: a trump choice or bid
 }
 
-// moment is a decision named in the review: points left against the
-// better option, or a strong move against the obvious one. Points left are
-// a fout (Fault) when the rule-based option beat the choice clearly too:
-// then that option is Better, with its points, outcomes and hint. Of the
-// two options, Us and Them say what the stronger one (better, or the strong
-// move) brought each team more than the weaker one on average, and Nat
-// and NatThem the chance in percent that each team played and went nat
-// with the weaker one and with the stronger one.
+// moment is a decision the review lists (games/klaverjas/README.md#the-review),
+// by the kind of its grade: points left against the better option (a
+// verbeterpunt), or against the rule-based option (a fout: then that is
+// Better), or a strong move against the obvious one (Alt). Why, Fact and
+// More are the grade's reason in its layers (the list shows Why and Fact,
+// the replay all), about the same two options as the figures
+// under it: by how many points and roem of the hand the stronger one makes
+// the difference with the opponents better for the player's team (InHand,
+// 0 when not clear) and, for a card, the part of them in its own trick
+// (InTrick). points, the expected value of the difference, orders the
+// list.
 type moment struct {
 	Hand    int         `json:"hand"`
 	Trick   int         `json:"trick"` // 1–8; 0 for a trump choice or bid
@@ -102,37 +105,32 @@ type moment struct {
 	Better  *choiceJSON `json:"better,omitempty"`
 	Fault   bool        `json:"fault,omitempty"`
 	Alt     *choiceJSON `json:"alt,omitempty"` // a strong move: the obvious option it beat
-	Points  int         `json:"points"`        // Us − Them
-	Us      int         `json:"us"`
-	Them    int         `json:"them"`
-	Nat     [2]int      `json:"nat"`
-	NatThem [2]int      `json:"natThem"`
-	Why     string      `json:"why"`             // the reason of the hint, or "" when it cannot be cut out
-	Text    string      `json:"text"`            // the whole hint
+	Why     string      `json:"why,omitempty"`
+	Fact    string      `json:"fact,omitempty"`
+	More    []string    `json:"more,omitempty"`
+	InHand  int         `json:"inHand,omitempty"`
+	InTrick *int        `json:"inTrick,omitempty"`
 	Cards   []game.Card `json:"cards,omitempty"` // a trump choice or bid: the player's hand
 	Table   *game.Trick `json:"table,omitempty"` // a card: the trick it went into
+	points  float64
 }
 
 // gradedJSON is a graded decision in the replay of its hand
-// (games/klaverjas/README.md#the-review): the choice, and as in a moment
-// the better option (a fout's rule-based one) or the obvious one it beat,
-// with the points and outcomes, when it lost or gained points. A decision
-// without either has only its trick and the choice. In a handReview it has
-// every option's figures too, and the deals behind them: the replay's
-// robot.
+// (games/klaverjas/README.md#the-review): the choice, and when the review
+// lists it the fields of its moment. A decision it does not list has only
+// its trick and the choice. In a handReview it has every option's figures
+// too, and the deals behind them: the replay's robot.
 type gradedJSON struct {
 	Trick   int          `json:"trick"` // 1–8; 0 for a trump choice or bid
 	Played  choiceJSON   `json:"played"`
 	Better  *choiceJSON  `json:"better,omitempty"`
 	Fault   bool         `json:"fault,omitempty"`
 	Alt     *choiceJSON  `json:"alt,omitempty"`
-	Points  int          `json:"points,omitempty"`
-	Us      int          `json:"us,omitempty"`
-	Them    int          `json:"them,omitempty"`
-	Nat     *[2]int      `json:"nat,omitempty"`
-	NatThem *[2]int      `json:"natThem,omitempty"`
 	Why     string       `json:"why,omitempty"`
-	Text    string       `json:"text,omitempty"`
+	Fact    string       `json:"fact,omitempty"`
+	More    []string     `json:"more,omitempty"`
+	InHand  int          `json:"inHand,omitempty"`
+	InTrick *int         `json:"inTrick,omitempty"`
 	Options []figureJSON `json:"options,omitempty"`
 	Worlds  int          `json:"worlds,omitempty"`
 }
@@ -163,10 +161,9 @@ type reviewState struct {
 	Strong   []moment `json:"strong"`
 	Missed   []moment `json:"missed"`
 
-	// The decisions of LostN by kind, fout or verbeterpunt: [points, times],
-	// the points summed over their moments.
-	Faults       [2]int `json:"faults"`
-	Improvements [2]int `json:"improvements"`
+	// The decisions of LostN by kind, fout or verbeterpunt.
+	Faults       int `json:"faults"`
+	Improvements int `json:"improvements"`
 
 	Speed  *speedState  `json:"speed"`  // null when no decision was timed
 	Replay []replayHand `json:"replay"` // the finished hands of the match
@@ -407,60 +404,41 @@ func (rv *review) add(v *game.View, c Choice, g Grade) {
 			rv.risky = append(rv.risky, v.HandNo)
 		}
 	}
-	m, _ := momentOf(v, c, g)
-	switch {
-	case g.Lost > 0:
-		rv.missed = append(rv.missed, m)
-	case g.Gain > 0:
+	if m, listed := momentOf(v, c, g); listed && m.Alt != nil {
 		rv.strong = append(rv.strong, m)
+	} else if listed {
+		rv.missed = append(rv.missed, m)
 	}
 }
 
-// momentOf is grade g of choice c, decided in view v, as a moment; rated
-// when the choice lost or gained points, else it has no better option,
-// points or outcomes.
-func momentOf(v *game.View, c Choice, g Grade) (m moment, rated bool) {
+// momentOf is grade g of choice c, decided in view v, as a moment; listed
+// when the grade has a kind (the engine's: games/klaverjas/README.md#spelanalyse-on-the-server),
+// else it has no other option, figures or reason.
+func momentOf(v *game.View, c Choice, g Grade) (m moment, listed bool) {
 	m = moment{Hand: v.HandNo, Played: choiceJSON(c)}
 	if c.Card != nil {
 		m.Trick = len(v.Tricks) + 1
 	} else {
 		m.Cards = game.SortHand(v.Hand, v.Trump, v.TrumpKnown)
 	}
-	h := hint{Card: c.Card, Suit: c.Suit, Play: c.Play, Text: g.Text}
-	var weak, strong Outcome
-	switch f := g.Fault; {
-	case f.Points > 0:
-		rule := choiceJSON(f.Rule)
-		m.Better, m.Fault = &rule, true
-		h = hint{Card: rule.Card, Suit: rule.Suit, Play: rule.Play, Text: f.Text}
-		m.Points = int(math.Round(f.Points))
-		weak, strong = g.Played, f.Outcome
-	case g.Lost > 0:
+	switch g.Kind {
+	case "fout":
+		rule := choiceJSON(g.Fault.Rule)
+		m.Better, m.Fault, m.points = &rule, true, g.Fault.Points
+	case "verbeterpunt":
 		better := choiceJSON(g.Better)
-		m.Better = &better
-		h = hint{Card: better.Card, Suit: better.Suit, Play: better.Play, Text: g.Text}
-		m.Points = int(math.Round(g.Lost))
-		weak, strong = g.Played, g.Other
-	case g.Gain > 0:
-		if g.Obvious != (Choice{}) {
-			alt := choiceJSON(g.Obvious)
-			m.Alt = &alt
-		}
-		m.Points = int(math.Round(g.Gain))
-		weak, strong = g.Other, g.Played
+		m.Better, m.points = &better, g.Lost
+	case "sterk":
+		alt := choiceJSON(g.Obvious)
+		m.Alt, m.points = &alt, g.Gain
 	default:
 		return m, false
 	}
-	// Rounded apart, the two teams' shares still add up to the points.
-	m.Us = int(math.Round(strong.Us - weak.Us))
-	m.Them = m.Us - m.Points
-	pct := func(p float64) int { return int(math.Round(100 * p)) }
-	m.Nat = [2]int{pct(weak.NatUs), pct(strong.NatUs)}
-	m.NatThem = [2]int{pct(weak.NatThem), pct(strong.NatThem)}
-	if why, ok := hintWhy(&h); ok {
-		m.Why = why
+	m.Why, m.Fact, m.More, m.InHand = g.Why, g.Fact, g.More, g.Line.Hand
+	if g.Line.Split && g.Line.Hand != 0 {
+		in := g.Line.Trick
+		m.InTrick = &in
 	}
-	m.Text = h.Text
 	return m, true
 }
 
@@ -468,14 +446,13 @@ func momentOf(v *game.View, c Choice, g Grade) (m moment, rated bool) {
 // its hand: by trick, and before the first card a bid before a trump
 // choice (gedraaid: a pass, then trump once everyone passed).
 func (rv *review) keep(v *game.View, c Choice, g Grade) {
-	m, rated := momentOf(v, c, g)
+	m, listed := momentOf(v, c, g)
 	d := gradedJSON{Trick: m.Trick, Played: m.Played, Worlds: g.Worlds}
 	for _, o := range g.Options {
 		d.Options = append(d.Options, figureOf(o))
 	}
-	if rated {
-		d.Better, d.Fault, d.Alt, d.Points, d.Us, d.Them = m.Better, m.Fault, m.Alt, m.Points, m.Us, m.Them
-		d.Nat, d.NatThem, d.Why, d.Text = &m.Nat, &m.NatThem, m.Why, m.Text
+	if listed {
+		d.Better, d.Fault, d.Alt, d.Why, d.Fact, d.More, d.InHand, d.InTrick = m.Better, m.Fault, m.Alt, m.Why, m.Fact, m.More, m.InHand, m.InTrick
 	}
 	if rv.graded == nil {
 		rv.graded = make(map[int][]gradedJSON)
@@ -529,12 +506,11 @@ func (p *play) reviewFor(i game.Seat) *reviewState {
 	}
 	out.Lost, out.LostN, out.StrongN = int(math.Round(rv.lost)), len(rv.missed), len(rv.strong)
 	for _, m := range rv.missed {
-		k := &out.Improvements
 		if m.Fault {
-			k = &out.Faults
+			out.Faults++
+		} else {
+			out.Improvements++
 		}
-		k[0] += m.Points
-		k[1]++
 	}
 	out.Leads = [2]int{rv.leadsBest, rv.leads}
 	out.Trumps = [2]int{rv.trumpsBest, rv.trumps}
@@ -694,11 +670,11 @@ func (p *play) cmdFeedback(i game.Seat, m *inMsg) error {
 // lines, at most maxFeedbackLen characters in all.
 func cleanFeedback(s string) string { return server.CleanText(s, maxFeedbackLen) }
 
-// listed picks the moments with the most points, in the order they were
-// played, each with the trick its card went into.
+// listed picks the moments with the most points (of expected value), in
+// the order they were played, each with the trick its card went into.
 func (p *play) listed(all []moment) []moment {
 	out := append(make([]moment, 0, len(all)), all...) // never nil: [] on the wire
-	slices.SortStableFunc(out, func(a, b moment) int { return cmp.Compare(b.Points, a.Points) })
+	slices.SortStableFunc(out, func(a, b moment) int { return cmp.Compare(b.points, a.points) })
 	out = out[:min(len(out), reviewListed)]
 	slices.SortStableFunc(out, func(a, b moment) int {
 		return cmp.Or(cmp.Compare(a.Hand, b.Hand), cmp.Compare(a.Trick, b.Trick))

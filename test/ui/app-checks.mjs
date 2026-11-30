@@ -767,21 +767,21 @@ const REPLAY_VIEW = () => ({
 // The replay of finished hand rh (a handReview) at `step` cards played:
 // the analysis boxes as games/klaverjas/README.md#terugkijken has them,
 // the player's graded choices of the trick on the table (before the first
-// card the bid and the trump choice) that lost or gained points, and with
-// the robot on every one with figures, each with its robot; the player's
+// card the bid and the trump choice) that the review lists, and with the
+// robot on every one with figures, each with its robot; the player's
 // card ringed when graded there, in the hand or on the table, and a dot
-// for every trick with points left (a fout or a verbeterpunt, also named
-// beside the box's place) or a strong move.
+// for every trick with a moment the review lists (a fout, a verbeterpunt
+// or a strong move, each also named beside the box's place).
 function replayAt(rh, step, v, robot = false) {
   const ti = Math.ceil(step / 4);
   const pos = step === 0 ? 'Voor de eerste kaart' : `Slag ${ti} · ${step - 4 * (ti - 1)} van 4 kaarten`;
-  const kind = d => (d?.fault ? 'fault' : d?.better ? 'improve' : d?.points > 0 ? 'strong' : '');
+  const kind = d => (d?.fault ? 'fault' : d?.better ? 'improve' : d?.alt ? 'strong' : '');
   const withRobot = d => robot && d.options?.length > 0;
   const now = rh.choices.filter(d => (d.trick || 0) === ti && (kind(d) || withRobot(d)));
-  const named = { fault: ' · fout', improve: ' · verbeterpunt' };
+  const named = { fault: ' · fout', improve: ' · verbeterpunt', strong: ' · sterke zet' };
   const boxes = now.map(d => ({ where: `Potje ${rh.hand}` + (d.trick ? `, slag ${d.trick}` : '') + (named[kind(d)] || ''), kind: kind(d), robot: withRobot(d) }));
-  // A card that lost and gained nothing is not ringed.
-  const card = now.find(d => d.played?.card && (d.better || d.points > 0))?.played.card;
+  // A card the review does not list is not ringed.
+  const card = now.find(d => d.played?.card && kind(d))?.played.card;
   const dots = rh.tricks.map((_, k) => kind(rh.choices.find(x => x.trick === k + 1)));
   const bad = [];
   if (v.pos !== pos) bad.push(`at "${v.pos}", want "${pos}"`);
@@ -877,14 +877,14 @@ CHECKS.review = async browser => {
     if (bad.length) throw new Error(`replay of potje 1 before the first card: ${bad.join('; ')}`);
     // A trick's number shows that trick complete, with the analysis of the
     // player's card in it, not the next trick's lead; every trick with a
-    // card that lost or gained points has its box. Analyse van de AI is
-    // off: no robot, and no box for a card that did neither.
+    // card the review lists has its box. Analyse van de AI is off: no
+    // robot, and no box for a card it does not list.
     await press(P, `.m-replay [data-key="t${trick - 1}"]`);
     await sleep(300);
     const view = await P.page.evaluate(REPLAY_VIEW);
     const at = replayAt(hr.replay, 4 * trick, view);
     if (at.length) throw new Error(`replay of potje 1 at trick ${trick}: ${at.join('; ')}`);
-    for (const d of hr.replay.choices.filter(x => x.trick && (x.better || x.points > 0))) {
+    for (const d of hr.replay.choices.filter(x => x.trick && (x.better || x.alt))) {
       await press(P, `.m-replay [data-key="t${d.trick - 1}"]`);
       await sleep(150);
       const v = await P.page.evaluate(REPLAY_VIEW);
@@ -1028,7 +1028,7 @@ CHECKS.why = async browser => {
       if (start.other >= 0) {
         await pickRow(start.other);
         const got = await picked();
-        if (got.sel !== start.other || !golds.some(c => got.said.startsWith(`${c}: volgens de berekening`) || got.said.startsWith(`${c} en `))) throw new Error(`a row picked ${JSON.stringify(got)}`);
+        if (got.sel !== start.other || !golds.some(c => got.said.startsWith(`${c} brengt gemiddeld `) || got.said.startsWith(`${c} en `))) throw new Error(`a row picked ${JSON.stringify(got)}`);
         await shot(P, 'why-row');
       }
       let top = false;

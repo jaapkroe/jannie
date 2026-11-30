@@ -20,11 +20,16 @@ var identityOut = flag.String("identity.out", "", "TestIdentity: write the recor
 // statistics, to the file named by -identity.out. A change that must not
 // alter any decision (a speed-up) leaves the file byte for byte the same.
 // Run it before the change and after it, and compare (/src is the
-// repository inside scripts/go):
+// repository inside scripts/go). What the review makes of a grade (its
+// kind, a fout's rule-based option, the reason and Line) and the figures
+// of the hand (Outcome.Hand) close their lines after " | ", so a change of
+// texts or kinds alone can be compared with that part and the quoted
+// texts left out:
 //
 //	scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-before.txt
 //	scripts/go test -run '^TestIdentity$' ./games/klaverjas/bot -args -identity.out=/src/id-after.txt
 //	cmp id-before.txt id-after.txt
+//	texts() { sed -E 's/ \| .*//; s/"([^"\\]|\\.)*"//g' "$1"; }; cmp <(texts id-before.txt) <(texts id-after.txt)
 //
 // Skipped without the flag; it takes about half a minute.
 func TestIdentity(t *testing.T) {
@@ -87,18 +92,60 @@ func fmtChoice(c Choice) string {
 	return "-"
 }
 
-func fmtGrade(g Grade) string {
+// fmtOutcome is o without the hand, which goes after " | " (fmtHands).
+func fmtOutcome(o Outcome) string {
+	return fmt.Sprintf("{%v %v %v %v}", o.Us, o.Them, o.NatUs, o.NatThem)
+}
+
+// fmtHands is the hands of outcomes os.
+func fmtHands(os ...Outcome) string {
+	h := make([]float64, len(os))
+	for i, o := range os {
+		h[i] = o.Hand
+	}
+	return fmt.Sprint(h)
+}
+
+// optionOutcome is the outcome of option x among the options of g; zero
+// without it.
+func optionOutcome(g Grade, x Choice) Outcome {
+	for _, o := range g.Options {
+		if fmtChoice(o.Choice) == fmtChoice(x) {
+			return o.Outcome
+		}
+	}
+	return Outcome{}
+}
+
+// fmtGrade is grade g of choice c. The outcomes of the choice and of the
+// option it is measured against, and of a fout's rule-based option, come
+// from the options, as the grade carried them before it left them there.
+func fmtGrade(g Grade, c Choice) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "{%v %v %v %s %s %q %v %v %v}", g.Stake, g.Lost, g.Gain, fmtChoice(g.Better), fmtChoice(g.Obvious), g.Text, g.Nat, g.Played, g.Other)
+	var played, other Outcome
+	switch {
+	case g.Lost > 0:
+		played, other = optionOutcome(g, c), optionOutcome(g, g.Better)
+	case g.Gain > 0:
+		played, other = optionOutcome(g, c), optionOutcome(g, g.Obvious)
+	}
+	fmt.Fprintf(&b, "{%v %v %v %s %s %q %v %s %s}", g.Stake, g.Lost, g.Gain, fmtChoice(g.Better), fmtChoice(g.Obvious), g.Text, g.Nat,
+		fmtOutcome(played), fmtOutcome(other))
+	hands := []Outcome{played, other}
 	if len(g.Options) > 0 {
 		fmt.Fprintf(&b, " worlds=%d", g.Worlds)
 		for _, o := range g.Options {
-			fmt.Fprintf(&b, " [%s %v %v %v]", fmtChoice(o.Choice), o.Value, o.SE, o.Outcome)
+			fmt.Fprintf(&b, " [%s %v %v %s]", fmtChoice(o.Choice), o.Value, o.SE, fmtOutcome(o.Outcome))
+			hands = append(hands, o.Outcome)
 		}
 	}
-	if f := g.Fault; f.Points > 0 {
-		fmt.Fprintf(&b, " fault=%s %v %q %v", fmtChoice(f.Rule), f.Points, f.Text, f.Outcome)
+	fmt.Fprintf(&b, " | kind=%q", g.Kind)
+	if f := g.Fault; g.Kind == KindFault {
+		rule := optionOutcome(g, f.Rule)
+		fmt.Fprintf(&b, " fault=%s %v %s", fmtChoice(f.Rule), f.Points, fmtOutcome(rule))
+		hands = append(hands, rule)
 	}
+	fmt.Fprintf(&b, " why=%q fact=%q more=%q line=%+v hands=%s", g.Why, g.Fact, g.More, g.Line, fmtHands(hands...))
 	return b.String()
 }
 
@@ -109,18 +156,43 @@ func fmtAdvice(a Advice) string {
 func fmtExplain(e Explanation) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "n=%s rule=%q st=%s hint=%s %q worlds=%d", fmtChoice(e.Normaal), e.Rule, fmtChoice(e.Sterk), fmtChoice(e.Hint), e.HintText, e.Worlds)
+	var hands []Outcome
 	for _, o := range e.Options {
-		fmt.Fprintf(&b, " [%s %v %v %v %v]", fmtChoice(o.Choice), o.Value, o.SE, o.Outcome, o.Parts)
+		fmt.Fprintf(&b, " [%s %v %v %s %v]", fmtChoice(o.Choice), o.Value, o.SE, fmtOutcome(o.Outcome), o.Parts)
+		hands = append(hands, o.Outcome)
 	}
+	fmt.Fprintf(&b, " | hands=%s", fmtHands(hands...))
 	return b.String()
 }
 
-func fmtResults(res []playResult) string {
+// fmtOut is o as %v printed it before outcome had its hand.
+func fmtOut(o outcome) string { return fmt.Sprintf("{%d %d %d %d}", o.us, o.them, o.natUs, o.natThem) }
+
+// fmtResults is res without the hand sums, and those (for after " | ").
+func fmtResults(res []playResult) (string, string) {
 	var b strings.Builder
-	for _, r := range res {
-		fmt.Fprintf(&b, " %v:%d/%d %v %v %v", r.card, r.total, r.n, r.out, r.diffSq, r.parts)
+	hands := make([]int64, len(res))
+	for i, r := range res {
+		fmt.Fprintf(&b, " %v:%d/%d %s %v %v", r.card, r.total, r.n, fmtOut(r.out), r.diffSq, r.parts)
+		hands[i] = r.out.hand
 	}
-	return b.String()
+	return b.String(), fmt.Sprint(hands)
+}
+
+// fmtStats is the option stats st as %+v printed them before outcome had
+// its hand and optionStats handSq, and those (for after " | ").
+func fmtStats(st ...optionStats) (string, string) {
+	var b, h strings.Builder
+	for i, o := range st {
+		if i > 0 {
+			b.WriteByte(' ')
+			h.WriteByte(' ')
+		}
+		fmt.Fprintf(&b, "{total:%d n:%d made:%d out:{us:%d them:%d natUs:%d natThem:%d} diffSq:%v}", o.total, o.n, o.made,
+			o.out.us, o.out.them, o.out.natUs, o.out.natThem, o.diffSq)
+		fmt.Fprintf(&h, "%d %v", o.out.hand, o.handSq)
+	}
+	return b.String(), h.String()
 }
 
 // identityFour plays deal i at a table of four.
@@ -153,6 +225,7 @@ func identityFour(w *bufio.Writer, i int, cfg searchConfig) {
 		lv := (i + int(s)) % 3
 		fmt.Fprintf(w, " %d seat=%d phase=%s", step, s, v.Phase)
 		var c Choice
+		hands := ""
 		switch v.Phase {
 		case game.PhaseBid:
 			var bids [3]bool
@@ -161,7 +234,9 @@ func identityFour(w *bufio.Writer, i int, cfg searchConfig) {
 			}
 			fmt.Fprintf(w, " bids=%v", bids)
 			yes, no := searchBid(&v, cfg, uint64(i)<<8|uint64(step), 0.3)
-			fmt.Fprintf(w, " search=%+v %+v", yes, no)
+			var st string
+			st, hands = fmtStats(yes, no)
+			fmt.Fprintf(w, " search=%s", st)
 			c.Play = &bids[lv]
 		case game.PhaseTrump:
 			var suits [3]game.Suit
@@ -169,9 +244,10 @@ func identityFour(w *bufio.Writer, i int, cfg searchConfig) {
 				suits[l] = ps[s][l].ChooseTrump(v)
 			}
 			fmt.Fprintf(w, " trumps=%v", suits)
-			st := searchTrump(&v, cfg, uint64(i)<<8|uint64(step), 0.8)
-			fmt.Fprintf(w, " search=%+v", st)
-			c.Suit = &suits[lv]
+			stats := searchTrump(&v, cfg, uint64(i)<<8|uint64(step), 0.8)
+			st, h := fmtStats(stats[:]...)
+			fmt.Fprintf(w, " search=[%s]", st)
+			c.Suit, hands = &suits[lv], h
 		case game.PhasePlay:
 			var cards [3]game.Card
 			for l := range cards {
@@ -180,14 +256,19 @@ func identityFour(w *bufio.Writer, i int, cfg searchConfig) {
 			fmt.Fprintf(w, " legal=%v cards=%v", v.Legal, cards)
 			if len(v.Legal) > 1 {
 				tab := tableFromView(&v)
-				fmt.Fprintf(w, " search=%s", fmtResults(searchPlay(&v, &tab, cfg, uint64(i)<<8|uint64(step), 0.9)))
+				var res string
+				res, hands = fmtResults(searchPlay(&v, &tab, cfg, uint64(i)<<8|uint64(step), 0.9))
+				fmt.Fprintf(w, " search=%s", res)
 			}
 			if ch, ok := SignalChance(v, cards[2]); ok {
 				fmt.Fprintf(w, " chance=%+v", ch)
 			}
 			c.Card = &cards[lv]
 		}
-		fmt.Fprintf(w, "\n  advise %s\n  grade %s\n  explain %s\n", fmtAdvice(Advise(v)), fmtGrade(GradeChoice(v, c)), fmtExplain(Explain(v)))
+		if hands != "" {
+			fmt.Fprintf(w, " | hands=%s", hands)
+		}
+		fmt.Fprintf(w, "\n  advise %s\n  grade %s\n  explain %s\n", fmtAdvice(Advise(v)), fmtGrade(GradeChoice(v, c), c), fmtExplain(Explain(v)))
 		var err error
 		switch v.Phase {
 		case game.PhaseBid:
@@ -252,7 +333,9 @@ func identitySmall(w *bufio.Writer, n, i int, cfg searchConfig) {
 			}
 			fmt.Fprintf(w, " bids=%v", bids)
 			if n == 2 {
-				fmt.Fprintf(w, " search=%+v", twoSearch(&v, cfg, uint64(i)<<8|uint64(step), 0.7, func(game.Suit) bool { return true }))
+				stats := twoSearch(&v, cfg, uint64(i)<<8|uint64(step), 0.7, func(game.Suit) bool { return true })
+				st, _ := fmtStats(stats[:]...)
+				fmt.Fprintf(w, " search=[%s]", st)
 			}
 			err = d.Bid(s, bids[lv])
 		case game.PhaseTrump:
@@ -262,9 +345,13 @@ func identitySmall(w *bufio.Writer, n, i int, cfg searchConfig) {
 			}
 			fmt.Fprintf(w, " trumps=%v", suits)
 			if n == 2 {
-				fmt.Fprintf(w, " search=%+v", twoSearch(&v, cfg, uint64(i)<<8|uint64(step), 0.7, func(game.Suit) bool { return true }))
+				stats := twoSearch(&v, cfg, uint64(i)<<8|uint64(step), 0.7, func(game.Suit) bool { return true })
+				st, _ := fmtStats(stats[:]...)
+				fmt.Fprintf(w, " search=[%s]", st)
 			} else {
-				fmt.Fprintf(w, " search=%+v", soloSearch(&v, cfg, uint64(i)<<8|uint64(step), func(game.Suit) bool { return true }))
+				stats := soloSearch(&v, cfg, uint64(i)<<8|uint64(step), func(game.Suit) bool { return true })
+				st, _ := fmtStats(stats[:]...)
+				fmt.Fprintf(w, " search=[%s]", st)
 			}
 			err = d.ChooseTrump(s, suits[lv])
 		case game.PhasePlay:
@@ -274,7 +361,8 @@ func identitySmall(w *bufio.Writer, n, i int, cfg searchConfig) {
 			}
 			fmt.Fprintf(w, " legal=%v cards=%v", v.Legal, cards)
 			if len(v.Legal) > 1 {
-				fmt.Fprintf(w, " search=%s", fmtResults(smallSearchPlay(&v, cfg, uint64(i)<<8|uint64(step), 0.2)))
+				res, _ := fmtResults(smallSearchPlay(&v, cfg, uint64(i)<<8|uint64(step), 0.2))
+				fmt.Fprintf(w, " search=%s", res)
 			}
 			err = d.Play(s, cards[lv])
 		}

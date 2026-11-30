@@ -33,7 +33,8 @@
 }
 
 .rule:not(.mine) .ss.red,
-.rv-text .ss.red {
+.rv-text .ss.red,
+.rv-more .ss.red {
   color: #ff7a85;
 }
 
@@ -2674,20 +2675,38 @@
   color: var(--ink-2);
 }
 
+/* The Spelanalyse's list reads larger; the replay's box under the table
+   keeps its size, so the hands and the step bar stay in view. */
+.rv-moment .rv-text {
+  font-size: 16px;
+}
+
 .rv-text b {
   color: var(--ink);
+}
+
+/* The details of a moment, under its key sentence: smaller and lighter. */
+.rv-more {
+  grid-column: 1;
+  font-size: 12.5px;
+  color: var(--ink-2);
 }
 
 .rv-sum {
   grid-column: 1;
   font-size: 12.5px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+/* The line of figures apart from the details above it. */
+.rv-more + .rv-sum {
+  margin-top: 3px;
 }
 
 .rv-moment .icon {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 2;
   width: 18px;
   height: 18px;
   color: var(--ink-3);
@@ -2801,7 +2820,7 @@
 
 .rp-moment > .rp-why {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
 }
 
 .rp-choices {

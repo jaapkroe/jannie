@@ -2,6 +2,8 @@ package bot
 
 import (
 	"math/rand/v2"
+	"slices"
+	"strings"
 
 	"jannie/games/klaverjas/game"
 )
@@ -28,13 +30,19 @@ type Grade struct {
 	Obvious Choice  // the rule-based option, when Gain > 0
 	Text    string  // the hint for Better (Lost > 0) or for the choice (Gain > 0)
 	Nat     float64 // a bid to play: the chance of going nat
-	// What the choice and the option it is measured against (Better or
-	// Obvious) led to, when Lost or Gain is set: Lost is Other's score
-	// difference minus Played's, Gain the other way round.
-	Played, Other Outcome
-	// A fout, when Fault.Points > 0: the choice lost points and the
-	// rule-based option was clearly better than it as well.
+	// A fout (Kind KindFault): the rule-based option.
 	Fault Fault
+	// How the review shows the choice; with a kind, the reason it gives,
+	// about the pair of options the kind is judged on, in layers: Why, one
+	// key sentence without numbers ("" without one); Fact, the facts of the
+	// position the list shows with it (a rule's second sentence); More, the
+	// other details, each a short fact; and the figures under them. A
+	// listed choice has Fact, or a rule's or hint's Why.
+	Kind Kind
+	Why  string
+	Fact string
+	More []string
+	Line Line
 	// Every option as the search found it, for the replay's analysis: as
 	// Explain's options without a card's parts and reason. Worlds is the
 	// number of sampled deals per option.
@@ -43,23 +51,48 @@ type Grade struct {
 }
 
 // Fault is the rule-based option of a choice that is a fout
-// (games/klaverjas/README.md#spelanalyse-on-the-server): the option the policy plays (the
-// card of the hint's rule, bestTrumpNormal, the bid threshold), the points
-// it brings over the choice, at least faultGain and two paired standard
-// errors, its hint by that rule, and what it led to.
+// (games/klaverjas/README.md#spelanalyse-on-the-server): the option the
+// policy plays (the card of the hint's rule, bestTrumpNormal, the bid
+// threshold) and the points of expected value it brings over the choice.
 type Fault struct {
 	Rule   Choice
 	Points float64
-	Text   string
-	Outcome
 }
 
 // Outcome is what an option leads to, averaged over the sampled deals: the
-// final score of the player's team and of the opponents, and the chance
-// that the one or the other plays and goes nat.
+// final score of the player's team and of the opponents, the chance that
+// the one or the other plays and goes nat, and the points and roem of the
+// hand, the team's minus the opponents', before nat and pit.
 type Outcome struct {
 	Us, Them       float64
 	NatUs, NatThem float64
+	Hand           float64
+}
+
+// Kind is how the review shows a graded choice
+// (games/klaverjas/README.md#spelanalyse-on-the-server): as a fout, a
+// verbeterpunt or a strong move, or not at all.
+type Kind string
+
+// The kinds (see kindOf).
+const (
+	KindNone    Kind = ""             // not listed: neither lost nor gained, or nothing to show
+	KindFault   Kind = "fout"         // lost, and a simple rule of thumb did clearly better
+	KindImprove Kind = "verbeterpunt" // lost, against the better option
+	KindStrong  Kind = "sterk"        // the better option, where the obvious one did clearly worse
+)
+
+// Line is what the review shows under the reason of a choice, about the
+// same pair of options: by how many points and roem the stronger makes the
+// difference with the opponents better for the player's team in the hand
+// (both sides count: a trick of 20 that changes sides moves it by 40),
+// rounded, 0 when that is
+// under handClear or two paired standard errors; for a card with Split
+// also the part of it in the card's own trick, rounded (the later tricks
+// have Hand − Trick, so that the two add up as written).
+type Line struct {
+	Hand, Trick int
+	Split       bool
 }
 
 // strongGain is how many points a choice must gain over the rule-based one
@@ -71,6 +104,48 @@ const strongGain = 10
 // have done clearly better.
 const faultGain = 10
 
+// listedHand is how many points of the hand the pair of a choice must
+// differ by, clearly, for the review to list it on those points.
+const listedHand = 5
+
+// kindOf is the kind of a choice that lost points (lost: Lost > 0) or
+// gained them (Gain > 0), from the figures of its pairs: rule, the
+// rule-based option against the choice (ruleOK false without one, or when
+// it is the choice), and pair, the option the reason compares with it (the
+// better one, or for a strong move the choice against the obvious one).
+// The rule of the kinds is here alone (the owner, 30 November 2026): on
+// expected value, a fout when the rule-based option beats the choice by
+// faultGain and two paired standard errors, else a verbeterpunt; a strong
+// move as GradeChoice finds it. The review lists it only with a reason it
+// can show on its own pair (shows; a fout's: the rule's option against the
+// choice). A fout without one is a verbeterpunt when the better option's
+// pair has one. Lost, Gain and the percentage do not depend on it.
+func kindOf(lost bool, rule pairFacts, ruleOK bool, pair pairFacts) Kind {
+	switch {
+	case !lost && pair.shows(true):
+		return KindStrong
+	case !lost:
+		return KindNone
+	case ruleOK && rule.value >= max(faultGain, 2*rule.valueSE) && rule.shows(false):
+		return KindFault
+	case pair.shows(true):
+		return KindImprove
+	}
+	return KindNone
+}
+
+// shows reports whether the review can show a reason on the pair f:
+// listedHand points of the hand, clearly; a chance of nat named in the
+// stronger option's favour; or, for a reason of the search (search), the
+// playing team nat either way with the roem that differs, where that is
+// the reason (pairReason: no clear difference in the hand, no chance of
+// nat named).
+func (f pairFacts) shows(search bool) bool {
+	us, them := f.natIsNamed()
+	favUs, favThem := us && f.natUs[1] < f.natUs[0], them && f.natThem[1] > f.natThem[0]
+	return f.hand >= listedHand && f.handIsClear() || favUs || favThem || search && f.either.key != "" && !f.handIsClear() && !us && !them
+}
+
 // gradeSearch is the search of Advise on one goroutine: the results do not
 // depend on the number of workers (see chunks), and the server bounds the
 // cores that grading takes by the number of grades it runs at once.
@@ -80,9 +155,11 @@ var gradeSearch = func() searchConfig { c := adviseSearch; c.workers = 1; return
 // A choice loses points when the hint's option is better by more than the
 // hint's tolerance (teachTolerance, or two paired standard errors). It is
 // strong when it is the hint's option, the rule-based policy would have
-// chosen otherwise, and it gains at least strongGain over that. A choice
-// that loses points is a fout when the rule-based option beats it too, by
-// faultGain and two paired standard errors. Without a choice (one legal
+// chosen otherwise, and it gains at least strongGain over that. Its kind
+// says how the review shows it (kindOf). A fout gives the reason of the
+// rule; a verbeterpunt that of the better option against the choice, a
+// strong move that of the choice against the rule-based option (pairReason;
+// a trump choice or bid: its hint's reason). Without a choice (one legal
 // card), or should the search fail, the grade is zero.
 func GradeChoice(v game.View, c Choice) (g Grade) {
 	if v.Turn.Valid() && v.Turn != v.Seat {
@@ -131,11 +208,37 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 	if gap := res[a].mean() - res[i].mean(); gap >= max(teachTolerance, 2*pairSE(res, a, i)) {
 		g.Lost, g.Text = gap, text
 		g.Better.Card = &adv
-		g.Played, g.Other = res[i].outcome(), res[a].outcome()
-		if p >= 0 {
-			if f := res[p].mean() - res[i].mean(); f >= max(faultGain, 2*pairSE(res, p, i)) {
-				g.Fault = Fault{Rule: Choice{Card: &pref}, Points: f, Text: hintText(pref, m.ruleWhy(pref, r)), Outcome: res[p].outcome()}
-			}
+		var rule pairFacts
+		if p >= 0 && p != i {
+			rule = cardFacts(res, p, i)
+		}
+		better := cardFacts(res, a, i)
+		if k := kindOf(true, rule, p >= 0 && p != i, better); k == KindFault {
+			g.Fault = Fault{Rule: Choice{Card: &pref}, Points: rule.value}
+			g.list(k, func() reason {
+				why := textReason(m.ruleWhy(pref, r), "met "+game.CardShortNL(pref), "met "+game.CardShortNL(c), rule)
+				switch r {
+				case ruleSmear:
+					// What each card adds, and the roem a card still out may
+					// add after the rule's: the trick's part of the line.
+					why.more = appendSome(why.more, m.playedAdds(c), m.roemNowFact(pref, c))
+				case ruleSecure, ruleLastWin, ruleSafeWin:
+					// The trick changes hands: where its points go, in the
+					// worth's place among the details, or after it when the
+					// worth is the fact the list keeps.
+					if takes(res[p]) >= swapTakes && takes(res[i]) <= 1-swapTakes {
+						worth, swap := strings.TrimSpace(m.trickWorth(pref)), m.trickSwap(pref, c)
+						if at := slices.Index(why.more, worth); at >= 0 {
+							why.more[at] = swap
+						} else if why.fact == worth {
+							why.more = append([]string{swap}, why.more...)
+						}
+					}
+				}
+				return why
+			}, rule)
+		} else {
+			g.list(k, func() reason { return m.pairReason(res, a, i, better, i) }, better)
 		}
 		return g
 	}
@@ -143,10 +246,66 @@ func gradePlay(v *game.View, c game.Card, seed uint64) Grade {
 		if gain := res[i].mean() - res[p].mean(); gain >= max(strongGain, 2*pairSE(res, i, p)) {
 			g.Gain, g.Text = gain, text
 			g.Obvious.Card = &pref
-			g.Played, g.Other = res[i].outcome(), res[p].outcome()
+			f := cardFacts(res, i, p)
+			g.list(kindOf(false, pairFacts{}, false, f), func() reason { return m.pairReason(res, i, p, f, i) }, f)
 		}
 	}
 	return g
+}
+
+// list gives g kind k and, when the review lists it, the reason why makes
+// in its layers and the figures of the pair f. A reason of the search
+// without a fact of the position is not listed, a key alone included (the
+// owner, 30 November 2026); a rule's or hint's reason is.
+func (g *Grade) list(k Kind, why func() reason, f pairFacts) {
+	if k == KindNone {
+		return
+	}
+	r := why()
+	if r.fact == "" && !r.rule {
+		g.Fault = Fault{}
+		return
+	}
+	g.Kind, g.Why, g.Fact, g.More, g.Line = k, r.key, r.fact, r.more, f.line()
+}
+
+// swapTakes is the share of the deals in which the rule's card must take
+// its trick, and the card played lose it, for a fout's reason to say that
+// the trick's points change sides.
+const swapTakes = 0.9
+
+// takes is the share of r's playouts in which the player's team takes the
+// trick of r's card.
+func takes(r playResult) float64 {
+	return share(r.ev, func(e playEvent) bool { return e.ours.has(r.card) })
+}
+
+// textReason is a reason given as text (a rule's, a trump or bid hint's)
+// in its layers: its first sentence the key, its second the fact; the
+// rest, and the chances of nat of the pair f that are named (natReason, b
+// and w its two options as a detail names them: "met ♦V", "met ♣ als
+// troef", "als je speelt"), the details.
+func textReason(text, b, w string, f pairFacts) reason {
+	ss := sentences(capital(text))
+	r := reason{key: ss[0], rule: true}
+	if len(ss) > 1 {
+		r.fact, r.more = ss[1], ss[2:]
+	}
+	r.more = append(r.more, natReason(b, w, f).all...)
+	return r
+}
+
+// sentences splits text into its sentences, each ending in ". " or at the
+// end.
+func sentences(text string) []string {
+	var out []string
+	for {
+		k := strings.Index(text, ". ")
+		if k < 0 {
+			return append(out, text)
+		}
+		out, text = append(out, text[:k+1]), text[k+2:]
+	}
 }
 
 func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
@@ -166,9 +325,17 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 	if gap := st[best].mean() - st[s].mean(); gap >= max(teachTolerance, 2*st[best].pairSE(st[s], int(s))) {
 		g.Lost, g.Text = gap, trumpText(v, best, st[best])
 		g.Better.Suit = &best
-		g.Played, g.Other = st[s].outcome(), st[best].outcome()
-		if f := st[normal].mean() - st[s].mean(); f >= max(faultGain, 2*st[normal].pairSE(st[s], int(s))) {
-			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: f, Text: trumpText(v, normal, st[normal]), Outcome: st[normal].outcome()}
+		rule, better := optionFacts(st[normal], st[s], int(s)), optionFacts(st[best], st[s], int(s))
+		played := "met " + s.Symbol() + " als troef"
+		if k := kindOf(true, rule, normal != s, better); k == KindFault {
+			g.Fault = Fault{Rule: Choice{Suit: &normal}, Points: rule.value}
+			g.list(k, func() reason {
+				return textReason(trumpWhy(v, normal, st[normal]), "met "+normal.Symbol()+" als troef", played, rule)
+			}, rule)
+		} else {
+			g.list(k, func() reason {
+				return textReason(trumpWhy(v, best, st[best]), "met "+best.Symbol()+" als troef", played, better)
+			}, better)
 		}
 		return g
 	}
@@ -176,7 +343,10 @@ func gradeTrump(v *game.View, s game.Suit, seed uint64) Grade {
 		if gain := st[s].mean() - st[normal].mean(); gain >= max(strongGain, 2*st[s].pairSE(st[normal], int(normal))) {
 			g.Gain, g.Text = gain, trumpText(v, s, st[s])
 			g.Obvious.Suit = &normal
-			g.Played, g.Other = st[s].outcome(), st[normal].outcome()
+			f := optionFacts(st[s], st[normal], int(normal))
+			g.list(kindOf(false, pairFacts{}, false, f), func() reason {
+				return textReason(trumpWhy(v, s, st[s]), "met "+s.Symbol()+" als troef", "met "+normal.Symbol()+" als troef", f)
+			}, f)
 		}
 	}
 	return g
@@ -196,22 +366,27 @@ func gradeBid(v *game.View, play bool, seed uint64) Grade {
 	noise := 2 * yes.pairSE(no, 1)
 	normal := trumpValue(setOf(v.Hand), v.Turned) >= bidThreshold(0.5)
 	chosen, other := yes, no
+	c, o := 0, 1 // their indices: 0 spelen, 1 passen
+	cs, os := "als je speelt", "als je past"
 	if !play {
-		chosen, other = no, yes
+		chosen, other, c, o, cs, os = no, yes, 1, 0, os, cs
 	}
 	switch {
 	case play != best && gap >= max(teachTolerance, noise):
 		g.Lost, g.Text = gap, bidText(v, best, yes)
 		g.Better.Play = &best
-		g.Played, g.Other = chosen.outcome(), other.outcome()
 		// Of two options, the rule's is the better one when it is not the choice.
-		if normal == best && gap >= max(faultGain, noise) {
-			g.Fault = Fault{Rule: g.Better, Points: gap, Text: g.Text, Outcome: g.Other}
+		f := optionFacts(other, chosen, c)
+		k := kindOf(true, f, normal == best, f)
+		if k == KindFault {
+			g.Fault = Fault{Rule: g.Better, Points: gap}
 		}
+		g.list(k, func() reason { return textReason(bidWhy(v, best, yes), os, cs, f) }, f)
 	case play == best && normal != play && gap >= max(strongGain, noise):
 		g.Gain, g.Text = gap, bidText(v, play, yes)
 		g.Obvious.Play = &normal
-		g.Played, g.Other = chosen.outcome(), other.outcome()
+		f := optionFacts(chosen, other, o)
+		g.list(kindOf(false, pairFacts{}, false, f), func() reason { return textReason(bidWhy(v, play, yes), cs, os, f) }, f)
 	}
 	return g
 }

@@ -39,6 +39,18 @@ const ALONE_FOUR = "Terugkijken kan alleen met z'n vieren.";
 const NOT_NOW = 'Dat kan nu niet.';
 const roemTotal = roem => roem.reduce((n, r) => n + r.points, 0);
 
+// listedOK reports whether a moment of the review, or a graded decision it
+// lists, has what games/klaverjas/README.md#the-review says: a key sentence
+// or a fact, or both, details as sentences, the hand's points, when there,
+// at least the 3 a reason names, with a card's part in its trick only
+// beside them; no chance of nat apart from the text.
+const sentence = x => x === undefined || typeof x === 'string' && x.length > 0;
+const listedOK = m => sentence(m.why) && sentence(m.fact)
+  && (m.more === undefined || Array.isArray(m.more) && m.more.length > 0 && m.more.every(x => typeof x === 'string' && x.length > 0))
+  && (m.inHand === undefined || (Number.isInteger(m.inHand) && m.inHand >= 3))
+  && (m.inTrick === undefined || m.inHand !== undefined && Number.isInteger(m.inTrick))
+  && (m.why !== undefined || m.fact !== undefined) && m.nat === undefined && m.natThem === undefined;
+
 let args;
 try {
   args = parseArgs({
@@ -502,9 +514,10 @@ class Player {
       this.check(r.missed.length <= Math.min(3, r.lostN) && r.strong.length <= Math.min(3, r.strongN), 'review lists too many moments');
       for (const m of [...r.missed, ...r.strong]) {
         this.check(m.hand >= 1 && m.hand <= s.handNo && (m.table || m.cards), `review moment ${JSON.stringify(m)}`);
-        this.check(m.us - m.them === m.points && [...m.nat, ...m.natThem].every(p => p >= 0 && p <= 100), `review moment split ${JSON.stringify(m)}`);
+        this.check(listedOK(m), `review moment's reason or figures ${JSON.stringify(m)}`);
       }
-      for (const m of r.strong) this.check(!!m.alt, `strong moment without the obvious option ${JSON.stringify(m)}`);
+      for (const m of r.missed) this.check(!!m.better && !m.alt, `points left without the better option ${JSON.stringify(m)}`);
+      for (const m of r.strong) this.check(!!m.alt && !m.better, `strong moment without the obvious option ${JSON.stringify(m)}`);
       this.check(r.replay.length === s.handNo, `replay of ${r.replay.length} hands after ${s.handNo}`);
       r.replay.forEach((rh, h) => {
         this.checkReplayHand(rh, h + 1);
@@ -551,7 +564,9 @@ class Player {
 
   // A finished hand as the replay shows it: the 32 cards dealt, all played
   // by whoever held them, and this player's graded decisions in it by trick
-  // (0 before the first card), each card one they played in that trick.
+  // (0 before the first card), each card one they played in that trick; a
+  // decision the review lists with its reason and figures, one it does not
+  // list without them.
   checkReplayHand(rh, hand) {
     const dealt = new Set(rh.cards.flat());
     const played = rh.tricks.flatMap(t => t.cards);
@@ -559,7 +574,8 @@ class Player {
     const mine = t => rh.tricks[t - 1]?.cards.find(pc => pc.seat === this.seat)?.card;
     const ok = Array.isArray(rh.choices) && rh.choices.every((d, k) => Number.isInteger(d.trick) && d.trick >= 0 && d.trick <= 8
       && (k === 0 || d.trick >= rh.choices[k - 1].trick)
-      && (d.trick === 0 ? !d.played?.card && (!!d.played?.suit || typeof d.played?.play === 'boolean') : d.played?.card === mine(d.trick)));
+      && (d.trick === 0 ? !d.played?.card && (!!d.played?.suit || typeof d.played?.play === 'boolean') : d.played?.card === mine(d.trick))
+      && (d.better || d.alt ? !(d.better && d.alt) && listedOK(d) : ['why', 'fact', 'more', 'inHand', 'inTrick', 'nat', 'natThem'].every(k => d[k] === undefined)));
     this.check(ok, `choices of hand ${hand}: ${JSON.stringify(rh.choices)}`);
   }
 

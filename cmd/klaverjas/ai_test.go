@@ -57,7 +57,11 @@ func TestBotAI(t *testing.T) {
 					t.Errorf("play advice %+v for legal %v", a, v.Legal)
 				}
 				c := brains[s].Play(v)
-				if g := ai.Grade(v, klaverjasserver.Choice{Card: &c}); g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card || g.Text != a.Text) {
+				g := ai.Grade(v, klaverjasserver.Choice{Card: &c})
+				// A listed decision has a key or a fact; one not listed has
+				// no reason at all.
+				shows, reasoned := g.Why != "" || g.Fact != "", g.Why != "" || g.Fact != "" || len(g.More) > 0 || g.Line.Hand != 0
+				if g.Lost > 0 && (g.Better.Card == nil || *g.Better.Card != *a.Card) || g.Kind != "" && !shows || g.Kind == "" && reasoned {
 					t.Errorf("grade %+v of %v, advice %+v", g, c, a)
 				}
 				err = d.Play(s, c)

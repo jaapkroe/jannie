@@ -42,14 +42,19 @@ type Grade struct {
 	Gain    float64 // a strong choice: gained over Obvious
 	Better  Choice  // the advised option, when Lost > 0
 	Obvious Choice  // the rule-based option, when Gain > 0
-	Text    string  // the hint for Better (Lost > 0) or for the choice (Gain > 0)
 	Nat     float64 // a bid to play: the chance of going nat
-	// What the choice and Better or Obvious led to on average, when Lost or
-	// Gain is set: Lost is Other's Us−Them minus Played's, Gain the reverse.
-	Played, Other Outcome
-	// A fout, when Fault.Points > 0: the choice lost points and the
-	// rule-based option beat it clearly too.
+	// A fout (Kind "fout"): the rule-based option, and the points it
+	// brings over the choice.
 	Fault Fault
+	// How the review shows the decision (see bot.Kind: "fout",
+	// "verbeterpunt", "sterk", or "" for not listed), its reason in layers
+	// (see bot.Grade: a key sentence, the fact the list shows with it, the
+	// other details) and the figures under it.
+	Kind string
+	Why  string
+	Fact string
+	More []string
+	Line Line
 	// Every option as the search found it (value, SE against the best,
 	// outcome; no parts or reason), and the deals sampled per option: the
 	// replay's analysis of the decision.
@@ -58,21 +63,29 @@ type Grade struct {
 }
 
 // Fault is the rule-based option of a choice that is a fout (see
-// bot.Fault): the option, the points it brings over the choice, its hint by
-// its rule and what it leads to.
+// bot.Fault): the option and the points it brings over the choice.
 type Fault struct {
 	Rule   Choice
 	Points float64
-	Text   string
-	Outcome
+}
+
+// Line is what the review shows under the reason of a decision (see
+// bot.Line): the points and roem the stronger option brings more in the
+// hand, 0 when not clear, and for a card (Split) the part of it in the
+// card's own trick.
+type Line struct {
+	Hand, Trick int
+	Split       bool
 }
 
 // Outcome is what an option leads to on average (see bot.Outcome): the
-// final scores of the player's team and of the opponents, and the chance
-// that the one or the other plays and goes nat.
+// final scores of the player's team and of the opponents, the chance that
+// the one or the other plays and goes nat, and the points and roem of the
+// hand, the team's minus the opponents', before nat and pit.
 type Outcome struct {
 	Us, Them       float64
 	NatUs, NatThem float64
+	Hand           float64
 }
 
 // Explanation is the engine's reasoning for one decision, for the

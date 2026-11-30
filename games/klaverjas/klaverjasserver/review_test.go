@@ -72,16 +72,14 @@ func (a *gradeAI) wantReview(i game.Seat) reviewState {
 			w.Trumps[0] += best
 			w.Trumps[1]++
 		}
-		if r.g.Lost > 0 {
+		switch r.g.Kind {
+		case "fout":
 			w.LostN++
-			k := &w.Improvements
-			if r.g.Fault.Points > 0 {
-				k = &w.Faults
-			}
-			k[0] += 10
-			k[1]++
-		}
-		if r.g.Gain > 0 {
+			w.Faults++
+		case "verbeterpunt":
+			w.LostN++
+			w.Improvements++
+		case "sterk":
 			w.StrongN++
 		}
 		if r.c.Play != nil && *r.c.Play && r.g.Nat > riskyNat {
@@ -154,8 +152,9 @@ func TestReviewAtGameOver(t *testing.T) {
 }
 
 // checkMoments checks the listed moments of seat: n of them, in the order
-// played, each with the trick or hand it was decided on; a trump choice
-// that lost points is a fout, with the reason of its rule.
+// played, each with the trick or hand it was decided on and the reason and
+// figures of its grade; a trump choice that lost points is a fout, with
+// the reason of its rule.
 func checkMoments(t *testing.T, seat int, ms []moment, n int, missed bool) {
 	t.Helper()
 	if len(ms) != n {
@@ -165,17 +164,24 @@ func checkMoments(t *testing.T, seat int, ms []moment, n int, missed bool) {
 		if k > 0 && (m.Hand < ms[k-1].Hand || m.Hand == ms[k-1].Hand && m.Trick <= ms[k-1].Trick) {
 			t.Errorf("seat %d: moments out of order: %+v after %+v", seat, m, ms[k-1])
 		}
-		if missed != (m.Better != nil) || m.Points != map[bool]int{true: 10, false: 12}[missed] {
+		if missed != (m.Better != nil) {
 			t.Errorf("seat %d: moment %+v", seat, m)
 		}
-		// The outcomes of the fake grades (fakeLost, fakeGain), weaker
-		// option first.
-		want := moment{Us: 6, Them: -4, Nat: [2]int{42, 25}, NatThem: [2]int{0, 5}}
-		if !missed {
-			want = moment{Us: 6, Them: -6, NatThem: [2]int{10, 0}}
+		// The figures of the fake grades (fakeLost, fakeGain; a fout's
+		// suit without the part in the trick), with the fact and details.
+		want, fact, more := fakeLost, fakeFact, fakeMore
+		switch {
+		case !missed:
+			want = fakeGain
+		case m.Played.Suit != nil:
+			want, fact, more = Line{Hand: fakeLost.Hand}, "", nil
 		}
-		if m.Us != want.Us || m.Them != want.Them || m.Nat != want.Nat || m.NatThem != want.NatThem || m.Us-m.Them != m.Points {
-			t.Errorf("seat %d: moment %+v, want us %d them %d nat %v %v", seat, m, want.Us, want.Them, want.Nat, want.NatThem)
+		got := Line{Hand: m.InHand}
+		if m.InTrick != nil {
+			got.Trick, got.Split = *m.InTrick, true
+		}
+		if got != want || m.Fact != fact || !slices.Equal(m.More, more) {
+			t.Errorf("seat %d: moment %+v, want the figures %+v, fact %q and details %q", seat, m, want, fact, more)
 		}
 		if missed == (m.Alt != nil) || !missed && (m.Alt.Card == nil || *m.Alt.Card == *m.Played.Card) {
 			t.Errorf("seat %d: moment %+v with alternative %+v", seat, m, m.Alt)
@@ -185,8 +191,8 @@ func checkMoments(t *testing.T, seat int, ms []moment, n int, missed bool) {
 			if m.Table == nil || len(m.Table.Cards) != 4 || !slices.Contains(m.Table.Cards, game.Played{Seat: game.Seat(seat), Card: *m.Played.Card}) {
 				t.Errorf("seat %d: card moment %+v without its trick", seat, m)
 			}
-			if m.Why != "de eerste kaart die mag." {
-				t.Errorf("seat %d: reason %q, from %q", seat, m.Why, m.Text)
+			if m.Why != fakeWhy {
+				t.Errorf("seat %d: reason %q", seat, m.Why)
 			}
 		case len(m.Cards) != 8 || m.Trick != 0:
 			t.Errorf("seat %d: trump or bid moment %+v without the hand", seat, m)
@@ -526,18 +532,19 @@ func TestReviewPerHand(t *testing.T) {
 			}
 			g := want[i].g
 			want = slices.Delete(want, i, i+1)
-			switch {
-			case g.Lost > 0:
+			switch g.Kind {
+			case "fout", "verbeterpunt":
 				kinds["missed"]++
-				if d.Better == nil || d.Alt != nil || d.Points != 10 || d.Nat == nil || d.NatThem == nil || d.Text == "" || d.Fault != (g.Fault.Points > 0) {
+				if d.Better == nil || d.Alt != nil || d.InHand != 6 || (d.InTrick != nil) != (g.Kind != "fout") || d.Why == "" || d.Fault != (g.Kind == "fout") {
 					t.Errorf("hand %d: missed %s", rh.Hand, mustJSON(d))
 				}
-			case g.Gain > 0:
+			case "sterk":
 				kinds["strong"]++
-				if d.Better != nil || d.Alt == nil || d.Points != 12 || d.Us != 6 || d.Them != -6 || d.NatThem == nil || *d.NatThem != [2]int{10, 0} || d.Why == "" {
+				if d.Better != nil || d.Alt == nil || d.InHand != 12 || d.InTrick == nil || *d.InTrick != 12 || len(d.More) != 1 || d.Why == "" {
 					t.Errorf("hand %d: strong %s", rh.Hand, mustJSON(d))
 				}
 			default:
+				// A loss too small to be listed reads as a choice without one.
 				kinds["fine"]++
 				if b := string(mustJSON(d)); b != `{"trick":`+fmt.Sprint(d.Trick)+`,"played":`+string(mustJSON(d.Played))+`}` {
 					t.Errorf("hand %d: fine %s", rh.Hand, b)
@@ -552,28 +559,30 @@ func TestReviewPerHand(t *testing.T) {
 
 // TestGradedOrder: the decisions of a hand go by trick, and before the
 // first card a bid before a trump choice; a fout names the rule's option,
-// with its points, outcomes and reason, not the better one; a choice
-// without a loss or a gain has only its trick and the choice, and, asked
-// for with them, the rounded figures of its options. Another hand, or a
-// player without a review, has none: [] on the wire.
+// with its figures and reason, not the better one; a choice the review
+// does not list (no loss or gain, or too small a loss) has only its trick
+// and the choice, and, asked for with them, the rounded figures of its
+// options. Another hand, or a player without a review, has none: [] on the
+// wire.
 func TestGradedOrder(t *testing.T) {
 	t.Parallel()
 	rv := &review{}
-	clubs, hearts, spades, no := game.Clubs, game.Hearts, game.Spades, false
+	clubs, hearts, spades, yes, no := game.Clubs, game.Hearts, game.Spades, true, false
 	cards := game.MustParseCards("7S AS")
 	before, first, second := &game.View{HandNo: 2}, &game.View{HandNo: 2, Tricks: []game.Trick{}}, &game.View{HandNo: 2, Tricks: make([]game.Trick, 1)}
 	rv.keep(second, Choice{Card: &cards[0]}, Grade{Stake: 20, Worlds: 400, Options: []Option{
 		{Choice: Choice{Card: &cards[0]}, Value: -3.04, SE: 1.26, Outcome: Outcome{NatUs: 0.12345}},
 		{Choice: Choice{Card: &cards[1]}, Value: -2.96, Outcome: Outcome{NatThem: 0.0004}}}})
 	rv.keep(before, Choice{Suit: &hearts}, Grade{Stake: 20, Lost: 10, Better: Choice{Suit: &clubs},
-		Played: fakeLost[0], Other: fakeLost[1], Text: "Kies ♣ als troef: de eerste kleur die mag.",
-		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4, Text: "Kies ♠ als troef: " + fakeRule, Outcome: Outcome{Us: 68, Them: 95.6, NatUs: 0.2}}})
+		Fault: Fault{Rule: Choice{Suit: &spades}, Points: 14.4}, Kind: "fout", Why: fakeRule, More: []string{"Daarnaast heb je drie azen."}, Line: Line{Hand: 11}})
 	rv.keep(first, Choice{Card: &cards[1]}, Grade{Stake: 20, Gain: 12, Obvious: Choice{Card: &cards[0]},
-		Played: fakeGain[0], Other: fakeGain[1], Text: "Speel ♠A: de eerste kaart die mag."})
-	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20})
+		Kind: "sterk", Why: fakeWhy, Fact: fakeFact, More: fakeMore, Line: Line{Hand: 9, Trick: 0, Split: true}})
+	rv.keep(before, Choice{Play: &no}, Grade{Stake: 20, Lost: 6, Better: Choice{Play: &yes}})
 	want := `[{"trick":0,"played":{"play":false}},` +
-		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"points":14,"us":8,"them":-6,"nat":[42,20],"natThem":[0,0],"why":"zo kiest de vuistregel.","text":"Kies ♠ als troef: zo kiest de vuistregel."},` +
-		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"points":12,"us":6,"them":-6,"nat":[0,0],"natThem":[10,0],"why":"de eerste kaart die mag.","text":"Speel ♠A: de eerste kaart die mag."},` +
+		`{"trick":0,"played":{"suit":"H"},"better":{"suit":"S"},"fault":true,"why":"Zo kiest de vuistregel.","more":["Daarnaast heb je drie azen."],"inHand":11},` +
+		`{"trick":1,"played":{"card":"AS"},"alt":{"card":"7S"},"why":"Met de eerste kaart die mag halen jullie meer.",` +
+		`"fact":"De eerste kaart is de hoogste die er nog is.",` +
+		`"more":["Jullie halen meer in 60% van de gevallen met de eerste kaart, tegen 40% met de andere."],"inHand":9,"inTrick":0},` +
 		`{"trick":2,"played":{"card":"7S"}}]`
 	if got := string(mustJSON(rv.choicesIn(2, false))); got != want {
 		t.Errorf("hand 2:\n got  %s\n want %s", got, want)
