@@ -47,6 +47,17 @@ podman stop kj-dev-18200
 A simulation plays only its own game: a klaverjas server answers toepen's
 messages with "Dat bericht ken ik niet.", and the other way round.
 
+For a game with an app (`APP_ID` in its `<game>.mk`), `make e2e` then plays
+the same simulation against the game's engine
+([docs/app.md, "The engine"](../../docs/app.md#the-engine)): `engine.mjs`
+loads the engine of an app bundle in Node and gives the simulation the
+app's `EngineSocket` as its `WebSocket`. By hand:
+
+```sh
+scripts/app-bundle klaverjas
+node test/e2e/engine.mjs build/app/klaverjas/www test/e2e/sim.mjs [the simulation's flags]
+```
+
 ## sim.mjs (klaverjas)
 
 It plays klaverjas: its players choose a trump suit, *spelen* or *passen*,

@@ -5,7 +5,9 @@
 # reachable from the host. Module and build caches live in two podman volumes.
 # KJ_GO_NAME names the container; KJ_GO_DETACH=1 runs it in the background
 # (scripts/dev-server); KJ_GO_ENV names variables of the environment to pass
-# in (make admin-dev).
+# in (make admin-dev; scripts/app-bundle: GOOS and GOARCH, to build for
+# js/wasm); KJ_GO_EXEC runs another program of the image instead of go
+# (scripts/app-bundle: cat of the toolchain's wasm_exec.js).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "$PWD/" in
@@ -23,4 +25,4 @@ exec podman run --rm "$mode" ${tty:+"$tty"} $env --network host \
   -v "$root":/src -v klaverjas-gocache:/go -v klaverjas-gobuild:/root/.cache \
   -e GOFLAGS=-buildvcs=false -e GOTOOLCHAIN=local -e CGO_ENABLED=0 \
   -w "/src$rel" ${KJ_GO_NAME:+--name "$KJ_GO_NAME"} \
-  "$img" go "$@"
+  "$img" "${KJ_GO_EXEC:-go}" "$@"

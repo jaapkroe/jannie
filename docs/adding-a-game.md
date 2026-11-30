@@ -47,6 +47,7 @@ folder:
 ```
 games/G/
   G.mk                the settings: TITLE, VERB, SITE, ADDR, DEV_PORT, E2E_PORT, E2E_SIM
+                      (and APP_NAME, APP_ID for an app, docs/app.md)
   README.md           its design: rules as implemented, options, Go APIs, protocol and screens
   G/ Gbot/ Gserver/   its Go packages, jannie/games/G/… (jannie/extra/G/… in the overlay)
   cmd/G/              the server's main package: the AI adapter and platform/serve

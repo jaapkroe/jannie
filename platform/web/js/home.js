@@ -289,7 +289,8 @@ function buildLobby() {
     h('div', { class: 'lb-col' }, E.lbOpts)), E.lbFoot);
 }
 
-const link = () => `${location.origin}/${app.code}`;
+// In an app the link is the server's (KJ_APP.server), whose site opens the table.
+const link = () => `${globalThis.KJ_APP?.server || location.origin}/${app.code}`;
 
 async function copyLink() {
   sound.play('click');
@@ -351,6 +352,8 @@ export function renderLobby(s, fresh = false) {
     : (free ? 'tik op een lege plaats om daar te gaan zitten' : 'de tafel is vol');
   E.lbCount.textContent = `${taken} van de ${n} plaatsen bezet · ${tip}`;
   E.lbHint.textContent = codeHint(s, host, free, bots);
+  // A room on an app's engine is on this device alone: no code to pass on.
+  E.lbCodeCard.hidden = app.engine;
 
   const key = JSON.stringify([s.opts, host]);
   if (key !== lastOptsKey) {

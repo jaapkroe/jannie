@@ -147,7 +147,7 @@ the layout; `docs/` and `games/<game>/README.md` are the design.
 ```sh
 make test       # go vet, go test -short, node --test, scripts/deploy-test; ~2 min cold, ~10 s warm
 make test-all   # every Go test (-timeout 60m), including the bot arenas: sterk beats normaal beats makkelijk
-make e2e        # full games over the websocket against each game's server, -fast (GAME=… for one)
+make e2e        # full games over the websocket against each game's server, -fast (GAME=… for one), and against its app's engine
 scripts/go test -run '^$' -bench . ./games/klaverjas/bot ./games/klaverjas/game  # CPU per decision, per hand
 scripts/go test -run '^$' -bench . ./games/klaverjas/klaverjasserver ./platform/server  # a match's cost at the table
 scripts/go test -run PerfWire -v ./games/klaverjas/klaverjasserver -args -perf.wire     # what one connection receives
@@ -213,8 +213,18 @@ needs a state to stay (`holdHook` in `app-lib.mjs`), and give the hand
 summary by hand the countdown a table of more people has
 (`countdownPatch`).
 
-`app-screens.mjs`, `app-play.mjs`, `app-checks.mjs` and `app-perf.mjs` are
-klaverjas's. `app-lib.mjs` has the helpers every game's browser script
+`app-mobile.mjs` checks klaverjas as in its app (docs/app.md#checks): the
+bundle of `scripts/app-bundle` served on 18131, `KJ_APP` set as a native
+shell sets it, games against bots on the engine, a table on the server:
+
+```sh
+APP_SERVER=http://127.0.0.1:18300 scripts/app-bundle klaverjas
+GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
+cd test/ui && node app-mobile.mjs
+```
+
+`app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs` and
+`app-mobile.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
 shares (pages and viewports, presses and waits, `holdHook`, screenshots,
 a script's flows per viewport) and `site.mjs` a static server of one
 game's site; a new script uses them and keeps only its own flows. The

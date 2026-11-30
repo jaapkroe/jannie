@@ -1,0 +1,161 @@
+// The app's own part of the shell (docs/app.md#the-page-in-the-app):
+// main.js imports it only inside an app, whose native shell sets
+// globalThis.KJ_APP before the page's scripts run. A game against bots
+// that starts at once (Snel spelen, Oefenen, a lesson) plays on the engine
+// in a worker; a table with other people plays on the server.
+
+const CONNECTING = 0;
+const OPEN = 1;
+const CLOSING = 2;
+const CLOSED = 3;
+
+// EngineSocket has what main.js and the e2e simulator use of a WebSocket,
+// over a connection to the engine. connect(recv, closed) opens one and
+// gives (or promises) {send(text), close()}, or null when it could not;
+// recv(text) gets each message, and closed() is called once it ends.
+export class EngineSocket {
+  static CONNECTING = CONNECTING;
+  static OPEN = OPEN;
+  static CLOSING = CLOSING;
+  static CLOSED = CLOSED;
+
+  constructor(connect) {
+    this.readyState = CONNECTING;
+    this.onopen = this.onmessage = this.onclose = this.onerror = null;
+    this.handle = null;
+    this.early = []; // messages that came before the open was told
+    let h;
+    try {
+      h = connect(text => this.recv(text), () => this.ended(1000));
+    } catch {
+      h = null;
+    }
+    Promise.resolve(h).then(h => this.opened(h), () => this.ended(1006));
+  }
+
+  opened(h) {
+    if (!h) return this.ended(1006);
+    if (this.readyState !== CONNECTING) {
+      try { h.close(); } catch { /* already closed */ }
+      return;
+    }
+    this.handle = h;
+    this.readyState = OPEN;
+    this.onopen?.({ type: 'open' });
+    const early = this.early;
+    this.early = null;
+    for (const text of early) this.recv(text);
+  }
+
+  recv(text) {
+    if (this.early) this.early.push(text);
+    else if (this.readyState === OPEN) this.onmessage?.({ type: 'message', data: text });
+  }
+
+  ended(code) {
+    if (this.readyState === CLOSED) return;
+    this.readyState = CLOSED;
+    this.handle = null;
+    this.onclose?.({ type: 'close', code, reason: '', wasClean: code === 1000 });
+  }
+
+  send(text) {
+    if (this.readyState !== OPEN) throw new Error('EngineSocket is not open');
+    this.handle.send(String(text));
+  }
+
+  close() {
+    if (this.readyState >= CLOSING) return;
+    const h = this.handle;
+    this.readyState = CLOSING;
+    if (h) h.close();
+    else this.ended(1000); // still connecting: opened() closes it when it comes
+  }
+}
+
+// The worker that runs the engine, started with the first game on it and
+// again after it failed or the engine stopped. The page fetches Go's
+// wasm_exec.js, the worker's script and the engine itself, and starts the
+// worker from a blob of the two scripts, so the worker loads nothing (an
+// app's custom scheme need not serve a worker). One that fails before any
+// game opened on it (a WebView that cannot run the engine) is not started
+// again: each try would fetch the engine anew. Its messages are {op, id,
+// data}: boot (the engine's bytes) and open, send and close to it; open
+// (data: whether it opened), msg and close from it.
+let worker = null; // a promise of it
+let broken = false; // a worker failed before any game opened on it: this device runs no engine
+let nextId = 1;
+const conns = new Map(); // id -> {recv, closed, opened}
+
+function failAll() {
+  const all = [...conns.values()];
+  conns.clear();
+  for (const c of all) {
+    c.opened(null);
+    c.closed();
+  }
+}
+
+function startWorker() {
+  const get = f => fetch(new URL('../' + f, import.meta.url)).then(r => {
+    if (!r.ok) throw new Error(`${f}: ${r.status}`);
+    return r;
+  });
+  const mine = Promise.all([
+    get('wasm_exec.js').then(r => r.text()),
+    get('engine-worker.js').then(r => r.text()),
+    get('engine.wasm').then(r => r.arrayBuffer()),
+  ]).then(([go, own, wasm]) => {
+    const url = URL.createObjectURL(new Blob([go, '\n', own], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    let used = false;
+    const fail = () => {
+      if (!used) broken = true;
+      if (worker === mine) worker = null;
+      w.terminate();
+      URL.revokeObjectURL(url);
+      failAll();
+    };
+    w.onmessage = ({ data: { op, id, data } }) => {
+      if (op === 'stopped') return fail();
+      const c = conns.get(id);
+      if (!c) return;
+      if (op === 'open') {
+        if (data) used = true;
+        else conns.delete(id);
+        c.opened(data ? {
+          send: text => w.postMessage({ op: 'send', id, data: text }),
+          close: () => w.postMessage({ op: 'close', id }),
+        } : null);
+      } else if (op === 'msg') c.recv(data);
+      else if (op === 'close') {
+        conns.delete(id);
+        c.closed();
+      }
+    };
+    w.onerror = fail;
+    w.postMessage({ op: 'boot', wasm, fast: !!globalThis.KJ_APP?.fast }, [wasm]);
+    return w;
+  });
+  return mine;
+}
+
+function workerConnect(recv, closed) {
+  if (broken) return null;
+  worker ??= startWorker();
+  const id = nextId++;
+  return new Promise(opened => {
+    conns.set(id, { recv, closed, opened });
+    worker.then(w => w.postMessage({ op: 'open', id }), () => {
+      worker = null;
+      broken = true;
+      failAll();
+    });
+  });
+}
+
+// The socket for a game on the engine ('engine') or the server ('server').
+export function socket(where) {
+  if (where === 'engine') return new EngineSocket(workerConnect);
+  return new WebSocket(globalThis.KJ_APP.server.replace(/^http/, 'ws') + '/ws');
+}

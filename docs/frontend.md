@@ -31,7 +31,9 @@ is imported when first needed: the shell's `call.js` once another person
 sits at the table and `chart.js` with the first score chart
 ([The score chart](#the-score-chart)), and a game's own extras (klaverjas's handleiding
 `manual.js` and `why.js`, toepen's score sheet), so a page load never
-fetches them.
+fetches them. `mobile.js` is imported only inside an app, which has no
+budget: its files are on the device
+([app.md, "The page in the app"](app.md#the-page-in-the-app)).
 `test/sites.test.mjs` counts it from index.html and the static imports.
 That is a first visit, or the first after a deploy that changed a
 stylesheet or script. Later visits ask for the page and the websocket: a
@@ -431,6 +433,9 @@ your answer. Leaving while offline sends `join` (with the seat
 token) + `leave` over a short-lived connection of its own once the network
 is back. A rejoin of a page in the call joins it again
 with a new session (the server ended the old one with its connection).
+In an app the connection moves between the engine and the server, and
+opens only for the first message
+([app.md, "The page in the app"](app.md#the-page-in-the-app)).
 
 As each connection opens, before the rejoin, the page sends a `ping`; every
 `pong` names the server's version. A page whose server has changed since its

@@ -111,7 +111,7 @@ mkdir -p "$repo/extra/proef/test"
 sed -e 's/^TITLE = .*/TITLE = Proef/' -e 's/^VERB = .*/VERB = proeven/' \
   -e 's/^SITE = .*/SITE = proef.example/' -e 's/^ADDR = .*/ADDR = 127.0.0.1:8997/' \
   -e 's/^DEV_PORT = .*/DEV_PORT = 18997/' -e 's/^E2E_PORT = .*/E2E_PORT = 18998/' \
-  -e 's|^E2E_SIM = .*|E2E_SIM = extra/proef/test/e2e.mjs|' \
+  -e 's|^E2E_SIM = .*|E2E_SIM = extra/proef/test/e2e.mjs|' -e '/^APP_[A-Z]* = /d' \
   "$root/games/klaverjas/klaverjas.mk" > "$repo/extra/proef/proef.mk"
 touch "$repo/extra/proef/test/proef.test.mjs"
 for stub in podman systemctl journalctl node scripts/pod-check; do
@@ -131,10 +131,11 @@ printf 'case "$1 $2 ${STUB_SINCE:-}" in "--user show "?*) echo "$STUB_SINCE" ;; 
 STUB_RUNNING=true STUB_SINCE=@4102444800
 export STUB_RUNNING STUB_SINCE
 # The server from source, with the game it was asked for; the Go toolchain
-# (make admin-dev), with the variables it is to pass in.
+# (make admin-dev), with the variables it is to pass in; an app's bundle.
 printf '#!/bin/sh\necho "GAME=${GAME:-} dev-server $*" >> "%s"\n' "$calls" > "$repo/scripts/dev-server"
 printf '#!/bin/sh\necho "go $* (${KJ_GO_ENV:-}: ${ADMIN_AUTH:-} ${ADMIN_EXCLUDE:-})" >> "%s"\n' "$calls" > "$repo/scripts/go"
 chmod +x "$repo/scripts/go"
+printf '#!/bin/sh\necho "app-bundle $*" >> "%s"\n' "$calls" > "$repo/scripts/app-bundle"
 # curl fails when its arguments hold $FAIL_CURL (an address that does not answer).
 # /api/health answers $HEALTH, from the $HEALTH_FROM-th time it is asked on (1
 # when unset), counted in $tmp/health.n; nothing when $HEALTH is empty.
@@ -149,7 +150,7 @@ printf '#!/bin/sh\n' > "$tmp/bin/sleep"
 # instead of the one handed down shows in the tags.
 printf '#!/bin/sh\nn=$(($(cat "%s" 2>/dev/null || echo 0) + 1))\necho "$n" > "%s"\nprintf "20261109-%%06d\\n" "$n"\n' \
   "$tmp/date.n" "$tmp/date.n" > "$tmp/bin/date"
-chmod +x "$repo/scripts/dev-server" "$tmp/bin/curl" "$tmp/bin/loginctl" "$tmp/bin/sleep" "$tmp/bin/date"
+chmod +x "$repo/scripts/dev-server" "$repo/scripts/app-bundle" "$tmp/bin/curl" "$tmp/bin/loginctl" "$tmp/bin/sleep" "$tmp/bin/date"
 git() { command git -C "$repo" -c init.defaultBranch=main -c user.name=deploy-test \
   -c user.email=deploy-test@localhost -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
 # Runs make in the repository with the stubs first on PATH; $calls holds what it
@@ -163,9 +164,11 @@ setting() {
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
+# A game with an app sets both of these, one without it neither (docs/app.md).
+optional='APP_NAME APP_ID'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
-  for v in $settings; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
+  for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
 done
 val() { cat "$tmp/set/$1.$2"; }
 # The folder of game $1 in the throwaway repository, games/<game> or extra/<game>.
@@ -215,7 +218,7 @@ for g in $games; do
   # and nothing after the value, whose spaces would end up in units and URLs.
   expect "$(folder "$g")/$g.mk: settings only, as NAME = value" "" \
     "$(grep -v -E '^(#.*)?$' "$repo/$(folder "$g")/$g.mk" \
-      | grep -v -E "^($(echo $settings | tr ' ' '|')) = ([^ ].*)?[^ ]\$" || true)"
+      | grep -v -E "^($(echo $settings $optional | tr ' ' '|')) = ([^ ].*)?[^ ]\$" || true)"
   for v in $settings; do
     expect "$g: $v is set" 1 "$(holds [ -n "$(val "$g" "$v")" ])"
   done
@@ -225,6 +228,12 @@ for g in $games; do
   done
   expect "$g: SITE a host name" 1 "$(val "$g" SITE | grep -c '^[a-z0-9.-]*\.[a-z]*$' || true)"
   expect "$g: E2E_SIM a path" 1 "$(val "$g" E2E_SIM | grep -c '^[A-Za-z0-9_./-]*$' || true)"
+  an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID)
+  expect "$g: APP_NAME and APP_ID both or neither" 1 "$(holds [ "${an:+set}" = "${ai:+set}" ])"
+  # The ID of an app on Android and iOS: what both take, no hyphen (Android)
+  # and no underscore (iOS).
+  [ -z "$(val "$g" APP_ID)" ] ||
+    expect "$g: APP_ID an app ID, as a.b.c in lower case" 1 "$(val "$g" APP_ID | grep -c -E '^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$' || true)"
   # Only the reverse proxy, on the same machine, may reach a pod.
   addr=$(val "$g" ADDR) p=${addr##*:}
   case $p in '' | *[!0-9]*) p=0 ;; esac
@@ -234,8 +243,8 @@ for g in $games; do
   expect "$g: DEV_PORT 10000 + ADDR's port" $((10000 + p)) "$(val "$g" DEV_PORT)"
   expect "$g: E2E_PORT 10001 + ADDR's port" $((10001 + p)) "$(val "$g" E2E_PORT)"
 done
-for v in SITE ADDR TITLE; do
-  expect "every game's own $v" "" "$(for g in $games; do val "$g" $v; done | sort | uniq -d)"
+for v in SITE ADDR TITLE APP_NAME APP_ID; do
+  expect "every game's own $v" "" "$(for g in $games; do val "$g" $v; done | grep . | sort | uniq -d)"
 done
 expect "every game's own ports" "" \
   "$(for g in $games; do a=$(val "$g" ADDR); echo "${a##*:}"; val "$g" DEV_PORT; val "$g" E2E_PORT; done | sort | uniq -d)"
@@ -582,10 +591,12 @@ for g in $games; do
   expect "make status: $g's address" 1 "$(grep -c "^http://$(val "$g" ADDR) " "$tmp/out" || true)"
 done
 run e2e
-expect "make e2e: every game's simulation against its server from source" "$(for g in $games; do
+expect "make e2e: every game's simulation against its server from source, then its app's engine" "$(for g in $games; do
     p=$(val "$g" E2E_PORT)
     echo "GAME=$g dev-server $p -fast"; echo "node $(val "$g" E2E_SIM) http://127.0.0.1:$p"
-    echo "podman stop -t 3 kj-dev-$p"; done)" "$(steps)"
+    echo "podman stop -t 3 kj-dev-$p"
+    [ -z "$(val "$g" APP_ID)" ] || { echo "app-bundle $g"; echo "node test/e2e/engine.mjs build/app/$g/www $(val "$g" E2E_SIM)"; }
+  done)" "$(steps)"
 run dev GAME="$first"
 p=$(val "$first" DEV_PORT)
 expect "make dev GAME=$first" "$(printf '%s\n' "GAME=$first dev-server $p" "podman logs -f kj-dev-$p" \
