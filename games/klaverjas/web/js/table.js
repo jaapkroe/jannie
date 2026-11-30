@@ -2363,18 +2363,19 @@ const KIND_INFO = [
 const STRONG_INFO = 'Sterke zet (wit): de beste keuze, terwijl de keuze van een vuistregel minstens 10 punten minder opleverde, met de kans op nat meegerekend.';
 const LIST_INFO = 'In de lijst en de tellingen staan de zetten die in dit potje minstens 5 punten scheelden, de zetten waarbij jullie met de betere keuze duidelijk minder vaak nat gingen of de tegenstanders duidelijk vaker, en de zetten waarbij een koppel toch nat ging en de roem verschilde. Het percentage telt ook de kleinere verschillen en de kans op nat mee.';
 const LINE_INFO = [
-  'De laatste regel bij een zet zegt hoeveel groter het verschil in punten en roem met de tegenstanders in dit potje wordt met de betere keuze, zonder nat. Bij een kaart staat erbij hoeveel daarvan in deze slag valt en hoeveel in de latere slagen.',
-  'Het verschil telt naar beide kanten. Gaat een slag van 20 punten naar jullie in plaats van naar de tegenstanders, dan wordt het verschil 40 punten groter.',
-  'Verandert de kans op nat duidelijk, dan staat dat in de uitleg, met de kans bij beide keuzes. Gaat een koppel nat, dan krijgt het andere koppel alle punten en roem van het potje.',
+  'Bij een zet in de lijst staat waarom de andere keuze beter was, met wat je aan tafel kon zien. Tik op de zet: bij het terugkijken staat ook hoe vaak het gebeurt, de kans op nat en hoeveel beter het verschil in punten en roem met de tegenstanders in dit potje voor jullie wordt met de betere keuze, zonder nat. Bij een kaart staat erbij hoeveel daarvan in deze slag valt en hoeveel in de latere slagen.',
+  'Het verschil telt naar beide kanten. Gaat een slag van 20 punten naar jullie in plaats van naar de tegenstanders, dan wordt het verschil 40 punten beter voor jullie.',
+  'Verandert de kans op nat duidelijk, dan staat dat erbij, met de kans bij beide keuzes. Gaat een koppel nat, dan krijgt het andere koppel alle punten en roem van het potje.',
 ];
 
 // The suit and rank codes of a card as the texts write it ("♦V": D, Q).
 const SUIT_OF = Object.fromEntries(Object.entries(SUITS).map(([code, s]) => [s.symbol, code]));
 const RANK_OF = Object.fromEntries(Object.entries(RANKS).map(([code, shown]) => [shown, code]));
 
-// The layers of a review moment after its first (the heading line and the
-// key sentence): its details, smaller, and its line of figures, each
-// left out when empty.
+// The layers of a moment in the replay after its first (the heading line,
+// the key sentence and the fact): its other details, smaller, and its line
+// of figures, each left out when empty. The list shows the first layer
+// alone.
 const momentRest = m => [
   momentMore(m) ? h('span', { class: 'rv-more' }, spoken(momentMore(m))) : null,
   outcomeLine(m) ? h('span', { class: 'rv-sum' }, spoken(outcomeLine(m))) : null,
@@ -2424,13 +2425,17 @@ function openReview() {
   const prev = reviewHistory(r);
   const row = (label, value, ib = null) => h('tr', {}, h('th', {}, label, ib), h('td', {}, value));
   const lost = kindLines(r.faults, r.improvements).map(k => h('span', { class: 'rv-kind ' + k.kind, text: k.text }));
+  // What a key on nat means, the list gives once: at the first moment
+  // that has it, in the order shown.
+  let meant = false;
+  const means = m => !meant && !!m.means && (meant = true);
   const moments = (title, list, total, line) => (list?.length ? h('section', { class: 'rv-sec' },
     h('h3', {}, title, total > list.length ? h('small', { text: ` · de ${list.length > 1 ? list.length + ' ' : ''}grootste van ${total}` }) : null),
     h('ul', { class: 'rv-list' }, list.map(m => h('li', {},
       h('button', {
         class: 'rv-moment ' + momentKind(m), type: 'button', disabled: !r.replay?.some(x => x.hand === m.hand),
         title: 'Tik om dit potje terug te kijken', onclick: () => openReplay(s, { hands: r.replay, moment: m, owner: 'review' }),
-      }, h('span', { class: 'rv-where', text: momentWhere(m) }), line(m), ...momentRest(m), icon('forward')))))) : null);
+      }, h('span', { class: 'rv-where', text: momentWhere(m) }), line(m), icon('forward')))))) : null);
   const sp = r.speed;
   openModal({
     id: 'review', title: 'Jouw spelanalyse', cls: 'm-review', body: [
@@ -2477,10 +2482,10 @@ function openReview() {
           sp.others ? row('Anderen per zet', timeText(sp.others.median)) : null,
           sp.others ? row('Jij wachtte op de anderen', timeText(sp.others.total)) : null))) : null,
       moments('Sterke zetten', r.strong, r.strongN, m => {
-        const l = strongLine(m);
+        const l = strongLine(m, means(m));
         return h('span', { class: 'rv-text' }, h('b', {}, spoken(l.what)), spoken(l.rest));
       }),
-      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, spoken(missedLine(m)))),
+      moments('Laten liggen', r.missed, r.lostN, m => h('span', { class: 'rv-text' }, spoken(missedLine(m, means(m))))),
       r.replay?.length ? h('button', { class: 'btn btn-ghost btn-block rv-replay', type: 'button', onclick: () => openReplay(s, { hands: r.replay, owner: 'review' }) },
         icon('history'), 'Potjes terugkijken') : null,
       prev.length ? h('p', { class: 'rv-prev' }, 'Vorige partijen ', h('b', { text: prev.map(p => `${p}%`).join(' · ') })) : null,

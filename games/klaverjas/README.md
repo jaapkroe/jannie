@@ -1423,7 +1423,7 @@ plays every option out over deals of the unseen cards, what a point is:
 the difference between the two teams' scores, so a point that goes to
 the opponents counts twice and a higher chance of nat costs much, that it
 stays an estimate, and how the percentage, *Laten liggen*, its two kinds,
-*Sterke zet*, the list and the last line of a moment follow: *Laten
+*Sterke zet*, the list and what the replay adds follow: *Laten
 liggen*, the decisions where a better option would have brought more on
 average, the chance of nat counted, differences under 5 points or within
 the calculation's uncertainty not counted; *Fout (rood)*, what a simple
@@ -1437,17 +1437,18 @@ difference in the hand, clearly lowered the player's team's chance of
 nat or raised the opponents', or came in a hand where a team went nat
 either way and the roem differed, while the percentage also counts the
 smaller differences and the chance of nat;
-the last line, how much larger the difference in points and roem with
-the opponents gets in this hand, without nat, for a card with its part
-in this trick and in the later ones, and that the difference counts both
-sides (a trick of 20 points that changes sides moves it by 40); a clear
-change in the chance of nat, in the text with both percentages and what
-nat means), potjes and keuzes, then
+what the replay adds under a moment: how often, the chance of nat when
+it changes clearly, with both percentages and what nat means, and how
+much better the difference in points and roem with the opponents gets
+for the player's team in this hand, without nat, for a card with its
+part in this trick and in the later ones, and that the difference counts
+both sides (a trick of 20 points that changes sides moves it by 40)),
+potjes and keuzes, then
 *Jouw kaarten* (*Boven gemiddeld (+8)*, *Gemiddeld (+1)* within ±4,
 *Onder gemiddeld (−6)*: points per potje, ⓘ), *Sterke zetten*, *Laten
 liggen* (a line per kind with a dot in its colour, *2 fouten* and *9
 verbeterpunten*, counts only, a kind of none left out, else *0*; ⓘ with
-*Laten liggen*, the two kinds, the list and the last line of a moment), *Uitkomen* (*9 van 11 keer de beste kaart*),
+*Laten liggen*, the two kinds, the list and what the replay adds), *Uitkomen* (*9 van 11 keer de beste kaart*),
 *Troefkeuze* (*4 van 5 keer de beste keuze*), *Roem weggegeven* (ⓘ),
 *Roem niet gemeld* (*20 (1 keer)*, ⓘ; only when there was some, so never
 with roem written automatically), and
@@ -1458,20 +1459,15 @@ wachtte op jou 6 min 10 s*, and with other people at the table *Anderen
 per zet* and *Jij wachtte op de anderen* (`timeText`: "0,8 s", "48 s",
 "6 min 10 s"). Below, the listed moments, each with a bar in the colour
 of its kind (red a fout, yellow a verbeterpunt, white a strong move) and
-its kind after the place, then the reason in layers: the choice, the
-better option without a number and the key sentence (`missedLine`, 16 px
-in this list); the details, smaller and lighter (`.rv-more`, in
-`--ink-2`), in the key's place and size when there is no key; and last
-the line of figures (`outcomeLine`, in `--ink-2`). *Potje 2, slag 3 ·
+its kind after the place, then the reason's first layer, all in one
+style (`missedLine`, 16 px in this list): the choice, the better option
+without a number, the key sentence and the fact. *Potje 2, slag 3 ·
 verbeterpunt* over *♦7 gespeeld, ♦V was beter geweest. Met ♦7 maken de
-tegenstanders later vaker roem.*, *Dat gebeurt in 65% van de gevallen
-met ♦7, tegen 22% met ♦V. ♦B en ♦H zijn nog niet gespeeld. …* and *Met
-♦V wordt het verschil met de tegenstanders in dit potje 9 punten groter.
-In deze slag 3 punten kleiner, in de latere slagen 12 groter.* (*…,
-allemaal in deze slag.* or *…, allemaal in de latere slagen.* when a
-part is 0; a trump choice or bid without the parts, *Met ♣ als troef
-wordt het verschil met de tegenstanders in dit potje 12 punten
-groter.*; no line when the hand's points are not clear). *♥ als troef
+tegenstanders later vaker roem. ♦H en ♦B zijn nog niet gespeeld. Houd je
+♦V, dan kan later ♦B ♦V ♦H in één slag vallen.* The list is the summary:
+no percentages, no chance of nat but a key on nat's, no line of figures;
+what a key on nat means it gives once, at the first moment that has it.
+The replay shows the rest ([Terugkijken](#terugkijken)). *♥ als troef
 gekozen, ♣ was beter geweest. …*, *Gepast, spelen was beter geweest. …*;
 a fout names the rule's option and gives its rule; a strong move *Potje
 2, slag 7 · sterke zet* over ***♠8 gespeeld**. Dat was beter dan ♠10, de
@@ -1513,7 +1509,7 @@ verbeterpunten* (the hand's `choices`; a part that is 0 left out, no line withou
 choices and nothing pending), ending in *· nog 2 keuzes in berekening*
 (*· nog 1 keuze …*) while the hand's `pending` is above 0 (owner
 'hand'), with an ⓘ on *Laten liggen*, its two kinds, *Sterke zet*, the
-list and the last line of a moment, as in the Spelanalyse.
+list and what the replay adds, as in the Spelanalyse.
 The trick lies at the seats with every name, whose turn it is marked,
 then "Kees is aan de beurt" or, with the trick complete, the winner's name
 in gold (the card gets no ring, which would look like a verbeterpunt's
@@ -1526,11 +1522,18 @@ every step of that trick, and before the first card the bid and the
 trump choice. A step shows no choice of another trick: no box where the
 trick shown has none. A choice the review lists reads as in the
 Spelanalyse (*Potje 5, slag 3 · fout*, *♠10 gespeeld, ♠A was beter
-geweest. …*, its details and line of figures; *Potje 2, slag 7 · sterke
-zet*, *♠8 gespeeld. Dat was beter dan ♠10, de kaart die een vuistregel
-kiest. …*), at the box's own size, smaller
-than the list's, so that the hands and the bar stay in view on a phone;
-one it does not list has no text.
+geweest. …*; *Potje 2, slag 7 · sterke zet*, *♠8 gespeeld. Dat was beter
+dan ♠10, de kaart die een vuistregel kiest. …*), with what a key on nat
+means, then all the rest: the other details, smaller and lighter
+(`.rv-more`, in `--ink-2`), and last the line of figures (`outcomeLine`,
+in `--ink-2`), *Met ♦V wordt het verschil in dit potje 9 punten beter
+voor jullie. In deze slag 3 punten slechter, in de latere slagen 12
+beter.* (*…, allemaal in deze slag.* or *…, allemaal in de latere
+slagen.* when a part is 0; a trump choice or bid without the parts, *Met
+♣ als troef wordt het verschil in dit potje 12 punten beter voor
+jullie.*; no line when the hand's points are not clear). The box has its
+own size, smaller than the list's, so that the hands and the bar stay in
+view on a phone; a choice the review does not list has no text.
 Every graded decision has the robot on the right of its box (*Analyse
 van de AI*), where it shows: always at game over, in the 'review' replay
 and in a 'hand' replay from the score sheet, and in the 'hand' replay

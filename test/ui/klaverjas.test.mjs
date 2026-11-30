@@ -222,26 +222,30 @@ test('the kinds of a review moment, and how many of each kind', () => {
   assert.deepEqual(kindLines(undefined, undefined), []);
 });
 
-test('a review moment names the choice, the better one and the key sentence, without a number; the details apart', () => {
-  const why = 'Met ♦7 halen jullie vaker de laatste slag.';
-  const more = ['Dat gebeurt in 93% van de gevallen met ♦7, tegen 81% met ♦V.', 'Je maat had de slag al.'];
-  assert.equal(missedLine({ played: { card: 'QD' }, better: { card: '7D' }, why, more }), `♦V gespeeld, ♦7 was beter geweest. ${why}`);
-  assert.equal(momentMore({ why, more }), more.join(' '));
+test('a review moment names the choice, the better one, the key sentence and the fact, without a number; the details apart', () => {
+  const why = 'Houd je ♦V, dan halen jullie vaker de laatste slag.';
+  const fact = 'Je maat had de slag al, dus ♦V hoefde er niet bij.';
+  const more = ['Jullie halen de laatste slag in 93% van de gevallen als je ♦V houdt, tegen 81% als je hem nu speelt.'];
+  assert.equal(missedLine({ played: { card: 'QD' }, better: { card: '7D' }, why, fact, more }), `♦V gespeeld, ♦7 was beter geweest. ${why} ${fact}`);
+  assert.equal(momentMore({ why, fact, more }), more.join(' '));
   assert.equal(missedLine({ played: { suit: 'H' }, better: { suit: 'C' }, why: 'Je hebt de boer.' }), '♥ als troef gekozen, ♣ was beter geweest. Je hebt de boer.');
   assert.equal(missedLine({ played: { play: false }, better: { play: true }, why: 'X.' }), 'Gepast, spelen was beter geweest. X.');
   assert.equal(missedLine({ played: { play: true }, better: { play: false }, why: 'X.' }), 'Gespeeld, passen was beter geweest. X.');
-  // Without a key the details take its place; without either, the heading
-  // alone.
-  assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' }, more: ['A.', 'B.'] }), '♥7 gespeeld, ♥10 was beter geweest. A. B.');
-  assert.equal(momentMore({ more: ['A.', 'B.'] }), '');
+  // A fact without a key; neither: the heading alone.
+  assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' }, fact: 'Je maat had de slag al.' }), '♥7 gespeeld, ♥10 was beter geweest. Je maat had de slag al.');
   assert.equal(missedLine({ played: { card: '7H' }, better: { card: 'TH' } }), '♥7 gespeeld, ♥10 was beter geweest.');
   assert.equal(momentMore({}), '');
+  // What a key on nat means: in the replay always, in the list when asked.
+  const nat = { played: { card: '7D' }, better: { card: 'QD' }, why: 'Met ♦V gaan de tegenstanders vaker nat.',
+    fact: 'De tegenstanders gaan nat in 45% van de gevallen met ♦V, tegen 34% met ♦7.', means: 'Gaan zij nat, dan krijgen jullie alle punten en roem van het potje.' };
+  assert.equal(missedLine(nat), `♦7 gespeeld, ♦V was beter geweest. ${nat.why} ${nat.fact} ${nat.means}`);
+  assert.equal(missedLine(nat, false), `♦7 gespeeld, ♦V was beter geweest. ${nat.why} ${nat.fact}`);
   // A strong move names the option a rule of thumb chooses.
-  assert.deepEqual(strongLine({ played: { card: 'AS' }, alt: { card: '8S' }, why: 'De aas is hoog.' }),
-    { what: '♠A gespeeld', rest: '. Dat was beter dan ♠8, de kaart die een vuistregel kiest. De aas is hoog.' });
+  assert.deepEqual(strongLine({ played: { card: 'AS' }, alt: { card: '8S' }, why: 'De aas is hoog.', fact: 'Alle troeven zijn al gespeeld.' }),
+    { what: '♠A gespeeld', rest: '. Dat was beter dan ♠8, de kaart die een vuistregel kiest. De aas is hoog. Alle troeven zijn al gespeeld.' });
   assert.deepEqual(strongLine({ played: { suit: 'C' }, alt: { suit: 'H' }, why: '' }),
     { what: '♣ als troef gekozen', rest: '. Dat was beter dan ♥, de kleur die een vuistregel kiest.' });
-  assert.deepEqual(strongLine({ played: { play: true }, alt: { play: false }, why: 'X.' }),
+  assert.deepEqual(strongLine({ played: { play: true }, alt: { play: false }, why: 'X.', means: 'Y.' }, false),
     { what: 'Gespeeld', rest: '. Dat was beter dan passen, wat een vuistregel kiest. X.' });
 });
 
@@ -262,21 +266,21 @@ test('the line over a hand counts its choices, strong moves, fouten and verbeter
   assert.equal(handSum(), '');
 });
 
-test('the line under a review moment: how much larger the stronger option makes the difference with the opponents, for a card in this trick and later', () => {
+test('the line under a review moment: how much better the stronger option makes the difference for the player\'s team, for a card in this trick and later', () => {
   const missed = { played: { card: '7D' }, better: { card: 'QD' } };
-  const head = n => `Met ♦V wordt het verschil met de tegenstanders in dit potje ${n}`;
-  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: 3 }), `${head('9\u00a0punten')} groter. In deze slag 3\u00a0punten groter, in de latere slagen 6 groter.`);
-  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: -3 }), `${head('9\u00a0punten')} groter. In deze slag 3\u00a0punten kleiner, in de latere slagen 12 groter.`);
-  assert.equal(outcomeLine({ ...missed, inHand: 11, inTrick: 43 }), `${head('11\u00a0punten')} groter. In deze slag 43\u00a0punten groter, in de latere slagen 32 kleiner.`);
-  assert.equal(outcomeLine({ ...missed, inHand: 1, inTrick: -1 }), `${head('1\u00a0punt')} groter. In deze slag 1\u00a0punt kleiner, in de latere slagen 2 groter.`);
+  const head = n => `Met ♦V wordt het verschil in dit potje ${n} beter voor jullie`;
+  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: 3 }), `${head('9\u00a0punten')}. In deze slag 3\u00a0punten beter, in de latere slagen 6 beter.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 9, inTrick: -3 }), `${head('9\u00a0punten')}. In deze slag 3\u00a0punten slechter, in de latere slagen 12 beter.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 11, inTrick: 43 }), `${head('11\u00a0punten')}. In deze slag 43\u00a0punten beter, in de latere slagen 32 slechter.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 1, inTrick: -1 }), `${head('1\u00a0punt')}. In deze slag 1\u00a0punt slechter, in de latere slagen 2 beter.`);
   // A part of 0: all in the other.
-  assert.equal(outcomeLine({ ...missed, inHand: 7, inTrick: 7 }), `${head('7\u00a0punten')} groter, allemaal in deze slag.`);
-  assert.equal(outcomeLine({ ...missed, inHand: 8, inTrick: 0 }), `${head('8\u00a0punten')} groter, allemaal in de latere slagen.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 7, inTrick: 7 }), `${head('7\u00a0punten')}, allemaal in deze slag.`);
+  assert.equal(outcomeLine({ ...missed, inHand: 8, inTrick: 0 }), `${head('8\u00a0punten')}, allemaal in de latere slagen.`);
   // A strong move names the choice; a trump choice or bid has no parts.
   assert.equal(outcomeLine({ played: { card: 'AS' }, alt: { card: 'TS' }, inHand: 23, inTrick: 23 }),
-    'Met ♠A wordt het verschil met de tegenstanders in dit potje 23\u00a0punten groter, allemaal in deze slag.');
-  assert.equal(outcomeLine({ played: { suit: 'H' }, better: { suit: 'C' }, inHand: 12 }), 'Met ♣ als troef wordt het verschil met de tegenstanders in dit potje 12\u00a0punten groter.');
-  assert.equal(outcomeLine({ played: { play: false }, better: { play: true }, inHand: 30 }), 'Met spelen wordt het verschil met de tegenstanders in dit potje 30\u00a0punten groter.');
+    'Met ♠A wordt het verschil in dit potje 23\u00a0punten beter voor jullie, allemaal in deze slag.');
+  assert.equal(outcomeLine({ played: { suit: 'H' }, better: { suit: 'C' }, inHand: 12 }), 'Met ♣ als troef wordt het verschil in dit potje 12\u00a0punten beter voor jullie.');
+  assert.equal(outcomeLine({ played: { play: false }, better: { play: true }, inHand: 30 }), 'Met spelen wordt het verschil in dit potje 30\u00a0punten beter voor jullie.');
   // The hand's points not clear: no line.
   assert.equal(outcomeLine(missed), '');
   assert.equal(outcomeLine({ played: { card: 'AS' }, alt: { card: '8S' } }), '');
