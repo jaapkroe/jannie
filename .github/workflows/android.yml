@@ -44,7 +44,7 @@ jobs:
       - name: Build
         working-directory: platform/app/android
         run: gradle --console=plain -Pgame=${{ matrix.game }} assembleFdroidRelease assemblePlayRelease assembleFdroidDebug
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.game }}-android
           path: platform/app/android/app/build/outputs/apk/**/*.apk
