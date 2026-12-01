@@ -10,7 +10,8 @@ import { app, h, icon, store, toast } from './util.js';
 import * as panels from './panels.js';
 
 // The texts that name what a player plays free each day, the game's own
-// where its module has them (game.freeTexts, through panels).
+// where its module has them (game.freeTexts, through panels). leftNote and
+// free are the owner's words (1 December 2026).
 const TEXT = {
   used: 'Je hebt je gratis spel van vandaag gespeeld.',
   left: 'Vandaag nog één gratis spel',

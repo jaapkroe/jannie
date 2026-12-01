@@ -32,7 +32,6 @@ export const why = true;
 export const tempo = true;
 // In an app's free tier (docs/app.md#the-free-tier): matches of 4 or 8
 // potjes; a longer one plays as 8.
-export const freeTexts = { free: 'Zonder abonnement speel je één spel per dag, van 4 of 8 potjes.' };
 export const freeLocks = [
   { key: 'hands', values: [12, 16, 20, 24], fallback: 8, why: 'Partijen van meer dan 8 potjes speel je met een abonnement.' },
 ];
