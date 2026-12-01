@@ -147,7 +147,7 @@ with the subscription *Onbeperkt spelen* (€1 a month, the first month
 free for a new subscriber); the F-Droid build and the website have no
 limits. Without the subscription a player plays one game a day of any
 kind (the device's clock): a match against the AI or with people, an
-Oefenen match or a lesson (owner, 1 December 2026). AI-sterkte Sterk,
+Oefenen match or a lesson. AI-sterkte Sterk,
 *Analyse van de AI* (the robot at the table and in the replay) and the
 choices a game locks (`freeLocks` of the game module: klaverjas's matches
 of more than 8 potjes, a game of the overlay's its own) need the
