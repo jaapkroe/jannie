@@ -89,7 +89,7 @@ export function init(g) {
     if (document.body.classList.contains('busy')) return; // already joining
     if (!E.invite.hidden) {
       sound.unlock();
-      if (app.online() && currentName()) app.join(E.inviteCode);
+      if (app.online(E.inviteCode) && currentName()) app.join(E.inviteCode);
     } else if (CODE_RE.test(E.code.value)) joinCode(E.code.value);
     else {
       saveName();
@@ -114,7 +114,7 @@ export function init(g) {
       h('span', { class: 'hero-txt' }, h('b', { text: 'Snel spelen' }), E.quickSub = h('small', { id: 'quick-sub' }))),
     h('div', { class: 'tiles' },
       h('button', { class: 'btn btn-tile', type: 'button', id: 'btn-new', onclick: openNewGame },
-        icon('users'), h('b', { text: 'Nieuw spel' }), h('small', { text: 'Speel met vrienden' })),
+        icon('users'), h('b', { text: 'Nieuw spel' }), h('small', { text: globalThis.KJ_APP ? 'Met de AI of met vrienden' : 'Speel met vrienden' })),
       ...(game.home.tiles?.() || [])),
     h('div', { class: 'join' },
       h('label', { class: 'join-lbl', for: 'join-code' }, 'Meedoen met een code'),
@@ -123,6 +123,8 @@ export function init(g) {
     h('button', { class: 'btn btn-link', type: 'button', id: 'btn-help', onclick: () => game.home.help.open() }, icon('book'), game.home.help.label));
   E.code.id = 'join-code';
   showQuickSub();
+  // In an app's free tier what Snel spelen plays follows the plan.
+  if (app.locked) panels.watchLocks(E.quickSub, showQuickSub);
   E.card = h('div', { class: 'home-card' },
     h('label', { class: 'name-lbl', for: 'name', text: 'Je naam' }), E.name, E.invite, E.main);
   const support = supportURL(document.querySelector('meta[name="support"]')?.content);
@@ -186,7 +188,7 @@ export function showInvite(code) {
   E.name.enterKeyHint = 'go';
   E.invite.replaceChildren(
     h('p', { class: 'invite-txt' }, 'Je bent uitgenodigd voor spel ', h('b', { class: 'code-inline', text: code })),
-    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (app.online() && currentName()) app.join(code); } },
+    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (app.online(code) && currentName()) app.join(code); } },
       h('span', { class: 'hero-ico', 'aria-hidden': 'true' }, icon('enter')),
       h('span', { class: 'hero-txt' }, h('b', { text: 'Meedoen' }), h('small', { text: 'Vul je naam in en schuif aan' }))),
     h('button', { class: 'btn btn-link', type: 'button', onclick: () => { history.replaceState(history.state, '', '/'); show(); } }, 'Liever zelf een spel beginnen'));
@@ -217,7 +219,7 @@ function joinCode(v) {
     return;
   }
   sound.unlock();
-  if (!app.online() || !currentName()) return;
+  if (!app.online(code) || !currentName()) return;
   E.code.blur();
   app.join(code);
 }
@@ -225,20 +227,40 @@ function joinCode(v) {
 function openNewGame() {
   sound.unlock();
   sound.play('click');
-  if (!app.online()) return;
-  if (!currentName()) return; // friends will see it: ask before the options
-  const opts = { ...defaults(), ...store.json('opts', {}) };
+  // In an app the options play against AI players on the device, offline
+  // too, or make a table with friends on the server
+  // (docs/app.md#the-page-in-the-app). The website makes the table, whose
+  // empty seats AI players fill.
+  const inApp = !!globalThis.KJ_APP;
+  if (!inApp && !currentName()) return; // friends will see it: ask before the options
+  // In an app's free tier a locked choice shows as what it plays.
+  let opts = { ...defaults(), ...store.json('opts', {}) };
+  if (app.freeOpts) opts = app.freeOpts(opts);
   delete opts.open;
+  const note = inApp ? 'Tegen de AI speel je op dit toestel, ook zonder internet. Met vrienden krijg je een code en een link om te delen.'
+    : 'Je krijgt een code en een link om te delen. Lege plaatsen worden opgevuld met AI-spelers.';
   const m = panels.openModal({
     id: 'new', title: 'Nieuw spel', cls: 'm-sheet m-new', body: [
       // A seed holds for this game only: a remembered one would deal the same cards forever.
       optionsForm(opts, (k, v) => { opts[k] = v; store.setJSON('opts', { ...opts, seed: undefined }); showQuickSub(); }),
-      h('p', { class: 'sheet-note', text: 'Je krijgt een code en een link om te delen. Lege plaatsen worden opgevuld met AI-spelers.' }),
-      h('div', { class: 'sheet-foot' }, h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-create', onclick: () => {
-        if (!currentName()) { m.close(); return; }
-        m.close(true);
-        app.create({ opts, start: false });
-      } }, 'Maak spel')),
+      h('p', { class: 'sheet-note', text: note }),
+      inApp
+        ? h('div', { class: 'sheet-foot btn-col' },
+          h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-solo', onclick: () => {
+            m.close(true);
+            app.create({ opts, start: true, name: soloName() });
+          } }, 'Spelen tegen de AI'),
+          // create asks what such a table needs: a network, the free
+          // tier's game of the day, a name.
+          h('button', { class: 'btn btn-ghost btn-block', type: 'button', id: 'btn-friends', onclick: () => {
+            m.close(true);
+            app.create({ opts, start: false });
+          } }, 'Met vrienden spelen'))
+        : h('div', { class: 'sheet-foot' }, h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-create', onclick: () => {
+          if (!currentName()) { m.close(); return; }
+          m.close(true);
+          app.create({ opts, start: false });
+        } }, 'Maak spel')),
     ],
   });
 }

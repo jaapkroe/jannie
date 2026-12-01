@@ -173,11 +173,14 @@ try {
   await waitFor(P, () => !document.querySelector('.m-new.open'), { label: 'the sheet closed by Back' });
   console.log('  android: Back closed the sheet');
 
-  // A table on the server, joined from the website.
+  // A table on the server, joined from the website, once the network is
+  // back for the page.
+  await waitFor(P, () => navigator.onLine, { label: 'the network back', timeout: 30000 });
+  await sleep(2000);
   await press(P, '#btn-new');
-  await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'new game sheet' });
+  await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'new game sheet' });
   await sleep(400);
-  await press(P, '#btn-create');
+  await press(P, '.m-new.open #btn-friends');
   await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'lobby on the server', timeout: 30000 });
   const code = await P.page.evaluate(() => location.pathname.slice(1));
   const desktop = await connect(A.cdp);

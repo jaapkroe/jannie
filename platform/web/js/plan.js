@@ -1,8 +1,9 @@
 // The free tier of an app from a store (docs/app.md#the-free-tier), loaded by
-// mobile.js. Without a subscription a player plays one game a day against
-// bots (a match, an Oefenen match or a lesson), not against Sterk, without
-// Analyse van de AI and at no table with other people; with Onbeperkt
-// spelen, everything. A store may give its first month free. The store is the shell's
+// mobile.js. Without a subscription a player plays one game a day of any
+// kind (a match, against the AI or with people, an Oefenen match or a
+// lesson), not against Sterk, without Analyse van de AI and without the
+// choices the game locks (game.freeLocks: the longest matches, say); with
+// Onbeperkt spelen, everything. A store may give its first month free. The store is the shell's
 // (Google Play, the App Store), or a test store in a build that has none to
 // ask; an app without a store (F-Droid) has no limits.
 import { app, h, icon, store, toast } from './util.js';
@@ -13,19 +14,30 @@ import * as panels from './panels.js';
 const TEXT = {
   used: 'Je hebt je gratis spel van vandaag gespeeld.',
   left: 'Vandaag nog één gratis spel',
-  leftNote: 'Zonder abonnement speel je één spel per dag tegen bots.',
+  leftNote: 'Zonder abonnement speel je één spel per dag.',
   done: 'Je spel van vandaag is gespeeld',
-  free: 'Zonder abonnement speel je één potje per dag, tegen normale bots.',
+  free: 'Zonder abonnement speel je één spel per dag.',
 };
 const text = key => panels.freeText(key) || TEXT[key];
 
-// Why the sheet opened: today's game played, or a locked choice.
+// Why the sheet opened: today's game played, or a locked choice (the
+// game's own by its key, game.freeLocks).
 const WHY = {
   used: () => text('used'),
-  online: () => 'Online spelen met vrienden kan met een abonnement.',
   sterk: () => 'Tegen sterke bots speel je met een abonnement.',
   why: () => 'De analyse van de AI krijg je met een abonnement.',
 };
+const why = reason => WHY[reason]?.() || panels.freeLocks().find(l => l.key === reason)?.why || '';
+
+// What locks a choice without the subscription: Sterk, the analysis
+// ('why'), or a rule of the game's, which matches its values or its test.
+// The reason the sheet gives, or ''.
+function lockOf(key, value) {
+  if (key === 'ai' && value === 'sterk') return 'sterk';
+  if (key === 'why') return 'why';
+  const l = panels.freeLocks().find(r => r.key === key && (r.test ? r.test(value) : r.values.includes(value)));
+  return l ? key : '';
+}
 // Apple's standard terms of use for an app, which a subscription in the App
 // Store links to (guideline 3.1.2), with the privacy policy (APP_PRIVACY).
 const APPLE_TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -66,10 +78,11 @@ export function init(s, name, appStore = false) {
   full = last.full === true;
   price = last.price || '';
   trial = last.trial || '';
-  app.locked = (key, value) => !full && ((key === 'ai' && value === 'sterk') || key === 'why');
+  app.locked = (key, value) => (!full && lockOf(key, value)) || false;
   app.upsell = reason => open(reason);
   app.planRow = planRow;
   app.online = allowOnline;
+  app.freeOpts = fixOpts;
   refresh();
   // Back from the store's own screens (a purchase, a cancellation).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
@@ -89,6 +102,7 @@ async function refresh(p = shop.plan()) {
     store.setJSON('plan', { full, price, trial });
   }
   panels.refreshPrefs();
+  panels.planChanged();
   if (sheet?.body.isConnected) sheet.render();
 }
 
@@ -96,9 +110,10 @@ async function refresh(p = shop.plan()) {
 // played. When not, the sheet says why.
 export const allow = () => gate(left(), 'used');
 
-// Whether a table on the server, with other people, may be made or joined:
-// with a subscription only (app.online).
-const allowOnline = () => gate(false, 'online');
+// Whether a table on the server, with other people, may be made or joined
+// by code (app.online): while today's game is left, or for the table it
+// was played at (a rejoin).
+const allowOnline = code => gate(left() || (!!code && counts().room === code), 'used');
 
 // Refused, the sheet says why; before the store's first answer it asks
 // again, and the sheet follows the answer (a subscriber on a new phone).
@@ -109,8 +124,20 @@ function gate(ok, why) {
   return false;
 }
 
-// Options for a new game: without a subscription Sterk plays as Normaal.
-export const fixOpts = opts => (app.locked?.('ai', opts.ai) ? { ...opts, ai: 'normaal' } : opts);
+// Options for a new game without a subscription: Sterk plays as Normaal,
+// and a locked choice of the game's, or its default when locked, as the
+// rule's fallback (the longest match as 8 potjes, say).
+export function fixOpts(opts) {
+  if (!shop || full) return opts;
+  const out = { ...opts };
+  if (lockOf('ai', out.ai)) out.ai = 'normaal';
+  for (const l of panels.freeLocks()) {
+    if (!('fallback' in l)) continue;
+    const v = out[l.key] ?? panels.gameDefaults()[l.key];
+    if (lockOf(l.key, v)) out[l.key] = l.fallback;
+  }
+  return out;
+}
 
 const playing = s => !!s && s.phase !== 'lobby' && s.phase !== 'gameOver';
 
@@ -122,6 +149,16 @@ export function seen(prev, next) {
   const began = prev && prev.code === next.code && !playing(prev);
   if (!began && c.room === next.code) return;
   if (!began && prev?.code === next.code) return;
+  // Today's game played: a match someone else begins at this table (a
+  // host's next one) is not the player's; the page leaves it, after the
+  // update in hand.
+  if (!left()) {
+    setTimeout(() => {
+      app.leave();
+      open('used');
+    });
+    return;
+  }
   store.setJSON('free', { ...c, played: (c.played || 0) + 1, room: next.code });
 }
 
@@ -143,7 +180,7 @@ function planRow() {
 // The sheet Onbeperkt spelen, with the reason it opened (today's game
 // played, a locked choice) or none.
 function open(reason) {
-  const why = WHY[reason]?.() || '';
+  const reasonText = why(reason);
   const busy = on => { for (const b of body.querySelectorAll('button.plan-act')) b.disabled = on; };
   const act = async (f, done) => {
     busy(true);
@@ -157,7 +194,7 @@ function open(reason) {
   const contact = globalThis.KJ_APP?.contact;
   const privacy = globalThis.KJ_APP?.privacy;
   const render = () => body.replaceChildren(...[
-    why && !full ? h('p', { class: 'plan-why', text: why }) : null,
+    reasonText && !full ? h('p', { class: 'plan-why', text: reasonText }) : null,
     full
       ? h('p', { text: 'Bedankt voor je steun. Je speelt zo vaak je wilt, ook online met vrienden.' })
       : h('p', { text: text('free') }),

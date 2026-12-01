@@ -1,14 +1,17 @@
 // The app's own part of the shell (docs/app.md#the-page-in-the-app):
 // main.js imports it only inside an app, whose native shell sets
 // globalThis.KJ_APP before the page's scripts run. A game against bots
-// that starts at once (Snel spelen, Oefenen, a lesson) plays on the engine,
-// in a worker or natively through the shell; a table with other people
-// plays on the server. An app from
+// that starts at once (Snel spelen, Oefenen, a lesson, Spelen tegen de AI
+// in Nieuw spel) plays on the engine, in a worker or natively through the
+// shell; a table with other people plays on the server. An app from
 // a store has a free tier (plan.js, imported only then), whose checks
 // main.js asks here (and plan.js sets app.online); without one they allow
 // everything.
 let plan = null;
 export const allow = () => !plan || plan.allow();
+// Whether this device cannot run the engine: one failed before any game
+// opened on it, and the page stops trying.
+export const engineBroken = () => broken;
 export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
 export const seen = (prev, next) => plan?.seen(prev, next);
 
@@ -91,7 +94,8 @@ export class EngineSocket {
 // started again: each try would fetch or start it anew.
 let engine = null; // a promise of the running one: {post(m), end()}
 let current = null; // the running one, once it runs
-let broken = false; // an engine failed before any game opened on it: this device runs none
+let broken = false; // an engine failed before any game opened on any: this device runs none
+let worked = false; // a game opened on an engine of this page: the device can run it
 let nextId = 1;
 const conns = new Map(); // id -> {recv, closed, opened}
 
@@ -107,10 +111,9 @@ function failAll() {
 // An engine e ({post(m), end()}) as the page uses it, now running: e gets
 // fromEngine, which takes its messages, and fail, which ends it.
 function running(e) {
-  let used = false;
   current = e;
   const fail = () => {
-    if (!used) broken = true;
+    if (!worked) broken = true;
     if (current === e) current = engine = null;
     e.end();
     failAll();
@@ -121,7 +124,7 @@ function running(e) {
     const c = conns.get(id);
     if (!c) return;
     if (op === 'open') {
-      if (data) used = true;
+      if (data) worked = true;
       else conns.delete(id);
       c.opened(data ? {
         send: text => e.post({ op: 'send', id, data: text }),
@@ -193,7 +196,7 @@ function engineConnect(recv, closed) {
     const mine = engine;
     mine.catch(() => {
       if (engine === mine) engine = null;
-      broken = true;
+      if (!worked) broken = true;
       failAll();
     });
   }

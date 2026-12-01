@@ -10,8 +10,11 @@ import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify,
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
 // In an app with a free tier, the game's words for what a player plays
-// free each day (game.freeTexts; plan.js), '' where it has none.
+// free each day (game.freeTexts; plan.js), '' where it has none; the
+// game's locked choices (game.freeLocks); its options' defaults.
 export const freeText = key => game.freeTexts?.[key] || '';
+export const freeLocks = () => game.freeLocks || [];
+export const gameDefaults = () => game.home?.defaults || {};
 
 const stack = [];
 const fine = matchMedia('(pointer: fine)');
@@ -252,19 +255,55 @@ export function toggleRow(label, sub, on, fn) {
     h('span', { class: 'switch' }, input, h('i')));
 }
 
-// A choice for which locked(v) holds shows a lock and opens the free tier's
-// sheet instead of being chosen (app.locked, plan.js).
+// What is drawn with the free tier's locks, each [element, draw]: drawn
+// again when the plan changes (planChanged, plan.js), while the element is
+// on screen.
+const lockable = new Set();
+export const watchLocks = (el, draw) => lockable.add([el, draw]);
+export function planChanged() {
+  for (const entry of lockable) {
+    if (entry[0].isConnected) entry[1]();
+    else lockable.delete(entry);
+  }
+}
+
+// A choice for which locked(v) holds (the reason the free tier's sheet
+// gives) shows a lock and opens that sheet instead of being chosen
+// (app.locked, plan.js); once a subscription unlocks it, the choice tapped
+// while locked is chosen.
 export function segmented(choices, value, fn, name = '', locked = null) {
   const wrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name });
-  const btns = choices.map(([v, label]) => locked?.(v)
-    ? h('button', { type: 'button', class: 'seg-btn locked', role: 'radio', 'aria-checked': 'false', onclick: () => { sound.play('click'); app.upsell?.(v); } },
-      icon('lock'), label)
-    : h('button', {
-      type: 'button', class: 'seg-btn', role: 'radio', 'aria-checked': String(v === value),
-      onclick: () => { for (const b of btns) b.setAttribute('aria-checked', String(b === btn(v))); sound.play('click'); fn(v); },
-    }, label));
-  const btn = v => btns[choices.findIndex(c => c[0] === v)];
-  wrap.append(...btns);
+  let current = value;
+  let wanted;
+  let sig = null; // which choices are locked, as drawn
+  const choose = v => {
+    wanted = undefined;
+    current = v;
+    const i = choices.findIndex(c => c[0] === v);
+    [...wrap.children].forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+    fn(v);
+  };
+  // Drawn again only when a lock changed: a game may have hooked a button
+  // (bridge's Kies afspraken).
+  const draw = () => {
+    const now = choices.map(([v]) => (locked?.(v) ? 1 : 0)).join('');
+    if (now === sig) return;
+    sig = now;
+    if (wanted !== undefined && !locked?.(wanted)) {
+      current = wanted;
+      wanted = undefined;
+      fn(current);
+    }
+    wrap.replaceChildren(...choices.map(([v, label]) => locked?.(v)
+      ? h('button', { type: 'button', class: 'seg-btn locked', role: 'radio', 'aria-checked': 'false', onclick: () => { sound.play('click'); wanted = v; app.upsell?.(locked(v)); } },
+        icon('lock'), label)
+      : h('button', {
+        type: 'button', class: 'seg-btn', role: 'radio', 'aria-checked': String(v === current),
+        onclick: () => { sound.play('click'); choose(v); },
+      }, label)));
+  };
+  draw();
+  if (locked) watchLocks(wrap, draw);
   return wrap;
 }
 

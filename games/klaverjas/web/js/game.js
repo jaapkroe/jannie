@@ -30,6 +30,12 @@ export { TOOLS };
 export const why = true;
 // Instellingen has the tempo, not the options of a new game.
 export const tempo = true;
+// In an app's free tier (docs/app.md#the-free-tier): matches of 4 or 8
+// potjes; a longer one plays as 8.
+export const freeTexts = { free: 'Zonder abonnement speel je één spel per dag, van 4 of 8 potjes.' };
+export const freeLocks = [
+  { key: 'hands', values: [12, 16, 20, 24], fallback: 8, why: 'Partijen van meer dan 8 potjes speel je met een abonnement.' },
+];
 export const menuTitle = 'Meer: scorebord, handleiding, instellingen';
 export const menu = item => [
   item('score', 'Scorebord', table.openScoreSheet),
@@ -141,9 +147,9 @@ function quickOpts() {
     if (stored?.[key] != null && LABELS[key][stored[key]] !== undefined) o[key] = stored[key];
   }
   if (stored?.signals && typeof stored.signals === 'object') o.signals = signalsOf(stored.signals);
-  // In an app's free tier a remembered Sterk plays as Normaal (docs/app.md#the-free-tier).
-  if (app.locked?.('ai', o.ai)) o.ai = 'normaal';
-  return o;
+  // In an app's free tier a remembered Sterk plays as Normaal, a longer
+  // match as 8 potjes (docs/app.md#the-free-tier).
+  return app.freeOpts ? app.freeOpts(o) : o;
 }
 
 // The quick-play subtitle names whatever differs from the defaults.

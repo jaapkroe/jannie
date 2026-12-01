@@ -10,10 +10,14 @@
 //     server;
 //   - Nieuw spel makes the table on the server, where a guest on the
 //     website joins it by its code;
+//   - offline, a table on the server is neither opened nor made and the
+//     home screen stays free; an engine that cannot run goes home saying so;
 //   - with a store (the test store), the free tier: one game a day, then
 //     the sheet Onbeperkt spelen for a match, an Oefenen match and a lesson
-//     alike; Sterk, Analyse van de AI and tables with other people (Nieuw
-//     spel, a code) locked; the free month offered; bought, all of it free.
+//     alike, a table with friends or a code too; Sterk, Analyse van de AI
+//     and matches of more than 8 potjes locked, a free match playing 8;
+//     the free month offered; bought from a lock, the lock gone and its
+//     choice made.
 //
 //   APP_SERVER=http://127.0.0.1:18300 scripts/app-bundle klaverjas
 //   GAME=klaverjas scripts/dev-server 18300 -fast -origin 127.0.0.1:18131
@@ -132,6 +136,40 @@ async function quick(browser) {
   return P.errors;
 }
 
+// Offline (Chromium's offline mode, after the page loaded): a table on the
+// server is neither opened nor made, and the home screen stays free; a game against the
+// AI whose engine cannot be fetched (in a browser the engine is fetched at
+// the first game, so offline stands in for a device that cannot run it)
+// goes home saying so, and the page stops trying.
+async function offline(browser) {
+  const P = await appPage(browser, 'offline');
+  try {
+    await P.page.setOfflineMode(true);
+    await P.page.evaluate(() => import('/js/util.js').then(u => u.app.join('ABCD')));
+    await waitFor(P, () => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Geen internet: tafel ABCD is niet geopend.')), { label: 'the toast for a table offline' });
+    const st = await P.page.evaluate(() => ({ path: location.pathname, busy: document.querySelector('#btn-quick').disabled }));
+    if (st.path !== '/' || st.busy) throw new Error(`a table offline: ${JSON.stringify(st)}`);
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'Nieuw spel\'s options offline' });
+    await sleep(450);
+    await press(P, '.m-new.open #btn-friends');
+    await waitFor(P, () => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Geen internet: met vrienden spelen kan nu niet.')), { label: 'the toast for a table with friends offline' });
+    console.log('  offline: a table on the server is neither opened nor made; the home screen stays free');
+    await press(P, '#btn-quick');
+    await waitFor(P, () => [...document.querySelectorAll('.toast')].some(t => t.textContent === 'Spelen tegen de AI lukt niet op dit toestel.'), { label: 'the toast for an engine that cannot run' });
+    await sleep(6000); // a reconnect would have come by now (5 s at most)
+    const after = await P.page.evaluate(() => ({ screen: document.body.dataset.screen, banner: !document.getElementById('net-banner').hidden, busy: document.querySelector('#btn-quick').disabled }));
+    if (after.screen !== 'home' || after.banner || after.busy) throw new Error(`an engine that cannot run: ${JSON.stringify(after)}`);
+    await noServer(P, 'offline');
+    console.log('  offline: an engine that cannot run goes home saying so, without a banner');
+  } catch (e) {
+    P.errors.push(`[offline] ${e.message || e}`);
+  }
+  await P.ctx.close();
+  // The engine's files refused offline are this flow's point, not a fault.
+  return P.errors.filter(e => !e.includes('ERR_INTERNET_DISCONNECTED'));
+}
+
 async function training(browser) {
   const P = await appPage(browser, 'training');
   try {
@@ -174,9 +212,9 @@ async function table(browser) {
     await P.page.evaluate(() => localStorage.setItem('kj.name', 'App'));
     await P.page.reload({ waitUntil: 'networkidle0' });
     await press(P, '#btn-new');
-    await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'new game sheet' });
-    await sleep(300);
-    await press(P, '#btn-create');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'new game sheet' });
+    await sleep(450);
+    await press(P, '.m-new.open #btn-friends');
     await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'lobby on the server' });
     const code = await P.page.evaluate(() => location.pathname.slice(1));
     const ws = await sockets(P);
@@ -236,21 +274,34 @@ async function freeTier(browser) {
     await closeModal(P);
     const why = await P.page.evaluate(() => Promise.all([import('/js/util.js'), import('/js/panels.js')]).then(([u, p]) => ({ locked: u.app.locked('why'), on: p.whyOn() })));
     if (!why.locked || why.on) throw new Error(`Analyse van de AI: ${JSON.stringify(why)}`);
-    // Tables with other people: Nieuw spel and a code open the sheet, and
-    // nothing connects to the server.
+    // Nieuw spel's options lock Sterk and the matches of more than 8
+    // potjes; a lock opens the sheet with its reason.
     await press(P, '#btn-new');
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('met vrienden'), { label: 'the sheet for Nieuw spel' });
-    if (await P.page.$('.m-new.open')) throw new Error('Nieuw spel opened its options too');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-solo')?.textContent === 'Spelen tegen de AI', { label: 'Nieuw spel\'s options' });
+    await sleep(450);
+    const locks = await P.page.$$eval('.m-new.open .seg-btn.locked', els => els.map(e => e.textContent));
+    if (locks.join() !== '12,16,20,24,Sterk') throw new Error(`the locks of Nieuw spel's options: ${locks.join()}`);
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-new.open .seg-btn.locked')].find(e => e.textContent === '16').click());
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('meer dan 8 potjes'), { label: 'the sheet for 16 potjes' });
     await closeModal(P);
-    await P.page.type('#join-code', 'ABCD');
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('met vrienden'), { label: 'the sheet for a code' });
     await closeModal(P);
-    await noServer(P, 'Nieuw spel and a code in the free tier');
-    console.log('  free tier: Sterk, Analyse van de AI, Nieuw spel and a code are locked; each opens the sheet');
-    // Today's game played to the end: Nog een partij opens the sheet, and
-    // its button works again after it.
-    await press(P, '#btn-quick');
-    await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.hand .card'), { label: 'the free match' });
+    await noServer(P, 'the locks in the free tier');
+    console.log('  free tier: Sterk, Analyse van de AI and matches of more than 8 potjes are locked; each opens the sheet with its reason');
+    // Today's game, from Nieuw spel's options against AI players, on the
+    // engine, played to the end: Nog een partij opens the sheet, and its
+    // button works again after it.
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-solo'), { label: 'Nieuw spel\'s options' });
+    await sleep(450); // the sheet slides up: a tap measured before lands on what then lies there
+    await press(P, '.m-new.open #btn-solo');
+    await waitFor(P, () => document.querySelector('.m-plan.open') || (document.body.dataset.screen === 'game' && document.querySelector('.hand .card')), { label: 'the free match' });
+    const whyNew = await P.page.evaluate(() => document.querySelector('.m-plan.open .plan-why')?.textContent || '');
+    if (whyNew) throw new Error(`Nieuw spel against AI players opened the sheet: ${whyNew}`);
+    await noServer(P, 'the free match from Nieuw spel');
+    // A locked match length, remembered or the default 16, plays as 8; the
+    // match here plays the 4 the check keeps for speed.
+    const fixed = await P.page.evaluate(() => import('/js/util.js').then(u => [u.app.freeOpts({}).hands, u.app.freeOpts({ hands: 24, ai: 'sterk' }), u.app.s?.opts?.hands]));
+    if (JSON.stringify(fixed) !== '[8,{"hands":8,"ai":"normaal"},4]') throw new Error(`the free tier's options: ${JSON.stringify(fixed)}`);
     await playToEnd(P);
     await sleep(800);
     await press(P, '.m-over .btn-go:not(:disabled)');
@@ -260,7 +311,21 @@ async function freeTier(browser) {
     if (again.disabled || again.text !== 'Nog een partij') throw new Error(`after the sheet, the button: ${JSON.stringify(again)}`);
     await P.page.evaluate(() => import('/js/util.js').then(u => u.app.leave()));
     await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home after the match' });
-    console.log('  free tier: Nog een partij after today\'s game opens the sheet; its button works again');
+    console.log('  free tier: Nieuw spel against AI players played today\'s game on the engine (a longer match playing as 8 potjes); Nog een partij after it opens the sheet; its button works again');
+    // After today's game a table with friends, made or joined by a code,
+    // opens the sheet too; nothing connects to the server.
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'Nieuw spel\'s options after today\'s game' });
+    await sleep(450);
+    await press(P, '.m-new.open #btn-friends');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis spel van vandaag'), { label: 'the sheet for Met vrienden spelen' });
+    await closeModal(P);
+    await P.page.type('#join-code', 'ABCD');
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-why')?.textContent.includes('gratis spel van vandaag'), { label: 'the sheet for a code' });
+    await closeModal(P);
+    await P.page.$eval('#join-code', e => { e.value = ''; });
+    await noServer(P, 'a table after today\'s game');
+    console.log('  free tier: after today\'s game, Met vrienden spelen and a code open the sheet');
     // Today's game played (the count set again, so that midnight cannot
     // fall in between): a match, an Oefenen match and a lesson each open the
     // sheet instead.
@@ -281,19 +346,26 @@ async function freeTier(browser) {
     if (!after.includes('gratis spel van vandaag')) throw new Error(`a match after the day's lesson gave "${after}"`);
     await noServer(P, 'the free tier');
     console.log('  free tier: after today\'s game, a match, an Oefenen match and a lesson open the sheet; on a new day a lesson is the game');
-    // The sheet from the home screen: the store's price after a free month;
-    // bought, a match starts and Nieuw spel opens its options.
-    await press(P, '#btn-plan');
-    await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from home' });
+    // The sheet from Sterk's lock in Nieuw spel's options: the store's price
+    // after a free month; bought, Sterk is chosen there without a lock, and
+    // no lock is left; a match starts.
+    await press(P, '#btn-new');
+    await waitFor(P, () => document.querySelector('.m-new.open .seg-btn.locked'), { label: 'Nieuw spel\'s options with Sterk locked' });
+    await sleep(450);
+    await P.page.evaluate(() => [...document.querySelectorAll('.m-new.open .seg-btn.locked')].find(e => e.textContent === 'Sterk').click());
+    await waitFor(P, () => document.querySelector('.m-plan.open .plan-act.btn-go'), { label: 'the sheet from Sterk\'s lock' });
     const buy = await P.page.$eval('.m-plan .plan-act.btn-go', e => e.textContent);
     const note = await P.page.$eval('.m-plan .plan-act.btn-go + .sheet-note', e => e.textContent);
     if (!buy.includes('0,99 per maand') || !note.startsWith('De eerste maand is gratis.')) throw new Error(`the buy button says "${buy}", below it "${note}"`);
     await press(P, '.m-plan .plan-act.btn-go');
     await waitFor(P, () => !document.querySelector('.m-plan.open'), { label: 'the sheet closed after buying' });
-    if (await startGame(P, 'quick')) throw new Error('a match after buying did not start');
-    await press(P, '#btn-new');
-    await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'Nieuw spel\'s options after buying' });
+    const bought = await P.page.evaluate(() => [...document.querySelectorAll('.m-new.open .seg-btn')].filter(e => e.textContent === 'Sterk').map(e => ({ locked: e.classList.contains('locked'), on: e.getAttribute('aria-checked') })));
+    if (JSON.stringify(bought) !== '[{"locked":false,"on":"true"}]') throw new Error(`Sterk after buying: ${JSON.stringify(bought)}`);
+    const opts = await P.page.evaluate(() => JSON.parse(localStorage.getItem('kj.opts') || '{}').ai);
+    if (opts !== 'sterk') throw new Error(`the options after buying keep ai ${opts}`);
+    if (await P.page.$('.m-new.open .seg-btn.locked')) throw new Error('a lock left in Nieuw spel\'s options after buying');
     await closeModal(P);
+    if (await startGame(P, 'quick')) throw new Error('a match after buying did not start');
     // Stopped in the sheet, the store offers no second free month.
     await press(P, '#btn-plan');
     await waitFor(P, () => [...document.querySelectorAll('.m-plan.open .plan-act')].some(b => b.textContent === 'Testabonnement stoppen'), { label: 'the sheet with the subscription' });
@@ -302,7 +374,7 @@ async function freeTier(browser) {
     const later = await P.page.$eval('.m-plan .plan-act.btn-go + .sheet-note', e => e.textContent);
     if (later.includes('gratis')) throw new Error(`after stopping, below the buy button: "${later}"`);
     await closeModal(P);
-    console.log(`  free tier: bought with "${buy}" ("${note}"), a second match starts and Nieuw spel opens; stopped, no second free month`);
+    console.log(`  free tier: bought from Sterk's lock with "${buy}" ("${note}"), Sterk is chosen without a lock, a second match starts; stopped, no second free month`);
   } catch (e) {
     P.errors.push(`[free tier] ${e.message || e}`);
   }
@@ -319,7 +391,7 @@ const server = await serveBundle();
 const browser = await connect(A.cdp);
 const errors = [];
 try {
-  for (const flow of [quick, training, table, freeTier]) errors.push(...(await flow(browser)));
+  for (const flow of [quick, training, table, freeTier, offline]) errors.push(...(await flow(browser)));
 } finally {
   await browser.disconnect();
   server.close();

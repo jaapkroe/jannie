@@ -163,6 +163,9 @@ export const tempo;         // optional: true when Instellingen has the tempo, w
                             //   a row in the sheets of a new game ("Settings")
 export const freeTexts;     // optional: in an app with a free tier, the game's words for what is played free each
                             //   day: used, left, leftNote, done, free (plan.js; docs/app.md#the-free-tier)
+export const freeLocks;     // optional: the choices that free tier locks, each {key, values or test(value),
+                            //   fallback?, why}: an option's key and values, the value a new game plays instead,
+                            //   and the reason its sheet gives (plan.js)
 export function practice(s);  // optional: whether s is a practice table, besides a table in training (s.training):
                             //   the chat of AI players is kept apart there ("Chat")
 export const sync, onError, onReconnect;    // after every update; on a refusal; on a new connection (all optional)
@@ -303,7 +306,9 @@ app sold through an app store, which may not point to a payment outside
 the store.
 
 *Nieuw spel* and
-*Meedoen*, where others see the name, ask for it first, gently: the name
+*Meedoen*, where others see the name, ask for it first, gently (in an
+app *Nieuw spel* asks at *Met vrienden spelen*, its options also playing
+against AI players: [docs/app.md](app.md#the-page-in-the-app)): the name
 field takes the focus with a soft glow and a toast "Hoe heet je?" says why.
 Opening a join link `/ABCD` goes straight to joining (asks only for a name if
 none is stored and the browser holds no seat token for that room, so a

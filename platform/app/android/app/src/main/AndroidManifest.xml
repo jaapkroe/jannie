@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The shell of a game's app (docs/app.md#android): one activity, a WebView
-     with the game's bundle. INTERNET for tables with other people, VIBRATE for
-     the tap on your turn. -->
+     with the game's bundle. INTERNET for tables with other people,
+     ACCESS_NETWORK_STATE so that the page knows when it is offline
+     (navigator.onLine), VIBRATE for the tap on your turn. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:allowBackup="true"

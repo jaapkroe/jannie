@@ -121,6 +121,21 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
   // Drops queued messages (e.g. after leaving a room).
   function flushOutbox() { outbox = []; }
 
+  // In an app: connects no more until the next message (an engine this
+  // device cannot run, a server that did not answer a join); a connection
+  // still open is closed, so nothing arrives after going home.
+  function rest() {
+    idle = true;
+    clearTimeout(timer);
+    timer = 0;
+    const old = ws;
+    ws = null;
+    if (old) {
+      old.onclose = null;
+      try { old.close(); } catch { /* already closed */ }
+    }
+  }
+
   // Sends `msgs` over a short-lived connection of its own, beside the main
   // one (e.g. a leave for a room this page has already left). done(true)
   // once they went out, done(false) when no connection could be made.
@@ -212,7 +227,7 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
     if (ws) reconnect();
   }
 
-  return { connect, send, reconnect, isOpen, flushOutbox, oneShot, use, where: () => where, raw: m => isOpen() && raw(m) };
+  return { connect, send, reconnect, isOpen, flushOutbox, oneShot, use, rest, where: () => where, raw: m => isOpen() && raw(m) };
 }
 
 // The server's version, from the first pong this page got. A pong with
@@ -280,12 +295,23 @@ function send(m) {
 
 // name: given for a game with bots only (Snel spelen, Oefenen), which
 // needs none typed; otherwise the home screen asks for it.
-function create({ opts = {}, training = false, start = false, name = home.currentName() }) {
+function create({ opts = {}, training = false, start = false, name = '' }) {
+  // In an app a table with friends needs the server, which offline cannot
+  // be reached, and in the free tier today's game: both before the
+  // question for a name.
+  if (mobile && !start) {
+    if (navigator.onLine === false) {
+      toast('Geen internet: met vrienden spelen kan nu niet.', { sub: 'Spelen tegen de AI kan wel.', kind: 'warn', ms: 6000 });
+      return;
+    }
+    if (!app.online()) return;
+  }
+  name ||= home.currentName();
   if (!name) return;
   // A game whose Instellingen has the tempo opens its tables at that tempo.
   if (game.tempo) opts = { ...opts, tempo: prefs.tempo };
   if (mobile) {
-    if (!(start ? mobile.allow() : app.online())) return;
+    if (start && !mobile.allow()) return;
     opts = mobile.fixOpts(opts);
   }
   // A game that starts at once has only bots: in an app it plays on the engine.
@@ -301,9 +327,16 @@ function join(code) {
   // In an app, the last game on the engine (after a reload it is gone with
   // the old worker, and the engine says so); any other code is the server's.
   const engine = !!mobile && store.get('engine', '') === code;
-  if (!engine && !app.online()) {
+  if (!engine && !app.online(code)) {
     // Refused at start-up (a room's address reopened): home, at its address.
     if (!app.code && location.pathname !== '/') history.replaceState(history.state, '', '/');
+    return;
+  }
+  // In an app without a network a table on the server cannot be reached:
+  // the home screen stays free for a game against the AI.
+  if (mobile && !engine && navigator.onLine === false) {
+    if (!app.code && location.pathname !== '/') history.replaceState(history.state, '', '/');
+    toast(`Geen internet: tafel ${code} is niet geopend.`, { sub: 'Spelen tegen de AI kan wel.', kind: 'warn', ms: 6000 });
     return;
   }
   const name = store.get('name', '') || DEFAULT_NAME;
@@ -326,6 +359,12 @@ function startJoining() {
     joining = false;
     net.flushOutbox();
     home.setBusy(false);
+    // In an app a table on the server waits for a network: home, without
+    // connecting again and again.
+    if (mobile && net.where() === 'server') {
+      net.rest();
+      goHome();
+    }
     sound.play('error');
     toast('Geen verbinding met de server', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error', ms: 4500 });
   }, 12000);
@@ -409,6 +448,18 @@ function onOpen() {
 }
 
 function onClose() {
+  // In an app on a device that cannot run the engine, a game against bots
+  // cannot start: no connecting again and again, and from a game, home,
+  // saying so.
+  if (mobile?.engineBroken() && net.where() === 'engine') {
+    net.rest();
+    if (!inRoom && !joining) return;
+    store.del('engine');
+    sound.play('error');
+    goHome();
+    toast('Spelen tegen de AI lukt niet op dit toestel.', { kind: 'error', ms: 7000 });
+    return;
+  }
   if (inRoom || joining) banner(true);
 }
 

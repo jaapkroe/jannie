@@ -115,14 +115,15 @@ if command -v go >/dev/null 2>&1; then
 else
   (cd "$root" && KJ_GO_EXEC=cat scripts/go /usr/local/go/lib/wasm/wasm_exec.js </dev/null) > "$out/wasm_exec.js"
 fi
-# The native engine, which the Android build packs when it is there.
-# android/amd64 needs cgo, so x86_64 (emulators, Chromebooks) gets a static
-# linux/amd64 program, which runs on Android as well.
+# The native engine, which the Android build packs when it is there: a
+# static Linux program for each processor, which Android's kernel runs as it
+# is, without Android's own loader or libraries (Go builds a complete
+# android program only with cgo and the NDK).
 native=$root/build/engine/$game
 rm -rf "$native"
 if [ "$engine" = native ]; then
   mkdir -p "$native/arm64-v8a" "$native/x86_64"
-  build android arm64 "$native/arm64-v8a/libengine.so"
+  build linux arm64 "$native/arm64-v8a/libengine.so"
   build linux amd64 "$native/x86_64/libengine.so"
 fi
 grep -q 'globalThis.Go = class' "$out/wasm_exec.js" || { echo "app-bundle: $out/wasm_exec.js is not Go's" >&2; exit 1; }
