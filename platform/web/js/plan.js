@@ -15,9 +15,9 @@ import * as panels from './panels.js';
 const TEXT = {
   used: 'Je hebt je gratis spel van vandaag gespeeld.',
   left: 'Vandaag nog één gratis spel',
-  leftNote: 'Zonder abonnement speel je één spel per dag.',
+  leftNote: 'Zonder abonnement speel je één kort spel per dag.',
   done: 'Je spel van vandaag is gespeeld',
-  free: 'Zonder abonnement speel je één spel per dag.',
+  free: 'Zonder abonnement speel je één kort spel per dag.',
 };
 const text = key => panels.freeText(key) || TEXT[key];
 
