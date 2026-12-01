@@ -164,8 +164,9 @@ setting() {
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
-# A game with an app sets all four of these, one without it none (docs/app.md).
-optional='APP_NAME APP_ID APP_VERSION APP_BUILD'
+# A game with an app sets all four of these, one without it none (docs/app.md);
+# APP_ENGINE, wasm or native, only with them.
+optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
   for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
@@ -231,6 +232,8 @@ for g in $games; do
   an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID) av=$(val "$g" APP_VERSION) ab=$(val "$g" APP_BUILD)
   expect "$g: APP_NAME, APP_ID, APP_VERSION and APP_BUILD all or none" 1 \
     "$(holds [ "${an:+set}${ai:+set}${av:+set}${ab:+set}" = "" -o "${an:+set}${ai:+set}${av:+set}${ab:+set}" = setsetsetset ])"
+  expect "$g: APP_ENGINE empty, wasm or native, and only with an app" 1 \
+    "$(holds [ -z "$(val "$g" APP_ENGINE)" -o \( -n "$ai" -a \( "$(val "$g" APP_ENGINE)" = wasm -o "$(val "$g" APP_ENGINE)" = native \) \) ])"
   [ -z "$ai" ] || {
     expect "$g: APP_VERSION as 1.2.3" 1 "$(printf '%s\n' "$av" | grep -c -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
     expect "$g: APP_BUILD a whole number from 1" 1 "$(printf '%s\n' "$ab" | grep -c -E '^[1-9][0-9]*$' || true)"
@@ -600,7 +603,10 @@ expect "make e2e: every game's simulation against its server from source, then i
     p=$(val "$g" E2E_PORT)
     echo "GAME=$g dev-server $p -fast"; echo "node $(val "$g" E2E_SIM) http://127.0.0.1:$p"
     echo "podman stop -t 3 kj-dev-$p"
-    [ -z "$(val "$g" APP_ID)" ] || { echo "app-bundle $g"; echo "node test/e2e/engine.mjs build/app/$g/www $(val "$g" E2E_SIM)"; }
+    [ -z "$(val "$g" APP_ID)" ] || { echo "app-bundle $g"
+      if [ "$(val "$g" APP_ENGINE)" = native ] && [ "$(uname -sm)" = "Linux x86_64" ]; then
+        echo "node test/e2e/engine.mjs --native build/engine/$g/x86_64/libengine.so build/app/$g/www $(val "$g" E2E_SIM)"
+      else echo "node test/e2e/engine.mjs build/app/$g/www $(val "$g" E2E_SIM)"; fi; }
   done)" "$(steps)"
 run dev GAME="$first"
 p=$(val "$first" DEV_PORT)

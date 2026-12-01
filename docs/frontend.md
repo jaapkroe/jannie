@@ -161,6 +161,8 @@ export const why;           // optional: true when the game has the robot, the a
                             //   whether the robot shows ("Settings")
 export const tempo;         // optional: true when Instellingen has the tempo, which create then sends, instead of
                             //   a row in the sheets of a new game ("Settings")
+export const freeTexts;     // optional: in an app with a free tier, the game's words for what is played free each
+                            //   day: used, left, leftNote, done, free (plan.js; docs/app.md#the-free-tier)
 export function practice(s);  // optional: whether s is a practice table, besides a table in training (s.training):
                             //   the chat of AI players is kept apart there ("Chat")
 export const sync, onError, onReconnect;    // after every update; on a refusal; on a new connection (all optional)

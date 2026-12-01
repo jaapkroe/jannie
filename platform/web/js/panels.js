@@ -9,6 +9,9 @@ import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify,
 
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
+// In an app with a free tier, the game's words for what a player plays
+// free each day (game.freeTexts; plan.js), '' where it has none.
+export const freeText = key => game.freeTexts?.[key] || '';
 
 const stack = [];
 const fine = matchMedia('(pointer: fine)');

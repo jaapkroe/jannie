@@ -224,7 +224,9 @@ cd test/ui && node app-mobile.mjs
 ```
 
 `app-android.mjs` checks klaverjas's Android app in an emulator
-(docs/app.md#android); it needs `/dev/kvm`, about six minutes:
+(docs/app.md#android); it needs `/dev/kvm`, about six minutes
+(`APP_ENGINE=native` before `scripts/app-bundle` checks the native engine,
+docs/app.md#the-native-engine):
 
 ```sh
 APP_SERVER=http://10.0.2.2:18300 scripts/app-bundle klaverjas

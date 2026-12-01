@@ -8,12 +8,23 @@
 import { app, h, icon, store, toast } from './util.js';
 import * as panels from './panels.js';
 
+// The texts that name what a player plays free each day, the game's own
+// where its module has them (game.freeTexts, through panels).
+const TEXT = {
+  used: 'Je hebt je gratis spel van vandaag gespeeld.',
+  left: 'Vandaag nog één gratis spel',
+  leftNote: 'Zonder abonnement speel je één spel per dag tegen bots.',
+  done: 'Je spel van vandaag is gespeeld',
+  free: 'Zonder abonnement speel je één potje per dag, tegen normale bots.',
+};
+const text = key => panels.freeText(key) || TEXT[key];
+
 // Why the sheet opened: today's game played, or a locked choice.
 const WHY = {
-  used: 'Je hebt je gratis spel van vandaag gespeeld.',
-  online: 'Online spelen met vrienden kan met een abonnement.',
-  sterk: 'Tegen sterke bots speel je met een abonnement.',
-  why: 'De analyse van de AI krijg je met een abonnement.',
+  used: () => text('used'),
+  online: () => 'Online spelen met vrienden kan met een abonnement.',
+  sterk: () => 'Tegen sterke bots speel je met een abonnement.',
+  why: () => 'De analyse van de AI krijg je met een abonnement.',
 };
 // Apple's standard terms of use for an app, which a subscription in the App
 // Store links to (guideline 3.1.2), with the privacy policy (APP_PRIVACY).
@@ -120,8 +131,8 @@ function planRow() {
   const [line, note] = full
     ? ['Je hebt een abonnement', `Opzeggen doe je in ${storeName}.`]
     : left()
-      ? ['Vandaag nog één gratis spel', 'Zonder abonnement speel je één spel per dag tegen bots.']
-      : ['Je spel van vandaag is gespeeld', 'Morgen kun je weer gratis spelen.'];
+      ? [text('left'), text('leftNote')]
+      : [text('done'), 'Morgen kun je weer gratis spelen.'];
   return h('section', { class: 'set-group' },
     h('h3', { text: 'Onbeperkt spelen' }),
     h('div', { class: 'set-row col' },
@@ -132,7 +143,7 @@ function planRow() {
 // The sheet Onbeperkt spelen, with the reason it opened (today's game
 // played, a locked choice) or none.
 function open(reason) {
-  const why = WHY[reason] || '';
+  const why = WHY[reason]?.() || '';
   const busy = on => { for (const b of body.querySelectorAll('button.plan-act')) b.disabled = on; };
   const act = async (f, done) => {
     busy(true);
@@ -149,7 +160,7 @@ function open(reason) {
     why && !full ? h('p', { class: 'plan-why', text: why }) : null,
     full
       ? h('p', { text: 'Bedankt voor je steun. Je speelt zo vaak je wilt, ook online met vrienden.' })
-      : h('p', { text: 'Zonder abonnement speel je één potje per dag, tegen normale bots.' }),
+      : h('p', { text: text('free') }),
     full ? null : h('p', { text: 'Steun ons met een abonnement en je kunt zo vaak spelen als je wilt, je krijgt een AI-spelanalyse en sterkere bots om tegen te spelen!' }),
     full ? null : h('button', {
       class: 'btn btn-go btn-big btn-block btn-start plan-act', type: 'button', disabled: !price,

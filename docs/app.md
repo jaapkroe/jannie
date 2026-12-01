@@ -20,8 +20,10 @@ A game has an app when its `<game>.mk` sets `APP_ID`, the app's ID on both
 platforms (permanent after the first upload to a store), `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
-one. The shells take everything else of the game from its folder: the icon
-and colours from its `web/`, the screens and engine from its bundle.
+one; `APP_ENGINE = native` gives its Android app the native engine
+([The native engine](#the-native-engine)). The shells take everything else
+of the game from its folder: the icon and colours from its `web/`, the
+screens and engine from its bundle.
 
 ## The engine
 
@@ -55,6 +57,40 @@ the engine, and the page stops trying.
 Measured on the development machine in November 2026, the engine is about 2.7 times slower
 than the server natively: sterk takes 30 ms for the first lead of a hand.
 The file is 9.4 MB, 2.6 MB compressed in the app's package.
+
+## The native engine
+
+A game whose searches take too long as WebAssembly, 2.5 to 3 times
+native on a single thread, sets `APP_ENGINE = native` in its `<game>.mk`.
+Its Android app then runs the game's server built for the phone, on all
+its cores. `scripts/app-bundle` builds it beside the WebAssembly engine,
+as `build/engine/<game>/<abi>/libengine.so`: `android/arm64` for phones,
+and for x86_64 (emulators, Chromebooks) a static `linux/amd64` program,
+as Go builds `android/amd64` only with cgo. The Android build packs them
+as the app's native libraries, which the installer unpacks with the app's
+code, the one place from which an app may run a program, and leaves the
+WebAssembly engine out of the package. Go builds no 32-bit ARM program
+without cgo, so a phone whose Android is 32-bit cannot install the app.
+
+- **The process.** With `-engine` the server serves no HTTP and keeps no
+  game log: it reads the worker's messages ([The engine](#the-engine))
+  from its input and writes its own to its output, one JSON object a line
+  (`serve.RunEngine`). Its warnings go to its error output, which the
+  shell writes to Android's log. It ends with its input, so it never
+  outlives the app.
+- **The shell** (`Engine.java`) answers `hello` with `engine` when the app
+  has one, and the page sends the engine's messages to the shell as
+  `{op: 'engine', m}` instead of to a worker, and gets the engine's back
+  the same way. `boot` starts the process anew, as a new page starts a
+  new worker, so a game on the engine still ends with its page; `end`
+  stops it; a process that could not start or has ended is `stopped`.
+- **In the background** Android freezes the app, the process with it.
+  Android 12 and later may end a program of an app that uses much CPU in
+  the background; the page then finds its game gone, as after the app was
+  closed.
+- **iOS** runs no program beside the app: there the engine stays
+  WebAssembly until the server is built into the app as a library, which
+  needs a Mac.
 
 ## The page in the app
 
@@ -100,7 +136,9 @@ limits. Without the subscription a player plays one game a day against
 bots (the device's clock): a match, an Oefenen match or a lesson. A table
 with other people, AI-sterkte Sterk and *Analyse van de AI* (the robot at
 the table and in the replay) need the subscription; the Spelanalyse after
-a match and Terugkijken stay.
+a match and Terugkijken stay. The texts that name what is played free
+each day are the game's own where its words differ (`freeTexts` of the
+game module, [docs/frontend.md](frontend.md#the-game-module)).
 
 - **Counting** (`plan.js`, kept in `kj.free`): a game counts when it starts,
   seen to begin (from the lobby or the end of the last one) or found
@@ -169,7 +207,9 @@ allowing these adds nothing.
 `scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
-`wasm_exec.js` and `app-config.js`. It fills in `index.html` as the web
+`wasm_exec.js` and `app-config.js`, and, for `APP_ENGINE = native`, the
+native engine into `build/engine/GAME` (`APP_ENGINE` in the environment
+overrides the game's, for a check). It fills in `index.html` as the web
 image does, with no support link, and adds the site's CSP as a `meta` tag,
 the app's files coming from the device, which sends no headers; besides
 the site's, it allows the engine's worker (`worker-src blob:`, and
@@ -197,9 +237,11 @@ open in the browser.
   picture of *Deel uitslag* comes along as base64, which the shell writes
   to its cache and shares through a `FileProvider`),
   `awake` (the screen stays on while the page is at a table), `hello`
-  (the shell's platform, flavor and version) and the store's `plan`,
-  `buy` and `restore` ([The free tier](#the-free-tier)). A question
-  carries an id, which its answer carries back.
+  (the shell's platform, flavor and version, and whether it has the
+  native engine), the store's `plan`, `buy` and `restore` ([The free
+  tier](#the-free-tier)) and the native engine's messages, `engine`
+  ([The native engine](#the-native-engine)). A question carries an id,
+  which its answer carries back.
 - **Bars and keyboard.** The window is edge to edge (Android 15 and later);
   the system bars, the display cutout and the keyboard are padding of the
   frame around the WebView (padding on a WebView does not move its page),
@@ -285,9 +327,13 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
 
 - `TestLocalConn` (`platform/server`): a connection in the same process
   speaks the protocol and ends cleanly from either side.
+- `TestRunEngine` (`platform/serve`): the native engine's messages over a
+  pipe.
 - `make e2e`, for a game with an app: after the games against its server,
   `test/e2e/engine.mjs` plays the same suite against its engine in Node,
-  through the page's own `EngineSocket`.
+  through the page's own `EngineSocket`; for a game with the native engine,
+  on a Linux x86_64 machine, against its x86_64 program run over its input
+  and output as the shell runs it (`--native`).
 - `TestAppOrigins` (`platform/serve`): the apps' origins a server allows.
 - The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
@@ -295,7 +341,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   WebView and the system bars), over the WebView's DevTools, with
   screenshots. The page has `KJ_APP` and the bridge and stays clear of the
   bars; in flight mode Snel spelen plays a whole match, and *Deel
-  uitslag* opens the share sheet with the picture; Back closes a
+  uitslag* opens the share sheet with the picture (with a bundle made
+  with `APP_ENGINE=native`, on the native engine, whose process it
+  checks); Back closes a
   sheet; with the network back, *Nieuw spel* makes a table on the server
   that a guest on the website joins; after Home and the end of the app's
   process, the app comes back at that table.
