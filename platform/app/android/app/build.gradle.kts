@@ -3,7 +3,8 @@
 // <game>.mk, the icon and colour from its web/, and the screens and engine
 // from its bundle, build/app/<game>/www (scripts/app-bundle, run first),
 // and its native engine, build/engine/<game>, when the game has one.
-// Two flavors: fdroid, the full app without any store's code, and play.
+// Two flavors: fdroid, the full app without any store's code, and play,
+// which has Google Play's billing unless the game's app is free.
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
@@ -27,6 +28,13 @@ val bundle: File = repo.resolve("build/app/$game")
 // the WebAssembly engine stays out of the package then.
 val jni: File = repo.resolve("build/engine/$game")
 val native: Boolean = jni.resolve("arm64-v8a/libengine.so").isFile
+// A free game's app (APP_FREE = yes, docs/app.md#a-free-app) has no store's
+// code in either flavor: its play flavor takes the fdroid flavor's Store.
+val free: Boolean = when (mk["APP_FREE"]) {
+    null -> false
+    "yes" -> true
+    else -> throw GradleException("$game.mk: APP_FREE is yes or not set")
+}
 
 android {
     namespace = "jannie.app"
@@ -44,6 +52,7 @@ android {
         create("fdroid") { dimension = "store" }
         create("play") { dimension = "store" }
     }
+    if (free) sourceSets.getByName("play").java.directories.run { clear(); add("src/fdroid/java") }
     buildFeatures { buildConfig = true }
     buildTypes {
         getByName("release") {
@@ -74,7 +83,7 @@ dependencies {
     // It brings androidx.core, whose FileProvider shares the picture of Deel uitslag.
     implementation("androidx.webkit:webkit:1.18.0")
     // Google Play's billing, in the play flavor alone: F-Droid's has no store's code.
-    "playImplementation"("com.android.billingclient:billing:9.1.0")
+    if (!free) "playImplementation"("com.android.billingclient:billing:9.1.0")
 }
 
 // The game's name, colours and icon as resources.

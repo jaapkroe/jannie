@@ -4,7 +4,8 @@
 // that starts at once (Snel spelen, Oefenen, a lesson, Spelen tegen de AI
 // in Nieuw spel) plays on the engine, in a worker or natively through the
 // shell; a table with other people plays on the server. An app from
-// a store has a free tier (plan.js, imported only then), whose checks
+// a store has a free tier (plan.js, imported only then), unless the game's
+// app is free (KJ_APP.free, docs/app.md#a-free-app); the tier's checks
 // main.js asks here (and plan.js sets app.online); without one they allow
 // everything.
 let plan = null;
@@ -261,20 +262,23 @@ function ask(m, ms = 5000) {
 
 // The free tier, by the shell's store (hello): Google Play or the App
 // Store asked through the shell, a test store in a build with none to ask
-// (or KJ_APP.store 'test', a browser check), none for F-Droid.
+// (or KJ_APP.store 'test', a browser check), none for F-Droid and none in
+// a free game's app (KJ_APP.free), whatever its store.
 const STORE_NAMES = { play: 'Google Play', appstore: 'de App Store', test: 'de testwinkel' };
 const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
 {
   const which = globalThis.KJ_APP?.store || (hello.test ? 'test' : hello.store);
-  if (which in STORE_NAMES) plan = await import('./plan.js');
-  if (which === 'test') plan.init(plan.testShop(), STORE_NAMES.test);
-  else if (plan) {
-    plan.init({
-      test: false,
-      plan: () => ask({ op: 'plan' }),
-      buy: () => ask({ op: 'buy' }, 600000),
-      restore: () => ask({ op: 'restore' }, 60000),
-    }, STORE_NAMES[which], which === 'appstore');
+  if (which in STORE_NAMES && !globalThis.KJ_APP?.free) {
+    plan = await import('./plan.js');
+    if (which === 'test') plan.init(plan.testShop(), STORE_NAMES.test);
+    else {
+      plan.init({
+        test: false,
+        plan: () => ask({ op: 'plan' }),
+        buy: () => ask({ op: 'buy' }, 600000),
+        restore: () => ask({ op: 'restore' }, 60000),
+      }, STORE_NAMES[which], which === 'appstore');
+    }
   }
 }
 if (bridge) {

@@ -1,11 +1,12 @@
 # The apps
 
 A game can be an app as well as a site: klaverjas is the app
-**Klaverjannie**, for Android and iOS. The app is the game itself, not a
-window on the website. Its screens are the site's own files inside the
-app, and its game is the game's server built for WebAssembly, running on
-the device. A game against bots plays without a connection; a table with
-other people plays on the game's server, shared with the website.
+**Klaverjannie** and toepen the app **Toepjannie**, for Android and iOS.
+The app is the game itself, not a window on the website. Its screens are
+the site's own files inside the app, and its game is the game's server
+built for WebAssembly, running on the device. A game against bots plays
+without a connection; a table with other people plays on the game's
+server, shared with the website.
 
 | Part | Where it runs |
 |---|---|
@@ -21,9 +22,10 @@ platforms (permanent after the first upload to a store), `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
 one; `APP_ENGINE = native` gives its Android app the native engine
-([The native engine](#the-native-engine)). The shells take everything else
-of the game from its folder: the icon and colours from its `web/`, the
-screens and engine from its bundle.
+([The native engine](#the-native-engine)), and `APP_FREE = yes` makes the
+app free on every store ([A free app](#a-free-app)). The shells take
+everything else of the game from its folder: the icon and colours from its
+`web/`, the screens and engine from its bundle.
 
 ## The engine
 
@@ -144,10 +146,11 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 
 An app from Google Play or the App Store is free with limits, or unlimited
 with the subscription *Onbeperkt spelen* (€1 a month, the first month
-free for a new subscriber); the F-Droid build and the website have no
-limits. Without the subscription a player plays one game a day of any
-kind (the device's clock): a match against the AI or with people, an
-Oefenen match or a lesson. AI-sterkte Sterk,
+free for a new subscriber); the F-Droid build, a free app
+([A free app](#a-free-app)) and the website have no limits. Without the
+subscription a player plays one game a day of any kind (the device's
+clock): a match against the AI or with people, an Oefenen match or a
+lesson. AI-sterkte Sterk,
 *Analyse van de AI* (the robot at the table and in the replay) and the
 choices a game locks (`freeLocks` of the game module: klaverjas's matches
 of more than 8 potjes, a game of the overlay's its own) need the
@@ -213,6 +216,23 @@ words differ (`freeTexts`; both in
   free month), with a free Apple ID; TestFlight uses Apple's sandbox,
   which needs the Developer Program.
 
+## A free app
+
+A game whose `<game>.mk` says `APP_FREE = yes` has an app that is free on
+every store: no subscription, no limits and no locks, and tables with
+other people for everyone, as on the website. Toepen's Toepjannie is one.
+
+- **The page.** The bundle's `app-config.js` sets `KJ_APP.free`, and
+  `mobile.js` then loads no free tier, whatever store the shell names: no
+  sheet *Onbeperkt spelen*, no line about it in Instellingen and no button
+  for it on the home screen.
+- **Android.** The `play` flavor takes the `fdroid` flavor's `Store` and
+  leaves out Play Billing: the Google Play build has no store's code and
+  asks for no billing permission. The two flavors differ only in their
+  name, which `hello` reports.
+- **iOS.** The shell keeps its StoreKit code, which the page never asks;
+  the app has no subscription in App Store Connect.
+
 ## Tables from the app
 
 A table with other people is on the game's server, which every app talks
@@ -222,23 +242,28 @@ every server allows the apps' origins (`serve.AppOrigins`):
 name, the host of the iOS shell's scheme (`jannie://klaverjas`). The
 origin check guards a browser's cookies against other sites; the protocol
 uses none, and a native app could open a websocket without any origin, so
-allowing these adds nothing.
+allowing these adds nothing. A service of the site besides the table gets
+the same origins (`serve.Site.Extras`): toepen's score sheets
+([games/toepen/README.md, "The app"](../games/toepen/README.md#the-app)).
 
 ## The bundle
 
 `scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
-`wasm_exec.js` and `app-config.js`, and, for `APP_ENGINE = native`, the
-native engine into `build/engine/GAME` (`APP_ENGINE` in the environment
-overrides the game's, for a check). It fills in `index.html` as the web
-image does, with no support link, and adds the site's CSP as a `meta` tag,
-the app's files coming from the device, which sends no headers; besides
-the site's, it allows the engine's worker (`worker-src blob:`, and
-`'wasm-unsafe-eval'` for its WebAssembly) and the server named by
-`APP_SERVER` (an origin; default `https://` and the game's `SITE`) in
-`connect-src`. The script uses Go from the `PATH` when there is one (a
-store's build machine), `scripts/go` otherwise.
+`wasm_exec.js` and `app-config.js` (`KJ_APP`: the server, the bundle's
+version, the contact and privacy addresses, and `free` for a free app),
+and, for `APP_ENGINE = native`, the native engine into `build/engine/GAME`
+(`APP_ENGINE` in the environment overrides the game's, for a check). It
+fills in `index.html` as the web image does, with no support link, and
+adds the site's CSP as a `meta` tag, the app's files coming from the
+device, which sends no headers; besides the site's, it allows the engine's
+worker (`worker-src blob:`, and `'wasm-unsafe-eval'` for its WebAssembly)
+and the game's server in `connect-src`: an origin, `APP_SERVER` in the
+environment, else `local.mk`'s `APP_SERVER_<GAME>`
+([docs/deployment.md](deployment.md#the-apps-server-and-contact)), else
+`https://` and the game's `SITE`. The script uses Go from the `PATH` when
+there is one (a store's build machine), `scripts/go` otherwise.
 
 ## Android
 
@@ -252,7 +277,8 @@ open in the browser.
 
 - **Flavors.** `fdroid` is the full app without any store's code;
   `play` is the one for Google Play, with Play Billing and the free tier
-  ([The free tier](#the-free-tier)). Both are built from the same source.
+  ([The free tier](#the-free-tier)), or, for a free app, the same as
+  `fdroid` ([A free app](#a-free-app)). Both are built from the same source.
 - **The bridge.** `KJNative`, a web message listener for the app's origin
   alone, takes `{op}` messages from `mobile.js`: `share` (the WebView has
   no Web Share, so `navigator.share` goes to Android's share sheet; the
@@ -295,15 +321,15 @@ open in the browser.
 ## F-Droid
 
 F-Droid builds the `fdroid` flavor itself, from the source at a release
-tag: its recipe (`games/klaverjas/app/fdroid.yml`, which goes into F-Droid's
-`fdroiddata`) installs Go from go.dev, checked by its checksum, runs
-`scripts/app-bundle`, then Gradle. F-Droid allows Go and Gradle's Maven
-repositories in a build. The app has no tracking, no ads and no
-proprietary library. Tables with other people need the game's server,
-which is free software but run by the developer: F-Droid may mark that as
-*Tethered Network Services*, which it does not when the app lets its user
-choose another server; the app has no such setting yet. F-Droid signs the
-app with its own key.
+tag: the game's recipe (`<folder>/app/fdroid.yml`, klaverjas's and
+toepen's, which goes into F-Droid's `fdroiddata`) installs Go from go.dev,
+checked by its checksum, runs `scripts/app-bundle`, then Gradle. F-Droid
+allows Go and Gradle's Maven repositories in a build. The app has no
+tracking, no ads and no proprietary library. Tables with other people need
+the game's server, which is free software but run by the developer:
+F-Droid may mark that as *Tethered Network Services*, which it does not
+when the app lets its user choose another server; the app has no such
+setting yet. F-Droid signs the app with its own key.
 
 ## iOS
 
@@ -380,3 +406,11 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   buying from a lock and stopping. Offline, a table on the server is
   neither opened nor made, and an engine that cannot run goes home saying
   so.
+- `test/ui/toepen-app.mjs` and `test/ui/toepen-android.mjs`: Toepjannie,
+  in Chromium as `app-mobile.mjs` does and in the emulator (the `play`
+  flavor's debug build). The app is free although a store is named, a
+  round plays on the engine without the server, and *Score bijhouden* and
+  *Met vrienden spelen* reach the server: in the emulator, both of its
+  websockets let the app's origin in.
+- `test/ui/app-icons.test.mjs`: a game with an app has its App Store icon,
+  1024 px without an alpha channel.

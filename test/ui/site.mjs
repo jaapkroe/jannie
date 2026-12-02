@@ -1,6 +1,7 @@
 // One game's site as the browser sees it: the union of platform/web and
 // the web/ of the game's folder (docs/frontend.md#one-site-per-game), for
-// the static servers of the tests (manual-app.mjs, sound-render.mjs, ...).
+// the static servers of the tests (manual-app.mjs, sound-render.mjs, ...),
+// and a game's app bundle as its shell serves it (app-mobile.mjs, ...).
 // The two trees must not share a path; test/sites.test.mjs checks that.
 // Also the games themselves, the folders the shared tests go through, and
 // what those tests need to know of each.
@@ -58,7 +59,14 @@ export function siteFile(game, p) {
 const TYPES = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
+  '.wasm': 'application/wasm',
 };
+// The content type of file: text with its charset.
+function typeOf(file) {
+  const type = TYPES[path.extname(file)];
+  if (!type) return 'application/octet-stream';
+  return type === 'image/png' || type === 'application/wasm' ? type : `${type}; charset=utf-8`;
+}
 
 // A static server of game's site on 127.0.0.1, for a test that needs no
 // game server: / is the site's index.html, and pages maps a path to HTML
@@ -77,8 +85,28 @@ export async function serveSite(game, port = 0, pages = {}, headers = {}) {
       res.writeHead(404).end();
       return;
     }
-    const type = TYPES[path.extname(file)] || 'application/octet-stream';
-    res.writeHead(200, { 'content-type': type === 'image/png' ? type : `${type}; charset=utf-8` });
+    res.writeHead(200, { 'content-type': typeOf(file) });
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise(ok => server.listen(port, '127.0.0.1', ok));
+  server.url = `http://127.0.0.1:${server.address().port}`;
+  return server;
+}
+
+// An app's bundle (scripts/app-bundle, docs/app.md#the-bundle) in dir,
+// served on 127.0.0.1 as the app's shell serves its own files: a room's
+// address (/ABCD) is the page too, so a reload in a room loads the page.
+// Port 0 is any free port; the server's url says which.
+export async function serveBundle(dir, port = 0) {
+  const server = http.createServer((req, res) => {
+    let p = new URL(req.url, 'http://x').pathname;
+    if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) p = '/index.html';
+    const file = path.join(dir, path.normalize(p));
+    if (!file.startsWith(dir + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': typeOf(file) });
     res.end(fs.readFileSync(file));
   });
   await new Promise(ok => server.listen(port, '127.0.0.1', ok));

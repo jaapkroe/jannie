@@ -502,6 +502,27 @@ out ([docs/deployment.md, "Reverse proxy"](../../docs/deployment.md#reverse-prox
 nginx gives `/api/score` ([Score bijhouden](#score-bijhouden)) the long
 timeouts of `/ws`; the volume also holds the score sheets (`scores/`).
 
+## The app
+
+Toepen is also the app **Toepjannie** (the `APP_*` settings in
+`toepen.mk`), for Android and iOS, on the apps' shell
+([docs/app.md](../../docs/app.md)). It is free on every store
+([docs/app.md, "A free app"](../../docs/app.md#a-free-app)): no
+subscription and no limits.
+
+- **On the device**, offline too: Snel spelen and *Spelen tegen de AI* in
+  *Nieuw spel*, with *Analyse van de AI*, on toepen's server built for
+  WebAssembly. A sterk decision takes about 1.6 ms natively on the
+  development machine, and WebAssembly is about three times slower.
+- **On the toepen server**: a table with other people, and
+  [Score bijhouden](#score-bijhouden). The page opens `/api/score` at the
+  app's server (`KJ_APP.server`), and the link of a sheet is the server's
+  address, which the website opens for someone without the app. The score
+  service allows the apps' origins, as the table does
+  ([docs/app.md, "Tables from the app"](../../docs/app.md#tables-from-the-app)).
+- **Its files**: the App Store's icon, `app/icon-1024.png`, and F-Droid's
+  recipe, `app/fdroid.yml`.
+
 ## Redenering van de AI
 
 With *Analyse van de AI* on (Instellingen, *Weergave*; `why` in `kj.prefs`,

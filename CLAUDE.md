@@ -260,6 +260,19 @@ cd test/ui
 node toepen-screens.mjs --url http://127.0.0.1:18400 [--only phone,desktop] [--flows main,pass,over,aiOnly,score] [--dpr 2]
 ```
 
+`toepen-app.mjs` and `toepen-android.mjs` check toepen's app,
+Toepjannie, as `app-mobile.mjs` and `app-android.mjs` do klaverjas's
+(games/toepen/README.md#the-app):
+
+```sh
+APP_SERVER=http://127.0.0.1:18400 scripts/app-bundle toepen
+GAME=toepen scripts/dev-server 18400 -fast -origin 127.0.0.1:18131
+cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about a minute
+APP_SERVER=http://10.0.2.2:18400 scripts/app-bundle toepen
+scripts/gradle -Pgame=toepen assemblePlayDebug && scripts/android-emulator
+cd test/ui && node toepen-android.mjs                            # about a minute
+```
+
 `admin-screens.mjs` drives the admin's page through every screen at phone
 and desktop size, light and dark, into `test/ui/out/`, against the admin
 from source over the synthetic logs of `admin/testdata` (password `dev`):

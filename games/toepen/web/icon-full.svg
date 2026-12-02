@@ -3,9 +3,11 @@
        itself: felt to every edge, no frame, nothing transparent (iOS would
        fill it black), the card inside the central 80% circle (the maskable
        safe zone). The PNGs are rendered once and committed, as klaverjas's
-       (games/klaverjas/web/icon-full.svg): apple-touch-icon.png 180 and
-       icon-maskable-512.png from this file, icon-192.png and icon-512.png
-       from favicon.svg. test/ui/app-icons.test.mjs checks the result. -->
+       (games/klaverjas/web/icon-full.svg): apple-touch-icon.png 180,
+       icon-maskable-512.png and the app's ../app/icon-1024.png (the App
+       Store's: rsvg-convert -b '#123a5a', no alpha) from this file,
+       icon-192.png and icon-512.png from favicon.svg.
+       test/ui/app-icons.test.mjs checks the result. -->
   <defs>
     <radialGradient id="felt" cx="50%" cy="40%" r="75%">
       <stop offset="0" stop-color="#3a7fb0"/>
