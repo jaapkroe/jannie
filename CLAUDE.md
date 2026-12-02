@@ -243,7 +243,8 @@ run's errors are its annotations, readable without signing in.
 `app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs`,
 `app-mobile.mjs` and `app-android.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
 shares (pages and viewports, presses and waits, `holdHook`, screenshots,
-a script's flows per viewport) and `site.mjs` a static server of one
+a script's flows per viewport, an app's bundle in a browser, an app in the
+Android emulator) and `site.mjs` a static server of one
 game's site; a new script uses them and keeps only its own flows. The
 unit tests in `test/ui` need no browser: `app-icons.test.mjs` checks every site's
 icons and link preview, `app-util.test.mjs` tests the shell's `util.js`,

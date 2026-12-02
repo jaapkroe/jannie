@@ -230,8 +230,9 @@ other people for everyone, as on the website. Toepen's Toepjannie is one.
   leaves out Play Billing: the Google Play build has no store's code and
   asks for no billing permission. The two flavors differ only in their
   name, which `hello` reports.
-- **iOS.** The shell keeps its StoreKit code, which the page never asks;
-  the app has no subscription in App Store Connect.
+- **iOS.** The shell keeps its StoreKit code, which the page never asks,
+  and `scripts/app-ios` still writes Xcode's local test store; the app has
+  no subscription in App Store Connect.
 
 ## Tables from the app
 
@@ -260,7 +261,7 @@ adds the site's CSP as a `meta` tag, the app's files coming from the
 device, which sends no headers; besides the site's, it allows the engine's
 worker (`worker-src blob:`, and `'wasm-unsafe-eval'` for its WebAssembly)
 and the game's server in `connect-src`: an origin, `APP_SERVER` in the
-environment, else `local.mk`'s `APP_SERVER_<GAME>`
+environment, else `local.mk`'s `APP_SERVER_<game>`
 ([docs/deployment.md](deployment.md#the-apps-server-and-contact)), else
 `https://` and the game's `SITE`. The script uses Go from the `PATH` when
 there is one (a store's build machine), `scripts/go` otherwise.

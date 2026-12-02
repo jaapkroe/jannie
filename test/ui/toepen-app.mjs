@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, has, type, finish } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, has, type, finish, appPage as appPageAt, sockets } from './app-lib.mjs';
 import { serveBundle } from './site.mjs';
 import { playRound } from './toepen-lib.mjs';
 
@@ -33,32 +33,15 @@ const HTTP_PORT = Number(process.env.HTTP_PORT) || 18131;
 const A_URL_WS = A.url.replace(/^http/, 'ws');
 
 // Before the page: KJ_APP as a shell adds to the bundle's app-config.js
-// (fast for the tests, the test store), a name, a share sheet that keeps
-// what it was given (window.__shared), and a note of every websocket the
-// page opens (window.__ws).
+// (fast for the tests, the test store), a name, and a share sheet that
+// keeps what it was given (window.__shared).
 function shellInit(server) {
   window.KJ_APP = { server, fast: true, platform: 'test', store: 'test' };
   localStorage.setItem('kj.name', 'App');
   navigator.share = d => { window.__shared = d; return Promise.resolve(); };
-  window.__ws = [];
-  const W = window.WebSocket;
-  window.WebSocket = class extends W {
-    constructor(url, p) {
-      super(url, p);
-      window.__ws.push(String(url));
-    }
-  };
 }
 
-const sockets = P => P.page.evaluate(() => window.__ws);
-
-async function appPage(browser, label) {
-  const P = await openPage(browser, VIEWPORTS.phone, label);
-  await P.page.evaluateOnNewDocument(shellInit, A.url);
-  await P.page.goto(`http://127.0.0.1:${HTTP_PORT}/`, { waitUntil: 'networkidle0' });
-  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
-  return P;
-}
+const appPage = (browser, label) => appPageAt(browser, `http://127.0.0.1:${HTTP_PORT}`, label, shellInit, A.url);
 
 async function engine(browser) {
   const P = await appPage(browser, 'engine');

@@ -29,7 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, closeModal } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, closeModal, appPage as appPageAt, sockets } from './app-lib.mjs';
 import { serveBundle } from './site.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -39,38 +39,22 @@ const BUNDLE = path.resolve(argv.includes('--bundle') ? argv[argv.indexOf('--bun
 const HTTP_PORT = Number(process.env.HTTP_PORT) || 18131;
 
 // Before the page: KJ_APP as a shell may add to the bundle's app-config.js
-// (fast for the tests), and a note of every websocket the
-// page opens (window.__ws), so a game on the engine can show it opened none;
-// and Snel spelen's options of 4 potjes, at tempo snel (Instellingen).
+// (fast for the tests), and Snel spelen's options of 4 potjes, at tempo
+// snel (Instellingen).
 function shellInit(server, store) {
   window.KJ_APP = { server, fast: true, platform: 'test', ...(store ? { store } : {}) };
   // Snel spelen as the user last chose: short and quick.
   if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
   if (!localStorage.getItem('kj.prefs')) localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tempo: 'snel' }));
-  window.__ws = [];
-  const W = window.WebSocket;
-  window.WebSocket = class extends W {
-    constructor(url, p) {
-      super(url, p);
-      window.__ws.push(String(url));
-    }
-  };
 }
 
-const sockets = P => P.page.evaluate(() => window.__ws);
-
+// A game on the engine opens no websocket.
 async function noServer(P, when) {
   const ws = await sockets(P);
   if (ws.length) throw new Error(`${when}: the page connected to ${ws.join(', ')}`);
 }
 
-async function appPage(browser, label, store = '') {
-  const P = await openPage(browser, VIEWPORTS.phone, label);
-  await P.page.evaluateOnNewDocument(shellInit, A.url, store);
-  await P.page.goto(`http://127.0.0.1:${HTTP_PORT}/`, { waitUntil: 'networkidle0' });
-  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
-  return P;
-}
+const appPage = (browser, label, store = '') => appPageAt(browser, `http://127.0.0.1:${HTTP_PORT}`, label, shellInit, A.url, store);
 
 // Acts whenever the table asks, until the game-over overlay shows.
 async function playToEnd(P) {

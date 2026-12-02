@@ -22,12 +22,10 @@
 // same server as the host sees it, for the guest. Screenshots go to
 // test/ui/out/android-*.png. About six minutes, most of it the match drawn
 // without a GPU.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer-core';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, OUT, adb, androidShot, airplane, startAndroidApp } from './app-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A = args();
@@ -35,44 +33,11 @@ const APP_ID = fs.readFileSync(path.join(HERE, '../../games/klaverjas/klaverjas.
 const APK = '/src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk';
 const DEVTOOLS_PORT = 9351;
 const NATIVE = fs.existsSync(path.join(HERE, '../../build/engine/klaverjas/arm64-v8a/libengine.so'));
-const OUT = path.join(HERE, 'out');
 
-// adb in the emulator's container; a command that fails gives ''.
-const adb = (...a) => { try { return execFileSync('podman', ['exec', 'kj-android', 'adb', ...a], { encoding: 'utf8' }); } catch (e) { if (a[1] === 'pidof') return ''; throw e; } };
-
-function shot(label) {
-  fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, `android-${label}.png`),
-    execFileSync('podman', ['exec', 'kj-android', 'adb', 'exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20 }));
-}
-
-// Starts the app afresh, on a screen that is on, and connects to its WebView.
-async function startApp(screen = 'home') {
-  adb('shell', 'svc', 'power', 'stayon', 'true');
-  adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
-  adb('shell', 'wm', 'dismiss-keyguard');
-  adb('shell', 'am', 'force-stop', APP_ID);
-  adb('shell', 'am', 'start', '-W', '-n', `${APP_ID}/jannie.app.MainActivity`);
-  let sock = '';
-  for (let i = 0; i < 50 && !sock; i++) {
-    const pid = adb('shell', 'pidof', APP_ID).trim();
-    if (pid && adb('shell', 'cat', '/proc/net/unix').includes(`webview_devtools_remote_${pid}`)) sock = `webview_devtools_remote_${pid}`;
-    else await sleep(200);
-  }
-  if (!sock) throw new Error('the app\'s WebView has no DevTools socket (a debug build?)');
-  adb('forward', `tcp:${DEVTOOLS_PORT}`, `localabstract:${sock}`);
-  const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${DEVTOOLS_PORT}`, defaultViewport: null, protocolTimeout: 120000 });
-  let page;
-  for (let i = 0; i < 50 && !page; i++) {
-    page = (await browser.pages()).find(p => p.url().startsWith('https://appassets.androidplatform.net/'));
-    if (!page) await sleep(200);
-  }
-  if (!page) throw new Error('no page of the app');
-  const P = { page, errors: [], name: 'android', touch: true };
-  page.on('pageerror', e => P.errors.push(`[android] pageerror: ${e.message}`));
-  await waitFor(P, s => document.body.dataset.screen === s, { label: `${screen} screen`, timeout: 30000 }, screen);
-  return { browser, P };
-}
+const shot = label => androidShot(`android-${label}`);
+// Starts the app afresh and connects to its WebView, once it shows screen.
+const startApp = (screen = 'home') => startAndroidApp(APP_ID, DEVTOOLS_PORT,
+  P => waitFor(P, s => document.body.dataset.screen === s, { label: `${screen} screen`, timeout: 30000 }, screen));
 
 async function playToEnd(P) {
   const deadline = Date.now() + 6 * 60000;
@@ -93,8 +58,6 @@ async function playToEnd(P) {
     await sleep(200);
   }
 }
-
-const airplane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
 
 const errors = [];
 try { adb('uninstall', APP_ID); } catch { /* not installed */ }

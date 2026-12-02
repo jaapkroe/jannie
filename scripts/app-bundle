@@ -12,7 +12,7 @@
 # is the address the app names for questions, APP_PRIVACY the https address
 # of its privacy policy. They are the deployment's,
 # from local.mk next to the Makefile, which git ignores, the server as
-# APP_SERVER_<GAME> (docs/deployment.md#the-apps-server-and-contact); one
+# APP_SERVER_<game> (docs/deployment.md#the-apps-server-and-contact); one
 # in the environment wins. APP_ENGINE in the environment overrides the
 # game's (a check of the native engine with another game). A game with
 # APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app).
@@ -36,6 +36,8 @@ out=${2:-$root/build/app/$game/www}
 case $out in /*) ;; *) out=$PWD/$out ;; esac
 site=$(sed -n 's/^SITE *= *//p' "$root/$folder/$game.mk")
 local_mk() { [ ! -f "$root/local.mk" ] || sed -n "s/^$1 *= *//p" "$root/local.mk" | tail -n 1; }
+# One APP_SERVER would send every game's app to one server.
+[ -z "$(local_mk APP_SERVER)" ] || { echo "app-bundle: local.mk sets APP_SERVER: name each app's server as APP_SERVER_<game>, here APP_SERVER_$game" >&2; exit 2; }
 server=${APP_SERVER:-$(local_mk "APP_SERVER_$game")}
 server=${server:-https://$site}
 contact=${APP_CONTACT:-$(local_mk APP_CONTACT)}
