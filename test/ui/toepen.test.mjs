@@ -147,7 +147,7 @@ test('the summary of a round, from your seat', () => {
     'Het koningsspel: Sjaak (AI) haalde de laatste slag. Jij krijgt 1 strafpunt.');
 });
 
-test('the chart of the score: you first, a line ending where its player went out', () => {
+test('the chart of the score: you first, a colour per seat, a line ending where its player went out', () => {
   assert.equal(chartSpec(table()), null);
   const row = (hand, winner, stake, gains, points, out = [false, false, false, false]) =>
     ({ hand, dealer: 0, winner, stake, tricks: true, boer: false, koning: false, gains, points, out });
@@ -158,6 +158,7 @@ test('the chart of the score: you first, a line ending where its player went out
   ] });
   const c = chartSpec(s);
   assert.deepEqual(c.names, ['Jij', 'Sjaak (AI)', 'Truus (AI)', 'Jaap']);
+  assert.deepEqual(c.slots, [1, 2, 3, 0]);
   assert.deepEqual(c.pts, [[0, 0, 0, 0], [1, 0, 1, 1], [0, 3, 10, 4], [1, 4, 10, 4]]);
   assert.deepEqual(c.ends, [3, 3, 2, 3]);
   assert.deepEqual(c.out, [false, false, true, false]);
@@ -362,16 +363,25 @@ test('the line at game over is one of eight, the same for everyone', () => {
 });
 
 // Deel uitslag's card: the same whoever shares it, every player by name with
-// their points, the fewest first and ties in seat order, the winner's row
-// marked and the others out. Five players; a few ms.
-test('the result card lists every player, the winner first', () => {
-  const s = table({ phase: 'gameOver', you: 2, winner: 3, handNo: 12, players: [player('Jaap'), bot('Opa Dirk'), bot('Sjaak'), bot('Truus'), player('Anna')],
-    points: [10, 11, 10, 6, 12], status: ['eruit', 'eruit', 'eruit', 'in', 'eruit'] });
+// their points, the fewest first and ties in seat order, the winner marked
+// and the others out, each with its line of the course in seat order,
+// ending in the round its player went out (Anna in the first). Five
+// players, two rounds; a few ms.
+test('the result card lists every player, the winner first, over the course', () => {
+  const out = (...seats) => [0, 1, 2, 3, 4].map(seat => seats.includes(seat));
+  const s = table({ phase: 'gameOver', you: 2, winner: 3, handNo: 2, players: [player('Jaap'), bot('Opa Dirk'), bot('Sjaak'), bot('Truus'), player('Anna')],
+    points: [10, 11, 10, 6, 12], status: ['eruit', 'eruit', 'eruit', 'in', 'eruit'], rounds: [
+      { hand: 1, winner: 3, stake: 6, gains: [6, 6, 5, 0, 12], points: [6, 6, 5, 0, 12], out: out(4) },
+      { hand: 2, winner: 3, stake: 6, gains: [4, 5, 5, 6, 0], points: [10, 11, 10, 6, 12], out: out(0, 1, 2, 4) },
+    ] });
   const c = shareCard(s);
   assert.deepEqual(shareCard({ ...s, you: 0 }), c);
   assert.equal(c.title, 'Truus (AI) wint het spel');
   assert.equal(c.sub, overLine(s));
-  assert.deepEqual(c.rows.map(r => [r.name, r.value, r.top, r.out, r.limit]), [
-    ['Truus (AI)', 6, true, false, 10], ['Jaap', 10, false, true, 10], ['Sjaak (AI)', 10, false, true, 10],
-    ['Opa Dirk (AI)', 11, false, true, 10], ['Anna', 12, false, true, 10]]);
+  assert.deepEqual(c.course.lines.map(r => [r.k, r.name, r.value, r.top, r.out]), [
+    [3, 'Truus (AI)', 6, true, false], [0, 'Jaap', 10, false, true], [2, 'Sjaak (AI)', 10, false, true],
+    [1, 'Opa Dirk (AI)', 11, false, true], [4, 'Anna', 12, false, true]]);
+  assert.deepEqual(c.course.pts, [[0, 0, 0, 0, 0], [6, 6, 5, 0, 12], [10, 11, 10, 6, 12]]);
+  assert.deepEqual(c.course.ends, [2, 2, 2, 2, 1]);
+  assert.deepEqual(c.course.limit, { value: 10, label: 'eruit bij 10' });
 });
