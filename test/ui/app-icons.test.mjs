@@ -1,5 +1,5 @@
 // Home-screen icons and the link preview of every site (the web/ of each
-// game's folder):
+// game's folder), and the App Store's icon of every game with an app:
 //   node --test test/ui/app-icons.test.mjs
 //
 // iOS takes only a raster apple-touch-icon and fills transparent pixels
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-import { GAMES, facts, siteDir } from './site.mjs';
+import { GAMES, facts, gameDir, siteDir } from './site.mjs';
 
 // Decodes an 8-bit, non-interlaced RGB or RGBA PNG.
 function readPNG(file) {
@@ -65,7 +65,7 @@ function readPNG(file) {
     const i = y * stride + x * bpp;
     return { r: px[i], g: px[i + 1], b: px[i + 2], a: bpp === 4 ? px[i + 3] : 255 };
   };
-  return { w, h, at, bytes };
+  return { w, h, at, bytes, alpha: bpp === 4 };
 }
 
 function opaque(img) {
@@ -90,6 +90,17 @@ test(`${game}: the apple-touch-icon is an opaque 180×180 PNG`, () => {
   assert.deepEqual([img.w, img.h], [180, 180]);
   assert.ok(opaque(img), 'no transparent pixels (iOS fills them black)');
 });
+
+// A game with an app (APP_ID in its <game>.mk, docs/app.md#ios): the icon
+// scripts/app-ios puts into the asset catalog, without an alpha channel,
+// which the App Store refuses.
+if (/^APP_ID = ./m.test(fs.readFileSync(path.join(gameDir(game), `${game}.mk`), 'utf8'))) {
+  test(`${game}: the app's App Store icon, app/icon-1024.png, is a 1024×1024 PNG without alpha`, () => {
+    const img = readPNG(path.join(gameDir(game), 'app', 'icon-1024.png'));
+    assert.deepEqual([img.w, img.h], [1024, 1024]);
+    assert.equal(img.alpha, false, 'an alpha channel');
+  });
+}
 
 test(`${game}: the manifest has the SVG plus PNG icons of 192 and 512, and a maskable one`, () => {
   const icons = manifest.icons;

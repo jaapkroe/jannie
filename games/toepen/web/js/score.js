@@ -5,7 +5,7 @@
 // No seats, no bots, no chat, no call: its own websocket (/api/score,
 // games/toepen/scoresheet) and its own overlay. Loaded on demand
 // (game.js), so a page load stays within its requests.
-import { h, icon, toast, store, avatar, playerName, vibrate, copyText, shareSheet, chartBox } from './util.js';
+import { h, icon, toast, store, avatar, playerName, vibrate, copyText, shareSheet, chartBox, siteURL } from './util.js';
 import * as panels from './panels.js';
 import { sound } from './sound.js';
 import { meter } from './table.js';
@@ -38,8 +38,10 @@ const S = {
 // Fills el with kids, leaving out what is not there (null, false).
 const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false));
 
-const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/score';
-const link = code => `${location.origin}/?score=${code}`;
+// The site's server: in an app the game's server (KJ_APP.server), as for a
+// table with others (docs/app.md#the-page-in-the-app).
+const wsUrl = () => siteURL().replace(/^http/, 'ws') + '/api/score';
+const link = code => `${siteURL()}/?score=${code}`;
 
 // ---------- the sheets of this device ----------
 

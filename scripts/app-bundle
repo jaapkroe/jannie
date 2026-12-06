@@ -11,11 +11,13 @@
 # link preview and app-config.js, which sets KJ_APP for the page. APP_CONTACT
 # is the address the app names for questions, APP_PRIVACY the https address
 # of its privacy policy. They are the deployment's,
-# from local.mk next to the Makefile, which git ignores
-# (docs/deployment.md#the-apps-server-and-contact); one in the environment
-# wins. APP_ENGINE in the environment overrides the game's (a check of the
-# native engine with another game). Go comes from the PATH when there is
-# one (F-Droid's build), from scripts/go otherwise.
+# from local.mk next to the Makefile, which git ignores, the server as
+# APP_SERVER_<game> (docs/deployment.md#the-apps-server-and-contact); one
+# in the environment wins. APP_ENGINE in the environment overrides the
+# game's (a check of the native engine with another game). A game with
+# APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app).
+# Go comes from the PATH when there is one (F-Droid's build), from
+# scripts/go otherwise.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 game=${1:?usage: app-bundle GAME [OUT]}
@@ -34,7 +36,9 @@ out=${2:-$root/build/app/$game/www}
 case $out in /*) ;; *) out=$PWD/$out ;; esac
 site=$(sed -n 's/^SITE *= *//p' "$root/$folder/$game.mk")
 local_mk() { [ ! -f "$root/local.mk" ] || sed -n "s/^$1 *= *//p" "$root/local.mk" | tail -n 1; }
-server=${APP_SERVER:-$(local_mk APP_SERVER)}
+# One APP_SERVER would send every game's app to one server.
+[ -z "$(local_mk APP_SERVER)" ] || { echo "app-bundle: local.mk sets APP_SERVER: name each app's server as APP_SERVER_<game>, here APP_SERVER_$game" >&2; exit 2; }
+server=${APP_SERVER:-$(local_mk "APP_SERVER_$game")}
 server=${server:-https://$site}
 contact=${APP_CONTACT:-$(local_mk APP_CONTACT)}
 privacy=${APP_PRIVACY:-$(local_mk APP_PRIVACY)}
@@ -48,6 +52,11 @@ case $contact in
   *) echo "app-bundle: APP_CONTACT=$contact is not an email address" >&2; exit 2 ;;
 esac
 case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
+free=$(sed -n 's/^APP_FREE *= *//p' "$root/$folder/$game.mk")
+case $free in
+  '' | yes) ;;
+  *) echo "app-bundle: APP_FREE=$free is not yes" >&2; exit 2 ;;
+esac
 engine=${APP_ENGINE:-$(sed -n 's/^APP_ENGINE *= *//p' "$root/$folder/$game.mk")}
 case $engine in
   '' | wasm | native) ;;
@@ -86,8 +95,8 @@ cp -R "$root/platform/web/." "$root/$folder/web/." "$root/platform/app/web/." "$
 # page's module, app-config.js. KJ_APP set before it (a test) keeps its
 # values.
 csp="default-src 'self'; connect-src 'self' $server $(echo "$server" | sed 's|^http|ws|'); img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
-printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s"%s%s }, window.KJ_APP);\n' "$server" "$version" \
-  "${contact:+, contact: \"$contact\"}" "${privacy:+, privacy: \"$privacy\"}" > "$out/app-config.js"
+printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s"%s%s%s }, window.KJ_APP);\n' "$server" "$version" \
+  "${contact:+, contact: \"$contact\"}" "${privacy:+, privacy: \"$privacy\"}" "${free:+, free: true}" > "$out/app-config.js"
 sed -e "s|@SITE@|$host|g" -e "s|@VERSION@|$version|g" -e "s|@SUPPORT_URL@||g" "$root/$folder/web/index.html" |
   awk -v meta="<meta http-equiv=\"Content-Security-Policy\" content=\"$csp\">" '
     { print }

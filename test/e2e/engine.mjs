@@ -75,6 +75,9 @@ globalThis.WebSocket = class extends EngineSocket {
   constructor() { super(connect); }
 };
 // The simulator reads its flags from process.argv; a URL alone plays its
-// standard suite, and the engine's socket ignores it.
+// standard suite, and the engine's socket ignores it. e2eEngine tells it
+// that it plays an app's engine, which has the game's table alone (toepen's
+// score sheets are the server's, in the app too).
+globalThis.e2eEngine = true;
 process.argv = [process.argv[0], sim, ...(flags.length ? flags : ['http://engine'])];
 await import(pathToFileURL(path.resolve(sim)));

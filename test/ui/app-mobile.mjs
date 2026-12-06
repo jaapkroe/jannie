@@ -27,71 +27,34 @@
 // The bundle is served on 127.0.0.1:18131 (HTTP_PORT), the app's origin
 // for the server's websocket check (-origin). About three minutes.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, closeModal } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, closeModal, appPage as appPageAt, sockets } from './app-lib.mjs';
+import { serveBundle } from './site.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A = args();
 const argv = process.argv.slice(2);
 const BUNDLE = path.resolve(argv.includes('--bundle') ? argv[argv.indexOf('--bundle') + 1] : path.join(HERE, '../../build/app/klaverjas/www'));
 const HTTP_PORT = Number(process.env.HTTP_PORT) || 18131;
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json',
-};
-
-// The app's files as its shell serves them: a room's address (/ABCD) is
-// the page too, so a reload in a room loads the page.
-function serveBundle() {
-  const server = http.createServer((req, res) => {
-    let p = new URL(req.url, 'http://x').pathname;
-    if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) p = '/index.html';
-    const file = path.join(BUNDLE, path.normalize(p));
-    if (!file.startsWith(BUNDLE + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
-    res.end(fs.readFileSync(file));
-  });
-  return new Promise(ok => server.listen(HTTP_PORT, '127.0.0.1', () => ok(server)));
-}
 
 // Before the page: KJ_APP as a shell may add to the bundle's app-config.js
-// (fast for the tests), and a note of every websocket the
-// page opens (window.__ws), so a game on the engine can show it opened none;
-// and Snel spelen's options of 4 potjes, at tempo snel (Instellingen).
+// (fast for the tests), and Snel spelen's options of 4 potjes, at tempo
+// snel (Instellingen).
 function shellInit(server, store) {
   window.KJ_APP = { server, fast: true, platform: 'test', ...(store ? { store } : {}) };
   // Snel spelen as the user last chose: short and quick.
   if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
   if (!localStorage.getItem('kj.prefs')) localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tempo: 'snel' }));
-  window.__ws = [];
-  const W = window.WebSocket;
-  window.WebSocket = class extends W {
-    constructor(url, p) {
-      super(url, p);
-      window.__ws.push(String(url));
-    }
-  };
 }
 
-const sockets = P => P.page.evaluate(() => window.__ws);
-
+// A game on the engine opens no websocket.
 async function noServer(P, when) {
   const ws = await sockets(P);
   if (ws.length) throw new Error(`${when}: the page connected to ${ws.join(', ')}`);
 }
 
-async function appPage(browser, label, store = '') {
-  const P = await openPage(browser, VIEWPORTS.phone, label);
-  await P.page.evaluateOnNewDocument(shellInit, A.url, store);
-  await P.page.goto(`http://127.0.0.1:${HTTP_PORT}/`, { waitUntil: 'networkidle0' });
-  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
-  return P;
-}
+const appPage = (browser, label, store = '') => appPageAt(browser, `http://127.0.0.1:${HTTP_PORT}`, label, shellInit, A.url, store);
 
 // Acts whenever the table asks, until the game-over overlay shows.
 async function playToEnd(P) {
@@ -387,7 +350,7 @@ if (!fs.existsSync(path.join(BUNDLE, 'engine.wasm'))) {
   console.error(`no bundle in ${BUNDLE}: run APP_SERVER=${A.url} scripts/app-bundle klaverjas`);
   process.exit(2);
 }
-const server = await serveBundle();
+const server = await serveBundle(BUNDLE, HTTP_PORT);
 const browser = await connect(A.cdp);
 const errors = [];
 try {

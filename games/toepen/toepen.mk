@@ -21,3 +21,13 @@ DEV_PORT = 18095
 E2E_PORT = 18096
 # What `make e2e` plays against it, given the server's http://127.0.0.1:E2E_PORT.
 E2E_SIM = test/e2e/toepen.mjs
+# The app (docs/app.md): its name under the icon and in the stores, and its ID on
+# Android and iOS, which can never change after the first upload to a store.
+APP_NAME = Toepjannie
+APP_ID = nl.juffrouwjannie.toepjannie
+# Its release: the version people see, and the build number, which each upload to a
+# store raises by one (Android's versionCode, iOS's build).
+APP_VERSION = 0.1.0
+APP_BUILD = 1
+# Free on every store: no subscription and no limits (docs/app.md#a-free-app).
+APP_FREE = yes

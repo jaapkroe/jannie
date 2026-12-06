@@ -3,8 +3,8 @@
 // sound's scripts; css-same.mjs uses its hooks): connect to scripts/chrome,
 // give every page an address of its own, open isolated pages per viewport,
 // collect errors, tap like a finger or click like a mouse, hold the
-// server's messages, save screenshots, and run a script's flows per
-// viewport.
+// server's messages, save screenshots, run a script's flows per viewport,
+// and start a game's app in the Android emulator.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -128,6 +128,83 @@ export async function ownBrowser(port) {
     if (started) halt();
   };
   return { browser, stop };
+}
+
+// A game's app bundle in a browser (app-mobile.mjs, toepen-app.mjs): the
+// bundle served at base (site.mjs's serveBundle) opened on a phone, with
+// init(...a) run in the page before its scripts (where a check sets KJ_APP
+// as a shell does), and a note of every websocket the page opens, which
+// sockets(P) gives; then the home screen shows.
+export async function appPage(browser, base, label, init, ...a) {
+  const P = await openPage(browser, VIEWPORTS.phone, label);
+  await P.page.evaluateOnNewDocument(() => {
+    window.__ws = [];
+    const W = window.WebSocket;
+    window.WebSocket = class extends W {
+      constructor(url, p) {
+        super(url, p);
+        window.__ws.push(String(url));
+      }
+    };
+  });
+  await P.page.evaluateOnNewDocument(init, ...a);
+  await P.page.goto(`${base}/`, { waitUntil: 'networkidle0' });
+  await waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen' });
+  return P;
+}
+export const sockets = P => P.page.evaluate(() => window.__ws);
+
+// The Android emulator of scripts/android-emulator, the container
+// kj-android, for the checks of a game's app (docs/app.md#checks): adb in
+// it, where a pidof that finds nothing gives ''.
+export function adb(...a) {
+  try {
+    return execFileSync('podman', ['exec', 'kj-android', 'adb', ...a], { encoding: 'utf8' });
+  } catch (e) {
+    if (a[1] === 'pidof') return '';
+    throw e;
+  }
+}
+
+// The emulator's screen, as OUT/<name>.png.
+export function androidShot(name) {
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${name}.png`),
+    execFileSync('podman', ['exec', 'kj-android', 'adb', 'exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20 }));
+}
+
+// The emulator's flight mode, on or off.
+export const airplane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+
+// Starts the app with this ID afresh in the emulator, on a screen that is
+// on, forwards its WebView's DevTools to port and connects: {browser, P},
+// P the app's page with its errors collected, a touch screen, once ready(P)
+// has resolved (by default: the home screen shows).
+export async function startAndroidApp(id, port, ready = P => waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen', timeout: 30000 })) {
+  adb('shell', 'svc', 'power', 'stayon', 'true');
+  adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+  adb('shell', 'wm', 'dismiss-keyguard');
+  adb('shell', 'am', 'force-stop', id);
+  adb('shell', 'am', 'start', '-W', '-n', `${id}/jannie.app.MainActivity`);
+  let sock = '';
+  for (let i = 0; i < 50 && !sock; i++) {
+    const pid = adb('shell', 'pidof', id).trim();
+    if (pid && adb('shell', 'cat', '/proc/net/unix').includes(`webview_devtools_remote_${pid}`)) sock = `webview_devtools_remote_${pid}`;
+    else await sleep(200);
+  }
+  if (!sock) throw new Error('the app\'s WebView has no DevTools socket (a debug build?)');
+  adb('forward', `tcp:${port}`, `localabstract:${sock}`);
+  const browser = await connect(`http://127.0.0.1:${port}`);
+  let page;
+  for (let i = 0; i < 50 && !page; i++) {
+    page = (await browser.pages()).find(p => p.url().startsWith('https://appassets.androidplatform.net/'));
+    if (!page) await sleep(200);
+  }
+  if (!page) throw new Error('no page of the app');
+  const P = { page, errors: [], name: 'android', touch: true };
+  page.on('pageerror', e => P.errors.push(`[android] pageerror: ${e.message}`));
+  await ready(P);
+  return { browser, P };
 }
 
 // Isolated page (own storage) with error collection.

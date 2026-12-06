@@ -3,8 +3,9 @@ package jannie.app;
 import android.app.Activity;
 
 /**
- * The store of the fdroid flavor: there is none, and nothing is limited
- * (docs/app.md#the-free-tier); the page does not ask it.
+ * The store of the fdroid flavor, and of a free game's play flavor: there
+ * is none, and nothing is limited (docs/app.md#the-free-tier,
+ * docs/app.md#a-free-app); the page does not ask it.
  */
 final class Store {
     interface Result {

@@ -284,8 +284,10 @@ async function scoreSheet() {
 
 let good = 0;
 for (const [k, cfg] of suite.entries()) if (await play(cfg, k + 1)) good++;
-// The standard suite only (one custom match leaves it out).
+// The standard suite only (one custom match leaves it out), and not on an
+// app's engine (test/e2e/engine.mjs), which keeps no score sheets.
 const custom = !!(o.players || o.humans || o.url);
-const sheetOk = custom || await scoreSheet();
-console.log(good === suite.length && sheetOk ? `all ${good} matches passed${custom ? '' : ', and the score sheet'}` : `${suite.length - good} of ${suite.length} matches FAILED${sheetOk ? '' : ', the score sheet FAILED'}`);
+const noSheet = custom || !!globalThis.e2eEngine;
+const sheetOk = noSheet || await scoreSheet();
+console.log(good === suite.length && sheetOk ? `all ${good} matches passed${noSheet ? '' : ', and the score sheet'}` : `${suite.length - good} of ${suite.length} matches FAILED${sheetOk ? '' : ', the score sheet FAILED'}`);
 process.exit(good === suite.length && sheetOk ? 0 : 1);

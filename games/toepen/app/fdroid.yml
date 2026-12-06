@@ -1,0 +1,42 @@
+# Toepjannie's metadata for F-Droid (docs/app.md#f-droid): this file goes
+# into F-Droid's fdroiddata as metadata/nl.juffrouwjannie.toepjannie.yml.
+# F-Droid builds the fdroid flavor from the source: Go from go.dev (checked
+# by its checksum) builds the engine into the bundle (scripts/app-bundle),
+# then Gradle the app. A release is a tag toepen-app-v<APP_VERSION> with
+# APP_VERSION and APP_BUILD raised in toepen.mk. The app's server is not
+# in the repository (local.mk): at submission, the prebuild line gets
+# APP_SERVER=https://<the server> before scripts/app-bundle.
+Categories:
+  - Games
+License: AGPL-3.0-only
+AuthorName: Jaap Kroes
+SourceCode: https://github.com/jaapkroe/jannie
+IssueTracker: https://github.com/jaapkroe/jannie/issues
+
+AutoName: Toepjannie
+
+RepoType: git
+Repo: https://github.com/jaapkroe/jannie.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: toepen-app-v0.1.0
+    subdir: platform/app/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y curl
+      - curl -fsSLo /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
+      - echo '7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz' | sha256sum -c
+      - tar -C /opt -xzf /tmp/go.tar.gz
+    gradle:
+      - fdroid
+    gradleprops:
+      - game=toepen
+    prebuild: cd ../../../.. && PATH=/opt/go/bin:$PATH scripts/app-bundle toepen
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^toepen-app-v
+UpdateCheckData: games/toepen/toepen.mk|APP_BUILD = (\d+)|.|APP_VERSION = (.+)
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

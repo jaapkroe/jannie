@@ -28,7 +28,8 @@ type Site struct {
 	Title string // the site's name, in the title of the 404 page ("Klaverjas")
 	Verb  string // the 404 page's way back: "Terug naar klaverjassen"
 	// Extras are services the site runs besides the game's table (toepen:
-	// its score sheets), made from the flags when the server starts.
+	// its score sheets), made from the flags when the server starts; their
+	// Origins include the apps' (AppOrigins), as the table's do.
 	Extras func(log *slog.Logger, f Flags) []Extra
 }
 
@@ -91,6 +92,7 @@ func NewEngine(f Flags, version string, game server.Game) *server.Server {
 // are told the server restarts, and connections get a few seconds to
 // finish.
 func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags) error {
+	f.Origins = append(AppOrigins(site.Game), f.Origins...)
 	var static http.Handler
 	if f.Static != "" {
 		h, err := StaticHandler(f.Static, site)
@@ -102,7 +104,7 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 	srv := server.New(server.Config{
 		Game:           game,
 		Fast:           f.Fast,
-		AllowedOrigins: append(AppOrigins(site.Game), f.Origins...),
+		AllowedOrigins: f.Origins,
 		Version:        version,
 		Logger:         log,
 		GameLog:        f.Games,

@@ -150,17 +150,20 @@ line without one `GAME` is refused.
 ### The apps' server and contact
 
 Three more settings in `local.mk` are the deployment's, for a game's app
-([app.md](app.md)): `APP_SERVER`, the origin of the server the app plays
-tables with other people on (default `https://` and the game's `SITE`),
+([app.md](app.md)): `APP_SERVER_<game>`, with the game's name as in
+`GAME=`, the origin of the server that game's app plays tables with other
+people on (default `https://` and the game's `SITE`; a plain `APP_SERVER`
+line is refused),
 `APP_CONTACT`, the address the app names for questions, and `APP_PRIVACY`,
 the https address of its privacy policy, which the sheet *Onbeperkt
 spelen* links to (the App Store wants it there; none without them).
 `scripts/app-bundle` reads them there, so they are in no file of the
-repository; one in the environment wins (the checks against a server from
-source):
+repository; one in the environment wins, `APP_SERVER` for the server (the
+checks against a server from source):
 
 ```make
-APP_SERVER = https://…
+APP_SERVER_klaverjas = https://…
+APP_SERVER_toepen = https://…
 APP_CONTACT = …@…
 APP_PRIVACY = https://…
 ```

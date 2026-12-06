@@ -243,7 +243,8 @@ run's errors are its annotations, readable without signing in.
 `app-screens.mjs`, `app-play.mjs`, `app-checks.mjs`, `app-perf.mjs`,
 `app-mobile.mjs` and `app-android.mjs` are klaverjas's. `app-lib.mjs` has the helpers every game's browser script
 shares (pages and viewports, presses and waits, `holdHook`, screenshots,
-a script's flows per viewport) and `site.mjs` a static server of one
+a script's flows per viewport, an app's bundle in a browser, an app in the
+Android emulator) and `site.mjs` a static server of one
 game's site; a new script uses them and keeps only its own flows. The
 unit tests in `test/ui` need no browser: `app-icons.test.mjs` checks every site's
 icons and link preview, `app-util.test.mjs` tests the shell's `util.js`,
@@ -258,6 +259,19 @@ sizes, into `test/ui/out/`:
 GAME=toepen scripts/dev-server 18400 -fast && scripts/chrome 9301
 cd test/ui
 node toepen-screens.mjs --url http://127.0.0.1:18400 [--only phone,desktop] [--flows main,pass,over,aiOnly,score] [--dpr 2]
+```
+
+`toepen-app.mjs` and `toepen-android.mjs` check toepen's app,
+Toepjannie, as `app-mobile.mjs` and `app-android.mjs` do klaverjas's
+(games/toepen/README.md#the-app):
+
+```sh
+APP_SERVER=http://127.0.0.1:18400 scripts/app-bundle toepen
+GAME=toepen scripts/dev-server 18400 -fast -origin 127.0.0.1:18131
+cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about a minute
+APP_SERVER=http://10.0.2.2:18400 scripts/app-bundle toepen
+scripts/gradle -Pgame=toepen assemblePlayDebug && scripts/android-emulator
+cd test/ui && node toepen-android.mjs                            # about a minute
 ```
 
 `admin-screens.mjs` drives the admin's page through every screen at phone
