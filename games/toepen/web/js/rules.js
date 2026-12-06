@@ -365,10 +365,28 @@ export function standings(s) {
     .sort((a, b) => a.points - b.points);
 }
 
+// The points of seats, in that order, after each round of s.rounds
+// (pts[i][k], pts[0] before the first), and per seat the last i it
+// reaches: the round its player went out in, else the last.
+function pointsAfter(s, seats) {
+  const rs = s.rounds || [];
+  return {
+    pts: [seats.map(() => 0), ...rs.map(r => seats.map(seat => r.points?.[seat] ?? 0))],
+    ends: seats.map(seat => {
+      const i = rs.findIndex(r => r.out?.[seat]);
+      return i < 0 ? rs.length : i + 1;
+    }),
+  };
+}
+
+const limitLine = s => ({ value: limitOf(s), label: `eruit bij ${limitOf(s)}` });
+
 // The course of the score for the shell's chart (chart.js,
 // docs/frontend.md#the-score-chart): every seat's points after each round
-// (s.rounds), you first, colour slots in that order; the limit dashed, a
-// line ending in the round its player went out, and per round the
+// (s.rounds), you first, each in the colour slot of its seat, as on the
+// card of Deel uitslag (shareCard), so a player has one colour on every
+// screen; the limit dashed, a line ending in the round its player went
+// out, and per round the
 // tooltip: the stake, and per player 🏆 or +n and the points, the fewest
 // first. The rounds do not say who went away, so no rings for a
 // lijntoeper. null before the first round.
@@ -378,12 +396,7 @@ export function chartSpec(s) {
   const N = rs.length;
   if (!N || !n) return null;
   const seats = Array.from({ length: n }, (_, k) => (s.you + k) % n);
-  const limit = limitOf(s);
-  const pts = [seats.map(() => 0), ...rs.map(r => seats.map(seat => r.points?.[seat] ?? 0))];
-  const ends = seats.map(seat => {
-    const i = rs.findIndex(r => r.out?.[seat]);
-    return i < 0 ? N : i + 1;
-  });
+  const { pts, ends } = pointsAfter(s, seats);
   const tips = pts.map((p, i) => {
     const r = i ? rs[i - 1] : null;
     const order = seats.map((_, k) => k).sort((a, b) => p[a] - p[b] || a - b);
@@ -398,8 +411,8 @@ export function chartSpec(s) {
     };
   });
   return {
-    names: seats.map(seat => name(s, seat)), pts, ends, out: seats.map(seat => !!rs[N - 1].out?.[seat]),
-    limit: { value: limit, label: `eruit bij ${limit}` }, tips,
+    names: seats.map(seat => name(s, seat)), slots: seats, pts, ends, out: seats.map(seat => !!rs[N - 1].out?.[seat]),
+    limit: limitLine(s), tips,
     label: `Grafiek van de strafpunten na elk potje, ${N} ${N === 1 ? 'potje' : 'potjes'}. De tabel eronder heeft de strafpunten per potje.`,
   };
 }
@@ -430,20 +443,26 @@ export function overLine(s) {
 }
 
 // The card Deel uitslag shares at game over (platform/web/js/resultcard.js),
-// the same for everyone at the table: who won after how many rounds, and
-// every player by name with their penalty points, the fewest first, ties
-// in seat order.
+// the same for everyone at the table: who won after how many rounds, every
+// player by name with their penalty points, the fewest first, ties in seat
+// order, and the course of the score as in Verloop, a line per seat in
+// seat order (its colour slot).
 export function shareCard(s) {
   const who = seat => s.players[seat]?.name || 'Speler';
   const pts = seat => s.points?.[seat] ?? 0;
+  const seats = s.players.map((_, seat) => seat);
   return {
     title: `${who(s.winner)} wint het spel`,
     win: true,
     sub: overLine(s),
     cta: 'Zelf toepen?',
-    rows: s.players.map((p, seat) => seat).sort((a, b) => pts(a) - pts(b) || a - b).map(seat => ({
-      name: who(seat), player: s.players[seat], value: pts(seat), limit: limitOf(s), top: seat === s.winner, out: isOut(s, seat),
-    })),
+    course: {
+      ...pointsAfter(s, seats),
+      limit: limitLine(s),
+      lines: seats.slice().sort((a, b) => pts(a) - pts(b) || a - b).map(seat => ({
+        k: seat, name: who(seat), player: s.players[seat], value: pts(seat), top: seat === s.winner, out: isOut(s, seat),
+      })),
+    },
   };
 }
 

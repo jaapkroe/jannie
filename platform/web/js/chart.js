@@ -7,7 +7,8 @@
 // libraries, no inline styles (the CSP): the shapes' colours are set from
 // JS, the rest is in app.css (.chart). Imported when first needed: by
 // the first chartBox (util.js) to get a spec, or by a module loaded on
-// demand that uses its colours (toepen's score.js).
+// demand that uses its colours or scale (toepen's score.js, the card of
+// Deel uitslag in resultcard.js).
 import { h } from './util.js';
 
 // The categorical slots, in their fixed order, stepped for the dark chart
@@ -39,10 +40,23 @@ function gridStep(range) {
   }
 }
 
+// The vertical scale of scores all with a limit (a number or none): from
+// 0, or the lowest below it, to the limit or the highest above it, and the
+// values of its grid lines.
+export function scale(all, limit) {
+  const yMin = Math.min(0, ...all);
+  const yMax = Math.max(limit ?? 0, ...all);
+  const step = gridStep(yMax - yMin || 1);
+  const ticks = [];
+  for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
+  return { yMin, yMax, ticks };
+}
+
 // The chart of spec, width px wide. Returns its element (legend, svg and
 // tooltip); null before the first round. spec:
 //   names     the lines, in the legend's order
 //   colors    per line its CSS colour (default: COLORS in order)
+//   slots     per line its slot in COLORS, where colors gives none (default: its index)
 //   pts       pts[i][k]: line k's score after i rounds (pts[0]: before the first)
 //   ends      per line the last i it reaches, as for a player out of the match (default: all)
 //   out       per line: greyed in the legend (out of the match)
@@ -55,16 +69,11 @@ export function chart(spec, width) {
   const n = names.length;
   const N = pts.length - 1;
   if (N < 1 || !n) return null;
-  const color = k => spec.colors?.[k] || COLORS[k % COLORS.length];
+  const color = k => spec.colors?.[k] || COLORS[(spec.slots?.[k] ?? k) % COLORS.length];
   const ends = names.map((_, k) => Math.min(N, spec.ends?.[k] ?? N));
   const rings = names.map((_, k) => (spec.rings?.[k] || []).filter(i => i >= 1 && i <= ends[k]));
   const limit = spec.limit;
-  const all = pts.flat();
-  const yMin = Math.min(0, ...all);
-  const yMax = Math.max(limit ? limit.value : 0, ...all);
-  const step = gridStep(yMax - yMin || 1);
-  const ticks = [];
-  for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
+  const { yMin, yMax, ticks } = scale(pts.flat(), limit?.value);
 
   const labelled = n <= 4; // direct labels at the line ends
   const W = Math.max(260, Math.round(width));

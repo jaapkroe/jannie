@@ -6,6 +6,7 @@
 // tap, so no page load fetches it. layout() is pure: what the card shows,
 // as shapes that paint() draws (test/ui/resultcard.test.mjs).
 import { toast, shareSheet, faceOf } from './util.js';
+import { COLORS, scale } from './chart.js';
 
 export const SIZE = 1080;                  // the card's width and height, in pixels
 const M = 60;                              // the margin around the panel
@@ -47,9 +48,9 @@ function titleLines(measure, title) {
 // What the card shows, as shapes for paint(), from card: game (its name),
 // cta and site (under the panel: "Zelf klaverjassen?" and the site's host),
 // emoji (over the title, or none), title, win (a gold title), sub, the
-// scores as boxes ({names, value, note, color, top}: klaverjas) or rows
-// ({name, player, value, limit, top, out}: toepen), date and seed. A
-// colour may name the site's stylesheet: var(--…).
+// scores as boxes ({names, value, note, color, top}: klaverjas) or as the
+// course of the match (toepen: course(), below), date and seed. A colour
+// may name the site's stylesheet: var(--…).
 export function layout(card, measure) {
   const ops = [{ t: 'bg' }];
   const text = (s, x, y, size, weight, color, align = 'center', max = INNER, alpha = 1) =>
@@ -80,9 +81,14 @@ export function layout(card, measure) {
   // the date and the seed, small, at its foot.
   const foot = [card.date, card.seed ? `seed ${card.seed}` : ''].filter(Boolean).join(' · ');
   const end = BOTTOM - PAD - (foot ? 40 : 0);
-  (card.rows ? rows : boxes)(ops, text, card.rows || card.scores || [], measure, y + 36, end);
-  const dy = (end - Math.max(...ops.slice(first).map(o => o.y + (o.h ?? o.r ?? o.size / 2)))) / 2;
-  for (const o of ops.slice(first)) o.y += dy;
+  if (card.course) course(ops, text, card.course, measure, y + 36, end);
+  else boxes(ops, text, card.scores || [], measure, y + 36);
+  const low = o => (o.pts ? Math.max(...o.pts.map(p => p[1])) : o.y + (o.h ?? o.r ?? o.size / 2));
+  const dy = (end - Math.max(...ops.slice(first).map(low))) / 2;
+  for (const o of ops.slice(first)) {
+    if (o.pts) o.pts = o.pts.map(([px, py]) => [px, py + dy]);
+    else o.y += dy;
+  }
   if (foot) text(foot, SIZE / 2, BOTTOM - PAD + 4, 24, 600, 'var(--ink-3)');
   // Under the panel: the invitation and the site's address.
   const cta = card.cta ? card.cta + ' ' : '';
@@ -117,34 +123,64 @@ function boxes(ops, text, scores, measure, top) {
   });
 }
 
-// Toepen's standings from top to at most end, a row per player: the face,
-// the name, the winner's trophy, the meter of penalty points up to the
-// limit and the points. A player who is out is dimmed, as on the screen.
-function rows(ops, text, list, measure, top, end) {
-  const n = list.length || 1;
-  const h = Math.min(100, (end - top - 12 * (n - 1)) / n);
-  const x = M + PAD;
-  const right = x + INNER - 18;
-  const meterX = right - 84 - 220;
-  const cupX = meterX - 14 - h * 0.25;
-  const d = h * 0.62;
-  list.forEach((r, i) => {
-    const y = top + i * (h + 12);
-    const cy = y + h / 2;
-    const alpha = r.out ? 0.6 : 1;
-    ops.push({ t: 'rect', x, y, w: INNER, h, r: h * 0.26, fill: r.top ? 'rgba(242, 193, 78, 0.16)' : 'var(--soft)' });
-    ops.push({ t: 'face', x: x + 18 + d / 2, y: cy, r: d / 2, fill: (r.player?.bot && r.player.color) || '#3f6d5e', text: faceOf(r.player), alpha });
-    const nameX = x + 34 + d;
-    const f = fit(measure, r.name, cupX - h * 0.3 - nameX, Math.min(38, h * 0.42), Math.min(26, h * 0.3), 800);
-    text(f.text, nameX, cy, f.size, 800, 'var(--ink)', 'left', cupX - h * 0.3 - nameX, alpha);
-    if (r.top) text('🏆', cupX, cy, h * 0.42, 400, 'var(--ink)', 'center', h * 0.5);
-    const L = Math.max(1, r.limit);
-    const pw = (220 - (L - 1) * 4) / L;
-    for (let j = 0; j < L; j++) {
-      ops.push({ t: 'rect', x: meterX + j * (pw + 4), y: cy - h * 0.16, w: pw, h: h * 0.32, r: 3, fill: j < r.value ? 'var(--zij)' : 'rgba(255, 255, 255, 0.14)', alpha });
-    }
-    text(String(r.value), right, cy, Math.min(44, h * 0.46), 800, 'var(--ink)', 'right', 70, alpha);
+// Toepen's course of the match from top to end (docs/frontend.md#game-over),
+// from c: lines, the key in its order ({k, name, player, value, top, out}:
+// line k, the winner's trophy, a player who is out dimmed as on the
+// screen), pts (pts[i][k]: line k's points after i rounds), ends (the last
+// i each line reaches) and limit ({value, label}, dashed). Two keys to a
+// row, each with the face in its line's colour, and under them the chart
+// of the screen's Verloop (chart.js) on its scale, with no chart before the
+// first round. Line k has slot k of the screen's colours.
+function course(ops, text, c, measure, top, end) {
+  const { lines, pts } = c;
+  const color = k => COLORS[k % COLORS.length];
+  const x0 = M + PAD;
+  const gap = 40;
+  const kw = (INNER - gap) / 2;
+  const kh = 58;
+  const d = 44;
+  lines.forEach((l, j) => {
+    const x = x0 + (j % 2) * (kw + gap);
+    const cy = top + Math.floor(j / 2) * kh + kh / 2;
+    const alpha = l.out ? 0.6 : 1;
+    ops.push({ t: 'face', x: x + d / 2, y: cy, r: d / 2, fill: color(l.k), text: faceOf(l.player) });
+    text(String(l.value), x + kw, cy, 32, 800, 'var(--ink)', 'right', 64, alpha);
+    const nameX = x + d + 14;
+    const room = x + kw - 76 - (l.top ? 48 : 0) - nameX;
+    const f = fit(measure, l.name, room, 30, 22, 800);
+    text(f.text, nameX, cy, f.size, 800, 'var(--ink)', 'left', room, alpha);
+    if (l.top) text('🏆', nameX + measure(f.text, f.size, 800) + 26, cy, 30, 400, 'var(--ink)', 'center', 40);
   });
+  const N = pts.length - 1;
+  const n = lines.length;
+  if (N < 1 || !n) return;
+  const boxY = top + Math.ceil(n / 2) * kh + 16;
+  ops.push({ t: 'rect', x: x0, y: boxY, w: INNER, h: end - boxY, r: 28, fill: 'rgba(255, 255, 255, 0.04)' });
+  const { yMin, yMax, ticks } = scale(pts.flat(), c.limit?.value);
+  const left = x0 + 24 + 14 * Math.max(...ticks.map(v => String(v).length));
+  const right = x0 + INNER - 32;
+  const pt = boxY + 48;
+  const pb = end - 62;
+  const x = i => left + (i / N) * (right - left);
+  const y = v => pt + ((yMax - v) / (yMax - yMin || 1)) * (pb - pt);
+  const line = (p, stroke, width, dash) => ops.push({ t: 'path', pts: p, stroke, line: width, dash });
+  for (const v of ticks) {
+    line([[left, y(v)], [right, y(v)]], 'rgba(255, 255, 255, 0.08)', 2);
+    text(String(v), left - 12, y(v), 22, 600, 'var(--ink-3)', 'right', left - x0 - 18);
+  }
+  const every = [1, 2, 5, 10, 20, 50, 100].find(e => ((right - left) / N) * e >= 56) || 100;
+  for (let i = 0; i <= N; i += every) text(String(i), x(i), end - 26, 22, 600, 'var(--ink-3)', 'center', 56);
+  if (c.limit) {
+    line([[left, y(c.limit.value)], [right, y(c.limit.value)]], 'var(--ink-2)', 3, [10, 8]);
+    text(c.limit.label, left + 8, y(c.limit.value) - 20, 22, 700, 'var(--ink-2)', 'left', right - left - 16);
+  }
+  // The lines in their order, as on the screen, equal ones side by side,
+  // then a dot at each one's end.
+  const ks = lines.map(l => l.k).sort((a, b) => a - b);
+  const last = k => Math.min(N, c.ends?.[k] ?? N);
+  const dodge = k => (k - (n - 1) / 2) * 4;
+  for (const k of ks) line(pts.slice(0, last(k) + 1).map((p, i) => [x(i), y(p[k]) + dodge(k)]), color(k), 6);
+  for (const k of ks) ops.push({ t: 'dot', x: x(last(k)), y: y(pts[last(k)][k]) + dodge(k), r: 10, fill: color(k), stroke: 'var(--panel-solid)', line: 4 });
 }
 
 // Draws layout()'s shapes on ctx in font (a CSS font family), with the
@@ -179,12 +215,25 @@ export function paint(ctx, ops, icon, font) {
       ctx.lineWidth = o.line;
       ctx.strokeStyle = css(o.stroke || 'transparent');
       if (o.stroke) ctx.stroke();
-    } else if (o.t === 'face') {
+    } else if (o.t === 'path') {
+      ctx.beginPath();
+      o.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.lineWidth = o.line;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.setLineDash(o.dash || []);
+      ctx.strokeStyle = css(o.stroke);
+      ctx.stroke();
+    } else if (o.t === 'face' || o.t === 'dot') {
       ctx.beginPath();
       ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI);
       ctx.fillStyle = css(o.fill);
       ctx.fill();
-      write({ ...o, size: o.r, weight: 900, align: 'center' }, '#fff');
+      if (o.stroke) {
+        ctx.lineWidth = o.line;
+        ctx.strokeStyle = css(o.stroke);
+        ctx.stroke();
+      }
+      if (o.text) write({ ...o, size: o.r, weight: 900, align: 'center' }, '#fff');
     } else if (o.t === 'icon' && icon) {
       try { ctx.drawImage(icon, o.x, o.y, o.size, o.size); } catch { /* an icon the browser cannot draw: none */ }
     } else if (o.t === 'text' && o.color === 'gold') {

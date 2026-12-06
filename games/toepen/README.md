@@ -413,14 +413,17 @@ sterk decision takes about 4 ms.
   toept het best.", …, picked by the match so everyone at the table and
   the card see the same: `overLine` in `rules.js`) and *Deel uitslag*
   ([docs/frontend.md, "Game over"](../../docs/frontend.md#game-over): who
-  won after how many rounds, and a row per player as in the standings,
-  the fewest points first), *Stand* (the points and every
+  won after how many rounds, every player with their points, the fewest
+  first, and **Verloop** below, with a line per seat in seat order, so
+  the card is the same for everyone at the table), *Stand* (the points and every
   round), the overview of a round at game over (below) and the manual.
   Game over and *Stand* show, between the standings and the rounds,
   **Verloop**: the shell's score chart
   ([docs/frontend.md, "The score chart"](../../docs/frontend.md#the-score-chart);
   data from `chartSpec` in `rules.js`), a line per player of the points
-  after every round, you first, the limit dashed (*eruit bij 10*), a line
+  after every round, you first, each in the colour of its seat (the same
+  for everyone at the table and on the card of *Deel uitslag*), the limit
+  dashed (*eruit bij 10*), a line
   ending where its player went out; the tooltip has the round's stake and
   per player 🏆 (🏆 −1 with the boer) or +n and the points. The rounds do
   not say who went away, so there are no rings for a lijntoeper here, as
