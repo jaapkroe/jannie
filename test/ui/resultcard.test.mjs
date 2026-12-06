@@ -37,6 +37,14 @@ const course = (n, rounds) => {
     },
   });
 };
+// Six players over one round, won by the last seat on 0 points: its dot,
+// pushed down most of all, is the lowest, beside the round's number.
+const swept = () => {
+  const c = course(6, 1);
+  const pts = [[0, 0, 0, 0, 0, 0], [15, 15, 16, 15, 17, 0]];
+  const lines = [5, 0, 1, 3, 2, 4].map(k => ({ k, name: LONG[k], player: { name: LONG[k] }, value: pts[1][k], top: k === 5, out: k !== 5 }));
+  return { ...c, course: { ...c.course, pts, ends: [1, 1, 1, 1, 1, 1], lines } };
+};
 const scoresOf = c => c.scores || c.course.lines;
 const inside = (a, b) => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.w <= b.x + b.w + 0.5 && a.y + a.h <= b.y + b.h + 0.5;
 const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -44,13 +52,14 @@ const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y
 // Every text fits the width it was given and stays on the card; the score
 // boxes, or toepen's keys (their faces) and its chart, lie inside the
 // panel and apart from each other and from the texts above them, the
-// chart's lines and dots inside its box, and each key in the colour of its
-// line, which ends at its round with the dot of that colour. Klaverjas with two scores of two
+// chart's lines and dots inside its box and the dots clear of its texts,
+// and each key in the colour of its line, which ends at its round with the
+// dot of that colour. Klaverjas with two scores of two
 // names, three and four; toepen with two to six players over 24 rounds,
-// four over one round and three before any (keys, no chart); names of 20
-// letters. A few ms.
+// four and six (swept) over one round and three before any (keys, no
+// chart); names of 20 letters. A few ms.
 test('the card keeps every text and score inside its room', () => {
-  for (const c of [boxes(2), boxes(3), boxes(4), ...[2, 3, 4, 5, 6].map(n => course(n, 24)), course(4, 1), course(3, 0)]) {
+  for (const c of [boxes(2), boxes(3), boxes(4), ...[2, 3, 4, 5, 6].map(n => course(n, 24)), course(4, 1), swept(), course(3, 0)]) {
     const ops = layout(c, measure);
     const label = `${c.game} ${scoresOf(c).length}${c.course ? ` over ${c.course.pts.length - 1}` : ''}`;
     for (const o of ops.filter(o => o.t === 'text')) {
@@ -78,6 +87,14 @@ test('the card keeps every text and score inside its room', () => {
     const marks = [...ops.filter(o => o.t === 'path').flatMap(o => o.pts.map(([x, y]) => ({ x, y, w: 0, h: 0 }))),
       ...ops.filter(o => o.t === 'dot').map(o => ({ x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r }))];
     marks.forEach(m => assert.ok(inside(m, plot), `${label}: a mark of the chart at ${m.x}, ${m.y} out of its box`));
+    const texts = ops.filter(o => o.t === 'text').map(o => {
+      const w = measure(o.text, o.size);
+      return { text: o.text, x: o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x, y: o.y - o.size / 2, w, h: o.size };
+    });
+    for (const d of ops.filter(o => o.t === 'dot')) {
+      const box = { x: d.x - d.r - d.line / 2, y: d.y - d.r - d.line / 2, w: 2 * d.r + d.line, h: 2 * d.r + d.line };
+      texts.forEach(t => assert.ok(apart(box, t), `${label}: a dot at ${d.x}, ${d.y} over "${t.text}"`));
+    }
     assert.equal(ops.filter(o => o.t === 'path' && o.line === 6).length, scoresOf(c).length, `${label}: a line per player`);
     for (const { k } of c.course.lines) {
       const path = ops.find(o => o.t === 'path' && o.line === 6 && o.stroke === COLORS[k]);

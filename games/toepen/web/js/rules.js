@@ -379,6 +379,7 @@ function pointsAfter(s, seats) {
   };
 }
 
+// The limit as the chart and the card draw it, dashed: "eruit bij 10".
 const limitLine = s => ({ value: limitOf(s), label: `eruit bij ${limitOf(s)}` });
 
 // The course of the score for the shell's chart (chart.js,

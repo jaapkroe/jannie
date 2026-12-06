@@ -125,8 +125,8 @@ function boxes(ops, text, scores, measure, top) {
 
 // Toepen's course of the match from top to end (docs/frontend.md#game-over),
 // from c: lines, the key in its order ({k, name, player, value, top, out}:
-// line k, the winner's trophy, a player who is out dimmed as on the
-// screen), pts (pts[i][k]: line k's points after i rounds), ends (the last
+// line k, the winner's trophy, the name and points of a player who is out
+// dimmed as on the screen, the face kept in its line's colour), pts (pts[i][k]: line k's points after i rounds), ends (the last
 // i each line reaches) and limit ({value, label}, dashed). Two keys to a
 // row, each with the face in its line's colour, and under them the chart
 // of the screen's Verloop (chart.js) on its scale, with no chart before the
@@ -159,7 +159,7 @@ function course(ops, text, c, measure, top, end) {
   const { yMin, yMax, ticks } = scale(pts.flat(), c.limit?.value);
   const left = x0 + 24 + 14 * Math.max(...ticks.map(v => String(v).length));
   const right = x0 + INNER - 32;
-  const pt = boxY + 48;
+  const pt = boxY + 32;
   const pb = end - 62;
   const x = i => left + (i / N) * (right - left);
   const y = v => pt + ((yMax - v) / (yMax - yMin || 1)) * (pb - pt);
@@ -170,12 +170,14 @@ function course(ops, text, c, measure, top, end) {
   }
   const every = [1, 2, 5, 10, 20, 50, 100].find(e => ((right - left) / N) * e >= 56) || 100;
   for (let i = 0; i <= N; i += every) text(String(i), x(i), end - 26, 22, 600, 'var(--ink-3)', 'center', 56);
+  // The limit's label under its line, at the left: a dot ends at or over
+  // the limit (a player out) or at the right (the winner), so none is there.
   if (c.limit) {
     line([[left, y(c.limit.value)], [right, y(c.limit.value)]], 'var(--ink-2)', 3, [10, 8]);
-    text(c.limit.label, left + 8, y(c.limit.value) - 20, 22, 700, 'var(--ink-2)', 'left', right - left - 16);
+    text(c.limit.label, left + 8, y(c.limit.value) + 36, 22, 700, 'var(--ink-2)', 'left', right - left - 16);
   }
-  // The lines in their order, as on the screen, equal ones side by side,
-  // then a dot at each one's end.
+  // The lines in seat order, the same for everyone, equal ones side by
+  // side, then a dot at each one's end.
   const ks = lines.map(l => l.k).sort((a, b) => a - b);
   const last = k => Math.min(N, c.ends?.[k] ?? N);
   const dodge = k => (k - (n - 1) / 2) * 4;

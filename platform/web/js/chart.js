@@ -14,7 +14,8 @@ import { h } from './util.js';
 // The categorical slots, in their fixed order, stepped for the dark chart
 // surfaces (--panel-solid: toepen's #0f2433, klaverjas's #10261f): checked
 // for colour-blind separation, the normal-vision floor and 3:1 contrast
-// on both. A game gives line k slot k, unless it has colours of its own.
+// on both. A game gives line k slot k, or the slot its spec's slots
+// names, unless it has colours of its own.
 export const COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'];
 const SURFACE = 'var(--panel-solid)';
 
