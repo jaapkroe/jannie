@@ -1119,7 +1119,8 @@ order), favicon, manifest, one PNG icon, the shell's 6 modules, the game's
 - `manual.js`, the handleiding ([manual.js](#manualjs)), imported when
   the manual is first opened;
 - the shell's `chart.js`, imported when the *Scorebord* first shows its
-  chart ([Score sheet](#score-sheet));
+  chart ([Score sheet](#score-sheet)), or with the card of *Deel uitslag*
+  when the game-over screen opens;
 - `why.js`, the sheet *Redenering van de AI* and its table for a graded
   decision of the replay (*Analyse van de AI*), imported when one of them
   is first opened (a robot: in the top bar, or in the replay).

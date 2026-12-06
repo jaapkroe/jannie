@@ -108,7 +108,7 @@ platform/                    what every game shares
     js/main.js (routing, the websocket, the update queue)  js/util.js  js/panels.js  js/home.js
     js/cards.js  js/sound.js
     js/call.js               the call with the others at the table, loaded once another person sits there
-    js/chart.js              the course of a match as a line chart, loaded with the first chart shown
+    js/chart.js              the course of a match as a line chart, loaded with the first chart shown or with resultcard.js
     js/mobile.js             the app's part: games against bots on the engine, loaded only in an app
   app/web/                   what only an app's bundle has: the engine's worker (docs/app.md)
   app/android/               the Android shell of every game's app: one Gradle project (docs/app.md#android)

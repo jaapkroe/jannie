@@ -29,8 +29,9 @@ panels, home, sound, cards) and 2 stylesheets (app.css, cards.css), and at
 most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
 sits at the table, `chart.js` with the first score chart
-([The score chart](#the-score-chart)) and `resultcard.js` when a
-game-over screen opens ([Game over](#game-over)), and a game's own extras (klaverjas's handleiding
+([The score chart](#the-score-chart)), `resultcard.js` (and `chart.js`,
+which it imports) when a game-over screen opens ([Game over](#game-over)),
+and a game's own extras (klaverjas's handleiding
 `manual.js` and `why.js`, toepen's score sheet), so a page load never
 fetches them. `mobile.js` is imported only inside an app, which has no
 budget: its files are on the device
@@ -257,6 +258,10 @@ crosshair at the nearest round with a dot on every line and the tooltip in
 the top corner away from it. The table of rounds beside it is its table
 view. Inline SVG, no libraries; the shapes' colours are set from JS (the
 CSP allows no `style` attribute), the rest is in `app.css` (`.chart…`).
+The card of *Deel uitslag* draws toepen's on its canvas
+([Game over](#game-over)), on the same scale (`scale` in `chart.js`) and
+with the same colours: toepen gives a line the slot of its player's seat,
+on the screen and on the card.
 
 Colours: the eight categorical slots of `COLORS` in fixed order, checked
 for colour-blind separation, the normal-vision floor and 3:1 contrast on
@@ -476,7 +481,10 @@ whole. It looks like the game-over screen without its buttons, in the
 site's colours and font (its stylesheet's tokens, drawn once
 `document.fonts` is ready): above the panel the site's icon and the
 game's name in gold; in the panel the game's title (who won, in gold, or
-*Gelijkspel*), the line under it, the scores as on the screen, and small
+*Gelijkspel*), the line under it, the scores (klaverjas's boxes as on the
+screen; toepen's players with their points over the chart of the
+screen's *Verloop*, drawn on the canvas: every toepen player but the
+winner ends at or past the limit, so the course says more than the end), and small
 and muted the date and the seed of the match (from the table's line at
 game over in the chat, [server.md, "The seed"](server.md#the-seed));
 under it the game's invitation and the site's address (*Zelf
