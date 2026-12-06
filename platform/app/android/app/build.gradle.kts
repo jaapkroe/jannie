@@ -1,7 +1,8 @@
 // One game's Android app (docs/app.md#android). Everything of the game comes
 // from its folder: APP_ID, APP_NAME, APP_VERSION and APP_BUILD from its
 // <game>.mk, the icon and colour from its web/, and the screens and engine
-// from its bundle, build/app/<game>/www (scripts/app-bundle, run first).
+// from its bundle, build/app/<game>/www (scripts/app-bundle, run first),
+// and its native engine, build/engine/<game>, when the game has one.
 // Two flavors: fdroid, the full app without any store's code, and play.
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
@@ -21,6 +22,11 @@ val mk: Map<String, String> = folder.resolve("$game.mk").readLines()
     .associate { (k, v) -> k to v }
 fun setting(name: String): String = mk[name] ?: throw GradleException("$game.mk has no $name (docs/app.md)")
 val bundle: File = repo.resolve("build/app/$game")
+// The game's native engine (docs/app.md#the-native-engine): its server
+// for each ABI as <abi>/libengine.so, when scripts/app-bundle made one;
+// the WebAssembly engine stays out of the package then.
+val jni: File = repo.resolve("build/engine/$game")
+val native: Boolean = jni.resolve("arm64-v8a/libengine.so").isFile
 
 android {
     namespace = "jannie.app"
@@ -49,6 +55,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    // The native engine is a program: the installer unpacks it, so that the
+    // shell can run it, and it is stripped already.
+    if (native) {
+        packaging.jniLibs.useLegacyPackaging = true
+        packaging.jniLibs.keepDebugSymbols += "**/libengine.so"
+        androidResources.ignoreAssetsPatterns += listOf("!engine.wasm", "!wasm_exec.js", "!engine-worker.js")
     }
     // Reproducible for F-Droid: no build's own metadata in the package.
     dependenciesInfo {
@@ -130,6 +143,7 @@ androidComponents {
     onVariants { v ->
         v.sources.res?.addGeneratedSourceDirectory(gameRes, GameRes::outputDir)
         v.sources.assets?.addStaticSourceDirectory(bundle.path)
+        if (native) v.sources.jniLibs?.addStaticSourceDirectory(jni.path)
     }
 }
 tasks.named("preBuild") { dependsOn(checkBundle) }

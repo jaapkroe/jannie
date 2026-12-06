@@ -22,9 +22,12 @@ export const app = {
   locked: null,
   upsell: null,
   planRow: null,
-  // Whether a table with other people may be made or joined; in an app's
-  // free tier it may not, and the sheet says so (plan.js).
+  // Whether a table with other people may be made, or the one of code
+  // joined; in an app's free tier only while today's game is left, and the
+  // sheet says so (plan.js). freeOpts(opts) gives a new game's options as
+  // the free tier allows them.
   online: () => true,
+  freeOpts: null,
 };
 
 // ---------- DOM ----------

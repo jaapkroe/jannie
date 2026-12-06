@@ -1,13 +1,17 @@
 // The app's own part of the shell (docs/app.md#the-page-in-the-app):
 // main.js imports it only inside an app, whose native shell sets
 // globalThis.KJ_APP before the page's scripts run. A game against bots
-// that starts at once (Snel spelen, Oefenen, a lesson) plays on the engine
-// in a worker; a table with other people plays on the server. An app from
+// that starts at once (Snel spelen, Oefenen, a lesson, Spelen tegen de AI
+// in Nieuw spel) plays on the engine, in a worker or natively through the
+// shell; a table with other people plays on the server. An app from
 // a store has a free tier (plan.js, imported only then), whose checks
 // main.js asks here (and plan.js sets app.online); without one they allow
 // everything.
 let plan = null;
 export const allow = () => !plan || plan.allow();
+// Whether this device cannot run the engine: one failed before any game
+// opened on it, and the page stops trying.
+export const engineBroken = () => broken;
 export const fixOpts = opts => (plan ? plan.fixOpts(opts) : opts);
 export const seen = (prev, next) => plan?.seen(prev, next);
 
@@ -80,17 +84,18 @@ export class EngineSocket {
   }
 }
 
-// The worker that runs the engine, started with the first game on it and
-// again after it failed or the engine stopped. The page fetches Go's
-// wasm_exec.js, the worker's script and the engine itself, and starts the
-// worker from a blob of the two scripts, so the worker loads nothing (an
-// app's custom scheme need not serve a worker). One that fails before any
-// game opened on it (a WebView that cannot run the engine) is not started
-// again: each try would fetch the engine anew. Its messages are {op, id,
-// data}: boot (the engine's bytes) and open, send and close to it; open
-// (data: whether it opened), msg and close from it.
-let worker = null; // a promise of it
-let broken = false; // a worker failed before any game opened on it: this device runs no engine
+// The engine, started with the first game on it and again after it failed
+// or stopped: the game's server in a worker as WebAssembly, or, when the
+// shell runs it natively (hello's engine, docs/app.md#the-native-engine),
+// through the shell. Both speak the worker's messages {op, id, data}: boot
+// and open, send and close to it; open (data: whether it opened), msg and
+// close from it, and stopped when it failed or ended. One that fails
+// before any game opened on it (a device that cannot run it) is not
+// started again: each try would fetch or start it anew.
+let engine = null; // a promise of the running one: {post(m), end()}
+let current = null; // the running one, once it runs
+let broken = false; // an engine failed before any game opened on any: this device runs none
+let worked = false; // a game opened on an engine of this page: the device can run it
 let nextId = 1;
 const conns = new Map(); // id -> {recv, closed, opened}
 
@@ -103,61 +108,102 @@ function failAll() {
   }
 }
 
+// An engine e ({post(m), end()}) as the page uses it, now running: e gets
+// fromEngine, which takes its messages, and fail, which ends it.
+function running(e) {
+  current = e;
+  const fail = () => {
+    if (!worked) broken = true;
+    if (current === e) current = engine = null;
+    e.end();
+    failAll();
+  };
+  e.fail = fail;
+  e.fromEngine = ({ op, id, data }) => {
+    if (op === 'stopped') return fail();
+    const c = conns.get(id);
+    if (!c) return;
+    if (op === 'open') {
+      if (data) worked = true;
+      else conns.delete(id);
+      c.opened(data ? {
+        send: text => e.post({ op: 'send', id, data: text }),
+        close: () => e.post({ op: 'close', id }),
+      } : null);
+    } else if (op === 'msg') c.recv(data);
+    else if (op === 'close') {
+      conns.delete(id);
+      c.closed();
+    }
+  };
+  return e;
+}
+
+// The worker: the page fetches Go's wasm_exec.js, the worker's script and
+// the engine itself, and starts the worker from a blob of the two scripts,
+// so the worker loads nothing (an app's custom scheme need not serve a
+// worker).
 function startWorker() {
   const get = f => fetch(new URL('../' + f, import.meta.url)).then(r => {
     if (!r.ok) throw new Error(`${f}: ${r.status}`);
     return r;
   });
-  const mine = Promise.all([
+  return Promise.all([
     get('wasm_exec.js').then(r => r.text()),
     get('engine-worker.js').then(r => r.text()),
     get('engine.wasm').then(r => r.arrayBuffer()),
   ]).then(([go, own, wasm]) => {
     const url = URL.createObjectURL(new Blob([go, '\n', own], { type: 'text/javascript' }));
     const w = new Worker(url);
-    let used = false;
-    const fail = () => {
-      if (!used) broken = true;
-      if (worker === mine) worker = null;
-      w.terminate();
-      URL.revokeObjectURL(url);
-      failAll();
+    const e = {
+      post: m => w.postMessage(m),
+      end: () => {
+        w.terminate();
+        URL.revokeObjectURL(url);
+      },
     };
-    w.onmessage = ({ data: { op, id, data } }) => {
-      if (op === 'stopped') return fail();
-      const c = conns.get(id);
-      if (!c) return;
-      if (op === 'open') {
-        if (data) used = true;
-        else conns.delete(id);
-        c.opened(data ? {
-          send: text => w.postMessage({ op: 'send', id, data: text }),
-          close: () => w.postMessage({ op: 'close', id }),
-        } : null);
-      } else if (op === 'msg') c.recv(data);
-      else if (op === 'close') {
-        conns.delete(id);
-        c.closed();
-      }
-    };
-    w.onerror = fail;
+    running(e);
+    w.onmessage = ({ data }) => e.fromEngine(data);
+    w.onerror = () => e.fail();
     w.postMessage({ op: 'boot', wasm, fast: !!globalThis.KJ_APP?.fast }, [wasm]);
-    return w;
+    return e;
   });
-  return mine;
 }
 
-function workerConnect(recv, closed) {
+// The native engine: the shell starts it anew at boot and passes the
+// messages on, each as {op: 'engine', m} both ways; end stops it.
+let native = null; // the running native engine, for the shell's messages
+function startNative() {
+  const e = {
+    post: m => post({ op: 'engine', m }),
+    end: () => {
+      if (native === e) native = null;
+      post({ op: 'engine', m: { op: 'end' } });
+    },
+  };
+  native = running(e);
+  e.post({ op: 'boot', fast: !!globalThis.KJ_APP?.fast });
+  return Promise.resolve(e);
+}
+
+function engineConnect(recv, closed) {
   if (broken) return null;
-  worker ??= startWorker();
+  if (!engine) {
+    // A shell that did not answer hello in time is asked again: its answer
+    // says which engine it has.
+    engine = (bridge && !hello.platform ? ask({ op: 'hello' }) : Promise.resolve(hello))
+      .then(h => (h.engine ? startNative() : startWorker()));
+    const mine = engine;
+    mine.catch(() => {
+      if (engine === mine) engine = null;
+      if (!worked) broken = true;
+      failAll();
+    });
+  }
   const id = nextId++;
   return new Promise(opened => {
     conns.set(id, { recv, closed, opened });
-    worker.then(w => w.postMessage({ op: 'open', id }), () => {
-      worker = null;
-      broken = true;
-      failAll();
-    });
+    engine.then(e => e.post({ op: 'open', id }), () => {});
   });
 }
 
@@ -191,6 +237,7 @@ if (android) {
   android.onmessage = e => {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
+    if (m?.op === 'engine') return native?.fromEngine(m.m || {});
     asked.get(m?.id)?.(m);
     asked.delete(m?.id);
   };
@@ -216,8 +263,8 @@ function ask(m, ms = 5000) {
 // Store asked through the shell, a test store in a build with none to ask
 // (or KJ_APP.store 'test', a browser check), none for F-Droid.
 const STORE_NAMES = { play: 'Google Play', appstore: 'de App Store', test: 'de testwinkel' };
+const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
 {
-  const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
   const which = globalThis.KJ_APP?.store || (hello.test ? 'test' : hello.store);
   if (which in STORE_NAMES) plan = await import('./plan.js');
   if (which === 'test') plan.init(plan.testShop(), STORE_NAMES.test);
@@ -248,6 +295,6 @@ if (bridge) {
 
 // The socket for a game on the engine ('engine') or the server ('server').
 export function socket(where) {
-  if (where === 'engine') return new EngineSocket(workerConnect);
+  if (where === 'engine') return new EngineSocket(engineConnect);
   return new WebSocket(globalThis.KJ_APP.server.replace(/^http/, 'ws') + '/ws');
 }

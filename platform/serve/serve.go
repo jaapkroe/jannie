@@ -48,6 +48,7 @@ type Flags struct {
 	Games       string   // the directory of the game log (docs/server.md#game-log); "": none
 	Origins     []string // websocket Origin patterns besides the request host
 	Healthcheck bool     // check /api/health on Addr and exit
+	Engine      bool     // be an app's native engine: messages on stdin and stdout, no HTTP (docs/app.md#the-native-engine)
 }
 
 type origins []string
@@ -65,6 +66,7 @@ func Parse(name string, args []string) (Flags, error) {
 	fs.BoolVar(&f.Healthcheck, "healthcheck", false, "check /api/health on -addr and exit 0 (healthy) or 1")
 	fs.StringVar(&f.Games, "games", "", "keep the game log (docs/server.md#game-log) in this directory; empty keeps none")
 	fs.Var((*origins)(&f.Origins), "origin", "allowed websocket Origin host pattern besides the request host (repeatable)")
+	fs.BoolVar(&f.Engine, "engine", false, "be an app's native engine: serve the page's connections as messages on stdin and stdout, without HTTP")
 	err := fs.Parse(args)
 	return f, err
 }
@@ -75,6 +77,14 @@ func Parse(name string, args []string) (Flags, error) {
 // game's name.
 func AppOrigins(game string) []string {
 	return []string{"appassets.androidplatform.net", game}
+}
+
+// NewEngine is the server of an app's engine (docs/app.md#the-engine), in
+// a worker or native: no game log, warnings to stderr, -fast as the flags
+// say.
+func NewEngine(f Flags, version string, game server.Game) *server.Server {
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	return server.New(server.Config{Game: game, Fast: f.Fast, Version: version, Logger: log})
 }
 
 // Run serves game until SIGINT or SIGTERM, then shuts down: the players

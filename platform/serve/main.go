@@ -5,6 +5,7 @@ package serve
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -23,6 +24,13 @@ func Main(site Site, version string, game server.Game) {
 	}
 	if f.Healthcheck {
 		os.Exit(Healthcheck(f.Addr))
+	}
+	if f.Engine {
+		if err := RunEngine(NewEngine(f, version, game), os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "engine:", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)

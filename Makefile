@@ -153,7 +153,11 @@ e2e:       ## play full games over the websocket against GAME's server from sour
 	  node $(E2E_SIM) "http://$$addr"
 ifneq ($(APP_ID),)
 	scripts/app-bundle $(GAME)
-	node test/e2e/engine.mjs build/app/$(GAME)/www $(E2E_SIM)
+	@# A native engine's x86_64 program runs on a Linux x86_64 machine: the
+	@# suite plays against it there (docs/app.md#the-native-engine).
+	if [ "$(APP_ENGINE)" = native ] && [ "$$(uname -sm)" = "Linux x86_64" ]; then \
+	  node test/e2e/engine.mjs --native build/engine/$(GAME)/x86_64/libengine.so build/app/$(GAME)/www $(E2E_SIM); \
+	else node test/e2e/engine.mjs build/app/$(GAME)/www $(E2E_SIM); fi
 endif
 app-bundle: ## put GAME's site and its engine into build/app/GAME/www for its app (docs/app.md#the-bundle)
 	$(if $(APP_ID),scripts/app-bundle $(GAME),@echo "$(GAME) has no app (no APP_ID in its $(GAME).mk)")

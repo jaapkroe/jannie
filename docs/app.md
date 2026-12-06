@@ -10,8 +10,8 @@ other people plays on the game's server, shared with the website.
 | Part | Where it runs |
 |---|---|
 | The screens: `platform/web` and the game's `web/` | Inside the app ([The bundle](#the-bundle)). Nothing is loaded from the web when it starts. |
-| A game against bots that starts at once: Snel spelen, Oefenen, a lesson | On the device: the game's server in a worker ([The engine](#the-engine)) |
-| A table with other people: *Nieuw spel*, *Meedoen*, an invite link | On the game's server, over the websocket ([The page in the app](#the-page-in-the-app)) |
+| A game against bots that starts at once: Snel spelen, Oefenen, a lesson, *Spelen tegen de AI* in *Nieuw spel* | On the device: the game's server, in a worker or natively ([The engine](#the-engine), [The native engine](#the-native-engine)) |
+| A table with other people: *Met vrienden spelen* in *Nieuw spel*, *Meedoen*, an invite link | On the game's server, over the websocket ([The page in the app](#the-page-in-the-app)) |
 
 The app needs Android's WebView 111 or later (the shell checks it) or
 iOS 16 or later (WebAssembly under the app's CSP, `'wasm-unsafe-eval'`).
@@ -20,8 +20,10 @@ A game has an app when its `<game>.mk` sets `APP_ID`, the app's ID on both
 platforms (permanent after the first upload to a store), `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
-one. The shells take everything else of the game from its folder: the icon
-and colours from its `web/`, the screens and engine from its bundle.
+one; `APP_ENGINE = native` gives its Android app the native engine
+([The native engine](#the-native-engine)). The shells take everything else
+of the game from its folder: the icon and colours from its `web/`, the
+screens and engine from its bundle.
 
 ## The engine
 
@@ -49,12 +51,49 @@ whether it opened), `msg` and `close`. Everything the engine computes runs
 there, so the page never waits for it. A worker that fails, or an engine
 that stops, ends every connection on it; the next game starts a new one,
 unless no game ever opened on the failed one: then the device cannot run
-the engine, and the page stops trying.
+the engine, and the page stops trying, goes home and says "Spelen tegen de
+AI lukt niet op dit toestel."
 `KJ_APP.fast` runs the engine at the test pace (`-fast`).
 
 Measured on the development machine in November 2026, the engine is about 2.7 times slower
 than the server natively: sterk takes 30 ms for the first lead of a hand.
 The file is 9.4 MB, 2.6 MB compressed in the app's package.
+
+## The native engine
+
+A game whose searches take too long as WebAssembly, 2.5 to 3 times
+native on a single thread, sets `APP_ENGINE = native` in its `<game>.mk`.
+Its Android app then runs the game's server built for the phone, on all
+its cores. `scripts/app-bundle` builds it beside the WebAssembly engine,
+as `build/engine/<game>/<abi>/libengine.so`: a static Linux program for
+`arm64-v8a` (phones) and `x86_64` (emulators, Chromebooks), which
+Android's kernel runs as it is, without Android's own loader or libraries
+(Go builds a complete Android program only with cgo and the NDK). The
+Android build packs them as the app's native libraries, which the
+installer unpacks with the app's code, the one place from which an app
+may run a program, and leaves the
+WebAssembly engine out of the package. There is no 32-bit ARM engine: a
+phone whose Android is 32-bit cannot install the app.
+
+- **The process.** With `-engine` the server serves no HTTP and keeps no
+  game log: it reads the worker's messages ([The engine](#the-engine))
+  from its input and writes its own to its output, one JSON object a line
+  (`serve.RunEngine`). Its warnings go to its error output, which the
+  shell writes to Android's log. It ends with its input, so it never
+  outlives the app.
+- **The shell** (`Engine.java`) answers `hello` with `engine` when the app
+  has one, and the page sends the engine's messages to the shell as
+  `{op: 'engine', m}` instead of to a worker, and gets the engine's back
+  the same way. `boot` starts the process anew, as a new page starts a
+  new worker, so a game on the engine still ends with its page; `end`
+  stops it; a process that could not start or has ended is `stopped`.
+- **In the background** Android freezes the app, the process with it.
+  Android 12 and later may end a program of an app that uses much CPU in
+  the background; the page then finds its game gone, as after the app was
+  closed.
+- **iOS** runs no program beside the app: there the engine stays
+  WebAssembly until the server is built into the app as a library, which
+  needs a Mac.
 
 ## The page in the app
 
@@ -67,7 +106,10 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 
 - **Which game plays where.** A game created to start at once
   (`create` with `start`) has only bots: it plays on the engine. Every
-  other `create` and every `join` goes to the server. The connection
+  other `create` and every `join` goes to the server. *Nieuw spel* in an
+  app offers both: *Spelen tegen de AI* plays its options on the engine,
+  offline too, and *Met vrienden spelen* makes a table on the server (the
+  website's *Maak spel*). The connection
   moves between the two (`net.use`); a room on the other one is left
   behind. The page remembers the code of its game on the engine
   (`kj.engine`, until it leaves it or the engine has it no more), so a
@@ -82,6 +124,13 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 - **No connection before it is needed.** The website connects when the
   page loads; the app connects to the server only for the first message
   to it, so a game against bots never contacts the server.
+- **Offline**, the home screen stays free for a game against the AI. A
+  table on the server is neither opened nor made without a network (a
+  room's address the shell reopens at start goes home, with "Geen
+  internet: tafel ABCD is niet geopend."; *Met vrienden spelen* says "Geen
+  internet: met vrienden spelen kan nu niet."), and a join the server
+  leaves unanswered for 12 s goes home and stops connecting until the
+  next message.
 - **Versions.** The engine and the server each have a version. The page
   reloads only when the one it is talking to changes
   ([docs/frontend.md, "Connection"](frontend.md#connection)).
@@ -96,11 +145,16 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 An app from Google Play or the App Store is free with limits, or unlimited
 with the subscription *Onbeperkt spelen* (€1 a month, the first month
 free for a new subscriber); the F-Droid build and the website have no
-limits. Without the subscription a player plays one game a day against
-bots (the device's clock): a match, an Oefenen match or a lesson. A table
-with other people, AI-sterkte Sterk and *Analyse van de AI* (the robot at
-the table and in the replay) need the subscription; the Spelanalyse after
-a match and Terugkijken stay.
+limits. Without the subscription a player plays one game a day of any
+kind (the device's clock): a match against the AI or with people, an
+Oefenen match or a lesson. AI-sterkte Sterk,
+*Analyse van de AI* (the robot at the table and in the replay) and the
+choices a game locks (`freeLocks` of the game module: klaverjas's matches
+of more than 8 potjes, a game of the overlay's its own) need the
+subscription; the Spelanalyse after a match and Terugkijken stay. The
+texts that name what is played free each day are the game's own where its
+words differ (`freeTexts`; both in
+[docs/frontend.md](frontend.md#the-game-module)).
 
 - **Counting** (`plan.js`, kept in `kj.free`): a game counts when it starts,
   seen to begin (from the lobby or the end of the last one) or found
@@ -108,18 +162,24 @@ a match and Terugkijken stay.
   nothing. A new game against bots (`create` with `start`) and a new match
   (`start`, `rematch`) wait for today's game to be unplayed; else the
   sheet *Onbeperkt spelen* opens and says so, and a refused start frees
-  its button. Clearing the app's data resets the count, and a shell that
+  its button. A match someone else begins at the table of today's game (a
+  host's next one) the page leaves, and the sheet says why. Clearing the app's data resets the count, and a shell that
   does not answer at the start leaves that page load without limits; the
   website has no limits anyway.
 - **Tables with other people** (`create` without `start`, a table joined
-  by its code or an invite) open the sheet instead (`app.online`), before
-  the options of *Nieuw spel* or a question for a name; only the last game
-  on the engine is joined without asking. A room's address reopened at the
-  start and refused leaves the home screen at `/`. Before the store's
-  first answer of the page load a refusal asks it again, and the sheet
-  follows the answer, so a subscriber on a new phone is let in.
-- **Locked choices** show a lock: Sterk in the options (a new game with a
-  remembered Sterk plays Normaal), *Analyse van de AI* in Instellingen.
+  by its code or an invite) are made or joined while today's game is
+  left, and the table it was played at is joined again (`app.online`);
+  else the sheet opens and says so, before a question for a name. Their
+  match counts as today's game when it starts, as any. A room's address
+  reopened at the start and refused leaves the home screen at `/`. Before
+  the store's first answer of the page load a refusal asks it again, and
+  the sheet follows the answer, so a subscriber on a new phone is let in.
+- **Locked choices** show a lock: Sterk and the game's locked values in
+  the options, *Analyse van de AI* in Instellingen. A new game plays a
+  remembered or default locked value as allowed (Sterk as Normaal, the
+  game's own as its rule's fallback: klaverjas's 16 potjes as 8). A tap
+  on a lock opens the sheet with its reason; once bought there, the lock
+  goes from the options on screen, and the choice tapped is chosen.
   Instellingen opens with a line saying whether today's game is left, or
   that the player has the subscription, and opens the sheet, as does
   *Onbeperkt spelen* on the home screen, where the website has *Support
@@ -169,7 +229,9 @@ allowing these adds nothing.
 `scripts/app-bundle GAME [OUT]` (`make app-bundle GAME=…`) puts into
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
-`wasm_exec.js` and `app-config.js`. It fills in `index.html` as the web
+`wasm_exec.js` and `app-config.js`, and, for `APP_ENGINE = native`, the
+native engine into `build/engine/GAME` (`APP_ENGINE` in the environment
+overrides the game's, for a check). It fills in `index.html` as the web
 image does, with no support link, and adds the site's CSP as a `meta` tag,
 the app's files coming from the device, which sends no headers; besides
 the site's, it allows the engine's worker (`worker-src blob:`, and
@@ -197,9 +259,11 @@ open in the browser.
   picture of *Deel uitslag* comes along as base64, which the shell writes
   to its cache and shares through a `FileProvider`),
   `awake` (the screen stays on while the page is at a table), `hello`
-  (the shell's platform, flavor and version) and the store's `plan`,
-  `buy` and `restore` ([The free tier](#the-free-tier)). A question
-  carries an id, which its answer carries back.
+  (the shell's platform, flavor and version, and whether it has the
+  native engine), the store's `plan`, `buy` and `restore` ([The free
+  tier](#the-free-tier)) and the native engine's messages, `engine`
+  ([The native engine](#the-native-engine)). A question carries an id,
+  which its answer carries back.
 - **Bars and keyboard.** The window is edge to edge (Android 15 and later);
   the system bars, the display cutout and the keyboard are padding of the
   frame around the WebView (padding on a WebView does not move its page),
@@ -285,9 +349,13 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
 
 - `TestLocalConn` (`platform/server`): a connection in the same process
   speaks the protocol and ends cleanly from either side.
+- `TestRunEngine` (`platform/serve`): the native engine's messages over a
+  pipe.
 - `make e2e`, for a game with an app: after the games against its server,
   `test/e2e/engine.mjs` plays the same suite against its engine in Node,
-  through the page's own `EngineSocket`.
+  through the page's own `EngineSocket`; for a game with the native engine,
+  on a Linux x86_64 machine, against its x86_64 program run over its input
+  and output as the shell runs it (`--native`).
 - `TestAppOrigins` (`platform/serve`): the apps' origins a server allows.
 - The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
@@ -295,7 +363,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   WebView and the system bars), over the WebView's DevTools, with
   screenshots. The page has `KJ_APP` and the bridge and stays clear of the
   bars; in flight mode Snel spelen plays a whole match, and *Deel
-  uitslag* opens the share sheet with the picture; Back closes a
+  uitslag* opens the share sheet with the picture (with a bundle made
+  with `APP_ENGINE=native`, on the native engine, whose process it
+  checks); Back closes a
   sheet; with the network back, *Nieuw spel* makes a table on the server
   that a guest on the website joins; after Home and the end of the app's
   process, the app comes back at that table.
@@ -304,5 +374,9 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   server and its lobby shows no code, Oefenen and a lesson start on the
   engine, a reload comes home with the toast above, and *Nieuw spel*
   makes a table on the server that a guest on the website joins. With the
-  test store, the free tier: one game a day, the locks (Sterk, *Analyse
-  van de AI*, *Nieuw spel*, a code), the free month, buying and stopping.
+  test store, the free tier: one game a day, of any kind, the locks
+  (Sterk, *Analyse van de AI*, more than 8 potjes) each with its reason, a
+  table with friends and a code after today's game, the free month,
+  buying from a lock and stopping. Offline, a table on the server is
+  neither opened nor made, and an engine that cannot run goes home saying
+  so.

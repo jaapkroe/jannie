@@ -2,7 +2,9 @@
 # Puts a game's site and its engine into a directory for an app
 # (docs/app.md#the-bundle): platform/web, the game's web/, the app's own
 # files (platform/app/web), and the game's server built for js/wasm with
-# the toolchain's wasm_exec.js.
+# the toolchain's wasm_exec.js; for a game whose <game>.mk says
+# APP_ENGINE = native, also its server for Android as build/engine/GAME/<abi>/
+# libengine.so (docs/app.md#the-native-engine).
 #   scripts/app-bundle GAME [OUT]        OUT defaults to build/app/GAME/www
 # APP_SERVER is the origin of the server for tables with other people
 # (default https:// and the game's SITE); it goes into the page's CSP, its
@@ -11,8 +13,9 @@
 # of its privacy policy. They are the deployment's,
 # from local.mk next to the Makefile, which git ignores
 # (docs/deployment.md#the-apps-server-and-contact); one in the environment
-# wins. Go comes from the PATH when there is one (F-Droid's build), from
-# scripts/go otherwise.
+# wins. APP_ENGINE in the environment overrides the game's (a check of the
+# native engine with another game). Go comes from the PATH when there is
+# one (F-Droid's build), from scripts/go otherwise.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 game=${1:?usage: app-bundle GAME [OUT]}
@@ -45,14 +48,32 @@ case $contact in
   *) echo "app-bundle: APP_CONTACT=$contact is not an email address" >&2; exit 2 ;;
 esac
 case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
+engine=${APP_ENGINE:-$(sed -n 's/^APP_ENGINE *= *//p' "$root/$folder/$game.mk")}
+case $engine in
+  '' | wasm | native) ;;
+  *) echo "app-bundle: APP_ENGINE=$engine is not wasm or native" >&2; exit 2 ;;
+esac
 case $server in
   http://* | https://*) ;;
   *) echo "app-bundle: APP_SERVER=$server is not an http(s) origin" >&2; exit 2 ;;
 esac
 host=${server#*://}
 case $host in '' | */* | *[\"\'\<\>\|\&\\[:space:]]*) echo "app-bundle: APP_SERVER=$server: an origin, without a path, quotes, spaces or <>|&\\" >&2; exit 2 ;; esac
+# The version, as the Makefile's GIT_SHA: the commit, for a game of the
+# overlay its commit after a dot, and -dirty when either tree differs.
+dirty() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null)" ] || echo -dirty; }
 version=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo dev)
-[ -z "$(git -C "$root" status --porcelain 2>/dev/null)" ] || version=$version-dirty
+mark=$(dirty "$root")
+case $folder in
+  extra/*)
+    if [ -d "$root/extra/.git" ] || [ -f "$root/extra/.git" ]; then
+      version=$version.$(git -C "$root/extra" rev-parse --short=12 HEAD)
+      mark=$mark$(dirty "$root/extra")
+    else
+      mark=-dirty
+    fi ;;
+esac
+[ -z "$mark" ] || version=$version-dirty
 
 rm -rf "$out"
 mkdir -p "$out"
@@ -74,18 +95,37 @@ sed -e "s|@SITE@|$host|g" -e "s|@VERSION@|$version|g" -e "s|@SUPPORT_URL@||g" "$
 grep -q 'http-equiv="Content-Security-Policy"' "$out/index.html" || { echo "app-bundle: no <meta charset=\"utf-8\"> line in $folder/web/index.html for the CSP" >&2; exit 1; }
 ! grep -q -e @SITE@ -e @VERSION@ -e @SUPPORT_URL@ "$out/index.html" || { echo "app-bundle: a placeholder is left in index.html" >&2; exit 1; }
 
-# The engine. scripts/go sees the repository at /src, so it builds inside it.
+# The engine: build GOOS GOARCH FILE builds the game's server for that
+# platform into FILE. scripts/go sees the repository at /src, so it builds
+# inside it.
 flags="-s -w -X main.version=$version"
+build() {
+  if command -v go >/dev/null 2>&1; then
+    (cd "$root" && GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "$flags" -o "$3" "./$main")
+  else
+    tmp=build/.app-bundle-$game-$1-$2
+    mkdir -p "$root/build"
+    (cd "$root" && KJ_GO_ENV="GOOS GOARCH" GOOS=$1 GOARCH=$2 scripts/go build -trimpath -ldflags "$flags" -o "$tmp" "./$main" </dev/null)
+    mv "$root/$tmp" "$3"
+  fi
+}
+build js wasm "$out/engine.wasm"
 if command -v go >/dev/null 2>&1; then
-  (cd "$root" && GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "$flags" -o "$out/engine.wasm" "./$main")
   cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/"
 else
-  tmp=build/.app-bundle-$game.wasm
-  mkdir -p "$root/build"
-  (cd "$root" && KJ_GO_ENV="GOOS GOARCH" GOOS=js GOARCH=wasm scripts/go build -trimpath -ldflags "$flags" -o "$tmp" "./$main" </dev/null)
-  mv "$root/$tmp" "$out/engine.wasm"
   (cd "$root" && KJ_GO_EXEC=cat scripts/go /usr/local/go/lib/wasm/wasm_exec.js </dev/null) > "$out/wasm_exec.js"
+fi
+# The native engine, which the Android build packs when it is there: a
+# static Linux program for each processor, which Android's kernel runs as it
+# is, without Android's own loader or libraries (Go builds a complete
+# android program only with cgo and the NDK).
+native=$root/build/engine/$game
+rm -rf "$native"
+if [ "$engine" = native ]; then
+  mkdir -p "$native/arm64-v8a" "$native/x86_64"
+  build linux arm64 "$native/arm64-v8a/libengine.so"
+  build linux amd64 "$native/x86_64/libengine.so"
 fi
 grep -q 'globalThis.Go = class' "$out/wasm_exec.js" || { echo "app-bundle: $out/wasm_exec.js is not Go's" >&2; exit 1; }
 [ -s "$out/engine.wasm" ] || { echo "app-bundle: no $out/engine.wasm" >&2; exit 1; }
-echo "app-bundle: $game into $out (server $server, version $version, engine $(wc -c < "$out/engine.wasm") bytes)"
+echo "app-bundle: $game into $out (server $server, version $version, engine $(wc -c < "$out/engine.wasm") bytes${engine:+, $engine})"

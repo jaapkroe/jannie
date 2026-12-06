@@ -51,11 +51,16 @@ For a game with an app (`APP_ID` in its `<game>.mk`), `make e2e` then plays
 the same simulation against the game's engine
 ([docs/app.md, "The engine"](../../docs/app.md#the-engine)): `engine.mjs`
 loads the engine of an app bundle in Node and gives the simulation the
-app's `EngineSocket` as its `WebSocket`. By hand:
+app's `EngineSocket` as its `WebSocket`. A game with the native engine
+([docs/app.md, "The native engine"](../../docs/app.md#the-native-engine))
+plays it, on a Linux x86_64 machine, against the engine's x86_64 program
+instead, run over its input and output as the Android shell runs it
+(`--native`). By hand:
 
 ```sh
 scripts/app-bundle klaverjas
 node test/e2e/engine.mjs build/app/klaverjas/www test/e2e/sim.mjs [the simulation's flags]
+node test/e2e/engine.mjs --native build/engine/GAME/x86_64/libengine.so build/app/GAME/www SIM
 ```
 
 ## sim.mjs (klaverjas)

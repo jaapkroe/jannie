@@ -3,7 +3,6 @@
 package serve
 
 import (
-	"log/slog"
 	"os"
 	"syscall/js"
 
@@ -19,8 +18,7 @@ import (
 // worker ends. -fast is the one flag it reads (go.argv).
 func Main(site Site, version string, game server.Game) {
 	f, _ := Parse(site.Game, os.Args[1:])
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	srv := server.New(server.Config{Game: game, Fast: f.Fast, Version: version, Logger: log})
+	srv := NewEngine(f, version, game)
 	connect := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) < 2 {
 			return js.Null()

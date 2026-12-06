@@ -3,7 +3,9 @@
 //   - the shell shows the page from its assets, with KJ_APP and its bridge
 //     (share through the shell), clear of the system bars;
 //   - in flight mode, Snel spelen plays a whole match (4 potjes) on the engine,
-//     and Deel uitslag opens the share sheet with the picture;
+//     and Deel uitslag opens the share sheet with the picture; with a native
+//     engine in the bundle (APP_ENGINE=native scripts/app-bundle klaverjas,
+//     docs/app.md#the-native-engine), the engine is a process of the app;
 //   - Back closes a sheet;
 //   - with the network back, Nieuw spel makes a table on the server, where a
 //     guest on the website joins it by its code;
@@ -32,6 +34,7 @@ const A = args();
 const APP_ID = fs.readFileSync(path.join(HERE, '../../games/klaverjas/klaverjas.mk'), 'utf8').match(/^APP_ID = (.+)$/m)[1];
 const APK = '/src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk';
 const DEVTOOLS_PORT = 9351;
+const NATIVE = fs.existsSync(path.join(HERE, '../../build/engine/klaverjas/arm64-v8a/libengine.so'));
 const OUT = path.join(HERE, 'out');
 
 // adb in the emulator's container; a command that fails gives ''.
@@ -99,6 +102,8 @@ adb('install', APK);
 let app = await startApp();
 let { P } = app;
 try {
+  // The home screen is the page's first: mobile.js may still be asking the shell.
+  await waitFor(P, () => typeof navigator.share === 'function', { label: 'the shell\'s share', timeout: 10000 }).catch(() => null);
   const env = await P.page.evaluate(() => ({ app: globalThis.KJ_APP, share: typeof navigator.share, bridge: typeof globalThis.KJNative }));
   if (!env.app?.server) throw new Error(`no KJ_APP in the page: ${JSON.stringify(env)}`);
   if (env.share !== 'function' || env.bridge !== 'object') throw new Error(`no bridge or share: ${JSON.stringify(env)}`);
@@ -126,6 +131,11 @@ try {
   await waitFor(P, () => document.body.dataset.screen === 'game' && document.querySelector('.hand .card'), { label: 'the table' });
   await sleep(1500);
   shot('table');
+  if (NATIVE) {
+    const pid = adb('shell', 'pidof', 'libengine.so').trim();
+    if (!pid) throw new Error('a native engine in the bundle, but no process of it at the table');
+    console.log(`  android: the native engine plays, as process ${pid}`);
+  }
   await playToEnd(P);
   const score = await P.page.$$eval('.os b', els => els.map(e => e.textContent).join('-'));
   console.log(`  android: in flight mode, Snel spelen played to game over (${score})`);
@@ -163,11 +173,14 @@ try {
   await waitFor(P, () => !document.querySelector('.m-new.open'), { label: 'the sheet closed by Back' });
   console.log('  android: Back closed the sheet');
 
-  // A table on the server, joined from the website.
+  // A table on the server, joined from the website, once the network is
+  // back for the page.
+  await waitFor(P, () => navigator.onLine, { label: 'the network back', timeout: 30000 });
+  await sleep(2000);
   await press(P, '#btn-new');
-  await waitFor(P, () => document.querySelector('.m-new.open #btn-create'), { label: 'new game sheet' });
+  await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'new game sheet' });
   await sleep(400);
-  await press(P, '#btn-create');
+  await press(P, '.m-new.open #btn-friends');
   await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'lobby on the server', timeout: 30000 });
   const code = await P.page.evaluate(() => location.pathname.slice(1));
   const desktop = await connect(A.cdp);

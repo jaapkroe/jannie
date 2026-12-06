@@ -52,8 +52,9 @@ import java.util.regex.Pattern;
  * serves as an https origin, so the page is a secure context with workers
  * and WebAssembly. The page talks to the shell through KJNative, a web
  * message listener for that origin alone: share, keep the screen on, what
- * the shell is, and the store's subscription (Store, a class per flavor).
- * An answer carries the id of its question.
+ * the shell is, the store's subscription (Store, a class per flavor) and
+ * the game's native engine, if the app has one (Engine). An answer carries
+ * the id of its question.
  */
 public final class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -70,6 +71,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private Store store;
+    private Engine engine;
     private boolean started;
     private boolean goneWhileStopped;
 
@@ -82,6 +84,7 @@ public final class MainActivity extends Activity {
             return;
         }
         store = new Store(this);
+        engine = new Engine(this);
         web = new WebView(this);
         FrameLayout frame = new FrameLayout(this);
         frame.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -216,6 +219,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (store != null) store.close();
+        if (engine != null) engine.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -232,15 +236,24 @@ public final class MainActivity extends Activity {
         String op = m.optString("op");
         switch (op) {
             case "hello":
+                // A new page asks first: an engine of the page before it ends
+                // with that page, as a worker would.
+                engine.stop();
                 // test: a build of the play flavor that has no Google Play to
                 // ask (a debug build); the page plays with a test store then.
-                answer(reply, id, op, new String[] {"platform", "android", "store", BuildConfig.FLAVOR, "version", BuildConfig.VERSION_NAME},
-                        "test", BuildConfig.DEBUG && "play".equals(BuildConfig.FLAVOR));
+                // engine: the app has the game's native engine.
+                answer(reply, id, op, "platform", "android", "store", BuildConfig.FLAVOR, "version", BuildConfig.VERSION_NAME,
+                        "test", BuildConfig.DEBUG && "play".equals(BuildConfig.FLAVOR), "engine", engine.present());
                 break;
+            case "engine": {
+                JSONObject e = m.optJSONObject("m");
+                if (e != null) engine.message(e, reply);
+                break;
+            }
             case "plan":
             case "buy":
             case "restore": {
-                Store.Result done = (full, price, trial) -> answer(reply, id, op, new String[] {"price", price, "trial", trial}, "full", full);
+                Store.Result done = (full, price, trial) -> answer(reply, id, op, "price", price, "trial", trial, "full", full);
                 if (op.equals("plan")) store.plan(done);
                 else if (op.equals("buy")) store.buy(done);
                 else store.restore(done);
@@ -288,13 +301,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // Answers the page's question id: the op, the pairs of strings, and the
-    // flag under its name (left out when null). On the UI thread.
-    private static void answer(JavaScriptReplyProxy reply, Object id, String op, String[] pairs, String flagName, Boolean flag) {
+    // Answers the page's question id: the op and the pairs of a name and its
+    // value. On the UI thread.
+    private static void answer(JavaScriptReplyProxy reply, Object id, String op, Object... pairs) {
         try {
             JSONObject a = new JSONObject().put("id", id).put("op", op);
-            if (flag != null) a.put(flagName, flag.booleanValue());
-            for (int i = 0; i + 1 < pairs.length; i += 2) a.put(pairs[i], pairs[i + 1]);
+            for (int i = 0; i + 1 < pairs.length; i += 2) a.put((String) pairs[i], pairs[i + 1]);
             reply.postMessage(a.toString());
         } catch (JSONException e) {
             // Not with these values.
