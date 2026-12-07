@@ -3,7 +3,7 @@
 # that and an emulator with a phone of API 36 (Google's image: the system bars
 # and Google's WebView, as on a phone). Built by those scripts when their tag,
 # a hash of this file, is missing; a change here is a new image.
-FROM docker.io/library/eclipse-temurin:21-jdk AS sdk
+FROM docker.io/library/eclipse-temurin:27-jdk AS sdk
 ARG CMDLINE_TOOLS=16111833
 ARG GRADLE=9.9.3
 ENV ANDROID_HOME=/opt/android-sdk GRADLE_HOME=/opt/gradle
