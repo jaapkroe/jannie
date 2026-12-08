@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -299,6 +300,38 @@ func TestOriginCheck(t *testing.T) {
 	}
 	if err := try("https://klaverjas.kroes.dev"); err != nil {
 		t.Errorf("allowed pattern refused: %v", err)
+	}
+}
+
+// TestAppBuild: a server with MinAppBuild 3 tells an app's page of build 2,
+// or one whose build is no number, to update and closes its connection, and
+// gives a table to build 3 and to a browser, which names no build
+// (docs/server.md#apps-and-versions). Well under a second.
+func TestAppBuild(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServer(t, func(s *Server) { s.cfg.MinAppBuild = 3 })
+	for i, q := range []string{"?app=2", "?app=x", "?app=3", ""} {
+		c, err := dialQuery(ts, fmt.Sprintf("10.9.0.%d", i+1), q)
+		if err != nil {
+			t.Fatalf("%q: dial: %v", q, err)
+		}
+		c.t = t
+		t.Cleanup(func() { c.conn.CloseNow() })
+		if i >= 2 {
+			c.create("Piet", map[string]any{}, false, true)
+			continue
+		}
+		if e := c.waitError(errAppOld); e.errMsg() != "Werk de app bij om met anderen te spelen." {
+			t.Errorf("%q: msg %q", q, e.errMsg())
+		}
+		select {
+		case _, ok := <-c.in:
+			if ok {
+				t.Errorf("%q: a message after the error", q)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%q: the connection stays open", q)
+		}
 	}
 }
 

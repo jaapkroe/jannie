@@ -549,6 +549,16 @@ function onError(m) {
       joining = false;
       home.setBusy(false);
       break;
+    case 'app-oud':
+      // An app older than the server still speaks with
+      // (docs/server.md#apps-and-versions): home, where the games on the
+      // engine still play, and no connection until the next message.
+      net.rest();
+      home.setBusy(false);
+      sound.play('error');
+      goHome();
+      toast(msg, { kind: 'error', ms: 7000 });
+      return;
     default:
       break;
   }
@@ -603,7 +613,8 @@ function toCall(s) {
     return;
   }
   const others = s.players.some((p, seat) => seat !== s.you && p && !p.bot && p.connected);
-  if (callLoad || !others || !window.RTCPeerConnection) return;
+  // An app without chat has no call either (docs/app.md#chat-in-the-app).
+  if (callLoad || !others || !window.RTCPeerConnection || mobile?.chat === false) return;
   callLoad = import('./call.js').then(m => {
     app.call = m;
     if (callState && inRoom) m.state(callState);
@@ -763,6 +774,7 @@ function onChat(msg) {
 function boot() {
   watchKeyboard(); // before the table listens to resizes: it reads the result
   panels.useGame(game); // before anything builds the game's tools
+  if (mobile && !mobile.chat) panels.noChat(); // before the tools too
   panels.applyPrefs();
   table.init();
   home.init(game);

@@ -128,6 +128,9 @@ export function init(g) {
   E.card = h('div', { class: 'home-card' },
     h('label', { class: 'name-lbl', for: 'name', text: 'Je naam' }), E.name, E.invite, E.main);
   const support = supportURL(document.querySelector('meta[name="support"]')?.content);
+  // The site's privacy page, where it has one (docs/app.md#the-sites-pages):
+  // in an app the site's own address (KJ_APP.privacy), not the bundle's.
+  const privacy = globalThis.KJ_APP ? globalThis.KJ_APP.privacy : document.querySelector('meta[name="privacy"]')?.content;
   const version = versionText(document.querySelector('meta[name="version"]')?.content);
   root.querySelector('.home-inner').append(E.card,
     h('footer', { class: 'home-foot' },
@@ -136,6 +139,7 @@ export function init(g) {
         h('small', { class: 'home-ver' },
           h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
+        privacy ? h('a', { class: 'home-src', id: 'home-privacy', href: privacy, target: '_blank', rel: 'noopener noreferrer', text: 'Privacy' }) : null,
         support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null,
         // In an app from a store (no support button there): its free tier's sheet.
         app.upsell ? h('button', { class: 'home-support', type: 'button', id: 'btn-plan', onclick: () => app.upsell('') }, icon('play'), 'Onbeperkt spelen') : null)),

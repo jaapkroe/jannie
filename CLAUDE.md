@@ -274,6 +274,10 @@ scripts/gradle -Pgame=toepen assemblePlayDebug && scripts/android-emulator
 cd test/ui && node toepen-android.mjs                            # about a minute
 ```
 
+`toepen-store.mjs` makes Toepjannie's App Store screenshots, iPhone and
+iPad, into `test/ui/out/store/`, with the bundle and server of
+`toepen-app.mjs` (games/toepen/app/store.md#screenshots).
+
 `admin-screens.mjs` drives the admin's page through every screen at phone
 and desktop size, light and dark, into `test/ui/out/`, against the admin
 from source over the synthetic logs of `admin/testdata` (password `dev`):

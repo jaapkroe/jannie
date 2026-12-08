@@ -19,7 +19,10 @@ import (
 var version = "dev"
 
 func main() {
-	serve.Main(serve.Site{Game: "toepen", Title: "Toepen", Verb: "toepen", Extras: scores}, version, toepenserver.New(toepAI{}))
+	// MinAppBuild: Toepjannie's first build in a store; raise it by the rule
+	// of docs/server.md#apps-and-versions.
+	site := serve.Site{Game: "toepen", Title: "Toepen", Verb: "toepen", Extras: scores, MinAppBuild: 1}
+	serve.Main(site, version, toepenserver.New(toepAI{}))
 }
 
 // scores is the score sheets' service, kept next to the game log.

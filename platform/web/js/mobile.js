@@ -281,6 +281,11 @@ const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
     }
   }
 }
+// Whether the page has chat: not on a platform the game's app leaves it
+// out on (KJ_APP.noChat, from APP_NO_CHAT; docs/app.md#chat-in-the-app).
+// The platform is the shell's (hello), or KJ_APP.platform in a browser
+// check.
+export const chat = !(globalThis.KJ_APP?.noChat || []).includes(globalThis.KJ_APP?.platform || hello.platform);
 if (bridge) {
   // A webview without Web Share: the shell's share sheet instead. Android's
   // shell also takes a PNG (Deel uitslag), as base64.
@@ -297,8 +302,11 @@ if (bridge) {
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
-// The socket for a game on the engine ('engine') or the server ('server').
+// The socket for a game on the engine ('engine') or the server ('server'),
+// which hears the app's build (KJ_APP.build) and turns away one too old
+// for it (docs/server.md#apps-and-versions).
 export function socket(where) {
   if (where === 'engine') return new EngineSocket(engineConnect);
-  return new WebSocket(globalThis.KJ_APP.server.replace(/^http/, 'ws') + '/ws');
+  const { server, build } = globalThis.KJ_APP;
+  return new WebSocket(server.replace(/^http/, 'ws') + '/ws' + (Number.isInteger(build) ? `?app=${build}` : ''));
 }

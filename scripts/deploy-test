@@ -165,8 +165,9 @@ setting() {
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
 # A game with an app sets all four of these, one without it none (docs/app.md);
-# APP_ENGINE, wasm or native, and APP_FREE, yes, only with them.
-optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE'
+# APP_ENGINE, wasm or native, APP_FREE, yes, and APP_NO_CHAT, ios and/or android,
+# only with them.
+optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE APP_NO_CHAT'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
   for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
@@ -236,6 +237,8 @@ for g in $games; do
     "$(holds [ -z "$(val "$g" APP_ENGINE)" -o \( -n "$ai" -a \( "$(val "$g" APP_ENGINE)" = wasm -o "$(val "$g" APP_ENGINE)" = native \) \) ])"
   expect "$g: APP_FREE empty or yes, and only with an app" 1 \
     "$(holds [ -z "$(val "$g" APP_FREE)" -o \( -n "$ai" -a "$(val "$g" APP_FREE)" = yes \) ])"
+  expect "$g: APP_NO_CHAT empty, ios and/or android, and only with an app" 1 \
+    "$(holds [ -z "$(val "$g" APP_NO_CHAT)" -o \( -n "$ai" -a -z "$(printf '%s\n' $(val "$g" APP_NO_CHAT) | grep -v -x -E 'ios|android')" \) ])"
   [ -z "$ai" ] || {
     expect "$g: APP_VERSION as 1.2.3" 1 "$(printf '%s\n' "$av" | grep -c -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
     expect "$g: APP_BUILD a whole number from 1" 1 "$(printf '%s\n' "$ab" | grep -c -E '^[1-9][0-9]*$' || true)"
@@ -480,7 +483,7 @@ expect "klaverjas's server image" 1 \
 expect "klaverjas's web image, with the build's time" 1 "$(holds grep -q "^podman build --target web --build-arg BUILD_STAMP=$stamp \
 --pull=newer --build-arg GIT_SHA=$head \
 --build-arg GAME=klaverjas --build-arg GAME_DIR=games/klaverjas --build-arg SITE=klaverjas\.kroes\.dev --build-arg TITLE=Klaverjas \
---build-arg VERB=klaverjassen --build-arg SUPPORT_URL= -t localhost/klaverjas-web:" "$calls")"
+--build-arg VERB=klaverjassen --build-arg CONTACT= --build-arg SUPPORT_URL= -t localhost/klaverjas-web:" "$calls")"
 # A rebuild of the same commit (for a fixed base image) keeps the build before it.
 sleep 1
 mk image GAME=klaverjas || true
@@ -497,7 +500,7 @@ for g in $games; do
 --build-arg GIT_SHA=$(rev "$g") --build-arg GAME=$g -t localhost/$g-server:$(rev "$g")-$stamp \.\$" "$calls" || true)"
   expect "make deploy GAME=$g builds its web image, from its folder" 1 "$(grep -c "^podman build --target web --build-arg BUILD_STAMP=$stamp --pull=newer \
 --build-arg GIT_SHA=$(rev "$g") --build-arg GAME=$g --build-arg GAME_DIR=$(folder "$g") --build-arg SITE=$(val "$g" SITE) \
---build-arg TITLE=$(val "$g" TITLE) --build-arg VERB=$(val "$g" VERB) --build-arg SUPPORT_URL= -t localhost/$g-web:$(rev "$g")-$stamp \.\$" \
+--build-arg TITLE=$(val "$g" TITLE) --build-arg VERB=$(val "$g" VERB) --build-arg CONTACT= --build-arg SUPPORT_URL= -t localhost/$g-web:$(rev "$g")-$stamp \.\$" \
     "$calls" || true)"
   expect "make deploy GAME=$g tags only its images" "localhost/$g-server localhost/$g-web " \
     "$(sed -n 's|^podman tag localhost/\([^:]*\):[^ ]* localhost/\1:current$|localhost/\1|p' "$calls" | sort | tr '\n' ' ')"
@@ -634,17 +637,18 @@ expect "make help lists deploy" 1 "$(grep -c "^deploy$(printf '\t')" "$tmp/out" 
 # In local.mk, which git ignores: the tree is still the commit, and every web
 # image gets the link as it is (the stub shows it unquoted), the server images
 # nothing of it.
+# APP_CONTACT, the address on the site's privacy and support pages, likewise.
 pay='https://pay.example/r/AbC123?a=1&b=2'
-printf '# This deployment only.\nSUPPORT_URL = %s\n' "$pay" > "$repo/local.mk"
+printf '# This deployment only.\nSUPPORT_URL = %s\nAPP_CONTACT = vragen@example.org \n' "$pay" > "$repo/local.mk"
 run deploy GAME=all
 expect "make deploy GAME=all with local.mk, exit status" 0 "$status"
 expect "make deploy GAME=all with local.mk: the tree is the commit" 0 "$(has "$head-dirty" "$calls")"
 for g in $games; do
-  expect "make deploy GAME=all with local.mk: $g's web image gets SUPPORT_URL" 1 \
-    "$(has "--build-arg VERB=$(val "$g" VERB) --build-arg SUPPORT_URL=$pay -t localhost/$g-web:" "$calls")"
+  expect "make deploy GAME=all with local.mk: $g's web image gets CONTACT and SUPPORT_URL" 1 \
+    "$(has "--build-arg VERB=$(val "$g" VERB) --build-arg CONTACT=vragen@example.org --build-arg SUPPORT_URL=$pay -t localhost/$g-web:" "$calls")"
 done
-expect "make deploy GAME=all with local.mk: no server image gets SUPPORT_URL" 0 \
-  "$(grep '^podman build --target server ' "$calls" | grep -c 'SUPPORT_URL' || true)"
+expect "make deploy GAME=all with local.mk: no server image gets SUPPORT_URL or CONTACT" 0 \
+  "$(grep '^podman build --target server ' "$calls" | grep -c 'SUPPORT_URL\|CONTACT' || true)"
 # A space after the value, easily left in local.mk, is not part of it.
 printf 'SUPPORT_URL = %s  \n' "$pay" > "$repo/local.mk"
 run image-web GAME=klaverjas
@@ -663,12 +667,19 @@ for bad in 'http://pay.example/r' 'pay.example/r' 'https://' 'https://pay.exampl
 done
 rm "$repo/local.mk"
 # One left in the shell's environment is not the deployment's.
-SUPPORT_URL=https://elsewhere.example/r
-export SUPPORT_URL
+SUPPORT_URL=https://elsewhere.example/r APP_CONTACT=vragen@elsewhere.example
+export SUPPORT_URL APP_CONTACT
 run image-web GAME=klaverjas
-unset SUPPORT_URL
-expect "a SUPPORT_URL in the environment changes no build" 0 "$(has 'elsewhere' "$calls")"
+unset SUPPORT_URL APP_CONTACT
+expect "a SUPPORT_URL or APP_CONTACT in the environment changes no build" 0 "$(has 'elsewhere' "$calls")"
 expect "a SUPPORT_URL in the environment: a build without the link" 1 "$(has '--build-arg SUPPORT_URL= -t ' "$calls")"
+expect "an APP_CONTACT in the environment: a build without the address" 1 "$(has '--build-arg CONTACT= --build-arg' "$calls")"
+# An APP_CONTACT that is not one address without quotes stops make.
+printf 'APP_CONTACT = a@b.nl c@d.nl\n' > "$repo/local.mk"
+run image-web GAME=klaverjas
+expect "two addresses in APP_CONTACT, exit status" 2 "$status"
+expect "two addresses in APP_CONTACT build nothing" "" "$(cat "$calls")"
+rm "$repo/local.mk"
 # The repository holds no payment link: it would show on every fork's site.
 if command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   expect "local.mk ignored by git" 1 "$(holds command git -C "$root" check-ignore -q --no-index local.mk)"

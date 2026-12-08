@@ -18,6 +18,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,6 +36,10 @@ type Config struct {
 	Version        string   // reported by /api/health
 	Logger         *slog.Logger
 	GameLog        string // directory of the game log (docs/server.md#game-log); "" keeps none
+	// MinAppBuild is the oldest build of the game's app whose page this
+	// server still speaks with (docs/server.md#apps-and-versions); 0
+	// refuses none.
+	MinAppBuild int
 }
 
 // Server holds all rooms and connections.
@@ -244,6 +249,16 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("websocket refused", "err", err.Error())
 		return
 	}
+	if s.appTooOld(r) {
+		// The page of an app this old may misread what the server sends now:
+		// it is told to update and plays only on its engine.
+		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+		conn.Write(ctx, websocket.MessageText, errorJSON(errAppOld, "Werk de app bij om met anderen te spelen."))
+		cancel()
+		conn.Close(websocket.StatusPolicyViolation, errAppOld)
+		s.releaseIP(ip)
+		return
+	}
 	c := newClient(s, conn, ip, deviceOf(r.Header.Get("User-Agent")))
 	if !s.register(c) {
 		s.releaseIP(ip)
@@ -252,6 +267,18 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	s.serve(c)
 	s.releaseIP(ip)
+}
+
+// appTooOld tells whether r comes from a build of the game's app older than
+// MinAppBuild: the app's page names its build in the address (/ws?app=7), a
+// browser names none.
+func (s *Server) appTooOld(r *http.Request) bool {
+	b, ok := r.URL.Query()["app"]
+	if !ok || s.cfg.MinAppBuild <= 0 {
+		return false
+	}
+	n, err := strconv.Atoi(b[0])
+	return err != nil || n < s.cfg.MinAppBuild
 }
 
 // register adds a new connection, unless the server is shutting down.

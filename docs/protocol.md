@@ -80,7 +80,9 @@ a `vote` with no open question about
 that seat, or another one (`left` sent and different), also one that comes too late:
 "Die vraag staat niet (meer) open."), `limiet` (rate limit, also for joins after too many failed ones),
 `te-veel-spellen`, `herstart` (server restarting; client reconnects after a
-delay).
+delay), `app-oud` (an app's build older than the server speaks with, sent
+once on its connection before the server closes it:
+[server.md, "Apps and versions"](server.md#apps-and-versions)).
 
 ## Updates and seq
 

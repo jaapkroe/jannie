@@ -547,6 +547,26 @@ that is not in it, is dropped. `call` and `rtc` share a bucket per seat:
 10, then 2 a second (more: error `limiet`). The page's side is in
 [frontend.md, "Calling"](frontend.md#calling).
 
+## Apps and versions
+
+A game's app carries the page of its build, and an installed app keeps it
+until it is updated through its store, which takes days for some players
+and never for others; the server is always the newest. The app's page
+names its build when it connects, `/ws?app=7` (`APP_BUILD`,
+[app.md, "The page in the app"](app.md#the-page-in-the-app)); a browser
+names none. The game's `serve.Site.MinAppBuild` (`Config.MinAppBuild`) is
+the oldest build the server still speaks with: an older one, or a build
+that is no number, gets `error` `app-oud`, "Werk de app bij om met anderen
+te spelen.", and its connection is closed. Its page goes home, where the
+games on the engine still play. 0 refuses none.
+
+The rule: a change to what the server sends or reads keeps the page of
+the newest build in each store working, the build every player can
+update to. A change an older page cannot follow (a field it reads goes or
+changes its meaning) keeps sending what that page reads until the build
+that reads the new form is in both stores; then `MinAppBuild` becomes
+that build. Toepen's is 1, its first build in a store (`cmd/toepen`).
+
 ## Game log
 
 With the flag `-games DIR` (each pod keeps it in the volume `<game>-games`,

@@ -31,6 +31,9 @@ type Site struct {
 	// its score sheets), made from the flags when the server starts; their
 	// Origins include the apps' (AppOrigins), as the table's do.
 	Extras func(log *slog.Logger, f Flags) []Extra
+	// MinAppBuild is the oldest build of the game's app whose page the
+	// server still speaks with (server.Config.MinAppBuild); 0 refuses none.
+	MinAppBuild int
 }
 
 // Extra is a service besides the table: its handler at Path (under /api/,
@@ -108,6 +111,7 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 		Version:        version,
 		Logger:         log,
 		GameLog:        f.Games,
+		MinAppBuild:    site.MinAppBuild,
 	})
 	api := srv.Handler()
 	mux := http.NewServeMux()

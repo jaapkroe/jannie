@@ -156,7 +156,13 @@ people on (default `https://` and the game's `SITE`; a plain `APP_SERVER`
 line is refused),
 `APP_CONTACT`, the address the app names for questions, and `APP_PRIVACY`,
 the https address of its privacy policy, which the sheet *Onbeperkt
-spelen* links to (the App Store wants it there; none without them).
+spelen* and the home screen's footer link to (the App Store wants it
+there; by default the site's privacy page, for a game that has one).
+`APP_CONTACT` is also the address on the site's privacy and support pages,
+which `make image-web` passes to the web image as `CONTACT`
+([app.md, "The site's pages"](app.md#the-sites-pages)); make takes it
+from `local.mk` or its command line, as `SUPPORT_URL`, never from the
+environment.
 `scripts/app-bundle` reads them there, so they are in no file of the
 repository; one in the environment wins, `APP_SERVER` for the server (the
 checks against a server from source):

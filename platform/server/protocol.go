@@ -40,6 +40,7 @@ const (
 	errLimit      = "limiet"
 	errTooMany    = "te-veel-spellen"
 	errRestarting = "herstart"
+	errAppOld     = "app-oud"
 )
 
 type errorMsg struct {

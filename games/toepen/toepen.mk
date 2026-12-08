@@ -31,3 +31,5 @@ APP_VERSION = 0.1.0
 APP_BUILD = 2
 # Free on every store: no subscription and no limits (docs/app.md#a-free-app).
 APP_FREE = yes
+# No chat in the iOS app (docs/app.md#chat-in-the-app).
+APP_NO_CHAT = ios

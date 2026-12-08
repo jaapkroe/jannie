@@ -123,6 +123,20 @@ RUN both=$( { (cd /tmp/shared && find . ! -type d; cd /tmp/game && find .) | sor
       /tmp/game/index.html > /tmp/index.html && \
     ! grep -q -e @SITE@ -e @VERSION@ -e @SUPPORT_URL@ /tmp/index.html && \
     grep -q "src=\"/v/${assets}/js/main.js\"" /tmp/index.html
+# The game's plain pages, privacy.html and support.html where it has them
+# (docs/app.md#the-sites-pages), with the host name and CONTACT, the
+# deployment's address for questions (APP_CONTACT in local.mk); without
+# one, each line that names it is left out.
+ARG CONTACT=
+RUN case "$CONTACT" in '' | [A-Za-z0-9._%+-]*@[A-Za-z0-9.-]*.[A-Za-z]*) ;; *) false;; esac && \
+    case "$CONTACT" in *[\"\'\<\>\\\|\&[:space:]]*) false;; esac || { \
+      echo "CONTACT=$CONTACT: not an email address without quotes, spaces, <>, \\, | or &" >&2; exit 1; } && \
+    for f in privacy.html support.html; do \
+      [ -f "/tmp/game/$f" ] || continue; \
+      if [ -n "$CONTACT" ]; then sed -i -e "s|@CONTACT@|${CONTACT}|g" "/tmp/game/$f"; else sed -i '/@CONTACT@/d' "/tmp/game/$f"; fi && \
+      sed -i -e "s|@SITE@|${SITE}|g" "/tmp/game/$f" && \
+      ! grep -q '@[A-Z_]*@' "/tmp/game/$f" || exit 1; \
+    done
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine AS web
 ARG GAME

@@ -9,6 +9,12 @@ import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify,
 
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
+// A page without chat (an app that leaves it out, docs/app.md#chat-in-the-app):
+// no chat button, no Chat or Bellen in the settings, no column beside the
+// table and no line of chat shown, a bubble neither (main.js loads no call).
+// Set at boot, before the tools.
+let chatOn = true;
+export function noChat() { chatOn = false; }
 // In an app with a free tier, the game's words for what a player plays
 // free each day (game.freeTexts; plan.js), '' where it has none; the
 // game's locked choices (game.freeLocks); its options' defaults.
@@ -201,7 +207,7 @@ const TOOLS = {
 export function toolButtons(names) {
   // A name without a tool is left out (a game that still asks for one the
   // shell no longer has).
-  return names.filter(n => game.TOOLS?.[n] || TOOLS[n]).map(n => {
+  return names.filter(n => (game.TOOLS?.[n] || TOOLS[n]) && (n !== 'chat' || chatOn)).map(n => {
     const [ic, label, tip, fn, opts] = game.TOOLS?.[n] || TOOLS[n];
     const title = n === 'menu' && game.menuTitle ? game.menuTitle : tip;
     const b = h('button', { class: 'tb tb-' + n, type: 'button', title, 'aria-label': label, onclick: () => { sound.unlock(); fn(); } }, icon(ic));
@@ -355,13 +361,13 @@ function openSettings() {
       segmented([['one', 'Eén tik'], ['two', 'Twee tikken']], prefs.tap, v => { prefs.tap = v; savePrefs(); }, 'Kaart spelen')),
       h('p', { class: 'set-note', text: 'Twee tikken: de eerste tik tilt de kaart op, de tweede tik speelt hem.' })),
     game.tempo ? tempoGroup() : null,
-    h('section', { class: 'set-group' },
+    !chatOn ? null : h('section', { class: 'set-group' },
       h('h3', { text: 'Bellen' }),
       toggleRow('Bellen voorstellen', 'Bij een spel met andere spelers vragen of je meebelt, als je niet automatisch meebelt', store.json('call', {}).ask !== false,
         on => store.setJSON('call', { ...store.json('call', {}), ask: on })),
       toggleRow('Automatisch meebellen', 'Bij een spel met andere spelers zit je meteen in het gesprek', !!store.json('call', {}).auto,
         on => store.setJSON('call', { ...store.json('call', {}), auto: on }))),
-    h('section', { class: 'set-group' },
+    !chatOn ? null : h('section', { class: 'set-group' },
       h('h3', { text: 'Chat' }),
       // One switch, kept per kind of table: at a practice table it is the
       // practice tables', anywhere else the ordinary tables'.
@@ -721,10 +727,12 @@ const practice = (s = app.s) => !!s && (!!s.training || !!game.practice?.(s));
 // for this kind of table (kj.prefs why, whyPractice).
 export const whyOn = (s = app.s) => !!game.why && !app.locked?.('why') && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
 
-// Whether chat line m shows: what an AI player says (not a lesson's coach
-// line) only while the device has AI chat on for this kind of table
-// (kj.prefs botChat, botChatPractice; docs/frontend.md#chat).
+// Whether chat line m shows: none on a page without chat, what an AI
+// player says (not a lesson's coach line) only while the device has AI chat
+// on for this kind of table (kj.prefs botChat, botChatPractice;
+// docs/frontend.md#chat).
 export function chatShown(m) {
+  if (!chatOn) return false;
   if (!m.bot || m.coach || m.sys) return true;
   return practice() ? !!prefs.botChatPractice : !!prefs.botChat;
 }
@@ -792,7 +800,8 @@ let side = store.get('side', '') === 'manual' ? 'manual' : 'chat'; // the tab ch
 let size = ['large', 'closed'].includes(store.get('sideSize', '')) ? store.get('sideSize', '') : ''; // '' its own width
 let docked = null;  // the manual in the column, as openManual returned it
 let asked = false;  // the game was asked for its manual for this column
-const sideWide = () => wideMQ.matches && inRoom();
+// A page without chat has no column: the manual is a modal, as on a narrow screen.
+const sideWide = () => chatOn && wideMQ.matches && inRoom();
 const sideOpen = () => sideWide() && size !== 'closed';
 const manualShown = () => !!docked && side === 'manual';
 

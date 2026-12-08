@@ -63,6 +63,13 @@ override SUPPORT_URL := $(if $(filter environment%,$(origin SUPPORT_URL)),,$(str
 ifneq ($(strip $(filter-out https://%,$(SUPPORT_URL))$(filter https://,$(SUPPORT_URL))$(word 2,$(SUPPORT_URL))$(foreach c,' " < >,$(findstring $(c),$(SUPPORT_URL)))),)
 $(error SUPPORT_URL=$(SUPPORT_URL): not an https URL without quotes, spaces, < or > (local.mk; see the top of the Makefile))
 endif
+# APP_CONTACT, the address for questions on the site's privacy and support pages
+# (docs/deployment.md#the-apps-server-and-contact), likewise; the Containerfile
+# checks it again.
+CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
+ifneq ($(strip $(word 2,$(CONTACT))$(foreach c,' ",$(findstring $(c),$(CONTACT)))),)
+$(error APP_CONTACT=$(CONTACT): not one email address without quotes or spaces (local.mk))
+endif
 # The one game the targets act on, or empty for all of them (GAME=all, or no GAME).
 ONE := $(filter $(GAMES),$(GAME))
 ifeq ($(ONE),)
@@ -143,7 +150,7 @@ RENDER = sed -e 's|@GAME@|$(GAME)|g' -e 's|@TITLE@|$(TITLE)|g' -e 's|@SITE@|$(SI
 # CSP and the link preview, and its name and verb on the 404 page; and the
 # deployment's support link, if any.
 WEB_ARGS = --build-arg GAME=$(GAME) --build-arg GAME_DIR=$(GAME_DIR) --build-arg SITE=$(SITE) --build-arg 'TITLE=$(TITLE)' --build-arg 'VERB=$(VERB)' \
-	--build-arg 'SUPPORT_URL=$(SUPPORT_URL)'
+	--build-arg 'CONTACT=$(CONTACT)' --build-arg 'SUPPORT_URL=$(SUPPORT_URL)'
 
 e2e:       ## play full games over the websocket against GAME's server from source (every game's without GAME), at -fast pacing, and against its app's engine
 	@test -f $(E2E_SIM) || { echo "$(E2E_SIM) not found" >&2; exit 1; }

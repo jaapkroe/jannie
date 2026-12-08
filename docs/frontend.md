@@ -294,7 +294,7 @@ small: "Versie a05a087", the commit the web image was built from (the
 Containerfile fills in index.html's `<meta name="version">`; `versionText`
 shortens it, both commits of a game of the overlay, "dev" when run from source; `pod-check` compares it with
 the web image's revision). The server's own commit, in `/api/health`, is older when a deploy left the
-server as it was ([deployment.md, "Make targets"](deployment.md#make-targets)). The commit is a link to the source, `SOURCE_URL` in
+server as it was ([deployment.md, "Make targets"](deployment.md#make-targets)). Beside it, *Privacy* links to the site's privacy page where the game has one ([app.md, "The site's pages"](app.md#the-sites-pages)). The commit is a link to the source, `SOURCE_URL` in
 `home.js` (the public repository), in a new tab: a site that runs a
 modified version must offer its players that version's source (section 13
 of the AGPL), so a fork points it at its own (in short landscape the
@@ -624,6 +624,9 @@ not in the chat list and gives no speech bubble and no chat sound; it
 stays in the log, and shows when the switch goes on. A lesson's coach
 lines (`coach`: Juf Jannie's explanation), system lines and what people
 write always show (`chatShown` in `panels.js`).
+
+An app may have no chat at all ([app.md, "Chat in the
+app"](app.md#chat-in-the-app)): then none of this shows (`panels.noChat`).
 
 ### Calling
 

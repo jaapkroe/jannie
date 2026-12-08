@@ -22,8 +22,10 @@ platforms (permanent after the first upload to a store), `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
 one; `APP_ENGINE = native` gives its Android app the native engine
-([The native engine](#the-native-engine)), and `APP_FREE = yes` makes the
-app free on every store ([A free app](#a-free-app)). The shells take
+([The native engine](#the-native-engine)), `APP_FREE = yes` makes the
+app free on every store ([A free app](#a-free-app)), and `APP_NO_CHAT`
+names the platforms where the app has no chat ([Chat in the
+app](#chat-in-the-app)). The shells take
 everything else of the game from its folder: the icon and colours from its
 `web/`, the screens and engine from its bundle.
 
@@ -135,12 +137,60 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
   next message.
 - **Versions.** The engine and the server each have a version. The page
   reloads only when the one it is talking to changes
-  ([docs/frontend.md, "Connection"](frontend.md#connection)).
+  ([docs/frontend.md, "Connection"](frontend.md#connection)). A reload
+  brings no new page in an app, so the app names its build to the server
+  (`KJ_APP.build`, `/ws?app=7`), which turns away a build older than it
+  still speaks with: "Werk de app bij om met anderen te spelen.", and the
+  page goes home, where the games on the engine still play
+  ([server.md, "Apps and versions"](server.md#apps-and-versions)).
 - **Invite links** are the server's address with the code
   (`KJ_APP.server`/`ABCD`): the website opens them for someone without
   the app.
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
+- **Privacy**, under the home screen's footer: the site's privacy page
+  (`KJ_APP.privacy`), in the browser ([The site's
+  pages](#the-sites-pages)).
+
+## Chat in the app
+
+`APP_NO_CHAT` in `<game>.mk` names the platforms, `ios` or `android`,
+where the game's app has no chat; toepen's says `ios`. Apple asks an app
+in which players write to each other to filter what they write, to let a
+player report and block another and to answer reports in time (App Review
+Guideline 1.2); Toepjannie on iOS leaves the chat out instead.
+
+The bundle's `app-config.js` lists the platforms (`KJ_APP.noChat`), and
+`mobile.js` compares them with the shell's (`hello`'s `platform`, or
+`KJ_APP.platform` in a browser check). Without chat the page has no chat
+button, no chat drawer and no column beside the table (the manual is a
+modal there, as on a narrow screen), no line of chat and no speech
+bubble, and no *Chat* and no *Bellen* in Instellingen; it loads no call
+either, since a call is the table talking too. The others at the table
+still chat; the server sends the lines, and the page drops them.
+
+## The site's pages
+
+A game may have two plain pages in its `web/`, beside the game:
+`privacy.html`, what is kept of whom and for how long, and `support.html`,
+where to ask a question or report a fault. The stores want both addresses
+in an app's listing, and Apple a link to the privacy page in the app
+itself. Toepen has them.
+
+- **Filled in by the web image** (the `Containerfile`): the site's host
+  name, and `CONTACT`, the deployment's address for questions
+  (`APP_CONTACT` in `local.mk`,
+  [deployment.md](deployment.md#the-apps-server-and-contact)). Without one,
+  each line that names it is left out: the support page still points to
+  the public repository's issues. A server from source serves them as
+  they are.
+- **Their style** is `platform/web/css/page.css`: text in a column, in
+  the device's light or dark scheme, nothing of the game's.
+- **Linked** under the home screen's footer, *Privacy*: on the website
+  from `<meta name="privacy">` in the game's `index.html`; in the app the
+  site's own address, `KJ_APP.privacy` (`APP_PRIVACY`, by default
+  `https://` and the game's `SITE` and `/privacy.html`). The bundle leaves
+  the two pages out.
 
 ## The free tier
 
@@ -253,7 +303,8 @@ the same origins (`serve.Site.Extras`): toepen's score sheets
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
 `wasm_exec.js` and `app-config.js` (`KJ_APP`: the server, the bundle's
-version, the contact and privacy addresses, and `free` for a free app),
+version, the build (`APP_BUILD`), the contact and privacy addresses,
+`free` for a free app and `noChat`, the platforms without chat),
 and, for `APP_ENGINE = native`, the native engine into `build/engine/GAME`
 (`APP_ENGINE` in the environment overrides the game's, for a check). It
 fills in `index.html` as the web image does, with no support link, and
@@ -432,6 +483,9 @@ The owner's iPhone and iPad test them.
   flavor's debug build). The app is free although a store is named, a
   round plays on the engine without the server, and *Score bijhouden* and
   *Met vrienden spelen* reach the server: in the emulator, both of its
-  websockets let the app's origin in.
+  websockets let the app's origin in. In Chromium, as on iOS
+  (`KJ_APP.platform`), the app has no chat; with a build the server no
+  longer speaks with, *Met vrienden spelen* goes home saying so, and Snel
+  spelen still plays.
 - `test/ui/app-icons.test.mjs`: a game with an app has its App Store icon,
   1024 px without an alpha channel.
