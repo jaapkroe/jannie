@@ -14,11 +14,11 @@
 # GAME=all goes through the games one after another, in the order of their names,
 # with one build time in their tags, and stops at the first one that fails.
 #
-# Two settings belong to the deployment rather than a game: SUPPORT_URL, the
-# payment link behind "Support deze app" on every game's home page, and
-# APP_CONTACT, the address for questions on a game's privacy and support pages
-# (and in its app, docs/deployment.md#the-apps-server-and-contact). They go in
-# local.mk next to this Makefile, which git ignores, as
+# Two settings that make reads belong to the deployment rather than a game:
+# SUPPORT_URL, the payment link behind "Support deze app" on every game's home
+# page, and APP_CONTACT, the address for questions on a game's privacy and
+# support pages (and in its app, docs/deployment.md#the-apps-server-and-contact).
+# They go in local.mk next to this Makefile, which git ignores, as
 #   SUPPORT_URL = https://…
 #   APP_CONTACT = …@…
 # (or on make's command line; one in the shell's environment is ignored). Make

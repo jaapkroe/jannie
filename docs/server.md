@@ -559,9 +559,9 @@ the oldest build the server still speaks with: an older one, or a build
 that is no number, gets `error` `app-oud`, "Werk de app bij om met anderen
 te spelen.", and its connection is closed. Its page goes home, where the
 games on the engine still play. 0 refuses none. A build from before this
-rule names none either, as a browser, and is never turned away: toepen's
-first two, which went to TestFlight only. Score bijhouden's own
-connection (`/api/score`) names no build.
+rule names none, as a browser does, and is never turned away: Toepjannie's
+builds 1 and 2. Score bijhouden's own connection (`/api/score`) names no
+build.
 
 The rule: a change to what the server sends or reads keeps the page of
 the newest build in each store working, the build every player can

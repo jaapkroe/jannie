@@ -160,10 +160,11 @@ async function ios(browser) {
     await G.page.evaluate(() => import('/js/util.js').then(u => u.app.send({ t: 'chat', text: 'Hoi daar' })));
     await waitFor(G, () => [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes('Hoi daar')), { label: 'the guest\'s line on the website' });
     await sleep(1500);
-    const st = await P.page.evaluate(() => import('/js/util.js').then(u => ({
-      lines: document.querySelectorAll('.chat-list .msg').length, badge: [...document.querySelectorAll('.chat-badge')].some(b => !b.hidden), call: !!u.app.call,
+    // No chat on the page, the guest's line not shown (as a bubble neither), no call.
+    const st = await P.page.evaluate(() => Promise.all([import('/js/util.js'), import('/js/panels.js')]).then(([u, p]) => ({
+      chat: u.app.chat, list: !!document.querySelector('.chat-list'), shown: p.chatShown({ seat: 1, name: 'Gast', text: 'Hoi daar' }), call: !!u.app.call,
     })));
-    if (st.lines || st.badge || st.call) throw new Error(`the app shows chat or calls: ${JSON.stringify(st)}`);
+    if (st.chat !== false || st.list || st.shown || st.call) throw new Error(`the app shows chat or calls: ${JSON.stringify(st)}`);
     // A 13" iPad across, wide enough for the column beside the table.
     await P.page.setViewport({ width: 1376, height: 1032, isMobile: true, hasTouch: true });
     await sleep(300);
