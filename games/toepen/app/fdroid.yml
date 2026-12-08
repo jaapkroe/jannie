@@ -1,5 +1,5 @@
 # Toepjannie's metadata for F-Droid (docs/app.md#f-droid): this file goes
-# into F-Droid's fdroiddata as metadata/nl.juffrouwjannie.toepjannie.yml.
+# into F-Droid's fdroiddata as metadata/dev.kroes.toepen.yml.
 # F-Droid builds the fdroid flavor from the source: Go from go.dev (checked
 # by its checksum) builds the engine into the bundle (scripts/app-bundle),
 # then Gradle the app. A release is a tag toepen-app-v<APP_VERSION> with

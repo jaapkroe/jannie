@@ -3,11 +3,18 @@
 # probe (UITests) on a simulator, and an unsigned archive for a device. By
 # hand, when the shell, the site or a game's app settings change, and on a
 # tag <game>-app-v* (a release). Errors become annotations of the run, which
-# can be read without signing in. Signing and TestFlight come with the
-# owner's secrets.
+# can be read without signing in. A release, or a run by hand that names a
+# game, also sends that game's build to TestFlight, signed with the App Store
+# Connect API key in the repository's secrets.
 name: ios
 on:
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send this game's build to TestFlight
+        type: choice
+        default: none
+        options: [none, toepen, klaverjas]
   push:
     branches: ['**']
     tags: ['*-app-v*']
@@ -69,3 +76,40 @@ jobs:
           xcodebuild archive -project platform/app/ios/Shell.xcodeproj -scheme Shell \
             -destination 'generic/platform=iOS' -archivePath build/Shell.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }
+      # The archive stays unsigned: signing it with the API key would make
+      # Apple a new development certificate on every run. The export signs it
+      # for the App Store with the team's cloud-managed distribution
+      # certificate (the key needs the Admin role) and uploads it. The ad hoc
+      # signature carries the entitlements the export keeps.
+      - name: Upload to TestFlight
+        if: inputs.testflight == matrix.game || startsWith(github.ref, format('refs/tags/{0}-app-v', matrix.game))
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for s in APP_STORE_CONNECT_API:ASC_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID:TEAM; do
+            [ -n "$(printenv "${s#*:}")" ] || { echo "::error::the repository has no secret ${s%%:*}"; exit 1; }
+          done
+          setting() { sed -n "s/^$1 = //p" games/${{ matrix.game }}/${{ matrix.game }}.mk; }
+          key=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY" > "$key"
+          chmod 600 "$key"
+          plist='<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+          printf '%s<key>application-identifier</key><string>%s</string><key>com.apple.developer.team-identifier</key><string>%s</string></dict></plist>\n' \
+            "$plist" "$TEAM.$(setting APP_ID)" "$TEAM" > "$RUNNER_TEMP/app.entitlements"
+          printf '%s<key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>%s</string><key>manageAppVersionAndBuildNumber</key><false/></dict></plist>\n' \
+            "$plist" "$TEAM" > "$RUNNER_TEMP/export.plist"
+          app=build/Shell.xcarchive/Products/Applications/Shell.app
+          for f in "$app"/Frameworks/*; do
+            [ ! -e "$f" ] || codesign --force --sign - --timestamp=none "$f"
+          done
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements "$RUNNER_TEMP/app.entitlements" "$app"
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath build/Shell.xcarchive -exportPath build/export \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
+            | tee export.log | tail -30 || { grep -iE 'error' export.log | head -20 | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::$(setting APP_ID) $(setting APP_VERSION) ($(setting APP_BUILD)) is uploaded; App Store Connect processes it before TestFlight offers it"

@@ -24,7 +24,7 @@ E2E_SIM = test/e2e/toepen.mjs
 # The app (docs/app.md): its name under the icon and in the stores, and its ID on
 # Android and iOS, which can never change after the first upload to a store.
 APP_NAME = Toepjannie
-APP_ID = nl.juffrouwjannie.toepjannie
+APP_ID = dev.kroes.toepen
 # Its release: the version people see, and the build number, which each upload to a
 # store raises by one (Android's versionCode, iOS's build).
 APP_VERSION = 0.1.0
