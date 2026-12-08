@@ -139,7 +139,7 @@ export function init(g) {
         h('small', { class: 'home-ver' },
           h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
-        privacy ? h('a', { class: 'home-src', id: 'home-privacy', href: privacy, target: '_blank', rel: 'noopener noreferrer', text: 'Privacy' }) : null,
+        privacy ? h('a', { class: 'home-src', href: privacy, target: '_blank', rel: 'noopener noreferrer', text: 'Privacy' }) : null,
         support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null,
         // In an app from a store (no support button there): its free tier's sheet.
         app.upsell ? h('button', { class: 'home-support', type: 'button', id: 'btn-plan', onclick: () => app.upsell('') }, icon('play'), 'Onbeperkt spelen') : null)),

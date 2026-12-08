@@ -161,7 +161,7 @@ player report and block another and to answer reports in time (App Review
 Guideline 1.2); Toepjannie on iOS leaves the chat out instead.
 
 The bundle's `app-config.js` lists the platforms (`KJ_APP.noChat`), and
-`mobile.js` compares them with the shell's (`hello`'s `platform`, or
+`mobile.js` compares them with the shell's (the bridge it finds, or
 `KJ_APP.platform` in a browser check). Without chat the page has no chat
 button, no chat drawer and no column beside the table (the manual is a
 modal there, as on a narrow screen), no line of chat and no speech

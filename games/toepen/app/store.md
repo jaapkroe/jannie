@@ -108,14 +108,19 @@ Every question is answered None or No, which gives 4+:
 - Messaging and chat: no; the iOS app has none
   ([docs/app.md, "Chat in the app"](../../../docs/app.md#chat-in-the-app)).
 - User-generated content: no; the only thing others see of a player is the
-  name chosen at the table.
+  name chosen at the table, at most 20 characters and not filtered for
+  words (`cleanName` in `platform/server`). Should App Review count names
+  as user content, Guideline 1.2 asks for a way to report and block
+  players.
 - Advertising: no.
 
 ## App privacy
 
 From the privacy page, `web/privacy.html`. Tracking: no. Data collected,
-none of it linked to the player's identity (there is no account) and none
-used for tracking:
+none of it used for tracking, and all of it linked to the player: there is
+no account, but the game log keeps the name and the IP address with each
+game, and the admin's page finds a player's games by them
+([docs/admin.md](../../../docs/admin.md)):
 
 | Apple's data type | What it is | Purposes |
 |---|---|---|
@@ -123,9 +128,9 @@ used for tracking:
 | User Content: Other User Content | The name at a table; the names and scores of a score sheet | App Functionality |
 | Diagnostics: Other Diagnostic Data | The kind of device and browser (user-agent) of a game on the server | Analytics |
 
-The IP address is in the game log too, used for nothing but finding
-faults and abuse; Apple asks about it only as a source of location, which
-it is not here. Games against the AI in the app send nothing.
+The IP address is in the game log too, for finding faults and abuse;
+Apple asks about it only as a source of location, which it is not here.
+Games against the AI in the app send nothing.
 
 ## Export compliance
 

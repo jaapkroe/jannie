@@ -558,14 +558,18 @@ names none. The game's `serve.Site.MinAppBuild` (`Config.MinAppBuild`) is
 the oldest build the server still speaks with: an older one, or a build
 that is no number, gets `error` `app-oud`, "Werk de app bij om met anderen
 te spelen.", and its connection is closed. Its page goes home, where the
-games on the engine still play. 0 refuses none.
+games on the engine still play. 0 refuses none. A build from before this
+rule names none either, as a browser, and is never turned away: toepen's
+first two, which went to TestFlight only. Score bijhouden's own
+connection (`/api/score`) names no build.
 
 The rule: a change to what the server sends or reads keeps the page of
 the newest build in each store working, the build every player can
 update to. A change an older page cannot follow (a field it reads goes or
 changes its meaning) keeps sending what that page reads until the build
-that reads the new form is in both stores; then `MinAppBuild` becomes
-that build. Toepen's is 1, its first build in a store (`cmd/toepen`).
+that reads the new form is in every store, F-Droid's included; then
+`MinAppBuild` becomes that build. Toepen's is 1, which turns none of its
+builds away yet (`cmd/toepen`).
 
 ## Game log
 

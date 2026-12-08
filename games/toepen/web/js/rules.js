@@ -485,8 +485,9 @@ const RULE_DEFAULTS = { was: true, armoede: true, koning: true, boer: true, lijn
 // The manual (the sheet Spelregels): its tabs, each {id, title, parts},
 // a part [title, paragraphs]. The extra rules are options: at a table
 // (table) each says whether it is played there (o); elsewhere each is
-// explained with its default. Bediening differs by pointer.
-export function manual(o = {}, { touch = false, table = true } = {}) {
+// explained with its default. Bediening differs by pointer, and leaves the
+// chat out in an app without it (chat).
+export function manual(o = {}, { touch = false, table = true, chat = true } = {}) {
   const limit = o.limit || 10;
   const off = what => `Aan deze tafel speel je zonder ${what}.`;
   const on = k => !table || (o[k] ?? RULE_DEFAULTS[k]) === true;
@@ -606,7 +607,9 @@ export function manual(o = {}, { touch = false, table = true } = {}) {
         'Bovenaan staan jouw strafpunten, het potje en de inzet. Tik op je punten voor de stand van iedereen en elk potje.',
         'Na het laatste potje tik je in de tabel op een potje om terug te zien wat er gebeurde: de vuile was, armoede, wie toepte, wie meeging of paste, en elke slag. Je ziet alleen wat op tafel kwam: handen die niemand zag, blijven verborgen.',
         'Met Deel uitslag deel je de eindstand als plaatje, bijvoorbeeld in een appgroep: met de namen, de strafpunten, de datum en het adres van de site. Kan je browser geen plaatje delen, dan wordt het opgeslagen.',
-        'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid, de chat van AI-spelers en de uitleg van de regels onder de tafel aan of uit. Met het ballonnetje open je de chat.']],
+        chat
+          ? 'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid, de chat van AI-spelers en de uitleg van de regels onder de tafel aan of uit. Met het ballonnetje open je de chat.'
+          : 'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid en de uitleg van de regels onder de tafel aan of uit.']],
       ['Alleen AI-spelers over', [
         'Ligt iedereen aan tafel eruit en spelen alleen AI-spelers nog, dan kies je onder de tafel: Toekijken, Versnellen (de AI-spelers spelen het spel snel uit, zodra iedereen aan tafel dat kiest) of Nieuw spel (je verlaat de tafel en begint meteen een spel met AI-spelers en dezelfde regels).']],
       ['Score bijhouden', [

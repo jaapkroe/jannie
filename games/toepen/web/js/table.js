@@ -665,7 +665,7 @@ export function openRules(tab, quiet = false, opts = null) {
   // screen, what each is and its default.
   const atTable = document.body.classList.contains('in-room');
   const o = atTable ? opts || app.s?.opts || app.view?.opts || {} : {};
-  const tabsOf = R.manual(o, { touch: touch.matches, table: atTable });
+  const tabsOf = R.manual(o, { touch: touch.matches, table: atTable, chat: app.chat });
   const content = h('div', { class: 'man-scroll tp-man', role: 'tabpanel' });
   const bar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Delen van de spelregels' });
   const btns = tabsOf.map(x => h('button', {

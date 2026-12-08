@@ -74,10 +74,14 @@ const OPTS = [
       'Sterk: speelt elke kaart honderden keren uit, met de kaarten die het niet ziet steeds anders verdeeld, en toept en past op die kansen.'] },
   { key: 'tempo', label: 'Tempo', choices: TEMPOS,
     info: 'Hoe snel de AI-spelers spelen en hoe lang de pauzes tussen de slagen duren.' },
+  // The seed of a game is told in the chat at its end, which an app may
+  // leave out (app.chat).
   { key: 'seed', label: 'Seed', input: true, choices: [],
-    info: ['Leeg: elke partij krijgt nieuwe kaarten.',
-      'Met een getal (1 tot 999999999) krijg je bij dezelfde spelregels dezelfde kaarten, ook bij Nog een keer.',
-      'De seed van een partij staat pas aan het eind in de chat.'] },
+    get info() {
+      return ['Leeg: elke partij krijgt nieuwe kaarten.',
+        'Met een getal (1 tot 999999999) krijg je bij dezelfde spelregels dezelfde kaarten, ook bij Nog een keer.',
+        ...app.chat ? ['De seed van een partij staat pas aan het eind in de chat.'] : []];
+    } },
 ];
 const LABELS = Object.fromEntries(OPTS.map(o => [o.key, Object.fromEntries(o.choices)]));
 

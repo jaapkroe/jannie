@@ -28,6 +28,11 @@ export const app = {
   // the free tier allows them.
   online: () => true,
   freeOpts: null,
+  // False in an app that leaves the chat out (main.js, at boot;
+  // docs/app.md#chat-in-the-app): no chat button, no Chat or Bellen in the
+  // settings, no column beside the table, no line of chat or bubble shown,
+  // no call, and no word of the chat in the game's texts.
+  chat: true,
 };
 
 // ---------- DOM ----------

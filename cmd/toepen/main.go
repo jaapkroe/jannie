@@ -19,7 +19,7 @@ import (
 var version = "dev"
 
 func main() {
-	// MinAppBuild: Toepjannie's first build in a store; raise it by the rule
+	// MinAppBuild: 1 turns none of Toepjannie's builds away yet; raise it by the rule
 	// of docs/server.md#apps-and-versions.
 	site := serve.Site{Game: "toepen", Title: "Toepen", Verb: "toepen", Extras: scores, MinAppBuild: 1}
 	serve.Main(site, version, toepenserver.New(toepAI{}))

@@ -14,13 +14,16 @@
 # GAME=all goes through the games one after another, in the order of their names,
 # with one build time in their tags, and stops at the first one that fails.
 #
-# One setting belongs to the deployment rather than a game: SUPPORT_URL, the
-# payment link behind "Support deze app" on every game's home page. It goes in
+# Two settings belong to the deployment rather than a game: SUPPORT_URL, the
+# payment link behind "Support deze app" on every game's home page, and
+# APP_CONTACT, the address for questions on a game's privacy and support pages
+# (and in its app, docs/deployment.md#the-apps-server-and-contact). They go in
 # local.mk next to this Makefile, which git ignores, as
 #   SUPPORT_URL = https://…
+#   APP_CONTACT = …@…
 # (or on make's command line; one in the shell's environment is ignored). Make
-# reads local.mk, so a # in the link is written \# and a $ as $$. Without it
-# the web images have no support button.
+# reads local.mk, so a # in the link is written \# and a $ as $$. Without the
+# link the web images have no support button.
 #
 # The admin, one page over every game's log, is no game: a folder of its own,
 # admin/, with its settings in admin/admin.mk and targets of its own (admin-*, at
@@ -66,7 +69,7 @@ endif
 # APP_CONTACT, the address for questions on the site's privacy and support pages
 # (docs/deployment.md#the-apps-server-and-contact), likewise; the Containerfile
 # checks it again.
-CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
+override CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
 ifneq ($(strip $(word 2,$(CONTACT))$(foreach c,' ",$(findstring $(c),$(CONTACT)))),)
 $(error APP_CONTACT=$(CONTACT): not one email address without quotes or spaces (local.mk))
 endif
@@ -187,6 +190,7 @@ image-server:   ## build GAME's server image (fresh base image), tagged BUILD_TA
 	podman build --target server $(BUILD_ARGS) --build-arg GAME=$(GAME) -t localhost/$(GAME)-server:$(BUILD_TAG) .
 image-web:      ## build GAME's web image, tagged BUILD_TAG: nginx, its configuration for SITE, platform/web and the game's web/
 	$(if $(SUPPORT_URL),,@echo "No SUPPORT_URL (local.mk): $(GAME)'s web image has no support button.")
+	$(if $(CONTACT),,$(if $(wildcard $(GAME_DIR)/web/privacy.html $(GAME_DIR)/web/support.html),@echo "No APP_CONTACT (local.mk): $(GAME)'s privacy and support pages name no address."))
 	@mkdir -p extra
 	podman build --target web --build-arg BUILD_STAMP=$(STAMP) $(BUILD_ARGS) $(WEB_ARGS) -t localhost/$(GAME)-web:$(BUILD_TAG) .
 image: image-server image-web   ## build both images of GAME; the running pod keeps its :current ones

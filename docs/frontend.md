@@ -626,7 +626,7 @@ lines (`coach`: Juf Jannie's explanation), system lines and what people
 write always show (`chatShown` in `panels.js`).
 
 An app may have no chat at all ([app.md, "Chat in the
-app"](app.md#chat-in-the-app)): then none of this shows (`panels.noChat`).
+app"](app.md#chat-in-the-app)): then none of this shows (`app.chat` false).
 
 ### Calling
 

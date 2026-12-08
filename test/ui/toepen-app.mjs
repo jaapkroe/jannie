@@ -164,7 +164,15 @@ async function ios(browser) {
       lines: document.querySelectorAll('.chat-list .msg').length, badge: [...document.querySelectorAll('.chat-badge')].some(b => !b.hidden), call: !!u.app.call,
     })));
     if (st.lines || st.badge || st.call) throw new Error(`the app shows chat or calls: ${JSON.stringify(st)}`);
-    console.log(`  ios: no chat button, no Chat or Bellen in Instellingen; the guest's line at ${code} not shown, no call loaded`);
+    // A 13" iPad across, wide enough for the column beside the table.
+    await P.page.setViewport({ width: 1376, height: 1032, isMobile: true, hasTouch: true });
+    await sleep(300);
+    const wide = await P.page.evaluate(() => ({
+      chat: !!document.querySelector('#chat, .chat-scrim'),
+      columns: getComputedStyle(document.getElementById('app')).gridTemplateColumns.split(' ').length,
+    }));
+    if (wide.chat || wide.columns > 1) throw new Error(`a chat column on a wide screen: ${JSON.stringify(wide)}`);
+    console.log(`  ios: no chat button, no Chat or Bellen in Instellingen; the guest's line at ${code} not shown, no call loaded, no column at 1376 wide`);
   } catch (e) {
     P.errors.push(`[ios] ${e.message || e}`);
   }
