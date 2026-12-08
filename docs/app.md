@@ -342,7 +342,9 @@ screen) in `build/app/GAME/ios`, and `platform/app/ios/Shell.xcodeproj`
 for that game, with its settings in the Info.plist. The project lies next
 to its spec so that XcodeGen and Xcode resolve its paths alike; git
 ignores it. The development machine cannot build iOS: the builds run
-on GitHub's macOS runners, and the owner's iPhone and iPad test them.
+on GitHub's macOS runners, on the image with Xcode 27 (`xcode-27`): from
+April 2027 App Store Connect takes only builds made with the iOS 27 SDK.
+The owner's iPhone and iPad test them.
 
 - **The shell** (`Shell/`, SwiftUI with one scene) is a `WKWebView` whose
   scheme handler serves the bundle as `jannie://<game>/`; a room's address

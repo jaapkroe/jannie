@@ -39,7 +39,9 @@ jobs:
   build:
     # Forgejo reads .github/workflows too; this is for GitHub's runners.
     if: github.server_url == 'https://github.com'
-    runs-on: macos-latest
+    # App Store Connect takes only builds made with the newest iOS SDK (iOS 27
+    # from April 2027); this image has Xcode 27, macos-latest Xcode 26.
+    runs-on: xcode-27
     timeout-minutes: 45
     strategy:
       # One game's failing probe does not stop the other's upload.
