@@ -369,8 +369,26 @@ on GitHub's macOS runners, and the owner's iPhone and iPad test them.
   project, builds it and runs the probe on a simulator, and archives it
   unsigned for a device, when the shell, the site, the engine or a game's
   settings change, by hand, and on a release tag. Errors become the run's
-  annotations, readable without signing in. Signing and TestFlight need
-  the owner's Apple Developer account and come as secrets.
+  annotations, readable without signing in.
+- **TestFlight.** A run by hand that names the game, or a release tag
+  `<game>-app-v*` once the mirror carries it, also sends that game's
+  build to App Store Connect, where TestFlight offers it once Apple has
+  processed it. The archive is built unsigned, as above: signing it with
+  the key would have Apple issue a new development certificate on every
+  run. An ad hoc signature gives the app its entitlements (its
+  `application-identifier` and team), and the export signs it with the
+  team's cloud-managed distribution certificate and uploads it. The
+  mirror's secrets hold the App Store Connect API key, a team key with the
+  Admin role, which cloud signing needs: `APP_STORE_CONNECT_API` (the
+  `.p8` file's text), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`.
+  The game's `APP_ID` is registered as an App ID and has its app in App
+  Store Connect, and its `APP_BUILD` is raised for each upload: App Store
+  Connect refuses a build number it has.
+- **The privacy manifest**, `Shell/PrivacyInfo.xcprivacy`, which App
+  Store Connect asks of every app: no tracking, and the reason for the
+  one API Apple asks one for, `UserDefaults`, where the shell keeps the
+  page's last address. What the app collects is answered in App Store
+  Connect, not here.
 
 ## Checks
 

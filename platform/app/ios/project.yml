@@ -18,6 +18,10 @@ targets:
     platform: iOS
     sources:
       - path: Shell
+        excludes: [PrivacyInfo.xcprivacy]
+      # XcodeGen puts a privacy manifest in no build phase by itself.
+      - path: Shell/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: ../../../build/app/${GAME}/www
         type: folder
         buildPhase: resources
