@@ -26,13 +26,18 @@ below the App Store's texts. The addresses are those of the site in
    `toepen`, [docs/app.md, "iOS"](../../../docs/app.md#ios)), with
    `APP_BUILD` raised for each upload.
 5. Trader status (EU Digital Services Act), in App Store Connect under
-   Business: a trader's address, phone number and email are shown on the
-   EU product page.
-6. Availability: the 27 countries of the European Union (Pricing and
-   Availability; in Google Play, Countries/regions). Outside them, several
-   US states and other countries require an age check through the store
-   (Apple's Declared Age Range, Google's Play Age Signals), which the app
-   does not do.
+   Business > Agreements > Compliance, for the whole account: not a
+   trader. Toepjannie earns nothing: no price, no ads, no purchases, no
+   support button. A paid app needs trader status first, for which Apple
+   verifies an address, phone number and email, shown on the EU product
+   page, and a business record of the name and address.
+6. Availability: the Netherlands and Belgium (Pricing and Availability;
+   in Google Play, Countries/regions), with new countries not added
+   automatically. Other countries of the European Union can be added
+   later without a new build. Outside the Union, several US states and
+   other countries require an age check through the store (Apple's
+   Declared Age Range, Google's Play Age Signals), which the app does not
+   do.
 
 ## App information
 
