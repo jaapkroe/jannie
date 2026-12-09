@@ -1,7 +1,7 @@
 // Entry point: routing, connection handling and the update queue that
 // animates every server event before rendering the new state.
 import { sound } from './sound.js';
-import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs, rulesRead } from './util.js';
+import { app, h, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs, rulesRead, rulesURL, siteURL } from './util.js';
 import * as game from './game.js';
 import * as panels from './panels.js';
 import * as home from './home.js';
@@ -595,12 +595,14 @@ function onError(m) {
       // (docs/server.md#apps-and-versions), or a device or address the ban
       // file names (docs/server.md#the-ban-file): home, where an app's
       // games on the engine still play, and no connection until the next
-      // message, so the page does not knock again and again.
+      // message, so the page does not knock again and again. A ban says
+      // the server's words where they stay, with the way to ask about it.
       net.rest();
       home.setBusy(false);
       sound.play('error');
       goHome();
-      toast(msg, { kind: 'error', ms: 7000 });
+      if (m.code === 'geweerd') banned(msg);
+      else toast(msg, { kind: 'error', ms: 7000 });
       return;
     default:
       break;
@@ -621,6 +623,17 @@ function onError(m) {
     home.resetLobby();
     home.renderLobby(app.s);
   }
+}
+
+// The server's words to a banned device, and where to ask whether they
+// are right (docs/frontend.md#connection): the site's support page (meta
+// help), at the site's address also in an app, else its rules of the
+// table, which every site has.
+function banned(msg) {
+  const help = document.querySelector('meta[name="help"]')?.content;
+  const link = help ? h('a', { href: siteURL() + help, target: '_blank', rel: 'noopener noreferrer', text: 'Kijk op de supportpagina' })
+    : h('a', { href: rulesURL(), target: '_blank', rel: 'noopener noreferrer', text: 'Kijk bij de tafelregels' });
+  panels.openModal({ id: 'banned', title: 'Geweerd', cls: 'm-info', body: [h('p', { text: msg }), h('p', {}, 'Klopt dat niet? ', link, '.')] });
 }
 
 // Someone was turned away from this full table: the host hears who, and

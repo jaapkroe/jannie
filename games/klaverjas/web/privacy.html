@@ -25,7 +25,7 @@
 <h2>Spelen via de server</h2>
 <p>Op de website speel je elk spel via de server, ook tegen de AI. In de app gaat een tafel met anderen (Met vrienden spelen, Meedoen) via de server; aan zo'n tafel geeft de app het nummer van zijn versie door.</p>
 <p>Van elk spel bewaart de server in het spellog: de naam die je opgeeft, je IP-adres, het soort toestel en browser (de user-agent), de sleutel van je toestel en het verloop van het spel: de kaarten, de zetten, de uitslag en de spelanalyse. Een opmerking die je met Feedback stuurt, wordt bewaard met je naam, je IP-adres en je toestel. Het spellog dient voor statistieken, om fouten te vinden en om het spel en de AI-spelers te verbeteren. Na hooguit twaalf maanden wordt het verwijderd.</p>
-<p>De server die de site doorgeeft, houdt bij welke adressen worden opgevraagd: het IP-adres, de tijd en de pagina. Dat dient om storingen en misbruik te zien.</p>
+<p>De webserver houdt een toegangslog bij met je IP-adres, het tijdstip, de opgevraagde pagina en je browser. Dat wordt na hooguit twaalf maanden verwijderd. Het toegangslog dient om storingen en misbruik te zien.</p>
 
 <h2>Chat en bellen</h2>
 <p>Chatberichten gaan via de server naar de anderen aan tafel. De server bewaart ze zolang de tafel bestaat, niet in het spellog. In de apps typ je niets: je stuurt een vaste reactie, zoals een duim of Mooi!, en je ziet van de anderen alleen hun reacties.</p>
@@ -33,7 +33,8 @@
 
 <h2>Blokkeren en melden</h2>
 <p>Blokkeer of meld je iemand aan tafel, dan bewaart de server dat in het spellog, met van jullie allebei de naam, het IP-adres, het toestel en de sleutel van het toestel. Bij een melding ook de reden, wat je erbij schreef en de laatste regels die de ander aan die tafel typte: dat zijn de enige chatberichten die in het spellog komen. Ook dit wordt na hooguit twaalf maanden verwijderd.</p>
-<p>Wie zich niet aan de <a href="/tafelregels.html">tafelregels</a> houdt, kan worden geweerd: dan staat de sleutel van het toestel, of een IP-adres, in een lijst op de server.</p>
+<p>De beheerder ziet de meldingen op een eigen beheerpagina, die het spellog leest, en krijgt van elke melding een bericht via een eigen ntfy-server, met de namen, de reden en wat je erbij schreef. Meldingen gaan niet per mail.</p>
+<p>Wie zich niet aan de <a href="/tafelregels.html">tafelregels</a> houdt, kan worden geweerd: dan staat de sleutel van het toestel, of een IP-adres, in een lijst op de server, met de naam en de reden, en kan die speler vanaf het volgende spel niet meer aan tafel. Wie door twee verschillende spelers is gemeld, of op één dag meer dan tien meldingen doet, is vanzelf geweerd. Een wering blijft in de lijst staan tot de beheerder haar opheft.</p>
 
 <h2>Het abonnement</h2>
 <p>Onbeperkt spelen in de app loopt via Google Play of de App Store. De app vraagt de winkel of je het abonnement hebt; de server ziet daar niets van.</p>

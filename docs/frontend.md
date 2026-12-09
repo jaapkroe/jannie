@@ -503,8 +503,14 @@ opens only for the first message
 ([app.md, "The page in the app"](app.md#the-page-in-the-app)). An
 `app-oud` (an app too old for the server) or a `geweerd` (the ban file:
 [server.md, "The ban file"](server.md#the-ban-file)) brings the page
-home with the message, and the connection rests until the next message
-the page sends, so the page does not knock again and again.
+home, and the connection rests until the next message the page sends, so
+the page does not knock again and again. `app-oud` says its message in a
+toast; `geweerd` in a sheet titled *Geweerd*, which stays until closed,
+with "Klopt dat niet? Kijk op de supportpagina." linking the site's
+support page (`<meta name="help">` in the game's `index.html`, at the
+site's address in an app too,
+[app.md, "The site's pages"](app.md#the-sites-pages)), or, on a site
+without one, "Kijk bij de tafelregels".
 
 As each connection opens, before the rejoin, the page sends a `ping`; every
 `pong` names the server's version. A page whose server has changed since its

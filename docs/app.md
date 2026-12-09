@@ -185,7 +185,10 @@ A game may have two plain pages in its `web/`, beside the game:
 `privacy.html`, what is kept of whom and for how long, and `support.html`,
 where to ask a question or report a fault. The stores want both addresses
 in an app's listing, and Apple a link to the privacy page in the app
-itself. Klaverjas and toepen have them.
+itself. Klaverjas and toepen have them, and name the support page in
+their `index.html`, `<meta name="help" content="/support.html">`, which
+the page links when a ban turns its player away
+([frontend.md, "Connection"](frontend.md#connection)).
 
 Every site has a third, `tafelregels.html`, the rules of the table: what
 does not belong at a table, what happens to who does it, how to block or

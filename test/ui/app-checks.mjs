@@ -3884,7 +3884,9 @@ CHECKS.call = async browser => {
 // seat then says Geblokkeerd; a later line of the host never comes.
 // Opheffen brings the name and the line back. Melden… opens the report
 // sheet, whose Melden waits for a reason; a report the server refuses
-// (limiet) shows the host's line again, with the server's message.
+// (limiet) shows the host's line again, with the server's message. A ban
+// (geweerd) sends the guest home with the server's words in a sheet and a
+// link to the site's support page.
 CHECKS.safety = async browser => {
   // The host is never proposed the call and calls with Bellen; the guest
   // comes into it by itself, with the microphone.
@@ -4179,6 +4181,25 @@ CHECKS.safety = async browser => {
     await press(H, '#btn-create');
     await waitFor(H, () => document.querySelector('.m-rules.open') || document.body.dataset.screen === 'lobby', { label: 'the next table' });
     if (await H.page.$('.m-rules.open')) throw new Error('the rules sheet came again');
+
+    // A ban (the server's geweerd, here made of the next message the guest
+    // gets): home, and the server's words in a sheet that stays, with the
+    // way to the site's support page.
+    await G.page.evaluate(() => {
+      window.__kj.rewrite = () => {
+        window.__kj.rewrite = null;
+        return JSON.stringify({ t: 'error', code: 'geweerd', msg: 'Je kunt hier niet meer aan tafel.' });
+      };
+      window.__kj.last().send(JSON.stringify({ t: 'ping' }));
+    });
+    await opened(G, '.m-info', 'the ban sheet');
+    const ban = await G.page.evaluate(() => {
+      const m = document.querySelector('.m-info.open'), a = m.querySelector('p a');
+      return [document.body.dataset.screen, m.querySelector('h2').textContent, ...[...m.querySelectorAll('p')].map(p => p.textContent),
+        new URL(a.href).pathname, a.target].join('|');
+    });
+    if (ban !== 'home|Geweerd|Je kunt hier niet meer aan tafel.|Klopt dat niet? Kijk op de supportpagina.|/support.html|_blank') throw new Error(`the ban sheet: ${ban}`);
+    await shot(G, 'banned');
   });
   await H.ctx.close().catch(() => {});
 };
