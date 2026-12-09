@@ -132,19 +132,20 @@ func (a *app) list(w http.ResponseWriter, f filter) {
 
 // note is a noted record in the list of feedback: what a player wrote
 // (kind "feedback"), or a person's block or report of another, Name's of
-// Of, in Room.
+// Of, in Room; a report with the code of its Reason.
 type note struct {
-	Kind  string    `json:"kind"`
-	Game  string    `json:"game"`
-	Match string    `json:"match"`
-	At    time.Time `json:"at"`
-	Room  string    `json:"room,omitempty"`
-	Name  string    `json:"name"`
-	Of    string    `json:"of,omitempty"`
-	On    bool      `json:"on,omitempty"`
-	Text  string    `json:"text"`
-	Hand  int       `json:"hand,omitempty"`
-	Trick int       `json:"trick,omitempty"`
+	Kind   string    `json:"kind"`
+	Game   string    `json:"game"`
+	Match  string    `json:"match"`
+	At     time.Time `json:"at"`
+	Room   string    `json:"room,omitempty"`
+	Name   string    `json:"name"`
+	Of     string    `json:"of,omitempty"`
+	On     bool      `json:"on,omitempty"`
+	Reason string    `json:"reason,omitempty"`
+	Text   string    `json:"text"`
+	Hand   int       `json:"hand,omitempty"`
+	Trick  int       `json:"trick,omitempty"`
 }
 
 // maxNotes caps the Feedback screen: the newest so many.
@@ -167,6 +168,9 @@ func (a *app) feedback(games []string, f filter) map[string]any {
 			}
 			if r.Of != nil {
 				n.Of = r.Of.Name
+			}
+			if r.T == "report" {
+				n.Reason = r.Reason
 			}
 			notes = append(notes, n)
 		}

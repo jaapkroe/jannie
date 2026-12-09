@@ -37,15 +37,15 @@ type Config struct {
 	AllowedOrigins []string // websocket Origin patterns besides same-host
 	Version        string   // reported by /api/health
 	Logger         *slog.Logger
-	GameLog        string // directory of the game log (docs/server.md#game-log); "" keeps none
+	GameLog        string // directory of the game log (docs/server.md#game-log), and of the ban file (bans.go); "" keeps none
 	// MinAppBuild is the oldest build of the game's app whose page this
 	// server still speaks with (docs/server.md#apps-and-versions); 0
 	// refuses none.
 	MinAppBuild int
-	// Notify, if set, is told what the developer should hear of at once,
-	// on a goroutine of its own: kind "block" with the game log's record,
-	// the first time a person blocks another in a room
-	// (docs/server.md#blocking).
+	// Notify, if set, is told what the owner should hear of at once, on a
+	// goroutine of its own, with the game log's record: kind "report" for
+	// every report (docs/server.md#reporting), and "block" the first time
+	// a person blocks another in a room (docs/server.md#blocking).
 	Notify func(kind string, record any)
 }
 
@@ -57,6 +57,7 @@ type Server struct {
 	maxSeats int  // the game's largest table: the seats of a room
 	personas []Persona
 	games    *gameLog // nil: no game log
+	bans     *bans    // nil: none
 
 	// Tunables; tests may change them before use.
 	scale          float64       // multiplier on every game delay
@@ -132,6 +133,7 @@ func New(cfg Config) *Server {
 		maxSeats:       most,
 		personas:       cfg.Game.Personas(),
 		games:          newGameLog(cfg.GameLog, log),
+		bans:           newBans(cfg.GameLog, log),
 		pong:           mustJSON(pongMsg{T: "pong", V: cfg.Version}),
 		scale:          1,
 		idleTimeout:    30 * time.Minute,
@@ -256,13 +258,11 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("websocket refused", "err", err.Error())
 		return
 	}
-	if s.appTooOld(r) {
-		// The page of an app this old may misread what the server sends now:
-		// it is told to update and plays only on its engine.
+	if code, text := s.turnedAway(r, ip); code != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
-		conn.Write(ctx, websocket.MessageText, errorJSON(errAppOld, "Werk de app bij om met anderen te spelen."))
+		conn.Write(ctx, websocket.MessageText, errorJSON(code, text))
 		cancel()
-		conn.Close(websocket.StatusPolicyViolation, errAppOld)
+		conn.Close(websocket.StatusPolicyViolation, code)
 		s.releaseIP(ip)
 		return
 	}
@@ -274,6 +274,20 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	s.serve(c)
 	s.releaseIP(ip)
+}
+
+// turnedAway is the error a new connection gets before it is closed, or
+// "": the page of an app this old may misread what the server sends now,
+// so it is told to update and plays only on its engine; an address the ban
+// file names may not play here (docs/server.md#the-ban-file).
+func (s *Server) turnedAway(r *http.Request, ip string) (code, text string) {
+	switch {
+	case s.appTooOld(r):
+		return errAppOld, "Werk de app bij om met anderen te spelen."
+	case s.bans.ip(ip):
+		return errBanned, msgBanned
+	}
+	return "", ""
 }
 
 // appTooOld tells whether r comes from a build of the game's app older than
@@ -324,9 +338,14 @@ func (s *Server) releaseIP(ip string) {
 	s.mu.Unlock()
 }
 
-// dispatch routes one client message: create and join find or make a room,
-// ping is answered here, everything else goes to the client's room.
+// dispatch routes one client message: create and join find or make a room
+// (not for a device key the ban file names), ping is answered here,
+// everything else goes to the client's room.
 func (s *Server) dispatch(c *client, m *inMsg) {
+	if (m.T == "create" || m.T == "join") && s.bans.key(keyOf(m)) {
+		c.sendError(errBanned, msgBanned)
+		return
+	}
 	switch m.T {
 	case "ping":
 		c.send(s.pong)
@@ -449,6 +468,7 @@ const (
 	msgRestarting  = "De server wordt herstart. Het lopende spel stopt helaas."
 	msgJoinBlocked = "Te veel mislukte pogingen om mee te doen. Probeer het over een paar minuten opnieuw."
 	msgName        = "Kies een andere naam."
+	msgBanned      = "Je kunt hier niet meer aan tafel."
 )
 
 // joinRecord is the failed joins of one client address.

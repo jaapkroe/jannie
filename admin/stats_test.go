@@ -267,10 +267,11 @@ func TestStandInAndSharedTop(t *testing.T) {
 	}
 }
 
-// A block, in a match or in the lobby, is no record of the match's own
-// and does not lengthen it; the Feedback screen lists blocks with the
-// feedback, by the names of who blocked whom, while the statistics count
-// only the feedback. Milliseconds.
+// A block or report, in a match or in the lobby, is no record of the
+// match's own and does not lengthen it; the Feedback screen lists blocks
+// and reports with the feedback, by the names of who blocked or reported
+// whom, a report with its reason and text, while the statistics count only
+// the feedback. Milliseconds.
 func TestBlocks(t *testing.T) {
 	block := func(id, at string, on bool) string {
 		return rec("block", id, at, "room", "ABCD", "on", on, "by", person(0, "Anna"), "of", person(1, "Bram"))
@@ -279,6 +280,8 @@ func TestBlocks(t *testing.T) {
 		rec("match", "b1", at("10:00"), "room", "ABCD", "players", []player{person(0, "Anna"), person(1, "Bram")}) +
 		rec("hand", "b1", at("10:05"), "hand", 1) +
 		block("b1", at("10:30"), false) +
+		rec("report", "b1", at("10:30"), "room", "ABCD", "reason", "grof", "text", "scheldt", "by", person(1, "Bram"), "of", person(0, "Anna"),
+			"lines", []map[string]string{{"at": at("10:29"), "text": "regel"}}) +
 		rec("feedback", "b1", at("10:31"), "name", "Anna", "text", "proef")
 	h := testApp(t, logs(t, map[string]string{"proef/games-2026-11.jsonl": log}))
 	var list struct{ Matches []row }
@@ -294,12 +297,13 @@ func TestBlocks(t *testing.T) {
 	want := []note{
 		{Kind: "feedback", Game: "proef", Match: "b1", Name: "Anna", Text: "proef"},
 		{Kind: "block", Game: "proef", Match: "b1", Room: "ABCD", Name: "Anna", Of: "Bram"},
+		{Kind: "report", Game: "proef", Match: "b1", Room: "ABCD", Name: "Bram", Of: "Anna", Reason: "grof", Text: "scheldt"},
 		{Kind: "block", Game: "proef", Room: "ABCD", Name: "Anna", Of: "Bram", On: true},
 	}
 	for i := range notes.Feedback {
 		notes.Feedback[i].At = time.Time{}
 	}
-	if !slices.Equal(notes.Feedback, want) || notes.Total != 3 {
+	if !slices.Equal(notes.Feedback, want) || notes.Total != 4 {
 		t.Errorf("notes: %+v", notes)
 	}
 	var o overview

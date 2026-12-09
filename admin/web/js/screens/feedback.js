@@ -5,8 +5,12 @@ import { headArt, icon } from '../art.js';
 import { dateTime, num, periodRange, periodWords, roundWord, title } from '../fmt.js';
 import { card, empty, filters, gameTag, h, head } from '../ui.js';
 
-// What a block or report says: "blokkeerde Kees".
-const deed = f => (f.kind === 'block' ? (f.on ? `blokkeerde ${f.of}` : `hief de blokkade van ${f.of} op`) : `meldde ${f.of}`);
+// A report's reasons, by their codes (docs/protocol.md#client--server).
+const REASONS = { grof: 'grof of beledigend', seksueel: 'seksueel of naakt', bedreigend: 'bedreigend of pesten', anders: 'iets anders' };
+
+// What a block or report says: "blokkeerde Kees", "meldde Kees: grof of beledigend".
+const deed = f => (f.kind === 'block' ? (f.on ? `blokkeerde ${f.of}` : `hief de blokkade van ${f.of} op`)
+  : `meldde ${f.of}${f.reason ? `: ${REASONS[f.reason] || f.reason}` : ''}`);
 
 // How many of each are listed: "3 keer feedback en 1 blokkade".
 function counted(list) {
@@ -22,7 +26,7 @@ export async function render(ctx) {
   ctx = { ...ctx, period: '30d' };
   const out = await ctx.api(`/api/feedback?${ctx.query(periodRange(p), { game: ctx.state.spel })}`);
   const n = out.feedback.length;
-  return h('div', {}, head(headArt('feedback'), 'Feedback', 'Wat spelers schreven en wie ze blokkeerden, de nieuwste eerst, met de partij erbij.'), filters(ctx),
+  return h('div', {}, head(headArt('feedback'), 'Feedback', 'Wat spelers schreven, en wie ze blokkeerden of meldden, de nieuwste eerst, met de partij erbij.'), filters(ctx),
     h('div', { class: 'grid' },
       Object.entries(out.errors || {}).map(([g, e]) => card(12, null, {}, h('p', { class: 'error-line', text: `Het logboek van ${title(g)} is niet leesbaar. ${e}` }))),
       n ? h('p', { class: 'summary span12', text: out.total > n ? `De nieuwste ${num(n)} van ${num(out.total)} ${periodWords(p)}: ${counted(out.feedback)}.`

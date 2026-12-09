@@ -27,6 +27,8 @@ type inMsg struct {
 	Desc  *rtcDesc        `json:"desc"` // rtc: the session description (call.go)
 	Key   string          `json:"key"`  // create, join: the device's key (block.go)
 	On    *bool           `json:"on"`   // block: on, or the block lifted
+	// report: the code of its reason (report.go)
+	Reason string `json:"reason"`
 
 	raw json.RawMessage // the message as it came in: the game reads its own fields (Msg)
 }
@@ -44,6 +46,7 @@ const (
 	errRestarting = "herstart"
 	errAppOld     = "app-oud"
 	errName       = "naam"
+	errBanned     = "geweerd"
 )
 
 type errorMsg struct {
@@ -95,6 +98,11 @@ type chatlogMsg struct {
 type refusedMsg struct {
 	T    string `json:"t"`
 	Name string `json:"name"`
+}
+
+// reportedMsg tells a reporter that the report is taken (report.go).
+type reportedMsg struct {
+	T string `json:"t"` // "reported"
 }
 
 // rtcOut passes a session description on from one call session to

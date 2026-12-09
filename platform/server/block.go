@@ -51,13 +51,22 @@ func (st *seat) party() party { return party{key: st.key, person: st.person} }
 type block struct{ by, of party }
 
 // blockOf is the block of the person at seat k by the person at seat i.
-// Two seats on one device are told apart by their person alone.
 func (r *room) blockOf(i, k cards.Seat) block {
-	b := block{r.seats[i].party(), r.seats[k].party()}
-	if b.by.key == b.of.key {
-		b.by.key, b.of.key = "", ""
+	return newBlock(r.seats[i].party(), r.seats[k].party())
+}
+
+// newBlock is the block of of by by. Two seats on one device are told
+// apart by their person alone.
+func newBlock(by, of party) block {
+	if by.key == of.key {
+		by.key, of.key = "", ""
 	}
-	return b
+	return block{by, of}
+}
+
+// sameBlock matches a block of the same two people as b.
+func sameBlock(b block) func(block) bool {
+	return func(x block) bool { return x.by.is(b.by) && x.of.is(b.of) }
 }
 
 // blockedBy reports whether a blocked b.
@@ -128,8 +137,7 @@ func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
 		return
 	}
 	b := r.blockOf(i, k)
-	same := func(x block) bool { return x.by.is(b.by) && x.of.is(b.of) }
-	if slices.ContainsFunc(r.blocks, same) == *m.On {
+	if slices.ContainsFunc(r.blocks, sameBlock(b)) == *m.On {
 		return
 	}
 	if !r.seats[i].chat.take(time.Now()) {
@@ -139,24 +147,46 @@ func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
 	if *m.On {
 		r.blocks = append(r.blocks, b)
 	} else {
-		r.blocks = slices.DeleteFunc(r.blocks, same)
+		r.blocks = slices.DeleteFunc(r.blocks, sameBlock(b))
 	}
-	r.logBlock(i, k, b, *m.On)
+	rec := r.blockRecord(r.logPerson(i), r.logPerson(k), *m.On)
+	r.srv.games.write(rec)
+	if *m.On && r.tell(b) {
+		r.notify("block", rec)
+	}
 	r.emitState()
 }
 
-// logBlock records a block (on) or its end in the game log, and hands the
-// first block of each person by another in the room to Config.Notify.
-func (r *room) logBlock(i, k cards.Seat, b block, on bool) {
-	rec := logBlock{T: "block", At: time.Now().UTC(), Room: r.code, On: on, By: r.logPerson(i), Of: r.logPerson(k)}
-	if r.phase != phaseLobby {
-		rec.Match = r.matchID
+// blockRecord is the game log's record of a block of of by by (on), or of
+// its end.
+func (r *room) blockRecord(by, of LogPlayer, on bool) logBlock {
+	return logBlock{T: "block", Match: r.matchOrLobby(), At: time.Now().UTC(), Room: r.code, On: on, By: by, Of: of}
+}
+
+// matchOrLobby is the id of the match for a record that may come in the
+// lobby too, "" in the lobby.
+func (r *room) matchOrLobby() string {
+	if r.phase == phaseLobby {
+		return ""
 	}
-	r.srv.games.write(rec)
-	notify := r.srv.cfg.Notify
-	if !on || notify == nil || slices.ContainsFunc(r.told, func(x block) bool { return x.by.is(b.by) && x.of.is(b.of) }) {
-		return
+	return r.matchID
+}
+
+// tell reports whether Config.Notify is yet to hear of block b, the first
+// block of a person by another in the room, and from now on counts it as
+// heard of.
+func (r *room) tell(b block) bool {
+	if r.srv.cfg.Notify == nil || slices.ContainsFunc(r.told, sameBlock(b)) {
+		return false
 	}
 	r.told = append(r.told, b)
-	go notify("block", rec)
+	return true
+}
+
+// notify hands a record to Config.Notify, if set, on a goroutine of its
+// own.
+func (r *room) notify(kind string, rec any) {
+	if n := r.srv.cfg.Notify; n != nil {
+		go n(kind, rec)
+	}
 }

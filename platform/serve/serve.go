@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"jannie/platform/mail"
 	"jannie/platform/server"
 )
 
@@ -93,7 +94,8 @@ func NewEngine(f Flags, version string, game server.Game) *server.Server {
 
 // Run serves game until SIGINT or SIGTERM, then shuts down: the players
 // are told the server restarts, and connections get a few seconds to
-// finish.
+// finish. Reports and blocks are mailed to the owner when the mail's
+// settings are mounted (platform/mail).
 func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags) error {
 	f.Origins = append(AppOrigins(site.Game), f.Origins...)
 	var static http.Handler
@@ -112,6 +114,7 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 		Logger:         log,
 		GameLog:        f.Games,
 		MinAppBuild:    site.MinAppBuild,
+		Notify:         mail.New(site.Game, log).Notify,
 	})
 	api := srv.Handler()
 	mux := http.NewServeMux()

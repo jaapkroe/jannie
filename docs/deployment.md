@@ -113,6 +113,23 @@ no support button, and `make image-web` (so also `make deploy`) says so:
 "No SUPPORT_URL (local.mk): toepen's web image has no support button." A
 server run from source has none either.
 
+### MAIL_SECRET
+
+`MAIL_SECRET`, also the deployment's, names the podman secret that holds
+the settings of the mail to the owner ("Mail" below). It goes in
+`local.mk` or on make's command line, never in the environment, as
+`SUPPORT_URL`:
+
+```make
+MAIL_SECRET = jannie-mail
+```
+
+It must be a name as podman takes it: letters, digits, `.`, `_` and `-`,
+not starting with `.`, `_` or `-`; make refuses anything else. With it,
+`make install` adds `Secret=<it>,type=mount,target=mail` to every game's
+server unit; without it the units are as they were. A change needs `make
+install GAME=all`, and `make deploy GAME=all` to restart the servers.
+
 ### ADMIN_AUTH and ADMIN_EXCLUDE
 
 Two more settings of `local.mk` belong to the admin, the hash of its token
@@ -303,7 +320,10 @@ The quadlets are rendered by `make install GAME=G` into
   it back); nginx gets tmpfs for `/tmp` and `/var/cache/nginx`. The server's
   unit mounts the named volume `G-games` at `/data`, owned by the server's
   user (`:U`), and runs `-addr 127.0.0.1:8081 -games /data`: the game log,
-  which `make uninstall` keeps.
+  which `make uninstall` keeps. With `MAIL_SECRET` the server's unit also
+  mounts that podman secret at `/run/secrets/mail` ("Mail" below): the
+  template's line `@SECRETS@` becomes the `Secret=` line, and without
+  `MAIL_SECRET` it is left out.
 
 Every unit is `WantedBy=default.target`: with lingering enabled for your
 user, the pods start at boot.
@@ -635,7 +655,11 @@ once. `scripts/go` and `scripts/dev-server` read the build image from the
 `make logs GAME=<game>` follows both containers of a game in the journal,
 `make logs` every game's. nginx logs errors only: the reverse proxy logs
 the requests at the edge. The server logs to the journal with `log/slog`;
-it never logs chat text or seat tokens.
+it never logs chat text or seat tokens. It says when it reads the ban file
+(`bans read`, with the number of keys and addresses) and which of its
+lines it cannot use, whether it has the mail's settings (`mail: settings
+read`, or once `mail: no settings, so no mail`), every mail sent or failed,
+and once when it holds mails back; never the mail's password.
 
 ```sh
 journalctl --user -u toepen-server -n 100          # recent server log of one game
@@ -652,7 +676,9 @@ wherever they are with a code or a link. What that exposes:
 
 - **No accounts and no persistence.** There is nothing to log in to and
   nothing stored but the game log: names, chat and games exist in memory
-  only, until the room is removed or the server restarts. A room with
+  only, until the room is removed or the server restarts; the one
+  exception is a report, whose record (and mail) holds the last lines of
+  the person reported ([server.md, "Reporting"](server.md#reporting)). A room with
   nobody connected goes after 5 minutes in its lobby, after the game or
   once every player has left, and after 30 minutes while a game is in
   progress; a finished game goes 30 minutes after it ended. A seat token in
@@ -663,9 +689,11 @@ wherever they are with a code or a link. What that exposes:
   its own `wss://` only.
 - **Small, contained processes.** nginx runs as uid 101 and the server as
   65532; rootless podman maps both to subordinate UIDs, not to the user's
-  own. Both containers have a read-only root, no capabilities, no new
-  privileges and no secret, and only the server has a volume, its game
-  log; the server image holds nothing but its binary, so there is no shell.
+  own. Both containers have a read-only root, no capabilities and no new
+  privileges; the server has no secret but the mail's settings, and that
+  only with `MAIL_SECRET` ("Mail" below). Only the server has a volume,
+  its game log; the server image holds nothing but its binary and the CA
+  roots (to check the mail host's certificate), so there is no shell.
   Only nginx is published, and only on loopback.
 - **Limits in each server** ([server.md, "Limits"](server.md#limits)):
   websocket messages of at most 16 KiB (a call's session description takes
@@ -706,9 +734,12 @@ records are in [server.md, "Game log"](server.md#game-log). It holds:
 - the results (for klaverjas also the Spelanalyse, the review of each
   player's decisions);
 - the players' feedback (in klaverjas, from a player alone with bots, also
-  about one of their own decisions).
+  about one of their own decisions);
+- who blocked or reported whom, and for a report its reason, its text and
+  the last lines of the person reported.
 
-toepen's volume also holds the score sheets of games at a real table
+Next to the log may be the game's ban file, `bans.txt` ("The ban file"
+below). toepen's volume also holds the score sheets of games at a real table
 ([games/toepen/README.md, "Score bijhouden"](../games/toepen/README.md#score-bijhouden))
 in `scores/<CODE>.json`: the names a host typed in and the rounds, removed
 seven days after their last change. The prune of the game log leaves that
@@ -741,6 +772,80 @@ podman unshare rm "$dir/games-2026-10.jsonl"
 `make uninstall GAME=<game>` keeps the volume; `podman volume rm
 <game>-games` (with that pod stopped) removes it with every log of that
 game.
+
+## Mail
+
+A game's server mails the owner every report and every first block of a
+person by another in a room ([server.md, "Reporting"](server.md#reporting)):
+one plain-text mail for each, its subject `Melding: Kees aan tafel ABCD
+(toepen)` or `Blokkade: …`, its body the reason, the text, who and by
+whom (name, address, device and key), the last lines of the person
+reported, the line of the ban file that keeps them away ("The ban file"
+below) and the game log's record as JSON. It sends over SMTP with
+STARTTLS on port 587 or with TLS from the start on 465, never without
+TLS, checking the host's certificate against the CA roots in the server's
+image; a mail that takes longer than 10 seconds fails, and no mail ever
+holds up a table. At most 30 mails an hour for a server: past that the
+records are only in the game log, and the server log says so once.
+
+The settings are a podman secret, mounted at `/run/secrets/mail` in the
+server's container, never in the repository, an image or a unit's text.
+It is JSON with six keys, `port` a number and the others strings:
+
+```json
+{"host": "smtp.protonmail.ch", "port": 587,
+ "user": "meldingen@example.nl", "pass": "…",
+ "from": "meldingen@example.nl", "to": "eigenaar@example.nl"}
+```
+
+For Proton Mail, `host` is `smtp.protonmail.ch` and `port` 587, `user` the
+address the mail goes from and `pass` an SMTP token of that address (Proton
+Mail's settings, IMAP/SMTP); `from` is the same address. As the user who
+runs the pods, in the checkout:
+
+```sh
+$EDITOR mail.json                                   # the JSON above
+podman secret create jannie-mail mail.json && rm mail.json
+echo 'MAIL_SECRET = jannie-mail' >> local.mk        # "MAIL_SECRET" above
+make install GAME=all && make deploy GAME=all
+```
+
+Create the secret before `make install`: a server whose unit names a
+secret podman does not have does not start. The server reads the file
+when it first has a mail to send, and again when the file changes, so a
+deployment without the secret starts and plays as before and logs once
+that it sends no mail. A new token, or another address:
+`podman secret create --replace jannie-mail mail.json`, then `systemctl
+--user restart klaverjas-server toepen-server` (a container gets the
+secret when it starts; the restart ends the games in progress, so do it
+when `make playing` shows none). Without `MAIL_SECRET` again, `make
+install GAME=all` takes the line out of the units, and `podman secret rm
+jannie-mail` removes the secret.
+
+## The ban file
+
+`bans.txt` next to a game's log keeps people away from that game's tables
+([server.md, "The ban file"](server.md#the-ban-file)): one device key a
+line as `key:` and its 32 hex digits, or an address or range; `#` starts a
+comment. A key is the way: an address bans everyone behind it, a club's
+wifi or a mobile carrier's shared address. The mail of a report or block
+gives the line (`Weren: de regel key:… in bans.txt van het volume
+toepen-games.`); in the game log it is the `key` of the record's `of`.
+The file belongs to the server's user in the volume, so write it with
+`podman unshare`:
+
+```sh
+dir=$(podman volume inspect toepen-games --format '{{.Mountpoint}}')
+echo 'key:0123456789abcdef0123456789abcdef  # Kees, report of 9 december' | podman unshare tee -a "$dir/bans.txt"
+journalctl --user -u toepen-server -n 5            # "bans read", with the count
+```
+
+The server sees the change within 10 seconds, without a restart: a banned
+key can no longer create or join a table, a banned address no longer
+connects. Someone at a table already plays on until they reconnect.
+Removing the line (`podman unshare` and an editor) lifts the ban the same
+way. Each game has its own file: a ban in `toepen-games` does not keep
+anyone from klaverjas.
 
 ## Troubleshooting
 

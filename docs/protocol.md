@@ -5,9 +5,9 @@ JSON objects with a type field `t`. Seats are absolute (`0..players-1`); the
 client rotates so `you` is at the bottom.
 
 This file has the table's part, which every game shares: the messages of
-rooms, seats, the lobby, chat, calls and the takeover question, the error
-codes, how updates work, the table's events and the shared keys of the
-state. Each game adds its own moves, events and state keys
+rooms, seats, the lobby, chat, calls, blocks, reports and the takeover
+question, the error codes, how updates work, the table's events and the
+shared keys of the state. Each game adds its own moves, events and state keys
 ([games/klaverjas/README.md, "Protocol"](../games/klaverjas/README.md#protocol);
 [games/toepen/README.md, "Protocol"](../games/toepen/README.md#protocol)).
 A game's messages are unknown on another's server: they are answered with
@@ -31,7 +31,7 @@ table's messages is in [server.md](server.md).
 | `call` | `id` (8–32 letters and digits; "" hangs up), `mic` bool, `cam` bool | Any time: join the call, switch the microphone or camera, hang up ([server.md, "Calls"](server.md#calls)). The same again changes nothing |
 | `rtc` | `to` (a session in the call), `desc`: `{type: "offer"\|"answer", sdp}` | In the call: a session description for that session, passed on as `rtc` ([server.md, "Calls"](server.md#calls)) |
 | `block` | `seat`, `on` bool | Any time: block the person at that seat (`true`) or lift your block (`false`); only another person at the table, else `ongeldig` ([server.md, "Blocking"](server.md#blocking)). The same again changes nothing |
-| `report` | `seat`, `name` (as the page showed it), `reason` (`grof`, `seksueel`, `bedreigend`, `anders`), `text` (optional, at most 300 characters) | Any time: report the person at that seat, or the one of that name who left from it a moment ago; also blocks them. Answered with `reported` ([frontend.md, "The player sheet"](frontend.md#the-player-sheet)) |
+| `report` | `seat`, `name`, `reason`, `text` (optional) | Any time: report a person to the site's owner, and block them ([server.md, "Reporting"](server.md#reporting)). `name` is the name the page showed: the person at `seat` called `name`, else the last person of that name to leave from that seat (a chat line's `seat` and `name` name someone who left). `reason`, a code; the page has the labels: `grof` (Grof of beledigend), `seksueel` (Seksueel of naakt), `bedreigend` (Bedreigend of pesten), `anders` (Iets anders). `text`: what happened, at most 300 characters. Answered by `reported`; oneself, a bot, an empty seat, a name not found or another `reason`: `ongeldig`; past 3 at once, then 1 every 20 s: `limiet` |
 | `rematch` | | Host, phase `gameOver`: new match, same seats and options |
 | `lobby` | | Host, phase `gameOver`: back to the lobby, same code and options ([server.md, "Rematch and back to the lobby"](server.md#rematch-and-back-to-the-lobby)); refused in a room without a lobby |
 | `leave` | | Leave the room |
@@ -58,9 +58,9 @@ and toepen refuses them.
 | `update` | `seq`, `ev` (event or null), `s` (full state for you) |
 | `chat` | `msg`: `{seat, name, text, ts, bot, sys}` (`sys`: system line, seat -1), and `coach: true` on a line of the game's coach (the bot at `seat`; a lesson step, klaverjas's Juf Jannie), which the client shows as the coach's, not as a speech bubble; other lines have no `coach` |
 | `chatlog` | `msgs`: last 50, sent after `joined`. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
-| `reported` | to the reporter: the report is kept ([frontend.md, "The player sheet"](frontend.md#the-player-sheet)) |
 | `refused` | `name`: to the host only, someone could not join because the table is full ([server.md, "Joining"](server.md#joining)); no state change, so no `update` |
 | `rtc` | `from` (the sender's session), `seat` (the sender's), `desc` as sent: to the session named only ([server.md, "Calls"](server.md#calls)) |
+| `reported` | (none): to the reporter, the report is taken ([server.md, "Reporting"](server.md#reporting)); a block it makes follows as an `update` |
 | `error` | `code`, `msg` (Dutch, ready to show) |
 | `pong` | `v`: the server's version (`/api/health`'s), so a page sees when a new server has taken over ([frontend.md, "Connection"](frontend.md#connection)) |
 
@@ -87,7 +87,11 @@ delay), `app-oud` (an app's build older than the server speaks with, sent
 once on its connection before the server closes it:
 [server.md, "Apps and versions"](server.md#apps-and-versions)), `naam`
 (`create` or `join` with a name the table refuses, "Kies een andere
-naam.": [server.md, "Limits"](server.md#limits)).
+naam.": [server.md, "Limits"](server.md#limits)), `geweerd`
+("Je kunt hier niet meer aan tafel.": the owner's ban file names the
+device's key, at `create` or `join`, or the address, sent once when the
+connection opens before the server closes it:
+[server.md, "The ban file"](server.md#the-ban-file)).
 
 ## Updates and seq
 

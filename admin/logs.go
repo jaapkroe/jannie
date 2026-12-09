@@ -146,7 +146,7 @@ type player struct {
 
 // record is what the admin reads of a line: the start every record has,
 // and the fields of the table's records (docs/server.md#game-log), of
-// feedback and of a block.
+// feedback and of a block or report.
 type record struct {
 	T       string         `json:"t"`
 	Match   string         `json:"match"`

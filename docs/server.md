@@ -29,8 +29,9 @@ The messages on the wire are in [protocol.md](protocol.md).
 `New(Config)` makes the server of one game (`Config.Game`); its `Handler`
 serves `/ws` and `/api/health`. `Config`'s fields are in its doc comment (`server.go`):
 `Fast` scales every delay by 0.05 (tests), `MaxRooms` defaults to 1500,
-`GameLog` is the directory of the game log ("Game log" below), `Notify`
-hears of a block ("Blocking" below).
+`GameLog` is the directory of the game log ("Game log" below) and of the
+ban file ("The ban file" below), `Notify` hears of a report and a block
+("Reporting" and "Blocking" below).
 
 `/api/health` counts the rooms (`rooms`), the people connected to a seat
 (`players`) and the matches in progress with a person at the table
@@ -217,7 +218,13 @@ start-up error; the same `/^[A-Za-z]{4}$/` → index.html rule as nginx,
 `-fast`, `-origin PATTERN` (repeatable; the apps' origins are allowed
 without it, [docs/app.md, "Tables from the app"](app.md#tables-from-the-app)), `-healthcheck` (GET
 `http://127.0.0.1:8081/api/health`, exit 0/1; the scratch image has no
-curl). Logs with `log/slog` to stdout. Never log chat text or tokens.
+curl). Logs with `log/slog` to stdout. Never log chat text or tokens; the
+one place chat text is written down is a report: its record in the game
+log and its mail hold the last lines of the person reported
+([Reporting](#reporting)). `Run` sets `Config.Notify` to the mailer of
+`platform/mail`, which mails the owner every report and block once the
+mail's settings are mounted
+([deployment.md, "Mail"](deployment.md#mail)); the engine has none.
 Built for js/wasm, `serve.Main` is the engine of a game's app instead: the
 same server without HTTP, its connections offered to the page in the same
 process ([docs/app.md, "The engine"](app.md#the-engine)).
@@ -598,7 +605,7 @@ block is lifted or the room goes:
 - Every block and every end of one is a `block` record in the game log
   ("Game log" below). `Config.Notify`, if set, gets the record of the
   first block of a person by another in a room, on a goroutine of its
-  own, so the developer can be told.
+  own, so the owner can be told. A report blocks too ("Reporting" below).
 
 The page sends the device's key with every `create` and `join`: 16
 random bytes in lowercase hex, kept in `kj.device`
@@ -612,6 +619,60 @@ block by the key and the person (`Table.Person`) of each side, so it
 holds when the person blocked comes back under another name on the same
 device, and for a page without a key while the person keeps the seat.
 Two seats on one device are told apart by their person alone.
+
+## Reporting
+
+A person at the table reports another to the site's owner with `report`
+(`seat`, `name`, `reason`, `text`; `report.go`). `name` is the name the
+page showed: the report is about the person at `seat` called `name`, or,
+when nobody of that name sits there now, about the last person of that
+name to leave from that seat. The room keeps the last 8 people to leave it
+(by `leave`, or freed from their seat on the way back to the lobby), each
+with the seat they had, their name, the address and device of their last
+connection, their key and their last lines, so someone who abuses the
+chat and leaves at once, in the lobby too, where no match record names
+them, can still be reported while the room lasts. Oneself, a bot, an
+empty seat and a name not found get `ongeldig`, and so does a `reason`
+that is none of the codes `grof`, `seksueel`, `bedreigend` and `anders`
+([protocol.md, "Client → server"](protocol.md#client--server)). `text` is
+cleaned as a chat line ("Limits" below) and cut at 300 characters. A seat
+may report 3 times at once, then once every 20 seconds (more: `limiet`);
+a refused report does not count.
+
+A report:
+
+- is a `report` record in the game log ("Game log" below), with the last
+  10 lines the person reported typed in the room, from the room's chat
+  log of 50 lines (or, for someone who left, those kept when they left);
+- is answered with `reported` once the record is queued;
+- blocks the person reported for the reporter ("Blocking" above), unless
+  the reporter blocked them already: a `block` record of its own and an
+  `update`. For someone who left, the block holds their key, and so holds
+  when they come back on the same device;
+- goes to `Config.Notify` as kind `report`, on a goroutine of its own;
+  the block it makes is not told on its own. `platform/mail` mails it to
+  the owner, at most 30 mails an hour for a server: past that the record
+  is still written, and the server log says once that mails are held
+  back ([deployment.md, "Mail"](deployment.md#mail)).
+
+## The ban file
+
+`bans.txt` in the game log's directory (`/data/bans.txt` in the game's
+volume; without `-games` there is none) turns people away (`bans.go`):
+one entry a line, `key:` and a device key ("Blocking" above), an address
+(`198.51.100.7`, `2001:db8::7`) or a range of them (`198.51.100.0/24`,
+`2001:db8::/64`); `#` starts a comment, blank lines are left out, and a
+line that is none of these is said in the server log, by its number. The
+server reads the file when it first needs it and again when its time or
+size changed, looking at most once every 10 seconds; a file that is not
+there bans nothing. An address the file names gets `error` `geweerd`,
+"Je kunt hier niet meer aan tafel.", when its websocket opens, and the
+connection is closed (as for `app-oud`, "Apps and versions" below); a
+device key it names gets the same error at `create` and `join`, a join by
+seat token included. Someone at a table already plays on until they
+reconnect or join again. A key is the way to ban: many people share an
+address (a club's wifi, a mobile carrier's CGNAT). How the owner adds a
+line is in [deployment.md, "The ban file"](deployment.md#the-ban-file).
 
 ## Apps and versions
 
@@ -672,6 +733,12 @@ Records, each with `t`, the `match` id and `at` (UTC):
   ([Blocking](#blocking)): `room`, and `by` and `of`, each `{seat, name,
   ip, device, key}` (address and device while connected); `match` is ""
   in the lobby.
+- `report`: a person reported another ([Reporting](#reporting)): `room`,
+  `reason` (the code), `text`, `by` and `of` as in `block` but with the
+  address and device of their last connection, `left: true` when the
+  person reported had left the room, and `lines`, `[{at, text}]`, the
+  last lines they typed there, oldest first; `match` is "" in the lobby.
+  These lines are the only chat text the server writes down.
 
 A game on the Game API adds its own records with `Table.Log` (toepen:
 `round`); klaverjas writes `hand`, `review` and `feedback`
@@ -726,7 +793,8 @@ WebSocket messages ≤ 16 KiB (a call's session description takes several);
 per connection ≤ 20 messages/s (excess:
 disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
 ≤ 200 characters, 1 per second with burst 5, which a change of the tempo
-and a `block` count against too; names 1–20 characters (nothing
+and a `block` count against too; a `report` 3 at once per seat, then 1
+every 20 seconds; names 1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
 width, accents, look-alike letters or brackets, spaces or invisible
 characters in between): only bots carry it. A name with a word of

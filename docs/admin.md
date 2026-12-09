@@ -48,9 +48,10 @@ only reads: it touches no running game and changes no log
   is shown as it is.
 - The table's records carry the statistics: `match`, `seat`, `end` and
   `close`. `feedback` (`name`, `text`, `hand`, `trick`), `block` (`room`,
-  `on`, and the names of `by` and `of`) and `report` are the Feedback
-  screen, a block or report without a match (one in the lobby) too; in a
-  match they show in its timeline. Every other record is a game's own and
+  `on`, and the names of `by` and `of`) and `report` (`room`, `reason`,
+  `text`, and the names of `by` and `of`) are the Feedback screen, a
+  block or report without a match (one in the lobby) too; in a match
+  they show in its timeline. Every other record is a game's own and
   shows in its match's timeline; the Klassement also reads klaverjas's `hand` and toepen's
   `round` in full ([Klassement](#klassement)).
 - **Rounds.** A match's rounds are its records of the game's own type
@@ -342,10 +343,12 @@ of a match, said so when it has more.
 
 What players wrote, newest first, in full: name, game, date, the round
 and trick it is about if any, and a link to its match; the newest 1,000,
-said so when there is more. Blocks are among them: who blocked whom, or
-lifted the block, with the link to the match, or the table's code for
-one in the lobby (the server's side:
-[server.md, "Blocking"](server.md#blocking)).
+said so when there is more. Blocks and reports are among them: who
+blocked whom, or lifted the block, and who reported whom, with the
+reason's words and the text, each with the link to the match, or the
+table's code for one in the lobby (the server's side:
+[server.md, "Blocking"](server.md#blocking) and
+[server.md, "Reporting"](server.md#reporting)).
 
 ## Deployment
 

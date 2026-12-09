@@ -13,9 +13,10 @@ import (
 // gameLog keeps a compact record of every match (docs/server.md#game-log):
 // one JSON line per event in a file per month, games-2026-10.jsonl, in
 // dir. It holds what was dealt and played, the reviews and feedback, who
-// played (name, address, device and the device's key) and who blocked
-// whom, so games can be looked at again, shown as statistics and the
-// engine tuned on them. Lines go through a bounded queue to one writer
+// played (name, address, device and the device's key), who blocked whom
+// and who reported whom (with the last chat lines of the person
+// reported), so games can be looked at again, shown as statistics and the
+// engine tuned on them, and the owner can act on a report. Lines go through a bounded queue to one writer
 // goroutine: a slow disk never holds up a room, and a full queue drops
 // lines (and says so in the server log) rather than block. The writer
 // keeps gameLogMonths of files (prune).
@@ -209,6 +210,30 @@ type logBlock struct {
 	On    bool      `json:"on"`
 	By    LogPlayer `json:"by"`
 	Of    LogPlayer `json:"of"`
+}
+
+// logReport: a person reported another at the table (report.go), who may
+// have left the room already (Left): the reason's code, the reporter's
+// text, both people with the address and device of their last connection,
+// and the last lines the person reported typed in the room, oldest first.
+// Match is "" in the lobby.
+type logReport struct {
+	T      string    `json:"t"` // "report"
+	Match  string    `json:"match"`
+	At     time.Time `json:"at"`
+	Room   string    `json:"room"`
+	Reason string    `json:"reason"`
+	Text   string    `json:"text"`
+	By     LogPlayer `json:"by"`
+	Of     LogPlayer `json:"of"`
+	Left   bool      `json:"left,omitempty"`
+	Lines  []logLine `json:"lines"`
+}
+
+// logLine is a chat line in a report: when it was typed, and its text.
+type logLine struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
 }
 
 // maxDevice is how much of a browser's User-Agent the log keeps.

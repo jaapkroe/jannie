@@ -52,6 +52,8 @@ type seat struct {
 	key    string // the device's key (block.go), "" for none
 	token  string
 	client *client   // nil while disconnected
+	ip     string    // the address of the last connection (report.go)
+	device string    // and its device
 	leftAt time.Time // when the connection went
 	asked  bool      // gone on their turn so long that the others are asked about an AI
 	away   bool      // the others let a substitute play for them until they return
@@ -60,6 +62,7 @@ type seat struct {
 	chat   tokenBucket
 	call   *callState  // in the call (call.go); ends with the connection
 	signal tokenBucket // call and rtc messages
+	report tokenBucket // reports (report.go)
 
 	// Bots, and the substitute of a human.
 	persona  Persona
@@ -102,6 +105,7 @@ type room struct {
 	blocks    []block         // who blocked whom (block.go), until the room goes
 	told      []block         // the blocks handed to Config.Notify, once each
 	people    uint64          // the persons who took a seat here so far (newHuman)
+	departed  []departed      // the last people to leave, whom a report may name (report.go)
 
 	// The match.
 	handNo    int
@@ -284,6 +288,7 @@ func (r *room) setClient(i cards.Seat, c *client) {
 	}
 	st.client = c
 	if c != nil {
+		st.ip, st.device = c.ip, c.device
 		r.idleSince = time.Time{}
 		r.idle.Store(0)
 	} else if r.connectedHumans() == 0 {
@@ -357,6 +362,7 @@ func (r *room) newHuman(name, key string) seat {
 		token:  newToken(),
 		chat:   tokenBucket{tokens: 5, max: 5, rate: 1},
 		signal: tokenBucket{tokens: 10, max: 10, rate: 2},
+		report: tokenBucket{tokens: 3, max: 3, rate: 3.0 / 60},
 	}
 }
 
@@ -821,6 +827,7 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 	hadCall := st.call != nil
 	if wasConnected {
 		st.client = c // a new connection replaces the old one
+		st.ip, st.device = c.ip, c.device
 		st.call = nil
 	} else {
 		r.setClient(i, c)
@@ -898,6 +905,7 @@ func (r *room) disconnected(c *client) {
 func (r *room) leave(c *client, i cards.Seat) {
 	c.leaveRoom(r)
 	name := r.seats[i].name
+	r.depart(i)
 	r.setClient(i, nil)
 	if r.phase == phaseLobby {
 		r.seats[i] = seat{}
@@ -1049,6 +1057,8 @@ func (r *room) handle(c *client, m *inMsg) {
 		r.cmdRTC(c, i, m)
 	case "block":
 		r.cmdBlock(c, i, m)
+	case "report":
+		r.cmdReport(c, i, m)
 	case "rematch":
 		r.cmdRematch(c, i)
 	case "lobby":
@@ -1301,6 +1311,7 @@ func (r *room) cmdLobby(c *client, i cards.Seat) {
 			*st = seat{}
 		case st.kind == seatHuman && st.client == nil && time.Since(st.leftAt) >= r.scaled(hostGrace):
 			r.sysChat("%s is er niet meer; de plaats is weer vrij.", st.name)
+			r.depart(cards.Seat(k))
 			*st = seat{}
 		case st.kind == seatHuman:
 			st.ready, st.away = false, false
