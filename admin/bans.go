@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/netip"
 	"os"
@@ -176,9 +177,28 @@ func (f *banFile) lift(key string, t time.Time) bool {
 }
 
 // save writes the file in dir at once: a new file beside it, renamed over
-// it, so the server never reads half a file.
+// it, so the server never reads half a file. Its error names no temporary
+// file, so the same failure reads the same each time.
 func (f *banFile) save(dir string) error {
-	tmp, err := os.CreateTemp(dir, ".bans-*")
+	if err := f.write(dir); err != nil {
+		var pe *fs.PathError
+		var le *os.LinkError
+		switch {
+		case errors.As(err, &pe):
+			err = pe.Err
+		case errors.As(err, &le):
+			err = le.Err
+		}
+		return fmt.Errorf("writing %s: %w", bansName, err)
+	}
+	return nil
+}
+
+// tempPrefix starts the name of save's new file.
+const tempPrefix = ".bans-"
+
+func (f *banFile) write(dir string) error {
+	tmp, err := os.CreateTemp(dir, tempPrefix+"*")
 	if err != nil {
 		return err
 	}
@@ -199,6 +219,20 @@ func (f *banFile) save(dir string) error {
 		os.Remove(tmp.Name())
 	}
 	return err
+}
+
+// sweep removes from dir the new files of saves that died before their
+// rename: save's names, more than a minute old.
+func sweep(dir string) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !strings.HasPrefix(e.Name(), tempPrefix) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > time.Minute {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // stamp is a time as the ban file's comments give it: RFC 3339, UTC, in

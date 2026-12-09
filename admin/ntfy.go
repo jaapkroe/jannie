@@ -54,8 +54,8 @@ func loadNtfy(dir string, log *slog.Logger) (*ntfy, error) {
 	}
 	n := &ntfy{url: strings.TrimSpace(string(u)), token: strings.TrimSpace(string(tok)),
 		client: &http.Client{Timeout: 10 * time.Second}, queue: make(chan notice, 100), log: log}
-	if !webURL(n.url) {
-		return nil, errors.New("ntfy-url is no http or https address")
+	if !httpsURL(n.url) {
+		return nil, errors.New("ntfy-url is no https address")
 	}
 	if strings.ContainsFunc(n.token, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
 		return nil, errors.New("ntfy-token holds a space or a control character")
@@ -63,9 +63,11 @@ func loadNtfy(dir string, log *slog.Logger) (*ntfy, error) {
 	return n, nil
 }
 
-func webURL(s string) bool {
+// httpsURL reports whether s is an https address: the topic's name and the
+// token are its secrets, so they go over TLS only.
+func httpsURL(s string) bool {
 	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+	return err == nil && u.Scheme == "https" && u.Host != ""
 }
 
 // run sends what tell queued, until the admin stops.

@@ -26,7 +26,7 @@ type verdict struct {
 	Why       string   // why it did not: a code of whyNot
 	Banned    []string // it banned the person reported: the reporters' names
 	Flood     bool     // it banned its reporter, for more than floodReports in a day
-	Reporters int      // the reporters counting toward a ban of the person reported, after it
+	Reporters int      // the reporters counting toward a ban of the person reported, after it (none waiting a day after a ban)
 }
 
 // ruling is a ban the rule decided: of key, named name, at the time of the
@@ -52,8 +52,9 @@ func (b ruling) note() string {
 }
 
 // judgement is the rule applied: a verdict per report, the bans it holds
-// that the ban file lacks, and per key the reporters that count toward a
-// ban now.
+// that the ban file lacks, and per key the reporters whose reports count
+// toward a ban of it (one who helped make a ban in the last day among
+// them, waiting).
 type judgement struct {
 	verdicts []verdict
 	add      []ruling
@@ -158,7 +159,7 @@ func decide(reps []record, f *banFile) judgement {
 				v.Why = "self"
 			case by.banned:
 				v.Why = "banned"
-			case slices.ContainsFunc(by.charged, func(c time.Time) bool { return r.At.Sub(c) < ruleDay }):
+			case by.chargedAt(r.At):
 				v.Why = "charged"
 			case of(ofKey).banned:
 				v.Why = "already"
@@ -168,16 +169,25 @@ func decide(reps []record, f *banFile) judgement {
 				if !slices.Contains(x.by, byKey) {
 					x.by, x.names = append(x.by, byKey), append(x.names, r.By.Name)
 				}
-				if len(x.by) >= banReporters {
+				// Of the reporters, those who helped make a ban in the
+				// last day wait: their reports count again a day later.
+				var keys, names []string
+				for n, k := range x.by {
+					if !of(k).chargedAt(r.At) {
+						keys, names = append(keys, k), append(names, x.names[n])
+					}
+				}
+				v.Reporters = len(keys)
+				if len(keys) >= banReporters {
 					x.banned = true
-					x.ruled = &ruling{Key: ofKey, Name: r.Of.Name, At: r.At, By: x.names}
-					for _, k := range x.by {
+					x.ruled = &ruling{Key: ofKey, Name: r.Of.Name, At: r.At, By: names}
+					for _, k := range keys {
 						of(k).charged = append(of(k).charged, r.At)
 					}
-					v.Banned, x.by, x.names = x.ruled.By, nil, nil
+					v.Banned, x.by, x.names = names, nil, nil
 				}
 			}
-			if ofKey != "" {
+			if ofKey != "" && !v.Counts {
 				v.Reporters = len(of(ofKey).by)
 			}
 		}
@@ -193,6 +203,11 @@ func decide(reps []record, f *banFile) judgement {
 	}
 	slices.SortStableFunc(j.add, func(a, b ruling) int { return a.At.Compare(b.At) })
 	return j
+}
+
+// chargedAt reports whether p helped make a ban in the day up to t.
+func (p *tally) chargedAt(t time.Time) bool {
+	return slices.ContainsFunc(p.charged, func(c time.Time) bool { return t.Sub(c) < ruleDay })
 }
 
 // since is ts without the times a day or more before t.

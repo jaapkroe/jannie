@@ -364,15 +364,17 @@ override ADMIN_EXCLUDE := $(if $(filter environment%,$(origin ADMIN_EXCLUDE)),,$
 # address of the owner's ntfy topic and its token (docs/admin.md#notifications);
 # only with them does the unit mount them. Each is a name as podman takes it, a
 # letter or digit and then letters, digits, ., _ or -, so nothing sed or the unit
-# would read as its own.
+# would read as its own: admin-quadlet and admin-install refuse another.
 override ADMIN_NTFY_URL := $(if $(filter environment%,$(origin ADMIN_NTFY_URL)),,$(strip $(ADMIN_NTFY_URL)))
 override ADMIN_NTFY_TOKEN := $(if $(filter environment%,$(origin ADMIN_NTFY_TOKEN)),,$(strip $(ADMIN_NTFY_TOKEN)))
 NAME_CHARS := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z \
 	0 1 2 3 4 5 6 7 8 9 . _ -
 # $(1) without the characters of the list $(2).
 without = $(if $(2),$(call without,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-$(foreach v,ADMIN_NTFY_URL ADMIN_NTFY_TOKEN,$(if $(strip $(word 2,$($(v)))$(filter .% _% -%,$($(v)))$(call without,$($(v)),$(NAME_CHARS))),\
-  $(error $(v)=$($(v)): not the name of a podman secret, letters, digits, ., _ and - (local.mk))))
+ADMIN_NTFY_BAD = $(strip $(foreach v,ADMIN_NTFY_URL ADMIN_NTFY_TOKEN,\
+  $(if $(strip $(word 2,$($(v)))$(filter .% _% -%,$($(v)))$(call without,$($(v)),$(NAME_CHARS))),$(v))))
+ADMIN_NTFY_SAY = echo "make $@: $(firstword $(ADMIN_NTFY_BAD)) is not the name of a podman secret, made of letters, digits, ., _ and - (local.mk)." >&2; exit 2
+ADMIN_NTFY_REFUSE = $(if $(ADMIN_NTFY_BAD),$(ADMIN_NTFY_SAY),:)
 ADMIN_TAG = $(HEAD_REV)-$(STAMP)
 # The SHA-256 of "dev", the password of `make admin-dev`, which serves admin/testdata only.
 ADMIN_DEV_AUTH = ef260e9aa3c673af240d17a2660480361a8e081d1ffeca2a5ed0e3219fc18567
@@ -401,9 +403,11 @@ admin-dev:       ## run the admin from source over admin/testdata on 127.0.0.1:1
 admin-image:     ## build the admin's image (fresh base image), tagged with the commit and the time; its go vet and tests run inside the build
 	podman build -f admin/Containerfile --pull=newer --build-arg GIT_SHA=$(HEAD_REV) -t localhost/jannie-admin:$(ADMIN_TAG) .
 admin-quadlet:   ## show the admin's unit with its settings filled in
+	@$(ADMIN_NTFY_REFUSE)
 	@$(ADMIN_RENDER)
 admin-install:   ## install the admin's unit for your user; needs ADMIN_AUTH in local.mk
 	@$(ADMIN_REFUSE)
+	@$(ADMIN_NTFY_REFUSE)
 	@$(if $(filter extra/%,$(GAME_MKS)),:,echo "make admin-install: no game of extra/ (the overlay) in this checkout, so the admin" \
 	  "mounts the logs of $(GAMES) only (docs/admin.md#deployment)." >&2)
 	install -d $(QUADLET_DIR)

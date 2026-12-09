@@ -52,11 +52,12 @@ func file(lines ...string) *banFile { return parseBans(lines) }
 
 // The rule: two different reporters ban a person, one reporter twice
 // does not; a reporter who helped ban someone counts again only a full
-// day later; a banned reporter does not count; more than ten reports in a
-// day ban the reporter, ten do not; a lift lets old reports go and new
-// ones count; a key the file bans by hand is not added again, nor are the
-// rule's own bans once they are in the file; a report of a person without
-// a key cannot ban. 10 small cases; microseconds.
+// day later, also with a report from before that ban; a banned reporter
+// does not count; more than ten reports in a day ban the reporter, ten do
+// not; a lift lets old reports go and new ones count; a key the file bans
+// by hand is not added again, nor are the rule's own bans once they are
+// in the file; a report of a person without a key cannot ban. 11 small
+// cases; microseconds.
 func TestRule(t *testing.T) {
 	t.Run("two reporters", func(t *testing.T) {
 		j := decide([]record{rep(0, kAnna, kKees), rep(1, kBram, kKees)}, file())
@@ -90,6 +91,26 @@ func TestRule(t *testing.T) {
 		}
 		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kDirk}) {
 			t.Errorf("added %q", keys)
+		}
+	})
+	t.Run("an earlier report waits a day after a ban", func(t *testing.T) {
+		// Anna reports Kees and Lies; Bram's report bans Kees, so Anna's
+		// report of Lies waits a day: Cor's makes no ban of Lies, Cor's
+		// again a day after Kees's ban does, with Anna's.
+		reps := []record{rep(0, kAnna, kKees), rep(1, kAnna, kLies), rep(2, kBram, kKees), rep(3, kCor, kLies), rep(26.5, kCor, kLies)}
+		j := decide(reps[:4], file())
+		if v := j.verdicts[3]; !v.Counts || v.Reporters != 1 || v.Banned != nil {
+			t.Errorf("Cor's with Anna waiting: %+v", v)
+		}
+		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees}) {
+			t.Errorf("added %q", keys)
+		}
+		j = decide(reps, file())
+		if v := j.verdicts[4]; !slices.Equal(v.Banned, []string{"Anna", "Cor"}) {
+			t.Errorf("Cor's a day later: %+v", v)
+		}
+		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kLies}) || !j.add[1].At.Equal(hours(26.5)) {
+			t.Errorf("added %+v", j.add)
 		}
 	})
 	t.Run("a banned reporter", func(t *testing.T) {
@@ -247,12 +268,48 @@ func TestBanFile(t *testing.T) {
 	}
 }
 
-// ntfy: no ntfy-url, no notifier; an address that is no http(s) one, or
-// a token with a space inside, refused without what the file holds in
-// the error; both files trimmed, the token optional; a notice goes as a
-// POST to the topic with the token as a bearer token, its title and tags
-// and its text as the body, and no Click; a refusal of the server is an
-// error. A local HTTP server; milliseconds.
+// A save that fails says so the same each time, without its temporary
+// file's name, and leaves nothing beside; sweep removes a temporary file
+// of save's that is more than a minute old, and no newer one nor another
+// file. Milliseconds.
+func TestBanFileLeftovers(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, bansName, "vol"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := file("key:" + kAnna)
+	e1, e2 := f.save(dir), f.save(dir)
+	if e1 == nil || e2 == nil || e1.Error() != e2.Error() || strings.Contains(e1.Error(), tempPrefix) {
+		t.Errorf("errors %v and %v", e1, e2)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("beside it: %v", entries)
+	}
+	old := time.Now().Add(-2 * time.Minute)
+	for _, name := range []string{tempPrefix + "oud", tempPrefix + "nieuw", "games-oud.jsonl"} {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte("x"), 0o644)
+		if name != tempPrefix+"nieuw" {
+			os.Chtimes(p, old, old)
+		}
+	}
+	sweep(dir)
+	var names []string
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if want := []string{tempPrefix + "nieuw", bansName, "games-oud.jsonl"}; !slices.Equal(names, want) {
+		t.Errorf("after the sweep %v, want %v", names, want)
+	}
+}
+
+// ntfy: no ntfy-url, no notifier; an address that is no https one (http
+// included), or a token with a space inside, refused without what the
+// file holds in the error; both files trimmed, the token optional; a
+// notice goes as a POST to the topic with the token as a bearer token,
+// its title and tags and its text as the body, and no Click; a refusal of
+// the server is an error. A local HTTPS server; milliseconds.
 func TestNtfy(t *testing.T) {
 	dir := t.TempDir()
 	if n, err := loadNtfy(dir, nil); n != nil || err != nil {
@@ -266,7 +323,8 @@ func TestNtfy(t *testing.T) {
 		}
 		return loadNtfy(dir, nil)
 	}
-	for _, bad := range [][2]string{{"geheim-onderwerp", ""}, {"ftp://ntfy.example/geheim", ""}, {"https://ntfy.example/t", "tk_ge heim"}} {
+	for _, bad := range [][2]string{{"geheim-onderwerp", ""}, {"ftp://ntfy.example/geheim", ""}, {"http://ntfy.example/geheim", ""},
+		{"http://ntfy.example/geheim", "tk_proef"}, {"https://ntfy.example/t", "tk_ge heim"}} {
 		if _, err := set(bad[0], bad[1]); err == nil || strings.Contains(err.Error(), "geheim") {
 			t.Errorf("%q: %v", bad, err)
 		}
@@ -279,7 +337,7 @@ func TestNtfy(t *testing.T) {
 	}
 	reqs := make(chan got, 2)
 	status := http.StatusOK
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		reqs <- got{r.Method, r.URL.Path, r.Header.Get("Authorization"), r.Header.Get("Title"), r.Header.Get("Tags"),
 			r.Header.Get("Click"), r.Header.Get("Content-Type"), string(b)}
@@ -290,6 +348,7 @@ func TestNtfy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.client = srv.Client() // trusts the server's certificate
 	m := notice{title: "Melding bij Klaverjas", body: "Bram meldde Kees: grof of beledigend.\nNog niet geweerd: één melder.", tags: "warning"}
 	if err := n.send(m); err != nil {
 		t.Fatal(err)
@@ -376,6 +435,49 @@ func TestWatch(t *testing.T) {
 	again.lookAll()
 	if after, _ := os.ReadFile(filepath.Join(root, "proef", bansName)); !strings.Contains(string(after), "\nkey:"+kKees+"  # automatisch") {
 		t.Errorf("bans.txt after a line went:\n%s", after)
+	}
+}
+
+// The watch tells each report once: a first look that cannot read the ban
+// file tells nothing, and neither does the look that then succeeds; a
+// report added while a look fails, or with the server's prune, which makes
+// the log read again from the start, is told once, at the next look that
+// succeeds. Milliseconds.
+func TestWatchKnown(t *testing.T) {
+	root := logs(t, map[string]string{
+		"proef/games-2026-10.jsonl": line(rep(-20*24, kAnna, kKees)),
+		"proef/games-2026-11.jsonl": line(rep(0, kBram, kLies)),
+	})
+	a := newTestApp(t, root)
+	var told []string
+	a.notify = func(n notice) { told = append(told, n.body) }
+	bans := filepath.Join(root, "proef", bansName)
+	unreadable := func() {
+		if err := os.Mkdir(bans, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		a.lookAll()
+		os.Remove(bans)
+	}
+	unreadable()
+	a.lookAll()
+	if len(told) != 0 {
+		t.Errorf("told of the log's reports: %q", told)
+	}
+	appendLog(t, root, line(rep(1, kCor, kDirk)))
+	unreadable()
+	a.lookAll()
+	a.lookAll()
+	if len(told) != 1 || !strings.HasPrefix(told[0], "Cor meldde Dirk") {
+		t.Errorf("after a look that failed: %q", told)
+	}
+	told = nil
+	appendLog(t, root, line(rep(2, kDirk, kAnna)))
+	os.Remove(filepath.Join(root, "proef", "games-2026-10.jsonl"))
+	a.lookAll()
+	a.lookAll()
+	if len(told) != 1 || !strings.HasPrefix(told[0], "Dirk meldde Anna") {
+		t.Errorf("after the prune: %q", told)
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,17 +19,32 @@ import (
 // the ban rule (rule.go) to all of the game's reports, adds the bans it
 // holds to the game's ban file (bans.go) and tells the owner of each new
 // report, and of each reporter it banned (ntfy.go). The first look at a
-// game tells of nothing: the
-// reports already there count for the rule only. The Meldingen screen and
-// its Weren and Opheffen look first, so they show what the rule holds now.
+// game that succeeds tells of nothing: the reports already there count for
+// the rule only. After that a report is told once, known by its identity,
+// so a look that fails, or a log read again from the start, neither tells
+// one twice nor skips one. The Meldingen screen and its Weren and Opheffen
+// look first, so they show what the rule holds now.
 
 // watch is what the admin keeps of the reports: per game, its reports and
-// how far it read each month file. mu serializes the looks, so the ban
-// files are written one change at a time.
+// how far it read each month file, and the reports it knows. mu
+// serializes the looks, so the ban files are written one change at a
+// time.
 type watch struct {
 	mu     sync.Mutex
 	games  map[string]*watched
-	failed map[string]string // per game, the error last logged
+	known  map[string]map[reportID]bool // per game, the reports of its last look that succeeded
+	failed map[string]string            // per game, the error last logged
+}
+
+// reportID tells a report from the others: its time, table and people.
+type reportID struct {
+	at     int64
+	room   string
+	by, of who
+}
+
+func idOf(r record) reportID {
+	return reportID{r.At.UnixNano(), r.Room, whoOf(r.By), whoOf(r.Of)}
 }
 
 type watched struct {
@@ -95,39 +109,37 @@ func readFrom(f *os.File, offset int64) ([]byte, error) {
 }
 
 // look brings game's reports up to date, applies the rule, adds the bans
-// it holds to the ban file and, past the first look, tells of each new
-// report and of the reporter it banned, if it did. A log or ban file that
-// cannot be read is an error with nothing else, and the reports read
-// meanwhile are read again next time; a ban file that cannot be written
-// is errUnwritable with the rest, and the next look writes the bans again.
-// a.watch.mu must be held.
+// it holds to the ban file and tells of each report it did not know, and
+// of the reporter it banned, if it did; the first look that succeeds
+// knows them all. A log or ban file that cannot be read is an error with
+// nothing else, and the next look reads the log from the start; a ban file
+// that cannot be written is errUnwritable with the rest, and the next look
+// writes the bans again. a.watch.mu must be held.
 func (a *app) look(game string) (*watched, *banFile, judgement, error) {
 	if a.watch.games == nil {
-		a.watch.games, a.watch.failed = map[string]*watched{}, map[string]string{}
+		a.watch.games, a.watch.known = map[string]*watched{}, map[string]map[reportID]bool{}
 	}
 	dir := a.dir(game)
+	sweep(dir)
 	w := a.watch.games[game]
-	first := w == nil
-	if first {
+	delete(a.watch.games, game) // until the look succeeds
+	if w == nil {
 		w = &watched{read: map[string]int64{}}
 	}
-	seen, read := len(w.reports), maps.Clone(w.read)
 	err := w.update(dir)
 	if errors.Is(err, errGone) {
 		a.log.Info("reports: a month file shrank or went, read again", "game", game)
-		w, first, seen, read = &watched{read: map[string]int64{}}, true, 0, map[string]int64{}
+		w = &watched{read: map[string]int64{}}
 		err = w.update(dir)
 	}
 	if err != nil {
-		delete(a.watch.games, game)
+		return nil, nil, judgement{}, err
+	}
+	f, err := readBans(dir)
+	if err != nil {
 		return nil, nil, judgement{}, err
 	}
 	a.watch.games[game] = w
-	f, err := readBans(dir)
-	if err != nil {
-		w.reports, w.read = w.reports[:seen], read
-		return nil, nil, judgement{}, err
-	}
 	j := decide(w.reports, f)
 	if len(j.add) > 0 {
 		for _, b := range j.add {
@@ -139,14 +151,18 @@ func (a *app) look(game string) (*watched, *banFile, judgement, error) {
 			a.log.Info("bans added", "game", game, "bans", len(j.add))
 		}
 	}
-	if !first && a.notify != nil {
-		for i := seen; i < len(w.reports); i++ {
-			a.notify(reportNotice(game, w.reports[i], j.verdicts[i]))
+	known, now := a.watch.known[game], make(map[reportID]bool, len(w.reports))
+	for i, r := range w.reports {
+		id := idOf(r)
+		now[id] = true
+		if known != nil && !known[id] && a.notify != nil {
+			a.notify(reportNotice(game, r, j.verdicts[i]))
 			if j.verdicts[i].Flood {
-				a.notify(floodNotice(game, w.reports[i].By))
+				a.notify(floodNotice(game, r.By))
 			}
 		}
 	}
+	a.watch.known[game] = now
 	return w, f, j, err
 }
 

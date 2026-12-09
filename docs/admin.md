@@ -389,11 +389,10 @@ The admin bans by the reports, per game, in the game's ban file, which
 the game's server reads ([server.md, "The ban file"](server.md#the-ban-file)).
 It looks at every game's log every 10 seconds (`-poll`), reading only what
 the month files gained since, so a ban is in the file within seconds of
-the report, automatically, and holds from the person's next `create` or
-`join` (the server reads the file again within 10 seconds of a change).
-Nobody is removed from a table that plays: whoever no longer wants to
-play with someone blocks them or leaves. The admin and the owner's hand
-are the only writers of the file.
+the report, automatically, and refuses the person at their next `create`
+or `join`, the `join` of a reconnect included (the server reads the file
+again within 10 seconds of a change). The admin and the owner's hand are
+the only writers of the file.
 
 ### The ban rule
 
@@ -427,8 +426,13 @@ de hand` with the name the newest such report gives (`409` "Al geweerd."
 for a key banned already). *Opheffen* takes the key's line out and adds
 the lift line at the end. One look or change at a time: the
 admin reads the file, changes it and replaces it whole, a temporary file
-in the same directory renamed over it, so the server never reads half a
-file. A file it cannot write says so, in Dutch, and in the admin's log.
+in the same directory (`.bans-*`) renamed over it, so the server never
+reads half a file; such a file left by an admin that died while writing
+goes at a look once it is a minute old. A file
+it cannot write says so, in Dutch, and in the admin's log. While the admin
+runs, its page is the way to change the file: an edit by hand at the
+same moment as a look may be lost under the admin's rename
+([deployment.md, "The ban file"](deployment.md#the-ban-file)).
 
 ### Notifications
 
@@ -440,12 +444,15 @@ beledigend."), the reporter's text up to 140 characters, and what became
 of it: "Kees is geweerd, gemeld door Anna en Bram.", "Nog niet geweerd:
 één melder.", or why it does not count. A reporter banned for too many
 reports gets one of its own: "Anna is geweerd: meer dan 10 meldingen op
-een dag." The reports already in the logs when the admin starts are not
-told. A notification has no link: the page is behind the proxy's access
-list anyway.
+een dag." The reports already in a game's log at the admin's first look
+at it are not told; after that each report is told once, known by its
+time, table and people, also when a look fails or the server's prune
+makes the admin read the log again. A notification has no link: the
+page is behind the proxy's access list anyway.
 
 The settings are two podman secrets, mounted at `/run/secrets/ntfy-url`,
-the topic's whole address (`https://ntfy.example/<topic>`), and
+the topic's whole address, https only (`https://ntfy.example/<topic>`:
+the topic's name is a secret too), and
 `/run/secrets/ntfy-token`, an access token (left out: none), each trimmed
 of white space (`-secrets` names another directory). Without `ntfy-url`
 there are no notifications, and the admin's log says so once. Each goes
@@ -472,7 +479,8 @@ port rule ([deployment.md, "Settings"](deployment.md#settings));
 of the `Makefile`, the overlay's included, and with `ADMIN_NTFY_URL` and
 `ADMIN_NTFY_TOKEN`, the names of two podman secrets (in `local.mk` or on
 make's command line, never from the environment; a name podman takes,
-else make refuses), `Secret=<name>,type=mount,target=ntfy-url` and
+else `admin-install` and `admin-quadlet` refuse, and no game's target
+minds), `Secret=<name>,type=mount,target=ntfy-url` and
 `…,target=ntfy-token` ([Notifications](#notifications)). Quadlet turns
 `Environment=` into `--env` arguments of `podman run`, which local users
 can see while it starts the container: hence the token's hash there,
@@ -543,9 +551,8 @@ The admin is a window on the game logs and the machine, and the keeper
 of the ban files, nothing more, so that it keeps working however the
 games are run.
 
-- It does not touch running games: no socket or API of a game server, no
-  removal of anyone from a table, and no button that restarts or deploys;
-  Start gives the commands to copy.
+- It does not touch running games: no socket or API of a game server and
+  no button that restarts or deploys; Start gives the commands to copy.
 - It removes nothing and writes nowhere but the ban files: it never
   writes a log, and removing a person's matches or names is not offered
   (the owner's choice).

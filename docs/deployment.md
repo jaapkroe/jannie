@@ -771,23 +771,29 @@ wifi or a mobile carrier's shared address. In the game log the key is the
 `key` of a report's `of`.
 
 The admin writes it: a ban its rule makes of the reports, within seconds
-of the report, and *Weren* and *Opheffen* on its page *Meldingen*
-([admin.md, "Bans"](admin.md#bans)). Lift a ban there: a line of the
-rule's taken out by hand comes back at the admin's next look. An address
-or range is written by hand. The file belongs to the server's user in the
-volume, so write it with `podman unshare`:
+of the report, and on its page *Meldingen* *Weren*, a key a report names
+banned by hand, and *Opheffen*, a lift ([admin.md, "Bans"](admin.md#bans)).
+While the admin runs, ban and lift a key there: a line of the rule's
+taken out by hand comes back at the admin's next look, and an edit by
+hand that falls in the moment the admin replaces the file (with a new
+ban of its rule) is lost with the old file. An address or range is
+written by hand. The file belongs to the server's user in the volume, so
+write it with `podman unshare`, and look a few seconds later that the
+line is still there:
 
 ```sh
 dir=$(podman volume inspect toepen-games --format '{{.Mountpoint}}')
 echo '198.51.100.0/24  # een netwerk vol nepspelers' | podman unshare tee -a "$dir/bans.txt"
+podman unshare grep -F 198.51.100.0/24 "$dir/bans.txt"   # a few seconds later: still there
 journalctl --user -u toepen-server -n 5            # "bans read", with the count
 ```
 
 The server sees the change within 10 seconds, without a restart: a banned
 key can no longer create or join a table, a banned address no longer
 connects. Someone at a table already plays on until they reconnect.
-Removing a line lifts its ban the same way. Each game has its own file: a
-ban in `toepen-games` does not keep anyone from klaverjas.
+Removing an address's line lifts its ban the same way; a key's ban is
+lifted with *Opheffen*. Each game has its own file: a ban in
+`toepen-games` does not keep anyone from klaverjas.
 
 ## Troubleshooting
 
