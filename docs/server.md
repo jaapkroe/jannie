@@ -29,7 +29,8 @@ The messages on the wire are in [protocol.md](protocol.md).
 `New(Config)` makes the server of one game (`Config.Game`); its `Handler`
 serves `/ws` and `/api/health`. `Config`'s fields are in its doc comment (`server.go`):
 `Fast` scales every delay by 0.05 (tests), `MaxRooms` defaults to 1500,
-`GameLog` is the directory of the game log ("Game log" below).
+`GameLog` is the directory of the game log ("Game log" below), `Notify`
+hears of a block ("Blocking" below).
 
 `/api/health` counts the rooms (`rooms`), the people connected to a seat
 (`players`) and the matches in progress with a person at the table
@@ -543,9 +544,47 @@ back to the lobby. `rtc` passes a description (an offer or an answer, with
 every address found, at most 12000 bytes) from a seat in the call to the
 session it names (`to`), as `rtc` with the sender's session and seat; a
 description for a session that is no longer in the call, or from a seat
-that is not in it, is dropped. `call` and `rtc` share a bucket per seat:
+that is not in it, is dropped, and so is one between two people of a
+block ("Blocking" below). `call` and `rtc` share a bucket per seat:
 10, then 2 a second (more: error `limiet`). The page's side is in
 [frontend.md, "Calling"](frontend.md#calling).
+
+## Blocking
+
+A person at the table blocks another with `block` (`seat`, `on: true`)
+and lifts the block with `on: false` (`block.go`). Only another person
+at the table can be blocked: oneself, a bot, an empty seat and a seat
+its player left get `ongeldig`. A block or its end counts against the
+chat bucket ("Limits" below); the same again changes nothing. Until the
+block is lifted or the room goes:
+
+- Neither gets the other's chat lines, live or in the chat log of a
+  join or reconnect; everyone else gets them, and the table's and the
+  bots' lines reach everyone. In a room without a block a line is
+  encoded once and sent to all, as ever.
+- The blocker's state has the person blocked with `blocked: true`, and
+  each has the other with `call` null, so their pages close the
+  connection between them (call.js's reconcile) and open it again once
+  the block is lifted; to the person blocked the blocker looks as if
+  they hung up. Every other state shows both as before. An `rtc` from
+  one to the other is dropped.
+- Every block and every end of one is a `block` record in the game log
+  ("Game log" below). `Config.Notify`, if set, gets the record of the
+  first block of a person by another in a room, on a goroutine of its
+  own, so the developer can be told.
+
+The page sends the device's key with every `create` and `join`: 16
+random bytes in lowercase hex, kept in `kj.device`
+([frontend.md, "Storage"](frontend.md#storage)), and never in the
+address of `/ws`, which proxies log. The server takes 32 lowercase hex
+digits and nothing else (another value counts as none), and the seat
+keeps it: a reconnect by seat token without one (an old app build) keeps
+the seat's, a reconnect with another brings that one, and a seat taken
+back by name, or taken by a joiner, has the joiner's. The room keeps a
+block by the key and the person (`Table.Person`) of each side, so it
+holds when the person blocked comes back under another name on the same
+device, and for a page without a key while the person keeps the seat.
+Two seats on one device are told apart by their person alone.
 
 ## Apps and versions
 
@@ -593,6 +632,8 @@ Records, each with `t`, the `match` id and `at` (UTC):
   writes its own shape of it from these fields. Klaverjas's has no
   `game`, and always has `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
+  A person's entry, here and in `seat` and `block`, has `key`, the
+  device's key, when the page sent one ([Blocking](#blocking)).
 - `seat`: a seat that changed hands mid-match (`hand`, `player`). When an
   AI takes over for an absent player ([Takeover consent](#takeover-consent)),
   `player` has `bot` `invaller`, `level` `normaal` and that player's name;
@@ -600,6 +641,10 @@ Records, each with `t`, the `match` id and `at` (UTC):
 - `end`: `total`, `winner`.
 - `close`: a room removed before game over (`hand`, `reason`); a match cut
   short by a server restart has neither `end` nor `close`.
+- `block`: a person blocked another (`on` true) or lifted the block
+  ([Blocking](#blocking)): `room`, and `by` and `of`, each `{seat, name,
+  ip, device, key}` (address and device while connected); `match` is ""
+  in the lobby.
 
 A game on the Game API adds its own records with `Table.Log` (toepen:
 `round`); klaverjas writes `hand`, `review` and `feedback`
@@ -654,7 +699,7 @@ WebSocket messages ≤ 16 KiB (a call's session description takes several);
 per connection ≤ 20 messages/s (excess:
 disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
 ≤ 200 characters, 1 per second with burst 5, which a change of the tempo
-counts against too; names 1–20 characters (nothing
+and a `block` count against too; names 1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
 width, look-alike letters or brackets, spaces or invisible characters in
 between): only bots carry it. Names and chat lose control and format

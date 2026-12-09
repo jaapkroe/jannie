@@ -47,22 +47,25 @@ only reads: it touches no running game and changes no log
   shape, is left out rather than the line, and a record of an unknown `t`
   is shown as it is.
 - The table's records carry the statistics: `match`, `seat`, `end` and
-  `close`. `feedback` (`name`, `text`, `hand`, `trick`) is the Feedback
-  screen. Every other record is a game's own and shows in its match's
-  timeline; the Klassement also reads klaverjas's `hand` and toepen's
+  `close`. `feedback` (`name`, `text`, `hand`, `trick`), `block` (`room`,
+  `on`, and the names of `by` and `of`) and `report` are the Feedback
+  screen, a block or report without a match (one in the lobby) too; in a
+  match they show in its timeline. Every other record is a game's own and
+  shows in its match's timeline; the Klassement also reads klaverjas's `hand` and toepen's
   `round` in full ([Klassement](#klassement)).
 - **Rounds.** A match's rounds are its records of the game's own type
   that occurs most in it, the first type on a tie: klaverjas's `hand`,
   toepen's `round`, and likewise for a game that writes one record per
-  round. The table's records and `feedback` are not a game's own.
+  round. The table's records, `feedback`, `block` and `report` are not a
+  game's own.
 - A period selects matches by the `at` of their match record. The files
   read run from that month to the month after the period ends, since a
   match's last records can come after its month.
 - How a match ended: with `end` it is *uitgespeeld*, with `close`
   *verlaten*, with neither *afgebroken of bezig*: cut short by a restart,
   or still in play, which the log alone cannot tell.
-- Its duration runs to `end`, else to its latest record before `close` and
-  feedback, which come after a wait.
+- Its duration runs to `end`, else to its latest record but `close`,
+  feedback, blocks and reports, which come after a wait.
 - Its people are the players without `bot` in the match record and the
   seat records, each name once, case and surrounding space aside. The
   page counts names, never users: a name is typed at will.
@@ -339,7 +342,10 @@ of a match, said so when it has more.
 
 What players wrote, newest first, in full: name, game, date, the round
 and trick it is about if any, and a link to its match; the newest 1,000,
-said so when there is more.
+said so when there is more. Blocks are among them: who blocked whom, or
+lifted the block, with the link to the match, or the table's code for
+one in the lobby (the server's side:
+[server.md, "Blocking"](server.md#blocking)).
 
 ## Deployment
 

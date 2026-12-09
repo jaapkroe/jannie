@@ -25,6 +25,8 @@ type inMsg struct {
 	Cam   *bool           `json:"cam"`  // call: the camera is on
 	To    string          `json:"to"`   // rtc: the call session it is for
 	Desc  *rtcDesc        `json:"desc"` // rtc: the session description (call.go)
+	Key   string          `json:"key"`  // create, join: the device's key (block.go)
+	On    *bool           `json:"on"`   // block: on, or the block lifted
 
 	raw json.RawMessage // the message as it came in: the game reads its own fields (Msg)
 }
@@ -74,6 +76,8 @@ type chatMsg struct {
 	// speech bubble (Table.CoachChat: klaverjas's Juf Jannie in training, a
 	// lesson step or the explanation of a trick).
 	Coach bool `json:"coach,omitempty"`
+
+	from *party // the person who typed it, never sent; nil for the table's and the bots' lines (block.go)
 }
 
 type chatOut struct {
@@ -160,6 +164,7 @@ type playerState struct {
 	Call      *callState `json:"call"`
 	Cards     int        `json:"cards"`
 	Ready     bool       `json:"ready"`
+	Blocked   bool       `json:"blocked,omitempty"` // for this viewer only: they blocked this player (block.go)
 }
 
 // takeoverState is the question to the table: may an AI play the seat the

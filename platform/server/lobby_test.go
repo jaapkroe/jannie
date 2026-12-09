@@ -255,7 +255,7 @@ func TestHostStaysWhileNobodyConnected(t *testing.T) {
 	s, _ := newTestServer(t, func(s *Server) { s.scale = 1 })
 	r := newRoom(s, "HOST")
 	a, b := newClient(s, nil, "10.0.0.1", ""), newClient(s, nil, "10.0.0.2", "")
-	r.seats[0], r.seats[1] = newHuman("Anna"), newHuman("Bert")
+	r.seats[0], r.seats[1] = newHuman("Anna", ""), newHuman("Bert", "")
 	r.setClient(0, a)
 	r.setClient(1, b)
 	r.host = 0

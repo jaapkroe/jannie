@@ -319,7 +319,7 @@ function create({ opts = {}, training = false, start = false, name = '' }) {
   enterRoom('');
   setStarting(start);
   startJoining();
-  net.send({ t: 'create', name, opts, training, start });
+  net.send({ t: 'create', name, opts, training, start, key: deviceKey() });
 }
 
 function join(code) {
@@ -346,7 +346,20 @@ function join(code) {
   setStarting(false);
   startJoining();
   const token = store.get('token.' + code, '');
-  net.send({ t: 'join', code, name, ...(token ? { token } : {}) });
+  net.send({ t: 'join', code, name, key: deviceKey(), ...(token ? { token } : {}) });
+}
+
+// The device's key (kj.device: 16 random bytes in hex), made at the first
+// create or join and sent with every one, never in the address of /ws,
+// which proxies log: the server keeps a block by it, so a block holds when
+// the person blocked comes back under another name (docs/server.md#blocking).
+function deviceKey() {
+  let key = store.get('device', '');
+  if (!/^[0-9a-f]{32}$/.test(key)) {
+    key = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    store.set('device', key);
+  }
+  return key;
 }
 
 // Waits for "joined"; gives the buttons back when the server stays silent.
@@ -394,7 +407,7 @@ function sendLeaveLater() {
   const job = leaveLater;
   if (!job || job.busy) return;
   job.busy = true;
-  net.oneShot([{ t: 'join', code: job.code, name: job.name, token: job.token }, { t: 'leave' }], sent => {
+  net.oneShot([{ t: 'join', code: job.code, name: job.name, token: job.token, key: deviceKey() }, { t: 'leave' }], sent => {
     job.busy = false;
     if (!sent || leaveLater !== job) return;
     leaveLater = null;
@@ -439,7 +452,7 @@ function onOpen() {
   if (inRoom && app.code) {
     joining = true;
     const token = store.get('token.' + app.code, '');
-    net.raw({ t: 'join', code: app.code, name: store.get('name', '') || DEFAULT_NAME, ...(token ? { token } : {}) });
+    net.raw({ t: 'join', code: app.code, name: store.get('name', '') || DEFAULT_NAME, key: deviceKey(), ...(token ? { token } : {}) });
     // Requests that went out over the old connection, before the queued
     // ones go out over this one.
     panels.onReconnect();

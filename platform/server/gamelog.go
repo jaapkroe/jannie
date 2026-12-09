@@ -12,12 +12,13 @@ import (
 
 // gameLog keeps a compact record of every match (docs/server.md#game-log):
 // one JSON line per event in a file per month, games-2026-10.jsonl, in
-// dir. It holds what was dealt and played, the reviews and feedback, and
-// who played (name, address, device), so games can be looked at again,
-// shown as statistics and the engine tuned on them. Lines go through a
-// bounded queue to one writer goroutine: a slow disk never holds up a
-// room, and a full queue drops lines (and says so in the server log)
-// rather than block. The writer keeps gameLogMonths of files (prune).
+// dir. It holds what was dealt and played, the reviews and feedback, who
+// played (name, address, device and the device's key) and who blocked
+// whom, so games can be looked at again, shown as statistics and the
+// engine tuned on them. Lines go through a bounded queue to one writer
+// goroutine: a slow disk never holds up a room, and a full queue drops
+// lines (and says so in the server log) rather than block. The writer
+// keeps gameLogMonths of files (prune).
 type gameLog struct {
 	dir  string
 	log  *slog.Logger
@@ -196,6 +197,18 @@ type logClose struct {
 	At     time.Time `json:"at"`
 	Hand   int       `json:"hand"`
 	Reason string    `json:"reason"`
+}
+
+// logBlock: a person blocked another at the table (on), or lifted the
+// block (block.go). Match is "" in the lobby.
+type logBlock struct {
+	T     string    `json:"t"` // "block"
+	Match string    `json:"match"`
+	At    time.Time `json:"at"`
+	Room  string    `json:"room"`
+	On    bool      `json:"on"`
+	By    LogPlayer `json:"by"`
+	Of    LogPlayer `json:"of"`
 }
 
 // maxDevice is how much of a browser's User-Agent the log keeps.

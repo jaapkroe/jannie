@@ -145,8 +145,8 @@ type player struct {
 }
 
 // record is what the admin reads of a line: the start every record has,
-// and the fields of the table's records (docs/server.md#game-log) and of
-// feedback.
+// and the fields of the table's records (docs/server.md#game-log), of
+// feedback and of a block.
 type record struct {
 	T       string         `json:"t"`
 	Match   string         `json:"match"`
@@ -164,11 +164,19 @@ type record struct {
 	Name    string         `json:"name"`
 	Text    string         `json:"text"`
 	Trick   int            `json:"trick"`
+	On      bool           `json:"on"`
+	By      *player        `json:"by"`
+	Of      *player        `json:"of"`
 }
+
+// noted are the records the Feedback screen lists: what a player wrote,
+// and a person's block or report of another, which a match may have or
+// not (one in the lobby has no match). None is a match's own.
+var noted = map[string]bool{"feedback": true, "block": true, "report": true}
 
 // decoded are the records read in full; of the others, the games' own,
 // the admin needs only their start.
-var decoded = map[string]bool{"match": true, "seat": true, "end": true, "close": true, "feedback": true}
+var decoded = map[string]bool{"match": true, "seat": true, "end": true, "close": true, "feedback": true, "block": true, "report": true}
 
 // read reads a line: in full for the records the admin uses and for a
 // line that does not start as the writers start one, else only its t,
@@ -185,7 +193,7 @@ func read(line []byte) (record, bool) {
 			return r, false
 		}
 	}
-	return r, r.T != "" && r.Match != ""
+	return r, r.T != "" && (r.Match != "" || noted[r.T])
 }
 
 // head reads `{"t":"…","match":"…","at":"…"`.
@@ -227,7 +235,7 @@ type match struct {
 	seats    []player // the seats that changed hands, in order
 	end      *record
 	close    *record
-	last     time.Time // of its latest record but close and feedback, which come after a wait
+	last     time.Time // of its latest record but close and the noted ones, which come after a wait
 	own      []kind    // its records of the game's own types, per type in order of appearance
 	feedback int
 	played   []round // its rounds in full, when load was asked for them
@@ -341,8 +349,8 @@ const standIn = "invaller"
 func fold(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
 // load reads game's matches that started in [from, to), oldest first,
-// and the feedback written in [from, to). With rounds, the records of
-// that type are read in full into each match's played rounds.
+// and the noted records written in [from, to). With rounds, the records
+// of that type are read in full into each match's played rounds.
 func load(dir, game string, from, to time.Time, rounds string) ([]*match, []record, error) {
 	byID := map[string]*match{}
 	var list []*match
@@ -361,7 +369,7 @@ func load(dir, game string, from, to time.Time, rounds string) ([]*match, []reco
 			}
 			return
 		}
-		if r.T == "feedback" && inPeriod {
+		if noted[r.T] && inPeriod {
 			notes = append(notes, r)
 		}
 		m := byID[r.Match]
@@ -369,6 +377,8 @@ func load(dir, game string, from, to time.Time, rounds string) ([]*match, []reco
 			return
 		}
 		switch r.T {
+		case "block", "report":
+			return
 		case "seat":
 			if r.Player != nil {
 				m.seats = append(m.seats, *r.Player)

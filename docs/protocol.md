@@ -18,8 +18,8 @@ table's messages is in [server.md](server.md).
 
 | `t` | Fields | When |
 |---|---|---|
-| `create` | `name`, `opts` (partial ok), `start` bool; a game may read more (klaverjas: `training`) | Home. `start:true` starts at once (quick play vs bots), with you at seat 0; without it the room waits in its lobby and you sit at a random seat, or at seat 0 when `opts` has a seed ([server.md, "Seats and the lobby"](server.md#seats-and-the-lobby)); a game may open the room otherwise ([server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)). `joined` names the seat |
-| `join` | `code`, `name`, `token` (optional) | Join link, code entry, reconnect. A newcomer to a lobby gets a random empty seat |
+| `create` | `name`, `opts` (partial ok), `start` bool, `key`; a game may read more (klaverjas: `training`) | Home. `start:true` starts at once (quick play vs bots), with you at seat 0; without it the room waits in its lobby and you sit at a random seat, or at seat 0 when `opts` has a seed ([server.md, "Seats and the lobby"](server.md#seats-and-the-lobby)); a game may open the room otherwise ([server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)). `joined` names the seat |
+| `join` | `code`, `name`, `token` (optional), `key` | Join link, code entry, reconnect. A newcomer to a lobby gets a random empty seat. `key`, in `create` too: the device's key, 32 lowercase hex digits; another value counts as none ([server.md, "Blocking"](server.md#blocking)) |
 | `sit` | `seat` | Lobby: move to an empty seat |
 | `bot` | `seat`, `id` ("" = random) | Host, lobby: put a bot on an empty seat (or replace a bot) |
 | `unbot` | `seat` | Host, lobby: remove a bot |
@@ -30,6 +30,7 @@ table's messages is in [server.md](server.md).
 | `chat` | `text` | Any time |
 | `call` | `id` (8–32 letters and digits; "" hangs up), `mic` bool, `cam` bool | Any time: join the call, switch the microphone or camera, hang up ([server.md, "Calls"](server.md#calls)). The same again changes nothing |
 | `rtc` | `to` (a session in the call), `desc`: `{type: "offer"\|"answer", sdp}` | In the call: a session description for that session, passed on as `rtc` ([server.md, "Calls"](server.md#calls)) |
+| `block` | `seat`, `on` bool | Any time: block the person at that seat (`true`) or lift your block (`false`); only another person at the table, else `ongeldig` ([server.md, "Blocking"](server.md#blocking)). The same again changes nothing |
 | `rematch` | | Host, phase `gameOver`: new match, same seats and options |
 | `lobby` | | Host, phase `gameOver`: back to the lobby, same code and options ([server.md, "Rematch and back to the lobby"](server.md#rematch-and-back-to-the-lobby)); refused in a room without a lobby |
 | `leave` | | Leave the room |
@@ -55,7 +56,7 @@ and toepen refuses them.
 | `joined` | `code`, `seat`, `token` (store in localStorage under `kj.token.<code>`) |
 | `update` | `seq`, `ev` (event or null), `s` (full state for you) |
 | `chat` | `msg`: `{seat, name, text, ts, bot, sys}` (`sys`: system line, seat -1), and `coach: true` on a line of the game's coach (the bot at `seat`; a lesson step, klaverjas's Juf Jannie), which the client shows as the coach's, not as a speech bubble; other lines have no `coach` |
-| `chatlog` | `msgs`: last 50, sent after `joined` |
+| `chatlog` | `msgs`: last 50, sent after `joined`. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
 | `refused` | `name`: to the host only, someone could not join because the table is full ([server.md, "Joining"](server.md#joining)); no state change, so no `update` |
 | `rtc` | `from` (the sender's session), `seat` (the sender's), `desc` as sent: to the session named only ([server.md, "Calls"](server.md#calls)) |
 | `error` | `code`, `msg` (Dutch, ready to show) |
@@ -158,4 +159,8 @@ Every key above is always present, except `roster` (lobby only). Further:
   match ends).
 - `players[i].call`: `{id, mic, cam}` while that human is in the call
   ([server.md, "Calls"](server.md#calls)), else null; always null for bots
-  and for seats nobody is connected to.
+  and for seats nobody is connected to, and for the person on the other
+  side of a block with you.
+- `players[i].blocked`: `true` for a person you blocked, and absent
+  otherwise: the person blocked does not see it, and sees you as out of
+  the call ([server.md, "Blocking"](server.md#blocking)).

@@ -18,7 +18,7 @@ type overview struct {
 	Finished int            `json:"finished"`
 	Players  int            `json:"players"`  // different names of people
 	Median   int            `json:"median"`   // seconds, of the finished matches
-	Feedback int            `json:"feedback"` // written in the period, as the Feedback screen lists it
+	Feedback int            `json:"feedback"` // written in the period, which the Feedback screen lists
 	Own      int            `json:"own"`      // left out: only the owner's names at the table
 	Devices  map[string]int `json:"devices"`  // people per device type, once per match
 	Games    []*gameStats   `json:"games"`
@@ -64,7 +64,11 @@ func (a *app) overview(games []string, f filter) *overview {
 			gs.Error = a.unreadable(g, err)
 			continue
 		}
-		o.Feedback += len(notes)
+		for _, n := range notes {
+			if n.T == "feedback" {
+				o.Feedback++
+			}
+		}
 		var top []score
 		for _, m := range ms {
 			people := m.people()

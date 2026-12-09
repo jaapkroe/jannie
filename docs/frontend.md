@@ -77,7 +77,10 @@ is in [architecture.md, "What is not generic yet"](architecture.md#what-is-not-g
 
 `localStorage` access wrapped in try/catch (keys prefixed `kj.`, on every
 site). Without `localStorage` the name and seat tokens live in memory for
-the life of the page.
+the life of the page. `kj.device` is the device's key, 16 random bytes in
+hex, made at the first `create` or `join` and sent with every one: the
+server keeps a block by it
+([server.md, "Blocking"](server.md#blocking)).
 
 ## Icons
 

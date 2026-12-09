@@ -551,6 +551,9 @@ func (t *Table) Shared(i cards.Seat) Shared {
 	for k := range s.Players {
 		s.Players[k] = r.playerState(cards.Seat(k))
 	}
+	if len(r.blocks) > 0 {
+		r.hideBlocked(i, s.Players)
+	}
 	if r.phase == phaseLobby {
 		s.Roster = r.roster()
 	}

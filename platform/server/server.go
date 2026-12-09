@@ -40,6 +40,11 @@ type Config struct {
 	// server still speaks with (docs/server.md#apps-and-versions); 0
 	// refuses none.
 	MinAppBuild int
+	// Notify, if set, is told what the developer should hear of at once,
+	// on a goroutine of its own: kind "block" with the game log's record,
+	// the first time a person blocks another in a room
+	// (docs/server.md#blocking).
+	Notify func(kind string, record any)
 }
 
 // Server holds all rooms and connections.

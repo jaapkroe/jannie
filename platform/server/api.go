@@ -210,12 +210,14 @@ type MatchRecord struct {
 }
 
 // LogPlayer is who sits at a seat in the game log: a person with name,
-// address and device, or a bot by persona and level.
+// address, device and the device's key (block.go), or a bot by persona
+// and level.
 type LogPlayer struct {
 	Seat   int    `json:"seat"`
 	Name   string `json:"name"`
 	IP     string `json:"ip,omitempty"`
 	Device string `json:"device,omitempty"`
+	Key    string `json:"key,omitempty"`
 	Bot    string `json:"bot,omitempty"`
 	Level  string `json:"level,omitempty"`
 }

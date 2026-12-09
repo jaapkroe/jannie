@@ -102,6 +102,9 @@ func (r *room) cmdRTC(c *client, i cards.Seat, m *inMsg) {
 		if st.kind != seatHuman || st.client == nil || st.call == nil || st.call.ID != m.To {
 			continue
 		}
+		if r.seatsApart(i, cards.Seat(k)) {
+			return // a block: neither is in the other's call (block.go)
+		}
 		if r.signalled(c, i) {
 			st.client.send(mustJSON(rtcOut{T: "rtc", From: from.ID, Seat: int(i), Desc: d}))
 		}
