@@ -3,7 +3,8 @@
 # only, behind its own token. One volume per game, which it reads, and
 # where it writes the game's ban file, bans.txt; a new game needs
 # `make admin-install` again. With ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN it
-# mounts those podman secrets, for its notifications.
+# mounts those podman secrets, for its notifications; with ADMIN_NTFY_HOST,
+# an ntfy server on this machine, it reaches that name through the host.
 #   restart: systemctl --user restart jannie-admin     logs: journalctl --user -u jannie-admin
 [Unit]
 Description=Jannie beheer, the admin over every game's log

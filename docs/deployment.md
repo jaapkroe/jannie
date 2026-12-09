@@ -118,11 +118,13 @@ server run from source has none either.
 Two more settings of `local.mk` belong to the admin, the hash of its token
 and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)),
 and two more name the podman secrets of its notifications, `ADMIN_NTFY_URL`
-and `ADMIN_NTFY_TOKEN` ([admin.md, "Notifications"](admin.md#notifications)):
+and `ADMIN_NTFY_TOKEN`, with `ADMIN_NTFY_HOST` for an ntfy server on this
+machine ([admin.md, "Notifications"](admin.md#notifications)):
 
 ```make
 ADMIN_NTFY_URL = yannie-ntfy-url
 ADMIN_NTFY_TOKEN = yannie-ntfy-token
+ADMIN_NTFY_HOST = ntfy.example
 ```
 
 ### The source link

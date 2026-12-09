@@ -46,8 +46,9 @@
 #   holds the hash of its token, without which make admin-install refuses;
 #   ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN (local.mk or make's command line,
 #   never the environment) add one line each, which mounts that podman
-#   secret, and change nothing else; admin-install and admin-quadlet refuse
-#   a name that is not a podman secret's, a game's target does not; its
+#   secret, and ADMIN_NTFY_HOST one that maps that name to the host, and
+#   change nothing else; admin-install and admin-quadlet refuse a name that
+#   is not a podman secret's or a host's, a game's target does not; its
 #   port follows the port rule and is no game's; its
 #   Containerfile uses the root's golang image and holds the CA roots;
 #   admin-install warns without a game of the overlay; make
@@ -409,6 +410,7 @@ expect "jannie-admin.container: every game's log, the overlay's too, writable fo
 expect "jannie-admin.container: every placeholder filled in" 0 "$(grep -c '@[A-Z_]*@' "$f" || true)"
 expect "jannie-admin.container: no volume owned by the admin (:U)" 0 "$(grep -c ':U' "$f" || true)"
 expect "jannie-admin.container: no secret without ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN" 0 "$(grep -c '^Secret=' "$f" || true)"
+expect "jannie-admin.container: no host mapped without ADMIN_NTFY_HOST" 0 "$(grep -c '^AddHost=' "$f" || true)"
 if [ -n "$quadlet" ]; then
   if QUADLET_UNIT_DIRS=$admin "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
   expect "jannie-admin: quadlet generator, exit status" 0 "$status"
@@ -423,22 +425,26 @@ if [ -n "$quadlet" ]; then
 fi
 # ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN, the podman secrets of the notifications,
 # in local.mk: the unit gets one line each, which mounts the secret at
-# /run/secrets/ntfy-url and ntfy-token, and nothing else changes.
-printf 'ADMIN_NTFY_URL = proef-ntfy-url \nADMIN_NTFY_TOKEN = proef-ntfy-token\n' > "$repo/local.mk"
+# /run/secrets/ntfy-url and ntfy-token; ADMIN_NTFY_HOST, an ntfy server on
+# this machine, one that maps its name to the host; nothing else changes.
+printf 'ADMIN_NTFY_URL = proef-ntfy-url \nADMIN_NTFY_TOKEN = proef-ntfy-token\nADMIN_NTFY_HOST = ntfy.proef.example\n' > "$repo/local.mk"
 cp "$f" "$tmp/admin-before"
 run admin-install QUADLET_DIR="$admin" ADMIN_AUTH="$hash" 'ADMIN_EXCLUDE=Eigen Naam,Ander'
 expect "make admin-install with ADMIN_NTFY_*, exit status" 0 "$status"
 expect "jannie-admin.container with ADMIN_NTFY_*: the secrets" \
   "Secret=proef-ntfy-url,type=mount,target=ntfy-url|Secret=proef-ntfy-token,type=mount,target=ntfy-token" \
   "$(grep '^Secret=' "$f" | tr '\n' '|' | sed 's/|$//')"
+expect "jannie-admin.container with ADMIN_NTFY_HOST: the host mapped" "AddHost=ntfy.proef.example:host-gateway" \
+  "$(grep '^AddHost=' "$f" || true)"
 expect "jannie-admin.container with ADMIN_NTFY_*: nothing else changed" "" \
-  "$(grep -v '^Secret=' "$f" | diff - "$tmp/admin-before" || true)"
+  "$(grep -v -e '^Secret=' -e '^AddHost=' "$f" | diff - "$tmp/admin-before" || true)"
 if [ -n "$quadlet" ]; then
   if QUADLET_UNIT_DIRS=$admin "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
   expect "jannie-admin with ADMIN_NTFY_*: quadlet generator, exit status" 0 "$status"
   for s in url token; do
     expect "jannie-admin with ADMIN_NTFY_*: the $s mounted" 1 "$(has " --secret proef-ntfy-$s,type=mount,target=ntfy-$s " "$tmp/gen")"
   done
+  expect "jannie-admin with ADMIN_NTFY_HOST: the host mapped" 1 "$(has " --add-host ntfy.proef.example:host-gateway " "$tmp/gen")"
 fi
 # The command line wins over local.mk, an empty value too.
 run admin-quadlet ADMIN_NTFY_URL= ADMIN_NTFY_TOKEN=cli.token_2
@@ -446,10 +452,10 @@ expect "ADMIN_NTFY_* on the command line, over local.mk" 'Secret=cli.token_2,typ
   "$(grep '^Secret=' "$tmp/out" || true)"
 rm "$repo/local.mk"
 # One left in the shell's environment is not the deployment's.
-export ADMIN_NTFY_URL=env-url ADMIN_NTFY_TOKEN=env-token
+export ADMIN_NTFY_URL=env-url ADMIN_NTFY_TOKEN=env-token ADMIN_NTFY_HOST=env-host
 run admin-quadlet
-unset ADMIN_NTFY_URL ADMIN_NTFY_TOKEN
-expect "ADMIN_NTFY_* in the environment: no secret" 0 "$(grep -c -e '^Secret=' -e 'env-' "$tmp/out" || true)"
+unset ADMIN_NTFY_URL ADMIN_NTFY_TOKEN ADMIN_NTFY_HOST
+expect "ADMIN_NTFY_* in the environment: no secret, no host" 0 "$(grep -c -e '^Secret=' -e '^AddHost=' -e 'env-' "$tmp/out" || true)"
 # A name that is not a podman secret's stops admin-install before it writes
 # anything, and admin-quadlet before it shows the unit; a game's target
 # goes on.
@@ -467,6 +473,19 @@ for v in ADMIN_NTFY_URL ADMIN_NTFY_TOKEN; do
 done
 run quadlet GAME=proef
 expect "a bad ADMIN_NTFY_TOKEN in local.mk: make quadlet GAME=proef, exit status" 0 "$status"
+# A host name that is not one stops them alike; a game's target goes on.
+for bad in 'a b' 'a_b' 'a:b' "a'b" 'a|b' 'a/b' '-a' '.a'; do
+  printf 'ADMIN_NTFY_HOST = %s\n' "$bad" > "$repo/local.mk"
+  run admin-install QUADLET_DIR="$tmp/bad-admin" ADMIN_AUTH="$hash"
+  expect "ADMIN_NTFY_HOST=$bad in local.mk, exit status" 2 "$status"
+  expect "ADMIN_NTFY_HOST=$bad in local.mk says so" 1 "$(has "admin-install: ADMIN_NTFY_HOST is not a host name" "$tmp/out")"
+  expect "ADMIN_NTFY_HOST=$bad in local.mk writes nothing" "" "$(cat "$calls"; ls "$tmp/bad-admin" 2>/dev/null)"
+  run admin-quadlet
+  expect "ADMIN_NTFY_HOST=$bad in local.mk: admin-quadlet, exit status" 2 "$status"
+  expect "ADMIN_NTFY_HOST=$bad in local.mk: admin-quadlet shows no unit" 0 "$(grep -c '^\[Container\]' "$tmp/out" || true)"
+done
+run quadlet GAME=proef
+expect "a bad ADMIN_NTFY_HOST in local.mk: make quadlet GAME=proef, exit status" 0 "$status"
 rm "$repo/local.mk"
 run admin-deploy
 expect "make admin-deploy, exit status" 0 "$status"
