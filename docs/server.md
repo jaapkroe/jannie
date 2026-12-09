@@ -231,6 +231,33 @@ wire codes and Dutch names; it imports nothing of the module
 and toepen uses them as they are. A 52-card game brings its own `Card` and
 `Rank`, and shares `Seat` and `Suit`.
 
+### platform/words
+
+The words a name may not hold ("Limits" below): Dutch and English
+profanity, sexual words, insults and slurs, and the Dutch curses with a
+disease (*kanker*, *tering*, *tyfus*, *klere*; not *pest*, which *pesten*,
+the card game, holds), about 150 entries in `list.txt`, chosen for the
+names people type rather than to be complete. Left out on purpose are
+words that are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok,
+*kont*, *slag*) and words for who someone is (*homo*, *gay*), which a name
+may say. An entry is a whole word (`kut`), a stem (`tering*`, so
+*teringlijer*), an ending (`*lul`, so *dikkelul* but not *lullig*) or a
+part anywhere in a word (`*kanker*`); an allowed word (`+negeren`,
+`+kleren`, `+steef`) lifts a hit inside it.
+
+A name is read as a person reads it. Case and accents make no
+difference, nor do look-alike letters (full width, Greek and Cyrillic of
+the same shape, small capitals, superscripts, the mathematical and
+enclosed alphabets), nor digits and symbols written for letters
+(0 o, 1 and the bar i or l, 3 e, 4 and @ a, 5 and $ s, 7 t, 8 b), nor a
+letter repeated (*kaaanker*; a letter an entry writes twice needs two, so
+*mongool* is not *Mongolië*), nor marks and invisible characters inside a
+word. A word spelled out (*k a n k e r*, *k.a.n.k.e.r*) or broken up
+without spaces (*kan-ker*, *kan.ker*) counts from the start of one of its
+parts, so two words side by side ("Dick Anker") never make one. The
+table's "(AI)" check reads letters with the same fold. A check takes about
+a microsecond.
+
 ### Benchmarks
 
 `go test -run '^$' -bench . ./platform/server` measures the table's own
@@ -701,8 +728,13 @@ disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
 ≤ 200 characters, 1 per second with burst 5, which a change of the tempo
 and a `block` count against too; names 1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
-width, look-alike letters or brackets, spaces or invisible characters in
-between): only bots carry it. Names and chat lose control and format
+width, accents, look-alike letters or brackets, spaces or invisible
+characters in between): only bots carry it. A name with a word of
+[platform/words](#platformwords)'s list gets error `naam`, "Kies een
+andere naam.", at `create`, before a room is made, and at `join`, before
+the name is shown anywhere (no system line, no `refused`); it counts as no
+failed join, and a `join` with a valid seat token is not checked again.
+Names and chat lose control and format
 characters (bidi controls, zero-width spaces, soft hyphens, tag characters; a
 zero-width joiner stays between visible characters, as in 👩‍🏫), blank fillers
 (Hangul fillers, the empty Braille pattern) count as spaces, runs of whitespace

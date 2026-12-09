@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"jannie/platform/words"
 )
 
 // Sizes of a sheet.
@@ -65,10 +67,12 @@ var (
 	ErrFull   = errors.New("Deze scorelijst is vol.")
 	ErrNoSuch = errors.New("Dat potje bestaat niet.")
 	ErrShrink = errors.New("Spelers kun je toevoegen of hernoemen, niet weghalen.")
+	ErrWord   = errors.New("Kies een andere naam.") // a name with a word of the table's list
 )
 
 // cleanNames trims names and checks them: 2 to 8, each 1 to 20
-// characters, no two alike.
+// characters, no two alike, and none with a word that the table refuses in
+// a name (platform/words), since everyone with the code sees them.
 func cleanNames(names []string) ([]string, error) {
 	if len(names) < MinPlayers || len(names) > MaxPlayers {
 		return nil, ErrNames
@@ -83,6 +87,9 @@ func cleanNames(names []string) ([]string, error) {
 			if strings.EqualFold(o, n) {
 				return nil, ErrNames
 			}
+		}
+		if words.Offensive(n) {
+			return nil, ErrWord
 		}
 		out[k] = n
 	}

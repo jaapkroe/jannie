@@ -318,6 +318,11 @@ the store.
 app *Nieuw spel* asks at *Met vrienden spelen*, its options also playing
 against AI players: [docs/app.md](app.md#the-page-in-the-app)): the name
 field takes the focus with a soft glow and a toast "Hoe heet je?" says why.
+A name the server refuses (error `naam`,
+[server.md, "Limits"](server.md#limits)) brings the page back home to the
+field the same way, the name selected and the toast "Kies een andere
+naam.", with a join's code kept in the code field for one tap on
+*Meedoen*.
 Opening a join link `/ABCD` goes straight to joining (asks only for a name if
 none is stored and the browser holds no seat token for that room, so a
 reload in a game without a name goes back to the seat). Enter (the keyboard's go key) in the name field joins that

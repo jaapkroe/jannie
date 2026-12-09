@@ -580,12 +580,12 @@ as `/ws`. Client → server, JSON with `t`:
 
 | `t` | fields | who |
 |---|---|---|
-| `new` | `limit` (10, 15), `names` (2–8, each 1–20 characters, no two alike regardless of case) | anyone: makes a sheet, the sender its host |
+| `new` | `limit` (10, 15), `names` (2–8, each 1–20 characters, no two alike regardless of case, none with a word that the table refuses in a name, [docs/server.md, "Limits"](../../docs/server.md#limits): error "Kies een andere naam.") | anyone: makes a sheet, the sender its host |
 | `open` | `code`, `token` (optional) | anyone: watch the sheet; with its token, as its host |
 | `round` | `winner`, `gains`, `passed` (one per player), `stake` (0–30, optional) | host |
 | `edit` | `i` and the fields of `round` | host |
 | `delete` | `i` | host |
-| `names` | `names`: renamed and added players, never fewer (a player's points stay theirs; one added gets 0 in every round so far) | host |
+| `names` | `names`: renamed and added players, never fewer, each as in `new` (a player's points stay theirs; one added gets 0 in every round so far) | host |
 | `limit` | `limit` | host |
 | `restart` | — : a new match, the rounds go, the players and the limit stay | host |
 | `ping` | — | anyone; answered `pong` |

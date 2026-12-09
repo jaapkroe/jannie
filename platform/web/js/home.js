@@ -160,10 +160,18 @@ function saveName() {
 export function currentName() {
   const v = saveName();
   if (v) return v;
+  askName('Hoe heet je?', 'Vul je naam in, dan weten de anderen aan tafel wie je bent.');
+  return '';
+}
+
+// Asks for the name: the field takes the focus and glows, and a toast says
+// why. A name in the field, one the server refused, is selected, so what
+// is typed replaces it.
+export function askName(text, sub = '') {
   E.name.focus();
   E.name.classList.add('ask');
-  toast('Hoe heet je?', { sub: 'Vul je naam in, dan weten de anderen aan tafel wie je bent.' });
-  return '';
+  if (E.name.value) E.name.select();
+  toast(text, { sub });
 }
 
 // Snel spelen and Oefenen are with bots only: they never wait for a name.

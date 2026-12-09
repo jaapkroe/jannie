@@ -5,6 +5,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"jannie/platform/words"
 )
 
 // pacing holds the unscaled delays of one tempo (docs/server.md#pacing).
@@ -32,9 +34,9 @@ const (
 )
 
 // cleanName makes a display name: cleaned as cleanText, at most 20
-// characters, and no fake "(AI)" anywhere (only bots carry it; look-alike
-// letters, brackets, widths and invisible characters in between do not get
-// past it). Nothing visible left becomes "Speler".
+// characters, and no fake "(AI)" anywhere (only bots carry it; accented or
+// look-alike letters, brackets, widths and invisible characters in between
+// do not get past it). Nothing visible left becomes "Speler".
 func cleanName(s string) string {
 	rs := []rune(cleanText(s, 4*maxNameRunes))
 	for {
@@ -223,23 +225,30 @@ func findAI(rs []rune) (from, to int) {
 
 // foldAI maps a character to '(', 'A', 'I' or ')' when it reads as one,
 // to 0 when it is skipped (spaces, dots, joiners, marks) and else to 'x'.
+// The letters are read as words reads them (words.Letter, words.Stroke),
+// and a small l reads as an I too.
 func foldAI(r rune) rune {
 	switch r {
 	case '(', '\uFF08', '\u207D', '\u208D', '\u2768', '\u276A', '\uFE59', '\u2E28', '\u27EE':
 		return '('
 	case ')', '\uFF09', '\u207E', '\u208E', '\u2769', '\u276B', '\uFE5A', '\u2E29', '\u27EF':
 		return ')'
-	case 'A', 'a', '\uFF21', '\uFF41', '\u0391', '\u0410', '\u0430', '\u1D00', '\u1D2C', '\u2090':
-		return 'A'
-	case 'I', 'i', 'l', '|', '\uFF29', '\uFF49', '\uFF4C', '\uFF5C', '\u0399', '\u03B9', '\u0406',
-		'\u0456', '\u04C0', '\u04CF', '\u01C0', '\u0131', '\u026A', '\u2160', '\u2170', '\u1D35',
-		'\u2071', '\u2223':
+	case 'l', '\uFF4C':
 		return 'I'
 	case '.', '\u00B7', zwj, zwnj:
 		return 0
 	}
 	if unicode.IsSpace(r) || unicode.In(r, unicode.Mn, unicode.Me) {
 		return 0
+	}
+	if words.Stroke(r) {
+		return 'I'
+	}
+	switch words.Letter(r) {
+	case 'a':
+		return 'A'
+	case 'i':
+		return 'I'
 	}
 	return 'x'
 }

@@ -1,0 +1,189 @@
+# The words a name at the table may not hold (platform/words,
+# docs/server.md#platformwords): Dutch and English profanity, sexual words,
+# insults and slurs, and the Dutch curses with a disease. Chosen for the
+# names people type, not to be complete, from common knowledge, with the
+# Dutch and English lists of LDNOOBW as a reference ("List of Dirty,
+# Naughty, Obscene, and Otherwise Bad Words",
+# https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words,
+# CC BY 4.0).
+#
+# One entry a line, in lowercase letters a to z:
+#   kut       the whole word only
+#   tering*   a word that starts with it: a stem (teringlijer)
+#   *lul      a word that ends with it (dikkelul)
+#   *kanker*  a word that holds it anywhere (dikkekanker)
+#   +kleren   allowed: a hit that lies inside this word is none (kleren
+#             holds klere*)
+# Each of them also matches the word alone.
+# A letter once matches it repeated too (kaaaanker); a letter twice needs
+# at least two (mongool* is not Mongolië). Left out on purpose: words that
+# are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok, kont,
+# slag, pest, as in pesten, the card game), and words for who someone is
+# (homo, gay, lesbo), which a name may say.
+
+# Dutch: curses with a disease.
+*kanker*
+*kenker*
+tering*
++teering
+*tyfus*
+*tiefus*
+klere*
+kolere*
+pleuris*
+pokke*
++kleren
+
+# Dutch: profanity and sexual words.
+*lul
+kut
+kutje*
+kutkop
+kutzooi
+kutwijf*
+klote
+schijt*
+godverdomme
+*neuk*
+piemel*
+tieten
+geil
+geile
+sperma
+pijpbeurt
+rukker
+anus
+penis
+vagina
+dildo*
+porno*
+*hoer
+hoeren*
+hoertje
+*slet
+sletje*
+snol
+*teef
++steef
+*trut
+takkewijf
+rotwijf
+kontlikker*
+masturb*
+pooier
+verkrachter
+incest
+pedo
+pedofiel*
+
+# Dutch: insults.
+eikel
+klootzak*
+klootviool
+kloothommel
+gatlikker
+hufter*
+rotzak*
+zakkenwasser
+mongool*
+debiel*
+idioot
+imbeciel
+achterlijk*
+spast*
+downie
+
+# Dutch: racist and homophobic slurs.
+*neger*
++negeer
++negeren
+nikker*
+roetmop*
+spleetoog*
+spleetogen
+poepchinees
+kutmarok*
+flikker*
+reetridder*
+travo
+hitler*
+nazi
+kkk
+siegheil
+
+# English: profanity and sexual words.
+*fuck*
+*fvck*
+*phuck*
+fuk
+fck
+shit
+shitty
+shithead*
+shitface
+bullshit
+dipshit
+cunt*
+pussy
+pussies
+*bitch*
+biatch
+*whore
+*slut
+sluts
+slutty
+skank
+twat
+prick
+tosser
+wanker*
+jerkoff
+jackoff
+blowjob*
+handjob*
+cumshot*
+jizz
+milf
+boobs
+titties
+nutsack
+ballsack
+butthole
+buttplug*
+porn*
+rapist
+paedo
+pedophile
+paedophile
+
+# English: insults.
+asshole*
+arsehole*
+dumbass
+dickhead*
+dickface
+cocksucker*
+motherfucker
+bastard
+scumbag
+knobhead
+bollocks
+douchebag
+retard*
+mongoloid
+spaz
+
+# English: racist and homophobic slurs.
+nigger*
+nigga*
+chink
+gook
+kike
+wetback
+raghead
+towelhead
+faggot*
+fag
+tranny
+shemale
+kaffir

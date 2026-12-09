@@ -83,7 +83,9 @@ that seat, or another one (`left` sent and different), also one that comes too l
 `te-veel-spellen`, `herstart` (server restarting; client reconnects after a
 delay), `app-oud` (an app's build older than the server speaks with, sent
 once on its connection before the server closes it:
-[server.md, "Apps and versions"](server.md#apps-and-versions)).
+[server.md, "Apps and versions"](server.md#apps-and-versions)), `naam`
+(`create` or `join` with a name the table refuses, "Kies een andere
+naam.": [server.md, "Limits"](server.md#limits)).
 
 ## Updates and seq
 

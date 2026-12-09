@@ -562,6 +562,16 @@ function onError(m) {
       joining = false;
       home.setBusy(false);
       break;
+    case 'naam': {
+      // A name the server refuses (docs/server.md#limits): back to the name
+      // field, a join's code kept for one tap on Meedoen.
+      const code = app.code;
+      sound.play('error');
+      goHome();
+      if (code) home.setCode(code);
+      home.askName(msg);
+      return;
+    }
     case 'app-oud':
       // An app older than the server still speaks with
       // (docs/server.md#apps-and-versions): home, where the games on the

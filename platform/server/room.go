@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"jannie/platform/cards"
+	"jannie/platform/words"
 )
 
 // The table's phases on the wire; a hand has the game's (Table.SetPhase).
@@ -645,7 +646,14 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 		fail(errUnknown, "Je plaats is overgenomen op een ander apparaat.")
 		return
 	}
+	// A name of the list is refused before anything shows it, and counts
+	// as no failed join: the code was right.
 	name := cleanName(m.Name)
+	if words.Offensive(name) {
+		c.leaveRoom(r)
+		c.sendError(errName, msgName)
+		return
+	}
 	if i := r.reclaimable(name); i != cards.NoSeat {
 		r.reclaim(c, i, key)
 		return

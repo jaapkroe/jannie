@@ -103,6 +103,8 @@ platform/                    what every game shares
                              built for js/wasm, the engine of a game's app (docs/app.md#the-engine)
   persona/                   the personas' identities, shared by every game (bios per game)
   cards/                     the seats and the 32-card deck that klaverjas and toepen share
+  words/                     the words a name may not hold, read through a fold of look-alike letters
+                             that the "(AI)" check shares (docs/server.md#platformwords)
   web/                       the shell every game's site uses, vanilla ES modules (docs/frontend.md)
     css/app.css  css/cards.css
     js/main.js (routing, the websocket, the update queue)  js/util.js  js/panels.js  js/home.js

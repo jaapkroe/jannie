@@ -25,6 +25,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"jannie/platform/words"
 )
 
 // Config configures a Server.
@@ -358,6 +360,12 @@ func (s *Server) switchRoom(c *client, r *room) {
 }
 
 func (s *Server) create(c *client, m *inMsg) {
+	// A name of the list is refused before a room is made
+	// (docs/server.md#limits).
+	if words.Offensive(cleanName(m.Name)) {
+		c.sendError(errName, msgName)
+		return
+	}
 	now := time.Now()
 	ip := c.ip
 	s.mu.Lock()
@@ -440,6 +448,7 @@ const (
 	msgNoRoom      = "Dit spel bestaat niet (meer). Controleer de code."
 	msgRestarting  = "De server wordt herstart. Het lopende spel stopt helaas."
 	msgJoinBlocked = "Te veel mislukte pogingen om mee te doen. Probeer het over een paar minuten opnieuw."
+	msgName        = "Kies een andere naam."
 )
 
 // joinRecord is the failed joins of one client address.

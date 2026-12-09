@@ -99,6 +99,7 @@ platform/        the shared table and web shell
   serve/         what every game's binary shares: flags, HTTP server, dev static handler
   persona/       the bots' names and characters
   cards/         the seats and the 32-card deck the games share
+  words/         the words a name may not hold
   web/           the shell every game's site is built on (js/, css/)
 games/<game>/    everything of one game, in one folder: its Go packages, its site (web/), its
                  settings (<game>.mk), its JS tests and facts for the shared tests (test/) and
