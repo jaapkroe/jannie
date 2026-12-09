@@ -672,9 +672,9 @@ A report:
 - may ban the person reported, or the reporter: the admin reads the
   report records within seconds, applies its ban rule and writes each ban
   in the ban file ("The ban file" below, [admin.md, "Bans"](admin.md#bans)).
-  The server keeps no count of reports and removes nobody from a table: a
-  ban holds from the person's next `create` or `join`, and whoever no
-  longer wants to play with someone blocks them or leaves.
+  The server keeps no count of reports: a ban refuses the person at their
+  next `create` or `join`, the `join` of a reconnect by seat token
+  included.
 
 ## The ban file
 

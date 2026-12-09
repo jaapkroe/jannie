@@ -79,6 +79,6 @@ export async function render(ctx) {
         h('div', { class: 'verdict' }, status(r), r.why ? h('span', { class: 'why', text: r.why }) : null,
           r.of.key && (r.status === 'open' || r.status === 'lifted') ? h('button', { type: 'button', class: 'btn small', text: 'Weren',
             onclick: () => change(ctx, '/api/ban', { game: r.game, key: r.of.key }, `${r.of.name || 'Deze speler'} weren bij ${title(r.game)}?`,
-              `Geweerd: ${r.of.name || 'die speler'} kan vanaf het volgende spel niet meer aan tafel.`) }) : null))))
+              `Geweerd: ${r.of.name || 'die speler'} kan geen tafel meer maken en nergens meer meedoen.`) }) : null))))
       : card(12, null, {}, empty('Geen meldingen', 'Niemand meldde iemand.'))));
 }
