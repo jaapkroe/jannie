@@ -19,21 +19,23 @@ import (
 // the ban rule (rule.go) to all of the game's reports, adds the bans it
 // holds to the game's ban file (bans.go) and tells the owner of each new
 // report, and of each reporter it banned (ntfy.go). The first look at a
-// game that succeeds tells of nothing: the reports already there count for
-// the rule only. After that a report is told once, known by its identity,
-// so a look that fails, or a log read again from the start, neither tells
-// one twice nor skips one. The Meldingen screen and its Weren and Opheffen
-// look first, so they show what the rule holds now.
+// game that succeeds tells only of the reports that came after the
+// admin's first look: those from before count for the rule only. After
+// that a report is told once, known by its identity, so a look that
+// fails, or a log read again from the start, neither tells one twice nor
+// skips one. The Meldingen screen and its Weren and Opheffen look first,
+// so they show what the rule holds now.
 
 // watch is what the admin keeps of the reports: per game, its reports and
 // how far it read each month file, and the reports it knows. mu
 // serializes the looks, so the ban files are written one change at a
 // time.
 type watch struct {
-	mu     sync.Mutex
-	games  map[string]*watched
-	known  map[string]map[reportID]bool // per game, the reports of its last look that succeeded
-	failed map[string]string            // per game, the error last logged
+	mu      sync.Mutex
+	games   map[string]*watched
+	known   map[string]map[reportID]bool // per game, the reports of its last look that succeeded
+	failed  map[string]string            // per game, the error last logged
+	started time.Time                    // the first look's time
 }
 
 // reportID tells a report from the others: its time, table and people.
@@ -111,13 +113,13 @@ func readFrom(f *os.File, offset int64) ([]byte, error) {
 // look brings game's reports up to date, applies the rule, adds the bans
 // it holds to the ban file and tells of each report it did not know, and
 // of the reporter it banned, if it did; the first look that succeeds
-// knows them all. A log or ban file that cannot be read is an error with
+// knows those from before the admin's first look. A log or ban file that cannot be read is an error with
 // nothing else, and the next look reads the log from the start; a ban file
 // that cannot be written is errUnwritable with the rest, and the next look
 // writes the bans again. a.watch.mu must be held.
 func (a *app) look(game string) (*watched, *banFile, judgement, error) {
 	if a.watch.games == nil {
-		a.watch.games, a.watch.known = map[string]*watched{}, map[string]map[reportID]bool{}
+		a.watch.games, a.watch.known, a.watch.started = map[string]*watched{}, map[string]map[reportID]bool{}, a.now()
 	}
 	dir := a.dir(game)
 	sweep(dir)
@@ -155,7 +157,7 @@ func (a *app) look(game string) (*watched, *banFile, judgement, error) {
 	for i, r := range w.reports {
 		id := idOf(r)
 		now[id] = true
-		if known != nil && !known[id] && a.notify != nil {
+		if a.notify != nil && !known[id] && (known != nil || !r.At.Before(a.watch.started)) {
 			a.notify(reportNotice(game, r, j.verdicts[i]))
 			if j.verdicts[i].Flood {
 				a.notify(floodNotice(game, r.By))
@@ -213,8 +215,9 @@ func (a *app) watchFailed(game string, err error) {
 // reportRow is a report as the screen lists it: the record's fields, and
 // its status now: "auto" or "hand" (the person reported is banned by the
 // rule or by hand), "lifted" (a ban of them was lifted after it), "nokey"
-// (they have no key), else "open", with the reporters that count toward a
-// ban now; and why it did not count, if it did not.
+// (they have no key), else "open", with the reporters of the person's
+// open reports and those of them who wait now (judgement.open); and why it
+// did not count, if it did not.
 type reportRow struct {
 	Game      string     `json:"game"`
 	At        time.Time  `json:"at"`
@@ -228,6 +231,7 @@ type reportRow struct {
 	Lines     []chatLine `json:"lines"`
 	Status    string     `json:"status"`
 	Reporters int        `json:"reporters,omitempty"`
+	Waiting   int        `json:"waiting,omitempty"`
 	Why       string     `json:"why,omitempty"`
 }
 
@@ -260,7 +264,7 @@ func (a *app) serveReports(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, files := []reportRow{}, []gameBans{}
+	rows, files, now := []reportRow{}, []gameBans{}, a.now()
 	a.watch.mu.Lock()
 	defer a.watch.mu.Unlock()
 	for _, g := range games {
@@ -287,7 +291,12 @@ func (a *app) serveReports(w http.ResponseWriter, r *http.Request) {
 			case bf.liftedAfter(row.Of.Key, rec.At):
 				row.Status = "lifted"
 			default:
-				row.Status, row.Reporters = "open", j.counting[row.Of.Key]
+				row.Status, row.Reporters = "open", len(j.open[row.Of.Key])
+				for _, until := range j.open[row.Of.Key] {
+					if now.Before(until) {
+						row.Waiting++
+					}
+				}
 			}
 			rows = append(rows, row)
 		}

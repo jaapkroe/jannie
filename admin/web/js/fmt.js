@@ -323,6 +323,14 @@ export const title = game => game.charAt(0).toUpperCase() + game.slice(1);
 const REASONS = { grof: 'grof of beledigend', seksueel: 'seksueel of naakt', bedreigend: 'bedreigend of pesten', anders: 'iets anders' };
 export const reasonText = code => REASONS[code] || code;
 
+// The tag of an open report: the reporters of its person's open reports,
+// and those of them who wait, having helped ban someone in the last 24
+// hours (docs/admin.md#the-ban-rule).
+export function openTag(reporters, waiting = 0) {
+  const n = reporters === 1 ? 'één melder' : `${num(reporters)} melders`;
+  return waiting ? `Open: ${n}, ${num(waiting)} ${waiting === 1 ? 'wacht' : 'wachten'}` : `Open: ${n}`;
+}
+
 // What a game calls a round, one or more: klaverjas's potje, bridge's
 // spel, any other game's ronde.
 const ROUNDS = { klaverjas: ['potje', 'potjes'], bridge: ['spel', 'spellen'] };

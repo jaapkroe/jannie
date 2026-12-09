@@ -2,7 +2,7 @@
 // its ban file, with Opheffen; and every report, newest first, with what
 // became of it and Weren for a person reported who is not banned.
 import { headArt, icon } from '../art.js';
-import { dateTime, num, reasonText, title } from '../fmt.js';
+import { dateTime, num, openTag, reasonText, title } from '../fmt.js';
 import { card, empty, filters, gameTag, h, head, table, toast } from '../ui.js';
 
 // A device key as the screen shows it: its first eight digits.
@@ -17,7 +17,8 @@ const person = p => h('span', { class: 'who' }, h('b', { text: p.name || 'iemand
   p.key ? h('code', { class: 'key', title: p.key, text: short(p.key) }) : h('span', { class: 'key', text: 'geen sleutel' }));
 
 // What became of a report, as a tag: banned (by the rule or by hand),
-// lifted, a person without a key, or the reporters counting so far.
+// lifted, a person without a key, or the reporters of the person's open
+// reports, those who wait apart.
 function status(r) {
   switch (r.status) {
     case 'auto': return h('span', { class: 'tag bad', text: 'Geweerd, automatisch' });
@@ -25,7 +26,8 @@ function status(r) {
     case 'lifted': return h('span', { class: 'tag', text: 'Opgeheven' });
     case 'nokey': return h('span', { class: 'tag', text: 'Geen sleutel' });
   }
-  return h('span', { class: 'tag warn', text: r.reporters === 1 ? 'Open: één melder' : `Open: ${num(r.reporters || 0)} melders` });
+  return h('span', { class: 'tag warn', text: openTag(r.reporters || 0, r.waiting || 0),
+    title: r.waiting ? 'Wie de afgelopen 24 uur al iemand liet weren, wacht: die melding telt mee bij een melding daarna.' : null });
 }
 
 // change asks the admin for a ban or a lift, after the owner confirmed it,
@@ -48,7 +50,7 @@ export async function render(ctx) {
   const bans = out.games.flatMap(g => g.bans.map(b => ({ ...b, game: g.game })));
   const n = out.reports.length;
   return h('div', {}, head(headArt('meldingen'), 'Meldingen',
-    'Wie geweerd is, en wie wie meldde, de nieuwste eerst. Twee verschillende melders weren iemand vanzelf.'),
+    'Wie geweerd is, en wie wie meldde, de nieuwste eerst. Twee verschillende melders weren iemand vanzelf; wie de afgelopen 24 uur al iemand liet weren, wacht.'),
   filters(ctx, { period: false }),
   h('div', { class: 'grid' },
     out.games.filter(g => g.error).map(g => card(12, null, {}, h('p', { class: 'error-line', text: g.error }))),

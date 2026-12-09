@@ -379,9 +379,11 @@ games (no period):
   person reported typed, folded away. Then what became of it: *Geweerd,
   automatisch* or *met de hand*, *Opgeheven* (a ban of the person was
   lifted after it), *Geen sleutel* (the person has no key, an old app),
-  or *Open* with the reporters that count toward a ban so far; and why it
-  did not count, when it did not. A person reported with a key who is not
-  banned has *Weren*, which asks first.
+  or *Open* with the reporters of the person's open reports and, apart,
+  those of them who wait now ("Open: 2 melders, 1 wacht", [The ban
+  rule](#the-ban-rule)); and why it did not count, when it did not. A
+  person reported with a key who is not banned has *Weren*, which asks
+  first.
 
 ## Bans
 
@@ -399,17 +401,26 @@ the only writers of the file.
 Over a game's reports in the order of time, by device key
 ([server.md, "Blocking"](server.md#blocking)):
 
-- Two different reporters, two keys, ban the person reported. One
-  reporter twice is one.
-- A reporter who helped make a ban counts toward no other for 24 hours
-  from the report that made it.
+- A report is open, toward a ban of the person reported, when both
+  people have a key and the keys differ, the reporter is not banned at
+  the time and the person reported is not banned already. A report of a
+  person without a key (an app from before the keys) cannot ban.
+- A ban is decided only when a report comes: it bans the person reported
+  when, with it, two different reporters, two keys, have an open report
+  of that person, and neither waits. One reporter twice is one.
+- A reporter who helped make a ban waits for 24 hours from the report
+  that made it. Their open reports of others wait with them, those from
+  before that ban as well as those made during the 24 hours, and count
+  again at a later report of the same person once the 24 hours are over,
+  not at the moment they end: between reports nothing is decided. The
+  owner hears of every report ([Notifications](#notifications)) and can
+  ban by hand with *Weren*.
+- A reporter who is banned, for too many reports, by hand or by the
+  rule, helps make no ban: their open reports are dropped, and stay
+  dropped after a lift.
 - More than 10 reports by one key within 24 hours ban that reporter
   (10 do not). The report that makes it counts toward no ban of its
   person.
-- A report counts only when both people have a key and the keys differ,
-  the reporter is not banned at the time and the person reported is not
-  banned already. A report of a person without a key (an app from before
-  the keys) cannot ban.
 - Only reports after a key's last lift count, for a ban of that key and
   for that key's own reports: a lift starts its count again. A ban by
   hand holds from the time in its comment, else from the key's last lift,
@@ -442,13 +453,16 @@ Klaverjas* when the report banned, with the tags `warning` or `no_entry`;
 its text says who reported whom and why ("Bram meldde Kees: grof of
 beledigend."), the reporter's text up to 140 characters, and what became
 of it: "Kees is geweerd, gemeld door Anna en Bram.", "Nog niet geweerd:
-één melder.", or why it does not count. A reporter banned for too many
-reports gets one of its own: "Anna is geweerd: meer dan 10 meldingen op
-een dag." The reports already in a game's log at the admin's first look
-at it are not told; after that each report is told once, known by its
-time, table and people, also when a look fails or the server's prune
-makes the admin read the log again. A notification has no link: the
-page is behind the proxy's access list anyway.
+één melder.", with the reporters who wait apart ("Nog niet geweerd: 2
+melders, van wie 1 de afgelopen 24 uur al iemand liet weren."), or why
+it does not count. A reporter banned for too many reports gets one of
+its own: "Anna is geweerd: meer dan 10 meldingen op een dag." The
+reports from before the admin's first look are not told, also when that
+look fails: the first look at a game that succeeds tells only of those
+that came after it. Each report is told once, known by its time, table
+and people, also when a look fails or the server's prune makes the
+admin read the log again. A notification has no link: the page is behind
+the proxy's access list anyway.
 
 The settings are two podman secrets, mounted at `/run/secrets/ntfy-url`,
 the topic's whole address, https only (`https://ntfy.example/<topic>`:

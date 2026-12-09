@@ -156,10 +156,29 @@ func outcome(r record, v verdict) string {
 		return nameOf(r.Of) + " was al geweerd."
 	case v.Why != "":
 		return whyNot(r, v)
-	case v.Reporters == 1:
-		return "Nog niet geweerd: één melder."
 	}
-	return fmt.Sprintf("Nog niet geweerd: %d melders.", v.Reporters)
+	return "Nog niet geweerd: " + melders(v.Reporters, v.Waiting) + "."
+}
+
+// melders says n reporters of open reports, of whom waiting wait, as
+// docs/admin.md#the-ban-rule has it: "2 melders, van wie 1 de afgelopen 24
+// uur al iemand liet weren".
+func melders(n, waiting int) string {
+	s := fmt.Sprintf("%d melders", n)
+	if n == 1 {
+		s = "één melder"
+	}
+	verb := "liet"
+	if waiting > 1 {
+		verb = "lieten"
+	}
+	switch {
+	case waiting == 0:
+		return s
+	case waiting == n:
+		return s + ", die de afgelopen 24 uur al iemand " + verb + " weren"
+	}
+	return fmt.Sprintf("%s, van wie %d de afgelopen 24 uur al iemand %s weren", s, waiting, verb)
 }
 
 // whyNot says why report r did not count toward a ban, "" when it did.
@@ -173,8 +192,6 @@ func whyNot(r record, v verdict) string {
 		return "Telt niet mee: melder en gemelde hebben dezelfde sleutel."
 	case "banned":
 		return "Telt niet mee: " + nameOf(r.By) + " is geweerd."
-	case "charged":
-		return "Telt niet mee: " + nameOf(r.By) + " hielp de afgelopen 24 uur al iemand weren."
 	case "already":
 		return "Telt niet mee: " + nameOf(r.Of) + " was al geweerd."
 	}

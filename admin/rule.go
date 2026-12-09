@@ -8,11 +8,12 @@ import (
 )
 
 // The ban rule (docs/admin.md#the-ban-rule): a person reported by two
-// different reporters is banned, by the device key; a reporter who helped
-// ban someone does not count again for a day; a reporter with more than
-// ten reports in a day is banned themself. The rule reads a game's report
-// records and its ban file only, in the order of time, so it decides the
-// same every time, after a restart too.
+// different reporters is banned, by the device key, when the report that
+// makes two comes; the report of a reporter who helped ban someone in the
+// last day waits, and counts at a report of the same person after that
+// day; a reporter with more than ten reports in a day is banned themself.
+// The rule reads a game's report records and its ban file only, in the
+// order of time, so it decides the same every time, after a restart too.
 
 const (
 	banReporters = 2              // the different reporters that ban a person
@@ -26,7 +27,8 @@ type verdict struct {
 	Why       string   // why it did not: a code of whyNot
 	Banned    []string // it banned the person reported: the reporters' names
 	Flood     bool     // it banned its reporter, for more than floodReports in a day
-	Reporters int      // the reporters counting toward a ban of the person reported, after it (none waiting a day after a ban)
+	Reporters int      // the reporters of the person reported's open reports, after it (tally.open)
+	Waiting   int      // of them, those who wait at its time
 }
 
 // ruling is a ban the rule decided: of key, named name, at the time of the
@@ -52,23 +54,28 @@ func (b ruling) note() string {
 }
 
 // judgement is the rule applied: a verdict per report, the bans it holds
-// that the ban file lacks, and per key the reporters whose reports count
-// toward a ban of it (one who helped make a ban in the last day among
-// them, waiting).
+// that the ban file lacks, and per key with open reports, for each of
+// their reporters, until when that reporter waits.
 type judgement struct {
 	verdicts []verdict
 	add      []ruling
-	counting map[string]int
+	open     map[string][]time.Time
 }
 
 // tally is what the rule keeps of a device key.
 type tally struct {
-	banned  bool
-	ruled   *ruling     // the rule's ban that holds, nil for none or a ban by hand
-	by      []string    // the keys of the reporters counting toward a ban
-	names   []string    // their names
-	filed   []time.Time // their reports since their last lift, of the last day
-	charged []time.Time // when a ban they helped make came
+	banned bool
+	ruled  *ruling     // the rule's ban that holds, nil for none or a ban by hand
+	open   []entry     // the reports of them toward a ban, one per reporter
+	filed  []time.Time // their reports since their last lift, of the last day
+	waits  time.Time   // until when their reports wait: a day after the last ban they helped make
+	lifted time.Time   // their last lift
+}
+
+// entry is an open report: its reporter's key and name, and its time.
+type entry struct {
+	key, name string
+	at        time.Time
 }
 
 // The kinds of event, in their order at one time.
@@ -126,15 +133,23 @@ func decide(reps []record, f *banFile) judgement {
 		}
 		return p
 	}
-	j := judgement{verdicts: make([]verdict, len(reps)), counting: map[string]int{}}
+	// prune drops from p's open reports those that can count no more: of
+	// a reporter banned now, or from before the reporter's last lift.
+	prune := func(p *tally) {
+		p.open = slices.DeleteFunc(p.open, func(e entry) bool {
+			by := of(e.key)
+			return by.banned || e.at.Before(by.lifted)
+		})
+	}
+	j := judgement{verdicts: make([]verdict, len(reps)), open: map[string][]time.Time{}}
 	for _, e := range evs {
 		switch e.kind {
 		case evLift:
 			p := of(e.key)
-			p.banned, p.ruled, p.by, p.names, p.filed = false, nil, nil, nil, nil
+			p.banned, p.ruled, p.open, p.filed, p.lifted = false, nil, nil, nil, e.at
 		case evHand:
 			p := of(e.key)
-			p.banned, p.ruled, p.by, p.names = true, nil, nil, nil
+			p.banned, p.ruled, p.open = true, nil, nil
 		case evReport:
 			r, v := &reps[e.i], &j.verdicts[e.i]
 			byKey, ofKey := keyOf(r.By), keyOf(r.Of)
@@ -144,7 +159,7 @@ func decide(reps []record, f *banFile) judgement {
 				if !by.banned {
 					by.filed = append(since(by.filed, r.At), r.At)
 					if len(by.filed) > floodReports {
-						by.banned, by.by, by.names = true, nil, nil
+						by.banned, by.open = true, nil
 						by.ruled = &ruling{Key: byKey, Name: r.By.Name, At: r.At, Flood: true}
 						v.Flood = true
 					}
@@ -159,36 +174,41 @@ func decide(reps []record, f *banFile) judgement {
 				v.Why = "self"
 			case by.banned:
 				v.Why = "banned"
-			case by.chargedAt(r.At):
-				v.Why = "charged"
 			case of(ofKey).banned:
 				v.Why = "already"
 			default:
+				// The report is open; with those of the person's other
+				// reporters who do not wait now, it may ban.
 				x := of(ofKey)
 				v.Counts = true
-				if !slices.Contains(x.by, byKey) {
-					x.by, x.names = append(x.by, byKey), append(x.names, r.By.Name)
+				prune(x)
+				if !slices.ContainsFunc(x.open, func(o entry) bool { return o.key == byKey }) {
+					x.open = append(x.open, entry{byKey, r.By.Name, r.At})
 				}
-				// Of the reporters, those who helped make a ban in the
-				// last day wait: their reports count again a day later.
 				var keys, names []string
-				for n, k := range x.by {
-					if !of(k).chargedAt(r.At) {
-						keys, names = append(keys, k), append(names, x.names[n])
+				for _, o := range x.open {
+					if !r.At.Before(of(o.key).waits) {
+						keys, names = append(keys, o.key), append(names, o.name)
 					}
 				}
-				v.Reporters = len(keys)
 				if len(keys) >= banReporters {
 					x.banned = true
 					x.ruled = &ruling{Key: ofKey, Name: r.Of.Name, At: r.At, By: names}
 					for _, k := range keys {
-						of(k).charged = append(of(k).charged, r.At)
+						of(k).waits = r.At.Add(ruleDay)
 					}
-					v.Banned, x.by, x.names = names, nil, nil
+					v.Banned, x.open = names, nil
 				}
 			}
-			if ofKey != "" && !v.Counts {
-				v.Reporters = len(of(ofKey).by)
+			if ofKey != "" {
+				x := of(ofKey)
+				prune(x)
+				v.Reporters = len(x.open)
+				for _, o := range x.open {
+					if r.At.Before(of(o.key).waits) {
+						v.Waiting++
+					}
+				}
 			}
 		}
 	}
@@ -197,17 +217,14 @@ func decide(reps []record, f *banFile) judgement {
 		if p.banned && p.ruled != nil && f.banned(k) == nil {
 			j.add = append(j.add, *p.ruled)
 		}
-		if len(p.by) > 0 {
-			j.counting[k] = len(p.by)
+		if prune(p); len(p.open) > 0 {
+			for _, o := range p.open {
+				j.open[k] = append(j.open[k], of(o.key).waits)
+			}
 		}
 	}
 	slices.SortStableFunc(j.add, func(a, b ruling) int { return a.At.Compare(b.At) })
 	return j
-}
-
-// chargedAt reports whether p helped make a ban in the day up to t.
-func (p *tally) chargedAt(t time.Time) bool {
-	return slices.ContainsFunc(p.charged, func(c time.Time) bool { return t.Sub(c) < ruleDay })
 }
 
 // since is ts without the times a day or more before t.

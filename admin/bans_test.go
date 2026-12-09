@@ -51,13 +51,15 @@ func rep(h float64, by, of string) record {
 func file(lines ...string) *banFile { return parseBans(lines) }
 
 // The rule: two different reporters ban a person, one reporter twice
-// does not; a reporter who helped ban someone counts again only a full
-// day later, also with a report from before that ban; a banned reporter
-// does not count; more than ten reports in a day ban the reporter, ten do
-// not; a lift lets old reports go and new ones count; a key the file bans
-// by hand is not added again, nor are the rule's own bans once they are
-// in the file; a report of a person without a key cannot ban. 11 small
-// cases; microseconds.
+// does not; the report of a reporter who helped ban someone in the last
+// day waits and counts at a report of the same person after that day,
+// whether it came before or after that ban, and a later report alone
+// decides; a banned reporter does not count, nor do their open reports
+// from before the ban, also after a lift; more than ten reports in a day
+// ban the reporter, ten do not; a lift lets old reports go and new ones
+// count; a key the file bans by hand is not added again, nor are the
+// rule's own bans once they are in the file; a report of a person without
+// a key cannot ban. 13 small cases; microseconds.
 func TestRule(t *testing.T) {
 	t.Run("two reporters", func(t *testing.T) {
 		j := decide([]record{rep(0, kAnna, kKees), rep(1, kBram, kKees)}, file())
@@ -71,46 +73,69 @@ func TestRule(t *testing.T) {
 	})
 	t.Run("one reporter twice", func(t *testing.T) {
 		j := decide([]record{rep(0, kAnna, kKees), rep(1, kAnna, kKees)}, file())
-		if len(j.add) != 0 || !j.verdicts[1].Counts || j.verdicts[1].Reporters != 1 || j.counting[kKees] != 1 {
+		if len(j.add) != 0 || !j.verdicts[1].Counts || j.verdicts[1].Reporters != 1 || len(j.open[kKees]) != 1 {
 			t.Errorf("%+v", j)
 		}
 	})
-	t.Run("a day after a ban", func(t *testing.T) {
-		j := decide([]record{rep(0, kAnna, kKees), rep(1, kBram, kKees), // Kees banned at 1: Anna and Bram charged
-			rep(2, kAnna, kLies), rep(3, kCor, kLies), // Anna's does not count, Cor's alone does not ban
-			rep(25, kAnna, kDirk), rep(25.5, kCor, kDirk), // 24 h after the charge: Anna counts again, and with Cor bans Dirk
+	t.Run("a waiting report counts at a later one", func(t *testing.T) {
+		j := decide([]record{rep(0, kAnna, kKees), rep(1, kBram, kKees), // Kees banned at 1: Anna and Bram wait till 25
+			rep(2, kAnna, kLies), rep(3, kCor, kLies), // Anna's waits, Cor's alone does not ban
+			rep(25, kAnna, kDirk), rep(25.5, kCor, kDirk), // a day later Anna counts, and with Cor bans Dirk
 		}, file())
-		if v := j.verdicts[2]; v.Counts || v.Why != "charged" {
-			t.Errorf("Anna within the day: %+v", v)
+		if v := j.verdicts[2]; !v.Counts || v.Why != "" || v.Reporters != 1 || v.Waiting != 1 {
+			t.Errorf("Anna's within the day: %+v", v)
 		}
-		if v := j.verdicts[3]; !v.Counts || v.Reporters != 1 || v.Banned != nil {
-			t.Errorf("Cor alone: %+v", v)
+		if v := j.verdicts[3]; !v.Counts || v.Reporters != 2 || v.Waiting != 1 || v.Banned != nil {
+			t.Errorf("Cor's with Anna's waiting: %+v", v)
 		}
-		if v := j.verdicts[4]; !v.Counts {
-			t.Errorf("Anna 24 h later: %+v", v)
+		if v := j.verdicts[4]; !v.Counts || v.Waiting != 0 {
+			t.Errorf("Anna's a day later: %+v", v)
 		}
-		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kDirk}) {
-			t.Errorf("added %q", keys)
+		// No report of Lies came after Anna's day: still open, Anna's
+		// waiting until 25 and Dirk's ban, Cor's until 49.5.
+		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kDirk}) ||
+			!slices.EqualFunc(j.open[kLies], []time.Time{hours(49.5), hours(49.5)}, time.Time.Equal) {
+			t.Errorf("added %q, Lies open %v", keys, j.open[kLies])
 		}
 	})
-	t.Run("an earlier report waits a day after a ban", func(t *testing.T) {
-		// Anna reports Kees and Lies; Bram's report bans Kees, so Anna's
-		// report of Lies waits a day: Cor's makes no ban of Lies, Cor's
-		// again a day after Kees's ban does, with Anna's.
-		reps := []record{rep(0, kAnna, kKees), rep(1, kAnna, kLies), rep(2, kBram, kKees), rep(3, kCor, kLies), rep(26.5, kCor, kLies)}
-		j := decide(reps[:4], file())
-		if v := j.verdicts[3]; !v.Counts || v.Reporters != 1 || v.Banned != nil {
-			t.Errorf("Cor's with Anna waiting: %+v", v)
+	t.Run("a waiting report, before or after the ban", func(t *testing.T) {
+		// Anna's report of Lies comes after Bram's ban of Kees, or before:
+		// either way it waits, and with Cor's a day later bans Lies.
+		for _, reps := range [][]record{
+			{rep(0, kAnna, kKees), rep(1, kBram, kKees), rep(2, kAnna, kLies), rep(30, kCor, kLies)},
+			{rep(0, kAnna, kKees), rep(0, kAnna, kLies), rep(1, kBram, kKees), rep(30, kCor, kLies)},
+		} {
+			j := decide(reps, file())
+			if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kLies}) || !j.add[1].At.Equal(hours(30)) ||
+				!slices.Equal(j.add[1].By, []string{"Anna", "Cor"}) {
+				t.Errorf("added %+v", j.add)
+			}
+			if j = decide(reps[:3], file()); len(j.add) != 1 || !slices.EqualFunc(j.open[kLies], []time.Time{hours(25)}, time.Time.Equal) {
+				t.Errorf("before Cor's: %+v", j)
+			}
 		}
-		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees}) {
-			t.Errorf("added %q", keys)
+	})
+	t.Run("a reporter banned after reporting", func(t *testing.T) {
+		// Anna reports Kees, then is banned: by hand, for too many reports,
+		// or by hand and lifted. Bram's report of Kees makes one reporter.
+		flood := []record{rep(0, kAnna, kKees)}
+		for n := range 10 {
+			flood = append(flood, rep(0.5+float64(n)/100, kAnna, ""))
 		}
-		j = decide(reps, file())
-		if v := j.verdicts[4]; !slices.Equal(v.Banned, []string{"Anna", "Cor"}) {
-			t.Errorf("Cor's a day later: %+v", v)
-		}
-		if keys := addedKeys(j); !slices.Equal(keys, []string{kKees, kLies}) || !j.add[1].At.Equal(hours(26.5)) {
-			t.Errorf("added %+v", j.add)
+		for _, c := range []struct {
+			reps []record
+			f    *banFile
+		}{
+			{[]record{rep(0, kAnna, kKees), rep(2, kBram, kKees)}, file("key:" + kAnna + "  # met de hand 2026-11-10T11:00:00Z: Anna")},
+			{append(flood, rep(2, kBram, kKees)), file()},
+			{[]record{rep(0, kAnna, kKees), rep(2, kBram, kKees)},
+				file("# opgeheven key:" + kAnna + " 2026-11-10T11:30:00Z: met de hand 2026-11-10T11:00:00Z: Anna")},
+		} {
+			j := decide(c.reps, c.f)
+			v := j.verdicts[len(c.reps)-1]
+			if !v.Counts || v.Reporters != 1 || v.Banned != nil || slices.Contains(addedKeys(j), kKees) || len(j.open[kKees]) != 1 {
+				t.Errorf("%+v", j)
+			}
 		}
 	})
 	t.Run("a banned reporter", func(t *testing.T) {
@@ -201,6 +226,30 @@ func TestRule(t *testing.T) {
 			t.Errorf("%+v", j)
 		}
 	})
+}
+
+// A notice's count of an open report's reporters, with those who wait
+// apart: in words, and of Cor's report while Anna's waits. Microseconds.
+func TestMelders(t *testing.T) {
+	for _, c := range []struct {
+		n, waiting int
+		want       string
+	}{
+		{1, 0, "één melder"}, {2, 0, "2 melders"},
+		{1, 1, "één melder, die de afgelopen 24 uur al iemand liet weren"},
+		{2, 1, "2 melders, van wie 1 de afgelopen 24 uur al iemand liet weren"},
+		{3, 2, "3 melders, van wie 2 de afgelopen 24 uur al iemand lieten weren"},
+		{2, 2, "2 melders, die de afgelopen 24 uur al iemand lieten weren"},
+	} {
+		if got := melders(c.n, c.waiting); got != c.want {
+			t.Errorf("%d, %d: %q", c.n, c.waiting, got)
+		}
+	}
+	reps := []record{rep(0, kAnna, kKees), rep(1, kBram, kKees), rep(2, kAnna, kLies), rep(3, kCor, kLies)}
+	j := decide(reps, file())
+	if got, want := outcome(reps[3], j.verdicts[3]), "Nog niet geweerd: 2 melders, van wie 1 de afgelopen 24 uur al iemand liet weren."; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
 }
 
 func addedKeys(j judgement) []string {
@@ -438,11 +487,11 @@ func TestWatch(t *testing.T) {
 	}
 }
 
-// The watch tells each report once: a first look that cannot read the ban
-// file tells nothing, and neither does the look that then succeeds; a
-// report added while a look fails, or with the server's prune, which makes
-// the log read again from the start, is told once, at the next look that
-// succeeds. Milliseconds.
+// The watch tells each report once: after a first look that cannot read
+// the ban file, the look that succeeds tells of the report that came after
+// the first look and of none from before; a report added while a look
+// fails, or with the server's prune, which makes the log read again from
+// the start, is told once, at the next look that succeeds. Milliseconds.
 func TestWatchKnown(t *testing.T) {
 	root := logs(t, map[string]string{
 		"proef/games-2026-10.jsonl": line(rep(-20*24, kAnna, kKees)),
@@ -460,10 +509,12 @@ func TestWatchKnown(t *testing.T) {
 		os.Remove(bans)
 	}
 	unreadable()
+	appendLog(t, root, line(rep(19*24+5, kCor, kBram))) // 29 November 15:00, after the first look (a.now)
 	a.lookAll()
-	if len(told) != 0 {
-		t.Errorf("told of the log's reports: %q", told)
+	if len(told) != 1 || !strings.HasPrefix(told[0], "Cor meldde Bram") {
+		t.Errorf("after a first look that failed: %q", told)
 	}
+	told = nil
 	appendLog(t, root, line(rep(1, kCor, kDirk)))
 	unreadable()
 	a.lookAll()
