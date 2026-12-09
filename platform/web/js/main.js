@@ -21,6 +21,7 @@ const START_HOLD_MS = 2500; // quick play: how long the lobby may stay hidden
 
 let inRoom = false;   // joined a room (rejoin on reconnect)
 let joining = false;  // create/join sent, waiting for "joined"
+let welcome = false;  // "joined" came: the chat log next is the join's
 let starting = false; // created with start: the deal follows the lobby at once
 let queue = [];
 let busy = false;
@@ -497,7 +498,13 @@ function onMessage(m) {
     case 'joined': onJoined(m); break;
     case 'update': if (inRoom) { toCall(m.s); enqueue(m); } break;
     case 'chat': if (inRoom) queueChat(m); break;
-    case 'chatlog': if (inRoom) enqueue(m); break;
+    case 'chatlog':
+      // The one after joined is the join's; any other answers a block or
+      // report of ours (panels.answered), and replaces the lines in turn.
+      if (welcome) welcome = false;
+      else m.answer = panels.answered();
+      if (inRoom) enqueue(m);
+      break;
     case 'refused': if (inRoom) onRefused(m.name); break;
     case 'error': onError(m); break;
     case 'saved': panels.onSaved(m); break;
@@ -513,6 +520,7 @@ function onMessage(m) {
 }
 
 function onJoined(m) {
+  welcome = true;
   const code = String(m.code || '').toUpperCase();
   if (code !== app.code) enterRoom(code);
   // A rejoin: what the table still shows as sent or in flight may never
@@ -602,7 +610,7 @@ function onError(m) {
   // The game frees what it waits for (klaverjas: a rematch, a hand to look
   // back at, a question to the AI, which then shows Opnieuw).
   game.onError?.();
-  panels.onError();
+  panels.onError(m);
   // A refused lobby change: show the options as the server has them again.
   if (app.s?.phase === 'lobby') {
     home.resetLobby();
@@ -683,7 +691,7 @@ async function pump() {
       try {
         if (m.t === 'update') await applyUpdate(m);
         else if (m.t === 'chat') onChat(m.msg);
-        else if (m.t === 'chatlog') panels.chatSet(m.msgs);
+        else if (m.t === 'chatlog') panels.chatSet(m.msgs, m.answer);
         else if (game.queued?.[m.t]) game.queued[m.t](m);
         else if (m.t === 'rejoin') table.resync();
       } catch (e) {

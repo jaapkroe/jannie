@@ -40,19 +40,28 @@ type Mailer struct {
 	game    string
 	path    string
 	log     *slog.Logger
-	timeout time.Duration    // the whole of one mail, from the dial to QUIT
-	perHour int              // mails at most in any hour; more are held back
-	tlsPort int              // the port of TLS from the start (465), else STARTTLS
-	roots   *x509.CertPool   // nil: the system's; tests trust their own
-	now     func() time.Time // tests
+	timeout time.Duration                     // the whole of one mail, from the dial to QUIT
+	perHour int                               // mails at most in any hour; more are held back
+	perIP   int                               // of those at most for one address of the person who blocked or reported
+	tlsPort int                               // the port of TLS from the start (465), else STARTTLS
+	roots   *x509.CertPool                    // nil: the system's; tests trust their own
+	now     func() time.Time                  // tests
+	read    func(name string) ([]byte, error) // os.ReadFile; tests make it fail
 
 	mu      sync.Mutex
 	mtime   time.Time // of the settings as read
 	size    int64
-	set     *settings   // nil: none that can be used
-	said    string      // what the log last said of the settings
-	sent    []time.Time // the mails of the last hour
-	holding bool        // the log said that mails are held back
+	set     *settings       // nil: none that can be used
+	said    string          // what the log last said of the settings
+	sent    []sent          // the mails of the last hour
+	holding bool            // the log said that mails are held back
+	heldIPs map[string]bool // the addresses whose mails the log said are held back
+}
+
+// sent is a mail sent: when, and for whose address.
+type sent struct {
+	at time.Time
+	ip string
 }
 
 // settings are the secret's JSON. Port 0 is 587.
@@ -68,33 +77,37 @@ type settings struct {
 // New is the mailer of game's server, logging to log. It does nothing
 // until the first Notify.
 func New(game string, log *slog.Logger) *Mailer {
-	return &Mailer{game: game, path: settingsPath, log: log, timeout: 10 * time.Second, perHour: 30, tlsPort: 465, now: time.Now}
+	return &Mailer{game: game, path: settingsPath, log: log, timeout: 10 * time.Second, perHour: 30, perIP: 5, tlsPort: 465,
+		now: time.Now, read: os.ReadFile, heldIPs: map[string]bool{}}
 }
 
 // Notify mails the owner of record, the game log's record of kind
 // "report" or "block". It is the server's Config.Notify, called on a
 // goroutine of its own, and takes at most the mailer's timeout (10 s).
-// Without settings, or past 30 mails in an hour, it sends nothing and says
-// so once in the log.
+// Without settings, past 30 mails in an hour, or past 5 of them for the
+// address of the person who blocked or reported, so that one address
+// cannot use up the others' mails, it sends nothing and says so once in
+// the log.
 func (m *Mailer) Notify(kind string, record any) {
-	s := m.take()
+	raw, r, err := decode(record)
+	if err != nil {
+		m.log.Error("mail failed", "kind", kind, "err", err.Error())
+		return
+	}
+	s := m.take(r.By.IP)
 	if s == nil {
 		return
 	}
-	msg, err := message(s, m.game, kind, record, m.now())
-	if err == nil {
-		err = m.send(s, msg)
-	}
-	if err != nil {
+	if err := m.send(s, message(s, m.game, kind, raw, r, m.now())); err != nil {
 		m.log.Error("mail failed", "kind", kind, "err", err.Error())
 		return
 	}
 	m.log.Info("mail sent", "kind", kind)
 }
 
-// take is the settings for one more mail, or nil: no settings, or the
-// hour's mails sent.
-func (m *Mailer) take() *settings {
+// take is the settings for one more mail for address ip, or nil: no
+// settings, or the hour's mails sent, of all or of ip.
+func (m *Mailer) take(ip string) *settings {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := m.settings()
@@ -103,19 +116,35 @@ func (m *Mailer) take() *settings {
 	}
 	now := m.now()
 	k := 0
-	for k < len(m.sent) && now.Sub(m.sent[k]) >= time.Hour {
+	for k < len(m.sent) && now.Sub(m.sent[k].at) >= time.Hour {
 		k++
 	}
 	m.sent = m.sent[k:]
-	if len(m.sent) >= m.perHour {
+	per := map[string]int{}
+	for _, x := range m.sent {
+		per[x.ip]++
+	}
+	for held := range m.heldIPs {
+		if per[held] < m.perIP {
+			delete(m.heldIPs, held)
+		}
+	}
+	switch {
+	case len(m.sent) >= m.perHour:
 		if !m.holding {
 			m.log.Warn("mail held back: the reports and blocks are in the game log", "per_hour", m.perHour)
 		}
 		m.holding = true
 		return nil
+	case per[ip] >= m.perIP:
+		if !m.heldIPs[ip] {
+			m.log.Warn("mail held back for an address: its reports and blocks are in the game log", "ip", ip, "per_hour", m.perIP)
+		}
+		m.heldIPs[ip] = true
+		return nil
 	}
 	m.holding = false
-	m.sent = append(m.sent, now)
+	m.sent = append(m.sent, sent{now, ip})
 	return s
 }
 
@@ -135,12 +164,14 @@ func (m *Mailer) settings() *settings {
 	case fi.ModTime().Equal(m.mtime) && fi.Size() == m.size:
 		return m.set
 	}
-	m.mtime, m.size, m.set, m.said = fi.ModTime(), fi.Size(), nil, ""
-	data, err := os.ReadFile(m.path)
+	data, err := m.read(m.path)
 	if err != nil {
+		// Read again at the next mail, as the time and size are not kept.
+		m.set = nil
 		m.say("unreadable", slog.LevelError, "mail: cannot read the settings", "err", err.Error())
 		return nil
 	}
+	m.mtime, m.size, m.set, m.said = fi.ModTime(), fi.Size(), nil, ""
 	var s settings
 	if err := json.Unmarshal(data, &s); err != nil {
 		// The error may quote the file: only that it is no such JSON.
@@ -269,18 +300,21 @@ type record struct {
 	} `json:"lines"`
 }
 
-// message is the mail of a record of kind, "report" or "block", of game,
-// written at now: the headers, and as its body the record in Dutch lines
-// followed by its JSON, quoted-printable.
-func message(s *settings, game, kind string, rec any, now time.Time) ([]byte, error) {
-	raw, err := json.MarshalIndent(rec, "", "  ")
-	if err != nil {
-		return nil, err
-	}
+// decode is the JSON of rec, a record of the game log, indented, and what
+// a mail reads of it.
+func decode(rec any) ([]byte, record, error) {
 	var r record
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, err
+	raw, err := json.MarshalIndent(rec, "", "  ")
+	if err == nil {
+		err = json.Unmarshal(raw, &r)
 	}
+	return raw, r, err
+}
+
+// message is the mail of r, decoded from raw, a record of kind, "report" or
+// "block", of game, written at now: the headers, and as its body the
+// record in Dutch lines followed by its JSON, quoted-printable.
+func message(s *settings, game, kind string, raw []byte, r record, now time.Time) []byte {
 	var body strings.Builder
 	where := "in de lobby"
 	if r.Match != "" {
@@ -352,7 +386,7 @@ func message(s *settings, game, kind string, rec any, now time.Time) ([]byte, er
 	qp := quotedprintable.NewWriter(&b)
 	qp.Write([]byte(strings.ReplaceAll(body.String(), "\n", "\r\n")))
 	qp.Close()
-	return b.Bytes(), nil
+	return b.Bytes()
 }
 
 // writePerson writes a person of a record: a line with the name and seat,

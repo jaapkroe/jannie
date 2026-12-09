@@ -50,11 +50,6 @@ func (st *seat) party() party { return party{key: st.key, person: st.person} }
 // block is one person's block of another.
 type block struct{ by, of party }
 
-// blockOf is the block of the person at seat k by the person at seat i.
-func (r *room) blockOf(i, k cards.Seat) block {
-	return newBlock(r.seats[i].party(), r.seats[k].party())
-}
-
 // newBlock is the block of of by by. Two seats on one device are told
 // apart by their person alone.
 func newBlock(by, of party) block {
@@ -117,30 +112,27 @@ func (r *room) chatFor(i cards.Seat) []chatMsg {
 	return out
 }
 
-// cmdBlock blocks the person at m.Seat (on) or lifts the block. Only
-// another person at the table can be blocked; a block or its end counts
-// against the chat bucket.
+// cmdBlock blocks the person m names (on) or lifts the block: the person
+// at m.Seat called m.Name, or the writer of the chat line of m.TS
+// (target). A block or its end takes a token of the seat's own bucket;
+// the same again changes nothing and is free. The blocker gets the state
+// and then the chat log as they see it now, so the page shows what the
+// server sends them.
 func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
-	k, ok := r.seatArg(m)
-	switch {
-	case !ok:
-		c.sendError(errInvalid, "Die plaats bestaat niet.")
-		return
-	case m.On == nil:
+	if m.On == nil {
 		c.sendError(errInvalid, "Dat bericht begrijp ik niet.")
 		return
-	case k == i:
-		c.sendError(errInvalid, "Jezelf blokkeren kan niet.")
-		return
-	case r.seats[k].kind != seatHuman:
-		c.sendError(errInvalid, "Alleen mensen aan tafel kun je blokkeren.")
+	}
+	of, why := r.target(i, m, "blokkeren")
+	if why != "" {
+		c.sendError(errInvalid, why)
 		return
 	}
-	b := r.blockOf(i, k)
+	b := newBlock(r.seats[i].party(), of.party)
 	if slices.ContainsFunc(r.blocks, sameBlock(b)) == *m.On {
 		return
 	}
-	if !r.seats[i].chat.take(time.Now()) {
+	if !r.seats[i].blocking.take(time.Now()) {
 		c.sendError(errLimit, "Even rustig aan: probeer het over een paar seconden opnieuw.")
 		return
 	}
@@ -149,12 +141,108 @@ func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
 	} else {
 		r.blocks = slices.DeleteFunc(r.blocks, sameBlock(b))
 	}
-	rec := r.blockRecord(r.logPerson(i), r.logPerson(k), *m.On)
+	rec := r.blockRecord(r.lastSeen(i), of.who, *m.On)
 	r.srv.games.write(rec)
-	if *m.On && r.tell(b) {
+	if *m.On && r.tell("block", b) {
 		r.notify("block", rec)
 	}
 	r.emitState()
+	r.sendChatlog(c, i)
+}
+
+// target is the person a block or a report is about.
+type target struct {
+	who   LogPlayer // as a record names them, with their last connection
+	party party
+	lines []logLine // the last they typed in the room
+	left  bool      // they left the room
+}
+
+// target finds whom the person at seat i blocks or reports (verb, for the
+// refusal): with m.TS, the writer of the line of the room's chat log at
+// m.Seat, m.Name and m.TS, wherever they sit now or among the last to
+// leave (findParty); without, or when that line is no longer in the log,
+// the person at m.Seat called m.Name, else the last of that name to leave
+// from that seat. The text says why there is no one.
+func (r *room) target(i cards.Seat, m *inMsg, verb string) (target, string) {
+	if m.Seat == nil || *m.Seat < 0 || *m.Seat >= len(r.seats) {
+		return target{}, "Die plaats bestaat niet."
+	}
+	k := cards.Seat(*m.Seat)
+	if m.TS != 0 {
+		for _, l := range slices.Backward(r.chat) {
+			if l.TS == m.TS && l.Seat == int(k) && l.Name == m.Name {
+				if l.from == nil {
+					return target{}, "Alleen mensen aan tafel kun je " + verb + "."
+				}
+				return r.findParty(i, *l.from, verb)
+			}
+		}
+	}
+	switch st := &r.seats[k]; {
+	case st.kind == seatHuman && st.name == m.Name:
+		if k == i {
+			return target{}, "Jezelf " + verb + " kan niet."
+		}
+		return r.seated(k), ""
+	case st.kind == seatBot && r.displayName(k) == m.Name:
+		return target{}, "Alleen mensen aan tafel kun je " + verb + "."
+	}
+	for _, d := range slices.Backward(r.departed) {
+		if d.who.Seat == int(k) && d.who.Name == m.Name {
+			return d.target(), ""
+		}
+	}
+	return target{}, "Die speler zit daar niet meer."
+}
+
+// findParty finds the person p for the person at seat i: by the person,
+// at a seat (wherever they moved in the lobby) or among the last to leave,
+// else by the device key, back under another name. A key the two share is
+// no clue: two seats on one device are told apart by their person alone.
+func (r *room) findParty(i cards.Seat, p party, verb string) (target, string) {
+	me := r.seats[i].party()
+	if p.person == me.person {
+		return target{}, "Jezelf " + verb + " kan niet."
+	}
+	if p.key == me.key {
+		p.key = ""
+	}
+	for _, same := range []func(party) bool{
+		func(x party) bool { return x.person == p.person },
+		func(x party) bool { return p.key != "" && x.key == p.key },
+	} {
+		for k := range r.seats {
+			if st := &r.seats[k]; st.kind == seatHuman && same(st.party()) {
+				return r.seated(cards.Seat(k)), ""
+			}
+		}
+		for _, d := range slices.Backward(r.departed) {
+			if same(d.party) {
+				return d.target(), ""
+			}
+		}
+	}
+	return target{}, "Die speler is niet meer te vinden."
+}
+
+// seated is the person at seat k as a target.
+func (r *room) seated(k cards.Seat) target {
+	p := r.seats[k].party()
+	return target{who: r.lastSeen(k), party: p, lines: r.linesOf(p)}
+}
+
+// sendChatlog sends c the room's chat log as the person at seat i gets
+// it: after joined, and after a block, its end and a report.
+func (r *room) sendChatlog(c *client, i cards.Seat) {
+	msgs := r.chat
+	if len(r.blocks) > 0 {
+		msgs = r.chatFor(i)
+	}
+	if msgs == nil {
+		msgs = []chatMsg{}
+	}
+	c.send(mustJSON(chatlogMsg{T: "chatlog", Msgs: msgs}))
 }
 
 // blockRecord is the game log's record of a block of of by by (on), or of
@@ -172,14 +260,22 @@ func (r *room) matchOrLobby() string {
 	return r.matchID
 }
 
-// tell reports whether Config.Notify is yet to hear of block b, the first
-// block of a person by another in the room, and from now on counts it as
-// heard of.
-func (r *room) tell(b block) bool {
-	if r.srv.cfg.Notify == nil || slices.ContainsFunc(r.told, sameBlock(b)) {
+// notice is what Config.Notify heard of: a block or a report (kind) of
+// one person by another (b).
+type notice struct {
+	kind string
+	b    block
+}
+
+// tell reports whether Config.Notify is yet to hear of the block or
+// report (kind) of b's two people, the first of its kind of one by the
+// other in the room, and from now on counts it as heard of.
+func (r *room) tell(kind string, b block) bool {
+	same := sameBlock(b)
+	if r.srv.cfg.Notify == nil || slices.ContainsFunc(r.told, func(n notice) bool { return n.kind == kind && same(n.b) }) {
 		return false
 	}
-	r.told = append(r.told, b)
+	r.told = append(r.told, notice{kind, b})
 	return true
 }
 

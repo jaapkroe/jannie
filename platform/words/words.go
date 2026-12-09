@@ -35,7 +35,8 @@ type part struct {
 // letters is a word. A chain of them counts as well, read from the start
 // of one of its parts: runs with no whitespace between them (kan-ker,
 // k.a.n.k.e.r, kan😀ker) and single letters apart (k a n k e r), so that
-// two words side by side ("Dick Anker") do not make one.
+// two words side by side ("Dick Anker") do not make one; only an entry
+// of words in a row reads across spaces (Sieg Heil).
 func Offensive(name string) bool {
 	// ms has each letter as the set of letters it reads as; parts the runs.
 	var mbuf [maxLetters]uint32
@@ -63,7 +64,19 @@ func Offensive(name string) bool {
 	l := theList()
 	for _, p := range parts {
 		w := ms[p.from:p.to]
-		if l.hit(w, 1, 1<<len(w), true) {
+		if l.hit(&l.first, w, 1, 1<<len(w), true, false) {
+			return true
+		}
+	}
+	// The words in a row of an entry with a space (sieg heil): from the
+	// start of a part to the end of one, across anything between.
+	if len(parts) > 0 {
+		var starts, ends uint64
+		for _, p := range parts {
+			starts |= 1 << p.from
+			ends |= 1 << p.to
+		}
+		if l.hit(&l.spans, ms, starts, ends, false, true) {
 			return true
 		}
 	}
@@ -79,7 +92,7 @@ func Offensive(name string) bool {
 				starts |= 1 << (p.from - from)
 				ends |= 1 << (p.to - from)
 			}
-			if l.hit(ms[from:parts[j-1].to], starts, ends, false) {
+			if l.hit(&l.first, ms[from:parts[j-1].to], starts, ends, false, true) {
 				return true
 			}
 		}
@@ -136,11 +149,14 @@ type entry struct {
 	atEnd   bool // only to the end of a word: the whole word and an ending
 }
 
-// list is list.txt read: its entries by their first letter, and the
-// allowed words.
+// list is list.txt read: its entries by their first letter, those of
+// words in a row apart (spans), and the allowed words, those allowed only
+// where written in parts apart (allowChain).
 type list struct {
-	first [26][]entry
-	allow [][]run
+	first      [26][]entry
+	spans      [26][]entry
+	allow      [][]run
+	allowChain [][]run
 }
 
 // theList reads list.txt when a name is first checked.
@@ -167,41 +183,57 @@ func parse(text string) (*list, error) {
 		if allowed && (!e.atStart || !e.atEnd) {
 			return nil, fmt.Errorf("line %d: an allowed word has no *", n+1)
 		}
+		// A space between the words of an entry, a hyphen between the parts
+		// of an allowed word.
+		span, chain, gap := false, false, true
 		for _, c := range word {
-			if c < 'a' || c > 'z' {
+			switch {
+			case c == ' ' && !allowed || c == '-' && allowed:
+				if gap {
+					return nil, fmt.Errorf("line %d: %q has a space or hyphen out of place", n+1, word)
+				}
+				span, chain, gap = span || c == ' ', chain || c == '-', true
+				continue
+			case c < 'a' || c > 'z':
 				return nil, fmt.Errorf("line %d: %q is not a to z", n+1, word)
 			}
+			gap = false
 			if k := len(e.runs) - 1; k >= 0 && e.runs[k].bit == bit(c) {
 				e.runs[k].n++
 			} else {
 				e.runs = append(e.runs, run{bit(c), 1})
 			}
 		}
-		if len(e.runs) == 0 {
-			return nil, fmt.Errorf("line %d: no word", n+1)
+		if len(e.runs) == 0 || gap {
+			return nil, fmt.Errorf("line %d: no word, or a space or hyphen at its end", n+1)
 		}
-		if allowed {
+		switch k := word[0] - 'a'; {
+		case chain:
+			l.allowChain = append(l.allowChain, e.runs)
+		case allowed:
 			l.allow = append(l.allow, e.runs)
-		} else {
-			k := word[0] - 'a'
+		case span:
+			l.spans[k] = append(l.spans[k], e)
+		default:
 			l.first[k] = append(l.first[k], e)
 		}
 	}
 	return l, nil
 }
 
-// hit reports whether an entry matches in w, a word or a chain: from a
-// start in starts, or with inner from inside a word too where the entry
-// lets it; to an end in ends where the entry asks for one. A match inside
-// an allowed word is none.
-func (l *list) hit(w []uint32, starts, ends uint64, inner bool) bool {
+// hit reports whether an entry of first matches in w, a word or a chain
+// (chain) or the whole name: from a start in starts, or with inner from
+// inside a word too where the entry lets it; to an end in ends where the
+// entry asks for one. A match inside an allowed word is none, and in a
+// chain or the whole name neither is one inside a word allowed in parts.
+func (l *list) hit(first *[26][]entry, w []uint32, starts, ends uint64, inner, chain bool) bool {
 	for s := range w {
 		atStart := starts&(1<<s) != 0
 		if !atStart && !inner {
 			continue
 		}
 		for m := w[s]; m != 0; m &= m - 1 {
-			for _, e := range l.first[bits.TrailingZeros32(m)] {
+			for _, e := range first[bits.TrailingZeros32(m)] {
 				if e.atStart && !atStart {
 					continue
 				}
@@ -209,7 +241,8 @@ func (l *list) hit(w []uint32, starts, ends uint64, inner bool) bool {
 				if e.atEnd {
 					want = ends
 				}
-				if end := match(e.runs, w, s, want); end >= 0 && !l.allowed(w, s, end) {
+				if end := match(e.runs, w, s, want); end >= 0 && !l.allowed(l.allow, w, s, end) &&
+					!(chain && l.allowed(l.allowChain, w, s, end)) {
 					return true
 				}
 			}
@@ -218,9 +251,9 @@ func (l *list) hit(w []uint32, starts, ends uint64, inner bool) bool {
 	return false
 }
 
-// allowed reports whether w[s:end] lies inside an allowed word.
-func (l *list) allowed(w []uint32, s, end int) bool {
-	for _, a := range l.allow {
+// allowed reports whether w[s:end] lies inside a word of allow.
+func (l *list) allowed(allow [][]run, w []uint32, s, end int) bool {
+	for _, a := range allow {
 		for t := 0; t <= s; t++ {
 			if match(a, w, t, ^uint64(0)<<end) >= 0 {
 				return true

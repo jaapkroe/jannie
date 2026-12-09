@@ -14,12 +14,16 @@
 #   *kanker*  a word that holds it anywhere (dikkekanker)
 #   +kleren   allowed: a hit that lies inside this word is none (kleren
 #             holds klere*)
+#   sieg heil words in a row, also with spaces between (Sieg Heil)
+#   +kan-kerkhof  allowed only where it is written in parts, as a double
+#             surname is (Kan-Kerkhof); as one word it is not (Kankerkhof)
 # Each of them also matches the word alone.
 # A letter once matches it repeated too (kaaaanker); a letter twice needs
 # at least two (mongool* is not Mongolië). Left out on purpose: words that
-# are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok, kont,
-# slag, pest, as in pesten, the card game), and words for who someone is
-# (homo, gay, lesbo), which a name may say.
+# are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok, Prick,
+# kont, slag, pest, as in pesten, the card game), and words for who
+# someone is (homo, gay, lesbo), which a name may say. porn is a whole
+# word only, for the Thai names Pornthip and Pornchai.
 
 # Dutch: curses with a disease.
 *kanker*
@@ -33,6 +37,7 @@ kolere*
 pleuris*
 pokke*
 +kleren
++kan-kerkhof
 
 # Dutch: profanity and sexual words.
 *lul
@@ -43,7 +48,7 @@ kutzooi
 kutwijf*
 klote
 schijt*
-godverdomme
+godver*
 *neuk*
 piemel*
 tieten
@@ -97,6 +102,7 @@ downie
 *neger*
 +negeer
 +negeren
++schwarzenegger
 nikker*
 roetmop*
 spleetoog*
@@ -109,7 +115,7 @@ travo
 hitler*
 nazi
 kkk
-siegheil
+sieg heil
 
 # English: profanity and sexual words.
 *fuck*
@@ -134,7 +140,6 @@ sluts
 slutty
 skank
 twat
-prick
 tosser
 wanker*
 jerkoff
@@ -150,7 +155,9 @@ nutsack
 ballsack
 butthole
 buttplug*
-porn*
+porn
+pornstar*
+pornhub
 rapist
 paedo
 pedophile

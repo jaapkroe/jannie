@@ -536,23 +536,37 @@ export function onSaved() {
   feedbackWait = null;
 }
 
-// The server refused something: feedback can be sent again (the game
-// frees what it waits for itself, game.onError).
-export function onError() {
+// The server refused something (error m): feedback can be sent again (the
+// game frees what it waits for itself, game.onError), and a refused block
+// or report, the oldest pending, is undone: the person shows again, and
+// the error's toast says why instead of the toast of a block.
+export function onError(m) {
   feedbackWait?.failed();
   feedbackWait = null;
+  if (pending.length && (m?.code === 'ongeldig' || m?.code === 'limiet')) {
+    pending.shift().release();
+    chatRefresh();
+  }
 }
 
 // The connection is back, the join just sent and what was queued while
 // offline not yet: that goes out next, over this connection, and is
 // answered. Feedback sent over the old connection may never have arrived,
-// or its "saved" went there: the button works again. (What the game asked
-// over the old connection, it asks again itself: game.onReconnect.)
+// or its "saved" went there: the button works again. A block or report
+// sent over it is released without a toast: the state and the join's
+// chat log say whether it holds. (What the game asked over the old
+// connection, it asks again itself: game.onReconnect.)
 export function onReconnect() {
   if (feedbackWait?.sent) {
     feedbackWait.failed();
     feedbackWait = null;
   } else if (feedbackWait) feedbackWait.sent = true;
+  const gone = pending.filter(a => a.sent);
+  for (const a of pending) a.sent = true;
+  if (!gone.length) return;
+  pending.splice(0, pending.length, ...pending.filter(a => !gone.includes(a)));
+  for (const a of gone) a.release();
+  chatRefresh();
 }
 
 // Confetti burst for a few seconds: small paper strips thrown up from the
@@ -744,39 +758,52 @@ const practice = (s = app.s) => !!s && (!!s.training || !!game.practice?.(s));
 // for this kind of table (kj.prefs why, whyPractice).
 export const whyOn = (s = app.s) => !!game.why && !app.locked?.('why') && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
 
-// Whether chat line m shows: none of a person this page's player blocked;
+// Whether chat line m shows: none of a person this page's player is
+// blocking right now (the server leaves out the lines of a person blocked);
 // in an app, of people only the lines that are one of the game's
 // reactions (docs/app.md#chat-in-the-app); what an AI player says (not a
 // lesson's coach line) only while the device has AI chat on for this kind
 // of table (kj.prefs botChat, botChatPractice; docs/frontend.md#chat).
 export function chatShown(m) {
-  if (blockedPerson(writerOf(m))) return false;
+  if (hidden(m)) return false;
   if (m.sys || m.seat < 0 || m.coach) return true;
   if (!m.bot) return app.typing || reactions().includes(m.text);
   return practice() ? !!prefs.botChatPractice : !!prefs.botChat;
 }
 
-// Who a person is to the page outside the call (blocking): their seat and
-// name, so a line keeps its writer once they left, and someone else who
-// takes the seat is another (docs/frontend.md#blocking).
+// Who a person is to the page outside the call: their seat and name, as a
+// chat line names its writer (docs/frontend.md#blocking).
 export const writer = (seat, name) => `${seat}:${name}`;
-// The writer of chat line m: '' for the table's and the AI players' lines.
-const writerOf = m => (m.sys || m.bot || m.seat < 0 ? '' : writer(m.seat, m.name));
 
-// The writers this page's player blocked with Blokkeren or Melden
-// (safety.js), until Opheffen: their lines hide at once, before the
-// server's state says so, and stay hidden once they left.
+// The writers this page hides at once while a block or report of theirs
+// waits for the server's answer (safety.js): their lines, of that seat and
+// name, leave the chat before the server's chat log comes without them.
 export const blocking = new Set();
 
-// Whether writer n is blocked: here (mine), or in state s (blocked).
-export const blockedPerson = (n, s = app.s, mine = blocking) => !!n && (mine.has(n) || !!s?.players.some((p, seat) => p?.blocked && writer(seat, p.name) === n));
+// Whether the writer of chat line m is hidden (blocking); the table's and
+// the AI players' lines never are.
+export const hidden = (m, mine = blocking) => !(m.sys || m.bot || m.seat < 0) && mine.has(writer(m.seat, m.name));
+
+// The blocks, their ends and the reports sent and not yet answered, oldest
+// first (safety.js): each {sent, keys, ok(), release()}. The server answers each
+// with a chat log, or refuses it with an error (docs/frontend.md#blocking).
+export const pending = [];
+
+// A chat log that answers (not a join's): the oldest pending is answered
+// (ok: its toast), and released once the log shows (chatSet).
+export function answered() {
+  const a = pending.shift();
+  a?.ok();
+  return a || null;
+}
 
 // The player sheet (safety.js, loaded at the first tap), for the player at
-// seat, or for the writer of chat line m who may have left the table since.
+// seat, or for the writer of chat line m, who may sit elsewhere now or
+// have left the table since.
 const loadSafety = () => import('./safety.js');
 export function openPlayer(seat, m = null) {
   sound.play('click');
-  loadSafety().then(x => x.openPlayer(seat, m && { name: m.name, bot: !!m.bot }), notLoaded);
+  loadSafety().then(x => x.openPlayer(seat, m && { name: m.name, bot: !!m.bot, ts: m.ts }), notLoaded);
 }
 function openPeople() {
   sound.play('click');
@@ -861,7 +888,11 @@ export function chatAdd(m, live = true) {
   }
 }
 
-export function chatSet(msgs) {
+// The chat log as the server sends it, which replaces the lines shown;
+// answer: the block or report it answers (answered), released now that
+// the log shows without the person's lines.
+export function chatSet(msgs, answer = null) {
+  answer?.release();
   log = [...(msgs || [])];
   C.list.replaceChildren(...log.filter(chatShown).map(msgEl));
   C.list.scrollTop = C.list.scrollHeight;
@@ -872,12 +903,10 @@ export function chatRefresh() {
   chatSet(log);
 }
 
-// With each state the page shows: once it blocks or no longer blocks
-// someone (players[i].blocked), their lines hide or show; Spelers aan
-// tafel beside the chat at a table with another person (one who left
-// counts), as in the ⋯ menu; and on the website, over the field, who at
-// the table plays in an app (players[i].app) and reads no typed lines.
-let blockedKey = '';
+// With each state the page shows: Spelers aan tafel beside the chat at a
+// table with another person (one who left counts), as in the ⋯ menu; and
+// on the website, over the field, who at the table plays in an app
+// (players[i].app) and reads no typed lines.
 export function chatState(s) {
   const others = s.players.some((p, seat) => seat !== s.you && p && !p.bot);
   for (const b of C.people) b.hidden = !others;
@@ -889,16 +918,12 @@ export function chatState(s) {
     if (C.inApp.textContent !== text) C.inApp.textContent = text;
     C.inApp.hidden = !text;
   }
-  const key = s.players.flatMap((p, seat) => (p?.blocked ? [writer(seat, p.name)] : [])).join();
-  if (key === blockedKey) return;
-  blockedKey = key;
-  chatRefresh();
 }
 
 export function chatReset() {
   log = [];
   blocking.clear(); // a person is the room's
-  blockedKey = '';
+  pending.length = 0;
   for (const b of C.people) b.hidden = true;
   if (C.inApp) C.inApp.hidden = true;
   C.list.replaceChildren();

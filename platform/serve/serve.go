@@ -19,7 +19,6 @@ import (
 	"syscall"
 	"time"
 
-	"jannie/platform/mail"
 	"jannie/platform/server"
 )
 
@@ -114,7 +113,7 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 		Logger:         log,
 		GameLog:        f.Games,
 		MinAppBuild:    site.MinAppBuild,
-		Notify:         mail.New(site.Game, log).Notify,
+		Notify:         notifier(site.Game, log),
 	})
 	api := srv.Handler()
 	mux := http.NewServeMux()

@@ -762,7 +762,7 @@ func (t *Table) CoachChat(i cards.Seat, text string) {
 
 // tableTypes are the types t of the table's own messages to a client
 // (docs/protocol.md#server--client): Send refuses them.
-var tableTypes = []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "error", "pong"}
+var tableTypes = []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "reported", "error", "pong"}
 
 // Send sends msg, a message of the game's own, to the human at seat i if
 // connected (an answer to that player alone, such as the review of one

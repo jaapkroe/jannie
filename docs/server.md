@@ -222,9 +222,11 @@ curl). Logs with `log/slog` to stdout. Never log chat text or tokens; the
 one place chat text is written down is a report: its record in the game
 log and its mail hold the last lines of the person reported
 ([Reporting](#reporting)). `Run` sets `Config.Notify` to the mailer of
-`platform/mail`, which mails the owner every report and block once the
+`platform/mail`, which mails the owner the reports and blocks once the
 mail's settings are mounted
-([deployment.md, "Mail"](deployment.md#mail)); the engine has none.
+([deployment.md, "Mail"](deployment.md#mail)); the engine has none, and
+built for js/wasm the package links no mail at all (`notify.go` is
+`//go:build !js`).
 Built for js/wasm, `serve.Main` is the engine of a game's app instead: the
 same server without HTTP, its connections offered to the page in the same
 process ([docs/app.md, "The engine"](app.md#the-engine)).
@@ -246,11 +248,15 @@ disease (*kanker*, *tering*, *tyfus*, *klere*; not *pest*, which *pesten*,
 the card game, holds), about 150 entries in `list.txt`, chosen for the
 names people type rather than to be complete. Left out on purpose are
 words that are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok,
-*kont*, *slag*) and words for who someone is (*homo*, *gay*), which a name
+Prick, *kont*, *slag*) and words for who someone is (*homo*, *gay*), which a name
 may say. An entry is a whole word (`kut`), a stem (`tering*`, so
-*teringlijer*), an ending (`*lul`, so *dikkelul* but not *lullig*) or a
-part anywhere in a word (`*kanker*`); an allowed word (`+negeren`,
-`+kleren`, `+steef`) lifts a hit inside it.
+*teringlijer*), an ending (`*lul`, so *dikkelul* but not *lullig*), a
+part anywhere in a word (`*kanker*`) or words in a row (`sieg heil`);
+an allowed word (`+negeren`, `+kleren`, `+steef`, `+schwarzenegger`)
+lifts a hit inside it, and one written in parts (`+kan-kerkhof`) lifts a
+hit only where the name has it in parts too, so the double surname
+*Kan-Kerkhof* passes and *Kankerkhof* does not. `porn` is a whole word
+only, for the Thai names *Pornthip* and *Pornchai*.
 
 A name is read as a person reads it. Case and accents make no
 difference, nor do look-alike letters (full width, Greek and Cyrillic of
@@ -261,7 +267,8 @@ letter repeated (*kaaanker*; a letter an entry writes twice needs two, so
 *mongool* is not *Mongolië*), nor marks and invisible characters inside a
 word. A word spelled out (*k a n k e r*, *k.a.n.k.e.r*) or broken up
 without spaces (*kan-ker*, *kan.ker*) counts from the start of one of its
-parts, so two words side by side ("Dick Anker") never make one. The
+parts, so two words side by side ("Dick Anker") never make one; only an
+entry of words in a row reads across spaces (*Sieg Heil*). The
 table's "(AI)" check reads letters with the same fold. A check takes about
 a microsecond.
 
@@ -585,12 +592,27 @@ block ("Blocking" below). `call` and `rtc` share a bucket per seat:
 
 ## Blocking
 
-A person at the table blocks another with `block` (`seat`, `on: true`)
-and lifts the block with `on: false` (`block.go`). Only another person
-at the table can be blocked: oneself, a bot, an empty seat and a seat
-its player left get `ongeldig`. A block or its end counts against the
-chat bucket ("Limits" below); the same again changes nothing. Until the
-block is lifted or the room goes:
+A person at the table blocks another with `block` (`seat`, `name`,
+`on: true`, and `ts` from a chat line) and lifts the block with
+`on: false` (`block.go`). `name` is the name the page showed. Without
+`ts` (a tap on a seat or a row of *Spelers aan tafel*) the block is about
+the person at `seat` called `name`, else the last person of that name to
+leave from that seat; when neither is there, as when someone else sat
+down while the sheet was open, it gets `ongeldig` "Die speler zit daar
+niet meer.", so a sheet left open never blocks the wrong person. With
+`ts`, the `ts` of the line tapped, the server finds the line of that
+seat, name and `ts` in the room's chat log and takes its writer, kept
+with the line and never sent: wherever they sit now (they may have moved
+in the lobby), or among the last people to leave ("Reporting" below); by
+the person first, else by the device key, back under another name. A
+line no longer in the log falls back to `seat` and `name`. Oneself, a
+bot and someone not found get `ongeldig`. A block or its end takes a
+token of a bucket of its own, 5 at once, then 1 a second (more:
+`limiet`); the same again changes nothing, costs nothing and is not
+answered. The blocker gets the `update` and then a `chatlog`, the room's
+chat log as they get it now, after every block and every end of one, so
+the page shows exactly what the server sends them. Until the block is
+lifted or the room goes:
 
 - Neither gets the other's chat lines, live or in the chat log of a
   join or reconnect; everyone else gets them, and the table's and the
@@ -605,7 +627,9 @@ block is lifted or the room goes:
 - Every block and every end of one is a `block` record in the game log
   ("Game log" below). `Config.Notify`, if set, gets the record of the
   first block of a person by another in a room, on a goroutine of its
-  own, so the owner can be told. A report blocks too ("Reporting" below).
+  own, so the owner can be told; the same two again, by the key or the
+  person, are in the game log only. A report blocks too ("Reporting"
+  below).
 
 The page sends the device's key with every `create` and `join`: 16
 random bytes in lowercase hex, kept in `kj.device`
@@ -623,10 +647,11 @@ Two seats on one device are told apart by their person alone.
 ## Reporting
 
 A person at the table reports another to the site's owner with `report`
-(`seat`, `name`, `reason`, `text`; `report.go`). `name` is the name the
-page showed: the report is about the person at `seat` called `name`, or,
-when nobody of that name sits there now, about the last person of that
-name to leave from that seat. The room keeps the last 8 people to leave it
+(`seat`, `name`, `reason`, `text`, and `ts` from a chat line;
+`report.go`). The person is found as for a block ("Blocking" above): by
+the chat line of `ts`, or the person at `seat` called `name`, or, when
+nobody of that name sits there now, the last person of that name to
+leave from that seat. The room keeps the last 8 people to leave it
 (by `leave`, or freed from their seat on the way back to the lobby), each
 with the seat they had, their name, the address and device of their last
 connection, their key and their last lines, so someone who abuses the
@@ -644,16 +669,21 @@ A report:
 - is a `report` record in the game log ("Game log" below), with the last
   10 lines the person reported typed in the room, from the room's chat
   log of 50 lines (or, for someone who left, those kept when they left);
-- is answered with `reported` once the record is queued;
 - blocks the person reported for the reporter ("Blocking" above), unless
   the reporter blocked them already: a `block` record of its own and an
   `update`. For someone who left, the block holds their key, and so holds
   when they come back on the same device;
-- goes to `Config.Notify` as kind `report`, on a goroutine of its own;
-  the block it makes is not told on its own. `platform/mail` mails it to
-  the owner, at most 30 mails an hour for a server: past that the record
-  is still written, and the server log says once that mails are held
-  back ([deployment.md, "Mail"](deployment.md#mail)).
+- is answered with a `chatlog`, the chat log as the reporter gets it now,
+  and then `reported`, once the record is queued;
+- goes to `Config.Notify` as kind `report`, on a goroutine of its own,
+  the first report of a person by another in a room; the same two again
+  are in the game log only, and the block a report makes is not told on
+  its own. `platform/mail` mails it to the owner, at most 30 mails an
+  hour for a server and 5 of them for the address of the person who
+  blocked or reported, so that one address cannot use up the others':
+  past that the record is still written, and the server log says once
+  that mails are held back
+  ([deployment.md, "Mail"](deployment.md#mail)).
 
 ## The ban file
 
@@ -803,8 +833,9 @@ WebSocket messages ≤ 16 KiB (a call's session description takes several);
 per connection ≤ 20 messages/s (excess:
 disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
 ≤ 200 characters, 1 per second with burst 5, which a change of the tempo
-and a `block` count against too; a `report` 3 at once per seat, then 1
-every 20 seconds; names 1–20 characters (nothing
+counts against too; a `block` or its end 5 at once per seat, then 1 a
+second; a `report` 3 at once per seat, then 1 every 20 seconds; names
+1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
 width, accents, look-alike letters or brackets, spaces or invisible
 characters in between): only bots carry it. A name with a word of

@@ -27,6 +27,7 @@ type inMsg struct {
 	Desc  *rtcDesc        `json:"desc"` // rtc: the session description (call.go)
 	Key   string          `json:"key"`  // create, join: the device's key (block.go)
 	On    *bool           `json:"on"`   // block: on, or the block lifted
+	TS    int64           `json:"ts"`   // block, report: the ts of the chat line tapped, 0 for none (block.go)
 	// report: the code of its reason (report.go)
 	Reason string `json:"reason"`
 

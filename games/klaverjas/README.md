@@ -1444,8 +1444,9 @@ until the player switches it on (Instellingen, *Chat van AI-spelers*;
 
 Chosen in the Oefenen sheet ([Home](#home)). The step on screen (`lesson`) is in the coach
 bubble, 👩‍🏫 without a label, with *Verder* without a ring; *Verder*, ✕,
-Enter or Space, or a tap anywhere on the table that is no button (also on
-a card while the game waits for the step) sends `tipRead` with its `n`,
+Enter or Space, or a tap anywhere on the table that is no button and no
+seat that opens the player sheet (also on a card while the game waits
+for the step) sends `tipRead` with its `n`,
 once per step and not in its first 450 ms (the second tap of a double tap,
 or a tap meant for the card that completed the trick, would skip it). A
 tap beside the hand with a card lifted puts the card down first. On the

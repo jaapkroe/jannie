@@ -1034,7 +1034,8 @@ function tap(code, type) {
 export const lifted = () => !!selected;
 
 // A tap beside the hand (the felt, a seat, the trick; not a button) puts a
-// lifted card down again, or else goes on from a lesson step. Clicks in
+// lifted card down again, or else goes on from a lesson step, but for a
+// tap on a seat that opens the player sheet (panels.seatTap). Clicks in
 // the hand are its own: with the pointer captured, a tap on a card may
 // arrive as a click on the hand.
 function tapAside(e) {
@@ -1044,7 +1045,7 @@ function tapAside(e) {
     selected = '';
     renderHand(s);
     renderPrompt(s);
-  } else if (shownLesson()) readLesson();
+  } else if (shownLesson() && !e.target.closest?.('.tappable')) readLesson();
 }
 
 // Three players, laying away: a tap chooses a card or puts it back; a

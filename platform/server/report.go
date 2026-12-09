@@ -10,10 +10,10 @@ import (
 // Reports: a person at the table reports another to the owner
 // (docs/server.md#reporting). The game log gets a report record with both
 // people and the last lines the person reported typed in the room,
-// Config.Notify hears of it at once (platform/mail mails it), and the
-// reporter blocks the person reported (block.go). Someone who left the
-// room a moment ago can be reported too: the room keeps the last people to
-// leave it.
+// Config.Notify hears of the first report of one person by another at
+// once (platform/mail mails it), and the reporter blocks the person
+// reported (block.go). Someone who left the room a moment ago can be
+// reported too: the room keeps the last people to leave it.
 
 const (
 	maxReportRunes = 300 // a report's text
@@ -62,46 +62,20 @@ func (r *room) linesOf(p party) []logLine {
 	return lines
 }
 
-// reportee is the person a report is about.
-type reportee struct {
-	who   LogPlayer
-	party party
-	lines []logLine
-	left  bool // they left the room
-}
-
-// reportee finds whom the person at seat i reports: the person at m.Seat
-// called m.Name, the name the page showed, else the last of that name to
-// leave from that seat. The text says why there is no one to report.
-func (r *room) reportee(i cards.Seat, m *inMsg) (reportee, string) {
-	if m.Seat == nil || *m.Seat < 0 || *m.Seat >= len(r.seats) {
-		return reportee{}, "Die plaats bestaat niet."
-	}
-	k := cards.Seat(*m.Seat)
-	named := func(name string) bool { return m.Name == name }
-	switch st := &r.seats[k]; {
-	case st.kind == seatHuman && named(st.name):
-		if k == i {
-			return reportee{}, "Jezelf melden kan niet."
-		}
-		return reportee{who: r.lastSeen(k), party: st.party(), lines: r.linesOf(st.party())}, ""
-	case st.kind == seatBot && named(r.displayName(k)):
-		return reportee{}, "Alleen mensen aan tafel kun je melden."
-	}
-	for _, d := range slices.Backward(r.departed) {
-		if d.who.Seat == int(k) && named(d.who.Name) {
-			return reportee{who: d.who, party: d.party, lines: d.lines, left: true}, ""
-		}
-	}
-	return reportee{}, "Die speler is niet meer te vinden."
+// target is the departed person as a block or report names them.
+func (d *departed) target() target {
+	return target{who: d.who, party: d.party, lines: d.lines, left: true}
 }
 
 // cmdReport reports a person to the owner, and blocks them for the
-// reporter: a report record in the game log, `reported` to the reporter,
-// and the record to Config.Notify. A seat may report 3 people at once,
-// then one every 20 seconds.
+// reporter: a report record in the game log; to the reporter the state
+// (when the block is new), the chat log as they see it now and
+// `reported`; the record to Config.Notify, once for a person's reports of
+// another in the room, as for blocks (later ones are in the game log
+// only). The person is found as for a block (target). A seat may report 3
+// times at once, then once every 20 seconds.
 func (r *room) cmdReport(c *client, i cards.Seat, m *inMsg) {
-	of, why := r.reportee(i, m)
+	of, why := r.target(i, m, "melden")
 	switch {
 	case why != "":
 		c.sendError(errInvalid, why)
@@ -117,13 +91,17 @@ func (r *room) cmdReport(c *client, i cards.Seat, m *inMsg) {
 	rec := logReport{T: "report", Match: r.matchOrLobby(), At: time.Now().UTC(), Room: r.code, Reason: m.Reason,
 		Text: cleanText(m.Text, maxReportRunes), By: by, Of: of.who, Left: of.left, Lines: of.lines}
 	r.srv.games.write(rec)
-	c.send(mustJSON(reportedMsg{T: "reported"}))
 	// The block: a record of its own, of which the report's mail tells.
-	if b := newBlock(r.seats[i].party(), of.party); !slices.ContainsFunc(r.blocks, sameBlock(b)) {
+	b := newBlock(r.seats[i].party(), of.party)
+	if !slices.ContainsFunc(r.blocks, sameBlock(b)) {
 		r.blocks = append(r.blocks, b)
 		r.srv.games.write(r.blockRecord(by, of.who, true))
-		r.tell(b)
+		r.tell("block", b)
 		r.emitState()
 	}
-	r.notify("report", rec)
+	r.sendChatlog(c, i)
+	c.send(mustJSON(reportedMsg{T: "reported"}))
+	if r.tell("report", b) {
+		r.notify("report", rec)
+	}
 }

@@ -892,9 +892,20 @@ the card down, as a tap beside the hand does, and opens no sheet
   "Alleen op dit toestel, zolang je aan deze tafel zit. Kees merkt er
   niets van."; then what *Blokkeren* does, and *Blokkeren* (*Opheffen*
   for someone blocked) and *Melden…*.
-- Someone who wrote in the chat and is no longer at the table (left, or
-  someone else sits at that seat now): name, "Niet meer aan tafel" and
-  *Melden…* alone. An AI player no longer at its seat opens nothing.
+- A chat line opens the sheet of its writer: where they sit now when
+  someone else sits at the line's seat, or nobody, or an AI player, and
+  a person of that name sits at another seat (they moved in the lobby).
+  Someone who wrote in the chat and is at no seat now, or whose seat
+  shows them gone: name, "Niet meer aan tafel" and *Melden…* alone. An
+  AI player no longer at its seat opens nothing; a person's line never
+  opens the sheet of the AI player who holds the seat now.
+- From a line, *Blokkeren* and *Melden* send the line's `seat` and `ts`
+  with the name, by which the server finds the line's writer
+  ([protocol.md, "Client → server"](protocol.md#client--server));
+  otherwise `seat` and the name, which the server refuses when someone
+  else sits there by then. At the tap of *Blokkeren* or *Melden…* the
+  page checks that the seat still holds that person; if not, the sheet
+  closes with the toast "Die speler zit daar niet meer.".
 - An AI player: "AI-speler" and *Chat van AI-spelers* ([Chat](#chat)).
 - Oneself (a row of *Spelers aan tafel*): "Jij", and in the call the
   switches *Microfoon* and *Camera*.
@@ -912,31 +923,42 @@ the number of players.)
 (`bedreigend`) and *Iets anders* (`anders`); a text field "Wat gebeurde
 er? (niet verplicht)" of at most 300 characters; "Kees wordt ook
 geblokkeerd."; and *Melden*, which waits for a reason. It sends `report`
-with the seat and the name shown, and hides Kees at once as
-*Blokkeren* does (the server blocks with the report). The server's
-`reported` gives the toast "De melding is ontvangen." with "Je ziet en
-hoort Kees niet meer."; a refusal (`ongeldig`, `limiet`) is the error
-toast.
+with the seat and the name shown (and a line's `ts`), and hides Kees at
+once as *Blokkeren* does, until the server answers (the server blocks
+with the report). The server's `reported` gives the toast "De melding is
+ontvangen." with "Je ziet en hoort Kees niet meer."; a refusal
+(`ongeldig`, `limiet`) shows Kees again, with the server's message as
+the error toast.
 
 ### Blocking
 
-*Blokkeren* sends `block` (`seat`, `on: true`) and acts at once, without
-a question and before the server's state comes: Kees's lines leave the
-chat list, the bubble at Kees's seat ends, Kees's picture and sound are
-off on this device, and the toast says "Kees is geblokkeerd." with
-"Opheffen kan via de naam.". The page keeps whom it blocked by seat and
-name (`panels.blocking`; the state names a person only in the call,
-`players[i].call.person`) and hides a line of that seat and name, so a
-line that arrives before the server drops them hides too, Kees's lines
-stay hidden once Kees has left, and someone else who takes the seat is
-not hidden. *Opheffen* gives back the picture and sound of the person
-blocked in the call. While the state
-has `blocked: true` for a seat, its seat, the score bar and the lobby
-show *Geblokkeerd* in place of the name, with a grey ring; the cards and
-moves show as ever. *Opheffen* sends `on: false`; the lines show again
-once the state no longer has `blocked`. After a reconnect or a reload the
-server's chat log leaves the blocked person's lines out
-([server.md, "Blocking"](server.md#blocking)).
+*Blokkeren* sends `block` (`seat`, `name`, `on: true`, and a line's
+`ts`) and acts at once, without a question and before the server
+answers: Kees's lines leave the chat list, the bubble at Kees's seat
+ends, and Kees's picture and sound are off on this device. The server
+leaves out of what it sends the lines of a person blocked, and answers
+the blocker with the state and then a `chatlog`, its chat log as the
+blocker gets it now ([server.md, "Blocking"](server.md#blocking)), which
+replaces the lines shown: the chat on the page is the server's, also for
+a person who moved seats or came back under another name. Until that
+answer the page hides the lines of Kees's seat and name, those of the
+line tapped and of the seat Kees holds now (`panels.blocking`, the
+blocks and reports waiting in `panels.pending`), so a line that arrives
+before the server drops Kees hides too; once the answer shows, the
+hiding ends, the toast says "Kees is geblokkeerd." with "Opheffen kan
+via de naam.", and Kees's picture and sound go back to what this device
+chose for Kees (the call's person, `players[i].call.person`), as the
+server has Kees out of the call from then on: after *Opheffen* Kees is
+seen and heard as before. A refusal (`ongeldig`, `limiet`) ends the
+hiding at once and shows the server's message instead; a block sent
+over a connection that dropped is let go without a toast, as the state
+and the chat log of the rejoin say whether it holds. While the state has
+`blocked: true` for a seat, its seat, the score bar and the lobby show
+*Geblokkeerd* in place of the name, with a grey ring; the cards and
+moves show as ever. *Opheffen* sends `on: false`; the server's chat log
+brings the lines back, and the toast says "Kees is niet meer
+geblokkeerd.". After a reconnect or a reload the server's chat log
+leaves the blocked person's lines out as well.
 
 `app-checks.mjs --only safety` checks it with two pages at one table:
 the rules sheet before the host's first table, and not at the next; the
@@ -946,8 +968,12 @@ whose microphone goes to them only after the tap, while the other's, who
 named it, comes at once; *Beeld van …* and *Geluid van …*; *Spelers aan
 tafel* on a narrow screen and beside the column's tabs; *Blokkeren* (the other's line and bubble gone
 at once, before the server's answer, then *Geblokkeerd* on the seat, and
-their next line never comes); the report sheet; and *Opheffen*, the name
-and the line back.
+their next line never comes); the report sheet; *Opheffen*, the name
+and the line back; and a person who moves seats in the lobby, blocked
+from an earlier line: their sheet where they sit now, the line gone at
+once and still gone in the server's chat log, then *Opheffen*; and a
+report the server refuses (`limiet`), after which the line shows again
+with the server's message.
 
 ### The side column
 

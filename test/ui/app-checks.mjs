@@ -284,7 +284,8 @@ CHECKS.coach = async browser => {
 
 // The lesson Basisspel, its first hand: Juf Jannie's steps wait for
 // Verder, a tap on the table or Enter, without a countdown, and light up
-// what they are about; a double tap reads one step; the trump step's link
+// what they are about; a tap on a seat opens the player sheet and reads
+// nothing; a double tap reads one step; the trump step's link
 // opens the manual at Kaartwaarden and reads nothing; every trick of the
 // first hand stays until its explanation is read; on the player's turn the
 // hint follows the step; every step is a line of Juf Jannie in the chat,
@@ -321,6 +322,15 @@ CHECKS.lessons = async browser => {
       texts.add(st.text);
       if (!st.text.includes('Ik ben Juf Jannie') || st.spot !== 'seat-id' || st.ring) throw new Error(`first step ${JSON.stringify(st)}`);
       await shot(P, 'lesson-intro');
+      // A tap on a seat that opens the player sheet (an AI player's) reads
+      // nothing: the step stays.
+      await press(P, '.seat .seat-id.tappable');
+      await waitFor(P, () => document.querySelector('.m-player.open'), { label: 'an AI player\'s sheet' });
+      await sleep(300);
+      await press(P, '.m-player.open .dlg-x');
+      await waitFor(P, () => !document.querySelector('#modals .modal.open'), { label: 'the sheet closed' });
+      await sleep(300);
+      if ((await step())?.text !== st.text) throw new Error(`a tap on a seat read the step: ${JSON.stringify(await step())}`);
       await felt();
       st = await next(st.text, 'step 2 by a tap on the table');
       texts.add(st.text);
@@ -3857,7 +3867,10 @@ CHECKS.call = async browser => {
 // table; the footer and Spelers aan tafel link the site's rules page,
 // which the server serves; and the host's next table, at the end, comes
 // without the sheet. In the lobby a tap on the other's seat opens their
-// sheet. The guest is in the call by Automatisch
+// sheet; the host writes and moves seats, and the guest blocks the host
+// from the earlier line: the host's sheet where the host sits now, the
+// line gone at once and in the server's chat log, the toast with the
+// server's answer, then Opheffen. The guest is in the call by Automatisch
 // meebellen with its microphone on; the host comes into it later with
 // Bellen, which names the guest: the host's microphone goes to the guest at
 // once, the guest's to the host only after the tap on its line. Beeld van
@@ -3867,7 +3880,8 @@ CHECKS.call = async browser => {
 // and bubble away at once, with the server's messages held back, and the
 // seat then says Geblokkeerd; a later line of the host never comes.
 // Opheffen brings the name and the line back. Melden… opens the report
-// sheet, whose Melden waits for a reason.
+// sheet, whose Melden waits for a reason; a report the server refuses
+// (limiet) shows the host's line again, with the server's message.
 CHECKS.safety = async browser => {
   // The host is never proposed the call and calls with Bellen; the guest
   // comes into it by itself, with the microphone.
@@ -3953,6 +3967,48 @@ CHECKS.safety = async browser => {
     await opened(G, '.m-player', 'the host\'s sheet in the lobby');
     if (await sheetName(G) !== 'Host' || await sheetFoot(G) !== 'Blokkeren,Melden…') throw new Error(`the lobby's sheet: ${await sheetName(G)}, ${await sheetFoot(G)}`);
     await close(G);
+
+    // The host writes and moves to another seat: a tap on the earlier line
+    // opens the host's sheet where the host sits now. Blokkeren from it
+    // sends the line's seat and ts; the line goes at once, before the
+    // server's answer, and stays gone in the server's chat log, which the
+    // page then shows as it is, hiding nothing itself. Opheffen from the
+    // seat brings the line back.
+    const MOVED = 'Een regel van de gastheer, van de plaats waar hij eerst zat.';
+    const lineSeen = t => [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes(t));
+    const toasted = t => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes(t));
+    await H.page.evaluate(t => window.__kj.last().send(JSON.stringify({ t: 'chat', text: t })), MOVED);
+    await waitFor(G, lineSeen, { label: 'the host\'s line in the lobby' }, MOVED);
+    const moved = await H.page.evaluate(async () => {
+      const { app } = await import('/js/util.js');
+      const to = app.s.players.findIndex(p => !p);
+      window.__kj.last().send(JSON.stringify({ t: 'sit', seat: to }));
+      return { at: app.s.you, to };
+    });
+    await waitFor(G, async to => (await import('/js/util.js')).app.s?.players[to]?.name === 'Host', { label: 'the host on another seat' }, moved.to);
+    await sleep(1000);
+    await pressEl(G, await G.page.evaluateHandle(() => [...document.querySelectorAll('.chat-list .msg button.msg-name')].find(b => b.textContent === 'Host')));
+    await opened(G, '.m-player', 'the moved host\'s sheet from the line');
+    await sleep(300);
+    if (await sheetName(G) !== 'Host' || await sheetFoot(G) !== 'Blokkeren,Melden…') throw new Error(`the moved host's sheet: ${await sheetName(G)}, ${await sheetFoot(G)}`);
+    await G.page.evaluate(() => { window.__kj.last().__hold = []; });
+    await press(G, '.m-player.open .sheet-foot .btn-ghost');
+    if (await G.page.evaluate(lineSeen, MOVED)) throw new Error('the moved host\'s line after Blokkeren, before the server');
+    const byLine = await G.page.evaluate(() => window.__kj.sent.filter(m => m.t === 'block').at(-1));
+    if (byLine.seat !== moved.at || byLine.name !== 'Host' || byLine.on !== true || !(byLine.ts > 0)) throw new Error(`Blokkeren from the line sent ${JSON.stringify(byLine)}`);
+    if (await G.page.evaluate(toasted, 'Host is geblokkeerd.')) throw new Error('the toast before the server\'s answer');
+    await G.page.evaluate(() => window.__kj.release());
+    await waitFor(G, toasted, { label: 'the toast with the server\'s answer' }, 'Host is geblokkeerd.');
+    await waitFor(G, () => document.querySelector('.lseat.blocked .ls-main[aria-label="Geblokkeerd, opties"]'), { label: 'Geblokkeerd on the host\'s new seat' });
+    await waitFor(G, async () => (await import('/js/panels.js')).blocking.size === 0, { label: 'the page hides nothing itself' });
+    if (await G.page.evaluate(lineSeen, MOVED)) throw new Error('the moved host\'s line in the server\'s chat log');
+    await press(G, '.lseat .ls-main[aria-label="Geblokkeerd, opties"]');
+    await opened(G, '.m-player', 'the blocked host\'s sheet in the lobby');
+    await sleep(300);
+    await press(G, '.m-player.open .sheet-foot .btn-ghost');
+    await waitFor(G, lineSeen, { label: 'the moved host\'s line back' }, MOVED);
+    await waitFor(G, toasted, { label: 'the toast of Opheffen' }, 'Host is niet meer geblokkeerd.');
+    await waitFor(G, () => document.querySelector('.lseat .ls-main[aria-label="Host, opties"]'), { label: 'the host\'s name back in the lobby' });
 
     // The host starts and calls: its dialog names the guest, who gets its
     // microphone at once. The guest's line says nobody hears it yet, and
@@ -4043,11 +4099,11 @@ CHECKS.safety = async browser => {
     await press(G, '.m-player.open .sheet-foot .btn-ghost');
     const after = await G.page.evaluate(seen, LINE, pos);
     if (after.line || after.bubble) throw new Error(`after Blokkeren, before the server: ${JSON.stringify(after)}`);
-    const sent = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block')));
-    await waitFor(G, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('Host is geblokkeerd.') && e.textContent.includes('Opheffen kan via de naam.')), { label: 'the toast' });
+    const sent = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block').at(-1)));
     await G.page.evaluate(() => window.__kj.release());
+    await waitFor(G, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('Host is geblokkeerd.') && e.textContent.includes('Opheffen kan via de naam.')), { label: 'the toast' });
     await waitFor(G, p => document.querySelector(`.seat-${p}`).classList.contains('blocked') && document.querySelector(`.seat-${p} .nm`).textContent === 'Geblokkeerd', { label: 'Geblokkeerd on the seat' }, pos);
-    if (!/^\[\{"t":"block","seat":\d,"on":true\}\]$/.test(sent)) throw new Error(`sent ${sent}`);
+    if (!/^\{"t":"block","seat":\d,"name":"Host","on":true\}$/.test(sent)) throw new Error(`sent ${sent}`);
     await shot(G, 'blocked');
     // A later line of the host never comes.
     await H.page.evaluate(() => window.__kj.last().send(JSON.stringify({ t: 'chat', text: 'Nog een regel.' })));
@@ -4085,6 +4141,31 @@ CHECKS.safety = async browser => {
     await waitFor(G, t => [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes(t)), { label: 'the line back' }, LINE);
     const last = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block').at(-1)));
     if (!/"on":false/.test(last)) throw new Error(`Opheffen sent ${last}`);
+
+    // A refused report: three reports of the host straight over the socket
+    // leave the guest none for a while, and the block they made is lifted.
+    // Melden then hides the host's line at once; the server's limiet shows
+    // it again, with the server's message, and nothing stays hidden.
+    const hs = await G.page.evaluate(async () => (await import('/js/util.js')).app.s.players.findIndex(p => p?.name === 'Host'));
+    for (let k = 0; k < 3; k++) await G.page.evaluate(i => window.__kj.last().send(JSON.stringify({ t: 'report', seat: i, name: 'Host', reason: 'anders', text: '' })), hs);
+    await waitFor(G, p => document.querySelector(`.seat-${p}`).classList.contains('blocked'), { label: 'the host blocked by the reports' }, pos);
+    await G.page.evaluate(i => window.__kj.last().send(JSON.stringify({ t: 'block', seat: i, name: 'Host', on: false })), hs);
+    await waitFor(G, p => !document.querySelector(`.seat-${p}`).classList.contains('blocked'), { label: 'the reports\' block lifted' }, pos);
+    await waitFor(G, lineSeen, { label: 'the line back again' }, LINE);
+    await openSeat('the host\'s sheet, to report');
+    await press(G, '.m-player.open .sheet-foot .btn-danger');
+    await opened(G, '.m-report', 'the report sheet, to send');
+    await sleep(300);
+    await press(G, '.m-report .rep-reason');
+    await waitFor(G, () => !document.querySelector('.m-report .sheet-foot .btn').disabled, { label: 'Melden after a reason, to send' });
+    await G.page.evaluate(() => { window.__kj.last().__hold = []; });
+    await press(G, '.m-report .sheet-foot .btn');
+    if (await G.page.evaluate(lineSeen, LINE)) throw new Error('the host\'s line after Melden, before the server');
+    await G.page.evaluate(() => window.__kj.release());
+    await waitFor(G, () => [...document.querySelectorAll('.toast-error')].some(e => e.textContent.includes('Je hebt net al iemand gemeld.')), { label: 'the server\'s refusal' });
+    await waitFor(G, lineSeen, { label: 'the host\'s line back after the refusal' }, LINE);
+    const refused = await G.page.evaluate(async p => ({ blocked: document.querySelector(`.seat-${p}`).classList.contains('blocked'), hiding: (await import('/js/panels.js')).blocking.size }), pos);
+    if (refused.blocked || refused.hiding) throw new Error(`after the refused report: ${JSON.stringify(refused)}`);
 
     // The host's next table with others comes without the rules sheet.
     await H.page.goto(BASE + '/', { waitUntil: 'networkidle0' });

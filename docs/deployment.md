@@ -776,8 +776,8 @@ game.
 
 ## Mail
 
-A game's server mails the owner every report and every first block of a
-person by another in a room ([server.md, "Reporting"](server.md#reporting)):
+A game's server mails the owner the first report and the first block of
+a person by another in a room ([server.md, "Reporting"](server.md#reporting)):
 one plain-text mail for each, its subject `Melding: Kees aan tafel ABCD
 (toepen)` or `Blokkade: …`, its body the reason, the text, who and by
 whom (name, address, device and key), the last lines of the person
@@ -786,8 +786,12 @@ below) and the game log's record as JSON. It sends over SMTP with
 STARTTLS on port 587 or with TLS from the start on 465, never without
 TLS, checking the host's certificate against the CA roots in the server's
 image; a mail that takes longer than 10 seconds fails, and no mail ever
-holds up a table. At most 30 mails an hour for a server: past that the
-records are only in the game log, and the server log says so once.
+holds up a table. At most 30 mails an hour for a server, and 5 of them
+for the address of the person who blocked or reported, so that one
+address cannot use up the others' mails: past that the records are only
+in the game log, and the server log says so once (for an address, once
+while it is held back). A report or block of the same two people again
+in a room is in the game log only.
 
 The settings are a podman secret, mounted at `/run/secrets/mail` in the
 server's container, never in the repository, an image or a unit's text.

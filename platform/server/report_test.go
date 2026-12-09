@@ -62,10 +62,12 @@ func logged(t *testing.T) (dir string, heard chan told, tweak func(*Server)) {
 // TestReport: a report goes into the game log with the room, the match
 // ("" in the lobby), the reason, the text cleaned, both people with seat,
 // name, address, device and key, and the last 10 lines the person reported
-// typed, oldest first, nobody else's; the reporter gets reported and has
-// the person blocked, which is a block record of its own. Notify hears of
-// the report, and not of the block, nor of the same block made again.
-// Lobby of three; well under a second.
+// typed, oldest first, nobody else's; the reporter has the person
+// blocked, which is a block record of its own, and gets the state, the
+// chat log without the person's lines and reported, in that order. Notify
+// hears of the report, and not of the block, nor of the same block made
+// again, nor of a second report of the same person, which the game log
+// has. Lobby of three; well under a second.
 func TestReport(t *testing.T) {
 	t.Parallel()
 	dir, heard, tweak := logged(t)
@@ -89,17 +91,25 @@ func TestReport(t *testing.T) {
 	chatTo(a, "regel 12")
 
 	a.reportSeat(b.seat, "Bram", "grof", "  scheldt​   steeds ")
+	// The state with the block, then the chat log without Bram's lines,
+	// then reported.
+	if m := a.until(5*time.Second, "the answer", func(m *msg) bool { return m.T == "chatlog" || m.T == "reported" }); m.T != "chatlog" ||
+		hasLine(m.Msgs, "regel 12") || !hasLine(m.Msgs, "van Cor") || !a.s.Players[b.seat].Blocked {
+		t.Errorf("before reported: %s, Bram %+v", m.raw, a.s.Players[b.seat])
+	}
 	a.waitType("reported")
-	a.waitState("Bram blocked", blockedAt(b.seat, true))
 	got := <-heard
 	if got.kind != "report" {
 		t.Fatalf("Notify heard %q first", got.kind)
 	}
-	// Lifted and made again: no word of the block.
-	a.blockSeat(b.seat, false)
+	// Lifted and made again: no word of the block; reported again: the game
+	// log has it, Notify hears nothing.
+	a.blockSeat(b.seat, "Bram", false)
 	a.waitState("lifted", blockedAt(b.seat, false))
-	a.blockSeat(b.seat, true)
+	a.blockSeat(b.seat, "Bram", true)
 	a.waitState("blocked again", blockedAt(b.seat, true))
+	a.reportSeat(b.seat, "Bram", "anders", "")
+	a.waitType("reported")
 	s.games.close()
 	select {
 	case more := <-heard:
@@ -108,7 +118,7 @@ func TestReport(t *testing.T) {
 	}
 
 	reports := logLines(t, dir, "report")
-	if len(reports) != 1 {
+	if len(reports) != 2 {
 		t.Fatalf("%d report records", len(reports))
 	}
 	var rec logReport
@@ -223,7 +233,7 @@ func TestDeparted(t *testing.T) {
 	}
 	// "Speler 0" left twice: the newest is found.
 	one := 1
-	if who, why := r.reportee(0, &inMsg{Seat: &one, Name: "Speler 0"}); why != "" || who.who.IP != fmt.Sprint(departedKept) || !who.left {
+	if who, why := r.target(0, &inMsg{Seat: &one, Name: "Speler 0"}, "melden"); why != "" || who.who.IP != fmt.Sprint(departedKept) || !who.left {
 		t.Errorf("Speler 0: %+v %q", who, why)
 	}
 }

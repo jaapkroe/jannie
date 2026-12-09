@@ -43,23 +43,35 @@ export function stateText(s, seat) {
 const isBlocked = (seat, p) => !!p && (!!p.blocked || panels.blocking.has(panels.writer(seat, p.name)));
 
 // The sheet of the player at seat. from: the chat line's writer ({name,
-// bot}) when the sheet comes from a line; a person no longer at that seat
-// (left, or someone else sits there now) gets a sheet with Melden… alone,
-// an AI player no longer there none.
+// bot, ts}) when the sheet comes from a line. A person no longer at that
+// seat who sits at another now (they moved in the lobby) gets their sheet
+// there; one at none (left, or someone else sits there now) a sheet with
+// Melden… alone; an AI player no longer there none. From a line,
+// Blokkeren and Melden… send its seat and ts, by which the server finds
+// the line's writer (docs/protocol.md#client--server).
 export function openPlayer(seat, from = null) {
   const s = app.s;
   if (!s) return;
-  const p = s.players[seat];
+  let p = s.players[seat];
   if (from?.bot && !p?.bot) return;
-  const gone = !p || p.left || (!!from && !p.bot && from.name !== p.name);
-  if (gone) {
-    if (from || p?.left) departedSheet(seat, from?.name || p.name);
-    return;
+  const line = from && !from.bot ? { seat, ts: from.ts || 0 } : null;
+  if (line && (!p || p.left || p.bot || p.name !== from.name)) {
+    const now = s.players.findIndex(q => q && !q.bot && !q.left && q.name === from.name);
+    if (now < 0) {
+      departedSheet(line, from.name);
+      return;
+    }
+    seat = now;
+    p = s.players[now];
   }
-  if (seat === s.you) ownSheet(s, p);
+  if (!p) return;
+  if (p.left) departedSheet({ seat, ts: 0 }, p.name);
+  else if (seat === s.you) ownSheet(s, p);
   else if (p.bot) botSheet(p);
-  else personSheet(s, seat, p);
+  else personSheet(s, seat, p, line);
 }
+
+const GONE = 'Die speler zit daar niet meer.';
 
 // The top of a sheet: the face, the name and what the player is.
 function head(p, name, state) {
@@ -72,9 +84,21 @@ function sheet(title, body, cls = '') {
 }
 
 // A person's sheet shows their name, also when blocked: the table shows
-// "Geblokkeerd" in its place, this sheet is opened on purpose.
-function personSheet(s, seat, p) {
+// "Geblokkeerd" in its place, this sheet is opened on purpose. line: the
+// chat line it came from ({seat, ts}), or null. At the tap of Blokkeren or
+// Melden… the seat must still hold this person, so a sheet left open while
+// seats change never blocks or reports someone else.
+function personSheet(s, seat, p, line) {
   const name = p.name;
+  const still = () => {
+    const q = app.s?.players[seat];
+    return !!q && !q.bot && !q.left && q.name === name;
+  };
+  const tap = fn => () => {
+    m.close(true);
+    if (still()) fn();
+    else toast(GONE);
+  };
   const blocked = isBlocked(seat, p);
   const call = app.call;
   // Picture and sound on this device, while both are in the call.
@@ -91,19 +115,20 @@ function personSheet(s, seat, p) {
     ? `Je ziet de berichten van ${name} niet en jullie bellen niet met elkaar.`
     : `Blokkeren: je ziet de berichten van ${name} niet meer en jullie bellen niet meer met elkaar. ${name} krijgt daar geen bericht van.` }));
   body.push(h('div', { class: 'sheet-foot btn-row' },
-    h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { m.close(true); block(seat, p, !blocked); } }, blocked ? 'Opheffen' : 'Blokkeren'),
-    h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name); } }, 'Melden…')));
+    h('button', { class: 'btn btn-ghost', type: 'button', onclick: tap(() => block(seat, p, !blocked, line)) }, blocked ? 'Opheffen' : 'Blokkeren'),
+    h('button', { class: 'btn btn-danger', type: 'button', onclick: tap(() => openReport(seat, name, line, still)) }, 'Melden…')));
   const m = sheet(name, body);
 }
 
-// Someone who wrote in the chat and is no longer at the table: they can
-// still be reported (the server keeps the last people to leave).
-function departedSheet(seat, name) {
+// Someone who wrote in the chat, or whose seat shows them gone, and is no
+// longer at the table: they can still be reported (the server keeps the
+// last people to leave), by the line ({seat, ts}) or by seat and name.
+function departedSheet(line, name) {
   const m = sheet(name, [
     h('div', { class: 'pl-head' }, avatar({ name }, 'pl-av'),
       h('div', { class: 'pl-who' }, h('b', { class: 'pl-name', text: name }), h('span', { class: 'pl-state', text: 'Niet meer aan tafel' }))),
     h('div', { class: 'sheet-foot btn-row' },
-      h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name); } }, 'Melden…')),
+      h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(line.seat, name, line); } }, 'Melden…')),
   ]);
 }
 
@@ -120,55 +145,66 @@ function ownSheet(s, p) {
       panels.toggleRow('Camera', 'Je beeld staat op je plaats aan tafel', own.cam, own.setCam)) : null]);
 }
 
-// The person in the call (players[i].call.person) of each writer this page
-// blocked, by room and writer: Opheffen gives their picture and sound back
-// when the server has them out of the call, and the state no longer names
-// their person.
-const muted = new Map();
-
-// Hides the writer at seat called name at once on this page (on), before
-// the server's state marks them blocked, or shows them again: their lines,
-// and their picture and sound in the call. p: the person at seat as the
-// state has them now, null once they left (docs/frontend.md#blocking).
-function hide(seat, name, p, on) {
-  const who = panels.writer(seat, name);
-  const key = `${app.code} ${who}`;
-  if (on) panels.blocking.add(who);
-  else panels.blocking.delete(who);
-  const n = on ? p?.call?.person : muted.get(key);
-  if (on && n != null) muted.set(key, n);
-  else muted.delete(key);
-  if (n != null) {
-    app.call?.hearPerson(n, !on);
-    app.call?.showPerson(n, !on);
+// Sends msg, a block, its end or a report, that waits for the server's
+// answer (panels.pending; docs/frontend.md#blocking). Until it comes this
+// page hides the lines of the writers keys ("seat:name") and the bubble
+// at seat, and p's picture and sound in the call (players[i].call.person)
+// are off. The answer, a chat log without the person, releases them once
+// it shows: the server leaves the person out from then on, and their
+// picture and sound go back to what this device chose, for after
+// Opheffen. ok gives the answer's toast. A refusal releases them too,
+// and the person shows again.
+function sendWaiting(msg, keys, p, seat, ok) {
+  const call = app.call;
+  const n = p?.call?.person;
+  const media = n != null && call ? { heard: call.hearsPerson(n), seen: call.seesPerson(n) } : null;
+  for (const k of keys) panels.blocking.add(k);
+  if (media) {
+    call.hearPerson(n, false);
+    call.showPerson(n, false);
   }
-  panels.chatRefresh();
-  if (on && p) panels.hush(seat);
+  if (keys.length) panels.chatRefresh();
+  if (p) panels.hush(seat);
+  panels.pending.push({
+    keys, ok,
+    release() {
+      for (const k of keys) if (!panels.pending.some(x => x.keys.includes(k))) panels.blocking.delete(k);
+      if (media) {
+        call.hearPerson(n, media.heard);
+        call.showPerson(n, media.seen);
+      }
+    },
+    sent: app.send(msg),
+  });
 }
 
-// Blokkeren (on) or Opheffen: at once on this page, the person's lines and
-// bubble gone and their sound and picture off.
-function block(seat, p, on) {
+// What a block or report from a chat line adds to its message: the line's
+// ts, by which the server finds its writer.
+const byLine = line => (line?.ts ? { ts: line.ts } : {});
+
+// Blokkeren (on) or Opheffen of p at seat, from a chat line or not. A
+// block hides the person at once, their lines of the line's seat and of
+// the seat they hold now; the toast comes with the server's answer.
+function block(seat, p, on, line) {
   sound.play('click');
-  hide(seat, p.name, p, on);
-  app.send({ t: 'block', seat, on });
-  if (on) {
-    toast(`${p.name} is geblokkeerd.`, { sub: 'Opheffen kan via de naam.' });
-  } else {
-    toast(`${p.name} is niet meer geblokkeerd.`);
-  }
+  const name = p.name;
+  const at = line?.seat ?? seat;
+  sendWaiting({ t: 'block', seat: at, name, on, ...byLine(line) }, on ? [...new Set([panels.writer(at, name), panels.writer(seat, name)])] : [],
+    on ? p : null, seat, () => toast(on ? `${name} is geblokkeerd.` : `${name} is niet meer geblokkeerd.`, on ? { sub: 'Opheffen kan via de naam.' } : {}));
 }
 
 // The report sheet: why (one of REASONS), what happened (optional) and
 // Melden, which also blocks the person (the server does; this page hides
-// them at once).
-function openReport(seat, name) {
+// them at once). still: whether the seat still holds the person, for a
+// report from their sheet.
+function openReport(seat, name, line = null, still = null) {
   sound.play('click');
   let reason = '';
   const send = h('button', { class: 'btn btn-danger btn-block', type: 'button', disabled: true, onclick: () => {
     sound.play('click');
     m.close(true);
-    report(seat, name, reason, text.value.trim().slice(0, TEXT_MAX));
+    if (still && !still()) toast(GONE);
+    else report(seat, name, reason, text.value.trim().slice(0, TEXT_MAX), line);
   } }, 'Melden');
   const radios = REASONS.map(([code, label]) => h('label', { class: 'rep-reason' },
     h('input', { type: 'radio', name: 'rep-reason', value: code, onchange: () => { reason = code; send.disabled = false; } }),
@@ -184,12 +220,14 @@ function openReport(seat, name) {
   });
 }
 
-function report(seat, name, reason, text) {
+// Melden: as a block, the person hidden at once (the server blocks them
+// with the report); the toast comes with `reported` (onReported).
+function report(seat, name, reason, text, line) {
   reporting = name;
-  app.send({ t: 'report', seat, name, reason, text });
-  // As a block, at once: the server blocks the person with the report.
+  const at = line?.seat ?? seat;
   const p = app.s?.players[seat];
-  hide(seat, name, p && !p.bot && !p.left && p.name === name ? p : null, true);
+  sendWaiting({ t: 'report', seat: at, name, reason, text, ...byLine(line) }, [...new Set([panels.writer(at, name), panels.writer(seat, name)])],
+    p && !p.bot && !p.left && p.name === name ? p : null, seat, () => {});
 }
 
 // The server took the report.

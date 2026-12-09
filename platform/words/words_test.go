@@ -5,12 +5,14 @@ import (
 	"testing"
 )
 
-// TestOffensive: the names people type pass, Dutch and English first names
-// and surnames among them that hold a listed word or look like one
-// (Dick, Kutlu, Eikelenboom, Scunthorpe), words of the card games, and the
+// TestOffensive: the names people type pass, Dutch, English and other
+// first names and surnames among them that hold a listed word or look like
+// one (Dick, Kutlu, Eikelenboom, Scunthorpe, Pornthip, Prick, the double
+// surname Kan-Kerkhof, Schwarzenegger), words of the card games, and the
 // words of the allowlist; the names that hold a listed word are refused,
 // in upper case, with accents, look-alike letters, digits and symbols for
-// letters, letters repeated, and spelled out or broken up. Under a
+// letters, letters repeated, and spelled out or broken up, and the words
+// of an entry in a row with spaces between (Sieg Heil). Under a
 // millisecond.
 func TestOffensive(t *testing.T) {
 	pass := []string{
@@ -22,6 +24,8 @@ func TestOffensive(t *testing.T) {
 		"Opa Dirk", "Tante Truus", "Juf Jannie", "Fatima", "Mohammed", "Gönül", "Zoë", "Ilse", "Inge",
 		"Niger", "Nigeria", "Mongolië", "Scunthorpe", "Dickens", "Penninx", "Speler", "Kees2",
 		"Anna95", "Piet 007", "Jan 1", "Kees ❤️ Anna", "🏳️‍🌈 Kim", "K", "A B", "Jos & Ria",
+		"Kan-Kerkhof", "van der Kan-Kerkhof", "Pornthip", "Pornchai", "Prick", "Schwarzenegger", "Sieg", "Heil",
+		"Kees Heil", "Siegfried Heil", "Godfried", "God", "Verdonk",
 		// Words.
 		"pesten", "negeren", "negeer", "genegeerd", "kleren", "klerenkast", "knikker", "knikkeren",
 		"catering", "watering", "lullig", "kont", "slag", "slagroom", "troef", "roem", "kraai", "armoede",
@@ -33,7 +37,10 @@ func TestOffensive(t *testing.T) {
 		"tyfus", "klere", "klerelijer", "pleuris", "lul", "dikkelul", "boerenlul", "kut", "hoer", "kuthoer",
 		"hoerenloper", "slet", "teef", "trut", "eikel", "klootzak", "klootzakken", "mongool", "debiel",
 		"neger", "negerzoen", "nikker", "flikker", "nazi", "fuck", "motherfucker", "shit", "cunt", "bitch",
-		"nigger", "faggot", "Jan de Lul", "lul-de-behanger",
+		"nigger", "faggot", "Jan de Lul", "lul-de-behanger", "kike", "Nazi",
+		"Godver", "Godverdomme", "Godverdomse", "porn", "porno", "pornoster", "pornstar", "Kankerkhof", "Kan-Ker",
+		// Words in a row, with spaces or none.
+		"Sieg Heil", "sieg  heil", "SIEG HEIL", "Siegheil", "sieg-heil", "s i e g h e i l", "Sieg Heil Kees",
 		// Case, accents, look-alike letters, other alphabets.
 		"KANKER", "KaNkEr", "kánkér", "ka\u0301nker", "k\u0430nk\u0435r" /* Cyrillic a and e */, "ＫＡＮＫＥＲ",
 		"𝓴𝓪𝓷𝓴𝓮𝓻", "ⓚⓐⓝⓚⓔⓡ", "\u1D0B\u1D00\u0274\u1D0B\u1D07\u0280" /* small capitals */, "ƒuck", "fück",
@@ -83,7 +90,8 @@ func TestList(t *testing.T) {
 			if Offensive(word) {
 				t.Errorf("allowed %q refused", word)
 			}
-			if !(&list{first: l.first}).hit(letters(word), 1, 1<<len(word), true) {
+			w := letters(word)
+			if !(&list{}).hit(&l.first, w, 1, 1<<len(w), true, false) {
 				t.Errorf("allowed %q holds no hit: not needed", word)
 			}
 		} else if !Offensive(word) {
@@ -93,18 +101,21 @@ func TestList(t *testing.T) {
 	if n < 150 || n > 300 {
 		t.Errorf("%d entries", n)
 	}
-	for _, bad := range []string{"Kut", "ku t", "+kleren*", "**", "kut4"} {
+	for _, bad := range []string{"Kut", "+ku t", "kut-je", "ku  t", "* kut", "+kleren-", "+kleren*", "**", "kut4"} {
 		if _, err := parse(bad); err == nil {
 			t.Errorf("%q read", bad)
 		}
 	}
 }
 
-// letters is the masks of a word of plain letters.
+// letters is the masks of a word of plain letters, spaces and hyphens
+// left out.
 func letters(w string) []uint32 {
-	ms := make([]uint32, len(w))
-	for k, c := range w {
-		ms[k] = bit(c)
+	var ms []uint32
+	for _, c := range w {
+		if c != ' ' && c != '-' {
+			ms = append(ms, bit(c))
+		}
 	}
 	return ms
 }

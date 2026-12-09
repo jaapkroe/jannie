@@ -63,6 +63,8 @@ type seat struct {
 	call   *callState  // in the call (call.go); ends with the connection
 	signal tokenBucket // call and rtc messages
 	report tokenBucket // reports (report.go)
+	// blocks and their ends (block.go)
+	blocking tokenBucket
 
 	// Bots, and the substitute of a human.
 	persona  Persona
@@ -103,7 +105,7 @@ type room struct {
 	refusedAt time.Time       // the last refused-join notice (see refused)
 	locked    string          // a game's fixed table (Opening.Locked): the text that turns joiners away; "" for none
 	blocks    []block         // who blocked whom (block.go), until the room goes
-	told      []block         // the blocks handed to Config.Notify, once each
+	told      []notice        // the blocks and reports handed to Config.Notify, once for each pair of people
 	people    uint64          // the persons who took a seat here so far (newHuman)
 	departed  []departed      // the last people to leave, whom a report may name (report.go)
 
@@ -363,6 +365,8 @@ func (r *room) newHuman(name, key string) seat {
 		chat:   tokenBucket{tokens: 5, max: 5, rate: 1},
 		signal: tokenBucket{tokens: 10, max: 10, rate: 2},
 		report: tokenBucket{tokens: 3, max: 3, rate: 3.0 / 60},
+		// 5 blocks at once, then 1 a second.
+		blocking: tokenBucket{tokens: 5, max: 5, rate: 1},
 	}
 }
 
@@ -515,14 +519,7 @@ func (r *room) resync(c *client, i cards.Seat) {
 // welcome sends joined and the chat log.
 func (r *room) welcome(c *client, i cards.Seat) {
 	c.send(mustJSON(joinedMsg{T: "joined", Code: r.code, Seat: int(i), Token: r.seats[i].token}))
-	msgs := r.chat
-	if len(r.blocks) > 0 {
-		msgs = r.chatFor(i)
-	}
-	if msgs == nil {
-		msgs = []chatMsg{}
-	}
-	c.send(mustJSON(chatlogMsg{T: "chatlog", Msgs: msgs}))
+	r.sendChatlog(c, i)
 }
 
 func (r *room) broadcast(b []byte) {

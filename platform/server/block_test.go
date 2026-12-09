@@ -3,6 +3,7 @@ package server
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,10 +40,11 @@ func (c *tclient) joinKey(code, name, token, key string) []chatMsg {
 	return log
 }
 
-// blockSeat sends block for seat k.
-func (c *tclient) blockSeat(k int, on bool) {
+// blockSeat sends block for the person at seat k called name, as a tap
+// on the seat does.
+func (c *tclient) blockSeat(k int, name string, on bool) {
 	c.t.Helper()
-	c.send(map[string]any{"t": "block", "seat": k, "on": on})
+	c.send(map[string]any{"t": "block", "seat": k, "name": name, "on": on})
 }
 
 // keyAt is the device key the room keeps for seat i.
@@ -171,7 +173,7 @@ func TestBlock(t *testing.T) {
 		waitCall(x, c.seat, cc)
 	}
 
-	a.blockSeat(b.seat, true)
+	a.blockSeat(b.seat, "Bram", true)
 	sa := a.waitState("Bram blocked", blockedAt(b.seat, true))
 	if sa.Players[b.seat].Call != nil || !sameCall(sa.Players[c.seat].Call, cc) || sa.Players[c.seat].Blocked {
 		t.Errorf("Anna sees Bram %+v, Cor %+v", sa.Players[b.seat], sa.Players[c.seat])
@@ -223,7 +225,7 @@ func TestBlock(t *testing.T) {
 	a2.send(map[string]any{"t": "call", "id": "annaCall02", "mic": true})
 	waitCall(c, b.seat, &callState{ID: "bramCall02", Mic: true})
 	waitCall(c, a.seat, &callState{ID: "annaCall02", Mic: true})
-	a2.blockSeat(b.seat, false)
+	a2.blockSeat(b.seat, "Bram", false)
 	waitCall(a2, b.seat, &callState{ID: "bramCall02", Mic: true})
 	waitCall(b2, a.seat, &callState{ID: "annaCall02", Mic: true})
 	if a2.s.Players[b.seat].Blocked {
@@ -247,7 +249,7 @@ func TestBlockRejoin(t *testing.T) {
 	a, b := dial(t, ts), dial(t, ts)
 	a.createKey("Anna", keyA)
 	b.joinKey(a.code, "Bram", "", keyB)
-	a.blockSeat(b.seat, true)
+	a.blockSeat(b.seat, "Bram", true)
 	a.waitState("Bram blocked", blockedAt(b.seat, true))
 	b.send(map[string]any{"t": "leave"})
 	a.waitChat("Bram is vertrokken.")
@@ -267,9 +269,9 @@ func TestBlockRejoin(t *testing.T) {
 
 	// Bea's block of Anna: Bea's state marks Anna, Anna's does not mark Bea
 	// twice over, and lifting Anna's block leaves Bea's in force.
-	b2.blockSeat(a.seat, true)
+	b2.blockSeat(a.seat, "Anna", true)
 	b2.waitState("Anna blocked", blockedAt(a.seat, true))
-	a.blockSeat(b2.seat, false)
+	a.blockSeat(b2.seat, "Bea", false)
 	a.waitState("Bea no longer blocked", blockedAt(b2.seat, false))
 	b2.send(map[string]any{"t": "chat", "text": "nog van Bea"})
 	chatTo(d, "nog van Bea")
@@ -277,10 +279,103 @@ func TestBlockRejoin(t *testing.T) {
 	noChatUntil(a, "weer van de nieuwe Bram", "nog van Bea")
 }
 
+// lineOf is the line with text that c got.
+func lineOf(c *tclient, text string) chatMsg {
+	c.t.Helper()
+	for _, m := range c.chats {
+		if m.Text == text {
+			return m
+		}
+	}
+	c.t.Fatalf("seat %d has no line %q", c.seat, text)
+	return chatMsg{}
+}
+
+// TestBlockByLine: a block or report with the ts of a chat line is about
+// the line's writer. Bram writes at one seat and moves to another in the
+// lobby, and Dirk sits down where Bram wrote: Anna's block by seat and
+// name is refused (Dirk sits there), by the line it blocks Bram, not
+// Dirk, and its chat log leaves Bram's line out. A report of one's own
+// line is refused. Once Bram left, Cor reports him by the line: the record
+// says he left, from the seat he moved to, with his line. Lobby of four;
+// well under a second.
+func TestBlockByLine(t *testing.T) {
+	t.Parallel()
+	dir, _, tweak := logged(t)
+	s, ts := newTestServer(t, tweak)
+	a, b, c := dial(t, ts), dial(t, ts), dial(t, ts)
+	a.createKey("Anna", keyA)
+	b.joinKey(a.code, "Bram", "", keyB)
+	c.joinKey(a.code, "Cor", "", keyC)
+	b.send(map[string]any{"t": "chat", "text": "eerste"})
+	chatTo(a, "eerste")
+	chatTo(c, "eerste")
+	line, at := lineOf(a, "eerste"), b.seat
+	free := -1
+	for k, p := range b.waitState("Cor at the table", func(s *state) bool { return s.Players[c.seat] != nil }).Players {
+		if p == nil {
+			free = k
+		}
+	}
+	b.sit(free)
+	d := dial(t, ts)
+	d.joinKey(a.code, "Dirk", "", "")
+	if d.seat != at {
+		t.Fatalf("Dirk at %d, Bram wrote at %d", d.seat, at)
+	}
+	a.waitState("Dirk where Bram wrote", func(s *state) bool { return s.Players[at] != nil && s.Players[at].Name == "Dirk" })
+
+	a.send(map[string]any{"t": "block", "seat": at, "name": "Bram", "on": true})
+	if e := a.waitError(errInvalid); e.errMsg() != "Die speler zit daar niet meer." {
+		t.Errorf("by seat and name: %q", e.errMsg())
+	}
+	a.send(map[string]any{"t": "block", "seat": at, "name": "Bram", "ts": line.TS, "on": true})
+	if m := answer(a); m.T != "chatlog" || hasLine(m.Msgs, "eerste") {
+		t.Errorf("by the line: %s", m.raw)
+	}
+	if p, q := a.s.Players[free], a.s.Players[at]; !p.Blocked || q.Blocked {
+		t.Errorf("Anna sees Bram %+v, Dirk %+v", p, q)
+	}
+	a.send(map[string]any{"t": "chat", "text": "van Anna"})
+	chatTo(a, "van Anna")
+	a.send(map[string]any{"t": "report", "seat": a.seat, "name": "Anna", "ts": lineOf(a, "van Anna").TS, "reason": "grof"})
+	if e := a.waitError(errInvalid); e.errMsg() != "Jezelf melden kan niet." {
+		t.Errorf("one's own line: %q", e.errMsg())
+	}
+
+	b.send(map[string]any{"t": "leave"})
+	c.waitChat("Bram is vertrokken.")
+	c.send(map[string]any{"t": "report", "seat": at, "name": "Bram", "ts": line.TS, "reason": "grof"})
+	c.waitType("reported")
+	s.games.close()
+	var rec logReport
+	if reports := logLines(t, dir, "report"); len(reports) != 1 || json.Unmarshal(reports[0], &rec) != nil {
+		t.Fatalf("report records %q", reports)
+	}
+	if !rec.Left || rec.By.Name != "Cor" || rec.Of.Name != "Bram" || rec.Of.Seat != free || rec.Of.Key != keyB ||
+		len(rec.Lines) != 1 || rec.Lines[0].Text != "eerste" {
+		t.Errorf("record %+v", rec)
+	}
+	var blk logBlock
+	if blocks := logLines(t, dir, "block"); len(blocks) != 2 || json.Unmarshal(blocks[0], &blk) != nil ||
+		blk.By.Name != "Anna" || blk.Of.Name != "Bram" || blk.Of.Seat != free {
+		t.Errorf("block records %q", blocks)
+	}
+}
+
+// answer is c's answer to a block: the chat log, or an error.
+func answer(c *tclient) *msg {
+	c.t.Helper()
+	return c.until(5*time.Second, "the answer to a block", func(m *msg) bool { return m.T == "chatlog" || m.T == "error" })
+}
+
 // TestBlockRefused: only another person at the table can be blocked: not
-// oneself, a bot, an empty seat or a seat off the table, nor without on;
-// blocking again changes nothing, and blocks are counted against the chat
-// bucket (five at once). Lobby; well under a second.
+// oneself, a bot, an empty seat or a seat off the table, nor without on,
+// nor by a name that does not sit at the seat (a sheet opened before
+// someone else sat down there); blocking again changes nothing. Blocks
+// have a bucket of their own, five at once: five chat lines take nothing
+// of it, each block or end is answered with the chat log, and the sixth
+// gets limiet. Lobby; well under a second.
 func TestBlockRefused(t *testing.T) {
 	t.Parallel()
 	_, ts := newTestServer(t)
@@ -302,24 +397,38 @@ func TestBlockRefused(t *testing.T) {
 		}
 	}
 	for _, m := range []map[string]any{
-		{"t": "block", "seat": a.seat, "on": true},
-		{"t": "block", "seat": empty, "on": true}, // the bot's
-		{"t": "block", "seat": free, "on": true},
-		{"t": "block", "seat": 4, "on": true},
-		{"t": "block", "seat": b.seat},
+		{"t": "block", "seat": a.seat, "name": "Anna", "on": true},
+		{"t": "block", "seat": empty, "name": "Opa Dirk (AI)", "on": true}, // the bot's
+		{"t": "block", "seat": free, "name": "", "on": true},
+		{"t": "block", "seat": 4, "name": "Bram", "on": true},
+		{"t": "block", "seat": 9, "name": "Bram", "on": true},
+		{"t": "block", "seat": b.seat, "name": "Bram"},
+		{"t": "block", "seat": b.seat, "on": true},
+		{"t": "block", "seat": b.seat, "name": "Bea", "on": true},
 	} {
 		a.send(m)
 		if e := a.waitError(errInvalid); e.errMsg() == "" {
 			t.Errorf("%v: no text", m)
+		} else if m["name"] == "Bea" && e.errMsg() != "Die speler zit daar niet meer." {
+			t.Errorf("another name at the seat: %q", e.errMsg())
 		}
+	}
+	for n := range 5 {
+		a.send(map[string]any{"t": "chat", "text": fmt.Sprint("regel ", n)})
+		chatTo(a, fmt.Sprint("regel ", n))
 	}
 	// On and off, each a token; the same again changes nothing and is free.
 	for k := range 5 {
-		a.blockSeat(b.seat, k%2 == 0)
-		a.blockSeat(b.seat, k%2 == 0)
+		a.blockSeat(b.seat, "Bram", k%2 == 0)
+		a.blockSeat(b.seat, "Bram", k%2 == 0)
+		if m := answer(a); m.T != "chatlog" {
+			t.Fatalf("block %d answered %s", k+1, m.raw)
+		}
 	}
-	a.blockSeat(b.seat, false)
-	a.waitError(errLimit)
+	a.blockSeat(b.seat, "Bram", false)
+	if m := answer(a); m.T != "error" || m.Code != errLimit {
+		t.Errorf("the sixth answered %s", m.raw)
+	}
 }
 
 // TestBlockLog: a block and its end go into the game log as block records
@@ -343,9 +452,9 @@ func TestBlockLog(t *testing.T) {
 	a, b := dial(t, ts), dial(t, ts)
 	a.createKey("Anna", keyA)
 	b.joinKey(a.code, "Bram", "", keyB)
-	a.blockSeat(b.seat, true)
+	a.blockSeat(b.seat, "Bram", true)
 	a.waitState("blocked", blockedAt(b.seat, true))
-	a.blockSeat(b.seat, false)
+	a.blockSeat(b.seat, "Bram", false)
 	a.waitState("lifted", blockedAt(b.seat, false))
 	b.send(map[string]any{"t": "leave"})
 	a.waitChat("Bram is vertrokken.")
@@ -353,7 +462,7 @@ func TestBlockLog(t *testing.T) {
 	b.joinKey(a.code, "Bea", "", keyB)
 	a.send(map[string]any{"t": "start"})
 	a.waitState("the match", func(s *state) bool { return s.Phase != phaseLobby })
-	a.blockSeat(b.seat, true)
+	a.blockSeat(b.seat, "Bea", true)
 	a.waitState("blocked again", blockedAt(b.seat, true))
 	var matchID string
 	r := roomOf(t, s, a.code)

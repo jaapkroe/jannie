@@ -398,3 +398,59 @@ func TestMailCap(t *testing.T) {
 		t.Errorf("%d mails an hour later", n)
 	}
 }
+
+// reportFrom is a report record by a reporter at address ip.
+func reportFrom(ip string) json.RawMessage {
+	return json.RawMessage(strings.Replace(string(report), `"ip":"192.0.2.1"`, `"ip":"`+ip+`"`, 1))
+}
+
+// TestMailCapIP: past the mails of an hour for one address (5) that
+// address's reports and blocks are held back, and the log says so once,
+// while another address's still go; an hour later the address's mails go
+// again. A fake server on 127.0.0.1 and a clock of the test's;
+// milliseconds.
+func TestMailCapIP(t *testing.T) {
+	t.Parallel()
+	f := newFakeSMTP(t, true, false)
+	m, lb := mailer(t, f, settingsFor(f))
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return now }
+	for range 7 {
+		m.Notify("report", reportFrom("198.51.100.7"))
+	}
+	m.Notify("block", reportFrom("198.51.100.7"))
+	if n := len(f.got); n != 5 {
+		t.Errorf("%d mails for one address", n)
+	}
+	m.Notify("report", reportFrom("203.0.113.9"))
+	if n := len(f.got); n != 6 {
+		t.Errorf("%d mails with another address", n)
+	}
+	if l := lb.String(); strings.Count(l, "held back for an address") != 1 || !strings.Contains(l, "198.51.100.7") {
+		t.Errorf("log:\n%s", l)
+	}
+	now = now.Add(time.Hour)
+	m.Notify("report", reportFrom("198.51.100.7"))
+	if n := len(f.got); n != 7 {
+		t.Errorf("%d mails an hour later", n)
+	}
+}
+
+// TestMailReadFails: settings that cannot be read are read again at the
+// next mail, also when the file did not change. A fake server on
+// 127.0.0.1; milliseconds.
+func TestMailReadFails(t *testing.T) {
+	t.Parallel()
+	f := newFakeSMTP(t, true, false)
+	m, lb := mailer(t, f, settingsFor(f))
+	m.read = func(string) ([]byte, error) { return nil, os.ErrPermission }
+	m.Notify("report", report)
+	if n := len(f.got); n != 0 || !strings.Contains(lb.String(), "cannot read the settings") {
+		t.Errorf("%d mails; log:\n%s", n, lb)
+	}
+	m.read = os.ReadFile
+	m.Notify("report", report)
+	if n := len(f.got); n != 1 {
+		t.Errorf("%d mails once the file reads; log:\n%s", n, lb)
+	}
+}

@@ -33,7 +33,7 @@ Object.assign(globalThis, {
 });
 const { waiting, lineText } = await import('../../platform/web/js/call.js');
 const { stateText, REASONS } = await import('../../platform/web/js/safety.js');
-const { blockedPerson, seatTap, writer, chatShown } = await import('../../platform/web/js/panels.js');
+const { hidden, seatTap, writer, chatShown, pending, answered } = await import('../../platform/web/js/panels.js');
 const { app, shownName, listNames } = await import('../../platform/web/js/util.js');
 
 // A table of four as the server sends it to seat 0 (Anna): Anna, Kees and
@@ -79,23 +79,33 @@ test('the newcomer line names who waits', () => {
   assert.equal(listNames(['Anna']), 'Anna');
 });
 
-// A line hides when its writer (its seat and name) is blocked here, at
-// once, or in the state, and stays hidden once they left; a line of
-// nobody's (a bot's, the table's) never.
-test('the lines of a person blocked hide, also after they left', () => {
-  const s = table();
-  const kees = writer(1, 'Kees');
-  assert.equal(blockedPerson(kees, s, new Set()), false);
-  assert.equal(blockedPerson(kees, s, new Set([kees])), true, 'blocked here, before the state says so');
-  s.players[1].blocked = true;
-  assert.equal(blockedPerson(kees, s, new Set()), true, 'blocked in the state');
-  s.players[1] = { name: 'Kees', left: true, connected: false, call: null };
-  assert.equal(blockedPerson(kees, s, new Set([kees])), true, 'left, still hidden');
-  assert.equal(blockedPerson(kees, s, new Set()), false, 'left, and blocked nowhere');
-  s.players[1] = { name: 'Wim', connected: true, call: null, blocked: true };
-  assert.equal(blockedPerson(kees, s, new Set()), false, 'someone else blocked in that seat later');
-  assert.equal(blockedPerson(writer(1, 'Wim'), s, new Set()), true);
-  assert.equal(blockedPerson('', s, new Set([kees])), false);
+// A line hides while its writer (its seat and name) is hidden at once,
+// as a block waiting for the server's answer does (panels.blocking); a
+// line of someone else at that seat, or of nobody's (a bot's, the
+// table's), never.
+test('the lines of a person being blocked hide', () => {
+  const kees = new Set([writer(1, 'Kees')]);
+  const line = { seat: 1, name: 'Kees', text: 'hoi', ts: 1 };
+  assert.equal(hidden(line, new Set()), false);
+  assert.equal(hidden(line, kees), true);
+  assert.equal(hidden({ ...line, name: 'Wim' }, kees), false, 'someone else at that seat');
+  assert.equal(hidden({ ...line, seat: 2 }, kees), false, 'another seat');
+  assert.equal(hidden({ ...line, bot: true }, kees), false);
+  assert.equal(hidden({ seat: -1, name: '', text: 'Kees is terug.', sys: true }, kees), false);
+});
+
+// A chat log that answers takes the oldest block or report waiting: its
+// toast (ok) now, its release when the log shows (panels.chatSet); none
+// waiting, none.
+test('a chat log answers the oldest block waiting', () => {
+  const said = [];
+  const act = id => ({ id, sent: true, keys: [], ok: () => said.push(id), release() {} });
+  pending.push(act(1), act(2));
+  assert.equal(answered().id, 1);
+  assert.deepEqual([said, pending.map(a => a.id)], [[1], [2]]);
+  assert.equal(answered().id, 2);
+  assert.equal(answered(), null);
+  assert.deepEqual(said, [1, 2]);
 });
 
 // In an app the chat shows of people only the game's reactions; the
