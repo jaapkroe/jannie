@@ -471,6 +471,10 @@ sterk decision takes about 4 ms.
   up.
 - The robot in the top bar and the sheet *Redenering van de AI*
   ([Redenering van de AI](#redenering-van-de-ai)).
+- The chat's reactions (`chatQuick` in `game.js`): Hoi, 👍, 😂, 😭, ❤️,
+  Mooi!, Goed gespeeld, Pech, Bluf!, Durf je?, Even wachten, Ik hoor je
+  niet, Nog een potje? and Doei, in rows that wrap; in the app all one
+  sends ([docs/frontend.md, "Chat"](../../docs/frontend.md#chat)).
 - **The overview of a round** (`openCourse`, from `R.courseView`): at
   game over a tap on a round in the course of the score (game over, or
   *Stand*) opens it, with ‹ › to the round before or after: *Potje 3 van
@@ -523,8 +527,9 @@ subscription and no limits.
   address, which the website opens for someone without the app. The score
   service allows the apps' origins, as the table does
   ([docs/app.md, "Tables from the app"](../../docs/app.md#tables-from-the-app)).
-- **No chat on iOS** (`APP_NO_CHAT = ios`): no chat and no call in the
-  iOS app ([docs/app.md, "Chat in the app"](../../docs/app.md#chat-in-the-app)).
+- **Reactions, no typing**: the chat of the app sends and shows only the
+  reactions, and calls work as on the website
+  ([docs/app.md, "Chat in the app"](../../docs/app.md#chat-in-the-app)).
 - **The site's pages**, `web/privacy.html` and `web/support.html`, the
   addresses of the stores' listings and the app's *Privacy*, beside the
   rules of the table every site has

@@ -28,11 +28,10 @@ export const app = {
   // the free tier allows them.
   online: () => true,
   freeOpts: null,
-  // False in an app that leaves the chat out (main.js, at boot;
-  // docs/app.md#chat-in-the-app): no chat button, no Chat or Bellen in the
-  // settings, no column beside the table, no line of chat or bubble shown,
-  // no call, and no word of the chat in the game's texts.
-  chat: true,
+  // False in an app (KJ_APP, set before the page's modules): the chat has
+  // no field to type in, only the game's reactions, and shows of people
+  // only the lines that are one (docs/app.md#chat-in-the-app).
+  typing: !globalThis.KJ_APP,
 };
 
 // ---------- DOM ----------
@@ -441,6 +440,9 @@ export function suitify(text) {
 
 // First letter upper case: "harten is troef" → "Harten is troef".
 export const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : '');
+
+// Names in a sentence: "Kees", "Kees en Anna", "Kees, Anna en Piet".
+export const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
 
 // Avatar circle for a player: emoji for bots, initial for humans.
 export function avatar(p, cls = '') {

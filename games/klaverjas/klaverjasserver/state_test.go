@@ -78,8 +78,7 @@ func testStateKeys(t *testing.T, players int) {
 	if len(seats) != players {
 		t.Fatalf("players has %d entries", len(seats))
 	}
-	// A person's seat has its person (docs/protocol.md#the-shared-state).
-	playerKeys := []string{"name", "bot", "botId", "emoji", "color", "connected", "away", "left", "vote", "call", "cards", "ready", "person"}
+	playerKeys := []string{"name", "bot", "botId", "emoji", "color", "connected", "away", "left", "vote", "call", "cards", "ready"}
 	wantKeys(t, "player", seats[at], playerKeys)
 	for i, p := range seats {
 		if i != at && string(p) != "null" {

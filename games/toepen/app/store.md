@@ -91,7 +91,7 @@ Store Connect asks of an app for iPhone and iPad:
 
 Sign-in required: no. Notes for the reviewer:
 
-> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. The iOS app has no chat and no voice or video calls. The app is in Dutch: toepen is a Dutch card game.
+> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. At a table with other people the app sends and shows only fixed reactions (such as 👍 or "Goed gespeeld"), never typed text, and the players may call each other with sound and video, directly between the devices. A tap on a player's name blocks or reports them; the rules of the table are at https://SITE/tafelregels.html. The app is in Dutch: toepen is a Dutch card game.
 
 The contact person, phone number and email are the owner's.
 
@@ -105,13 +105,15 @@ Every question is answered None or No, which gives 4+:
   stake is penalty points; nothing of value is won or lost, and nothing is
   bought.
 - Unrestricted web access: no; a link elsewhere opens in Safari.
-- Messaging and chat: no; the iOS app has none
+- Messaging and chat: no; the app sends and shows only fixed reactions,
+  no typed text
   ([docs/app.md, "Chat in the app"](../../../docs/app.md#chat-in-the-app)).
-- User-generated content: no; the only thing others see of a player is the
-  name chosen at the table, at most 20 characters and not filtered for
-  words (`cleanName` in `platform/server`). Should App Review count names
-  as user content, Guideline 1.2 asks for a way to report and block
-  players.
+  Calls with sound and video go directly between the players' devices.
+- User-generated content: what others see of a player is the name chosen
+  at the table, at most 20 characters, which passes a word filter
+  (`platform/words`), the reactions, and in a call their sound and
+  picture. A tap on a name blocks or reports a player, as Guideline 1.2
+  asks ([docs/frontend.md, "The player sheet"](../../../docs/frontend.md#the-player-sheet)).
 - Advertising: no.
 
 ## App privacy
@@ -125,7 +127,8 @@ game, and the admin's page finds a player's games by them
 | Apple's data type | What it is | Purposes |
 |---|---|---|
 | User Content: Gameplay Content | The course of a game on the server: cards, moves, result | App Functionality, Analytics |
-| User Content: Other User Content | The name at a table; the names and scores of a score sheet | App Functionality |
+| User Content: Other User Content | The name at a table; the names and scores of a score sheet; a report's reason, text and the last lines the person reported typed | App Functionality |
+| Identifiers: Device ID | The device key: a random number the app makes, sent at a table and kept with each game, by which a block or a ban holds | App Functionality |
 | Diagnostics: Other Diagnostic Data | The kind of device and browser (user-agent) of a game on the server | Analytics |
 
 The IP address is in the game log too, for finding faults and abuse;

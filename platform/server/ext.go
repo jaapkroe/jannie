@@ -503,10 +503,10 @@ func (t *Table) Bot(i cards.Seat) (Persona, bool) {
 // Person is a number for the person at seat i, the same while they hold
 // the seat (reconnects, a move in the lobby, back by name on another
 // device) and new when someone else takes it; 0 for a seat without a
-// person. The room counts its persons from 1, and every state has the
-// number (players[i].person), by which a page keeps what it settled
-// about a person (docs/protocol.md#the-shared-state). A game keeps what
-// is one player's (an analysis of their play) with it.
+// person. The room counts its persons from 1, and a state has the number
+// of everyone in the call (players[i].call.person), by which a page keeps
+// what it settled about them (docs/protocol.md#the-shared-state). A game
+// keeps what is one player's (an analysis of their play) with it.
 func (t *Table) Person(i cards.Seat) uint64 {
 	if !t.Human(i) {
 		return 0

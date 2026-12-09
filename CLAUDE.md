@@ -268,7 +268,7 @@ Toepjannie, as `app-mobile.mjs` and `app-android.mjs` do klaverjas's
 ```sh
 APP_SERVER=http://127.0.0.1:18400 scripts/app-bundle toepen
 GAME=toepen scripts/dev-server 18400 -fast -origin 127.0.0.1:18131
-cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about a minute and a half
+cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about half a minute
 APP_SERVER=http://10.0.2.2:18400 scripts/app-bundle toepen
 scripts/gradle -Pgame=toepen assemblePlayDebug && scripts/android-emulator
 cd test/ui && node toepen-android.mjs                            # about a minute

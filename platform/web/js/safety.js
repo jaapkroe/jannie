@@ -38,22 +38,22 @@ export function stateText(s, seat) {
   return parts.join(' · ') || 'aan tafel';
 }
 
-// Whether this page's player blocked the person p: in the state, or just
-// now, before the server's state says so.
-const isBlocked = p => !!p && (!!p.blocked || panels.blocking.has(p.person));
+// Whether this page's player blocked the person p at seat: in the state,
+// or just now, before the server's state says so.
+const isBlocked = (seat, p) => !!p && (!!p.blocked || panels.blocking.has(panels.writer(seat, p.name)));
 
 // The sheet of the player at seat. from: the chat line's writer ({name,
-// person, bot}) when the sheet comes from a line; a person no longer at
-// that seat (left, or someone else sits there now) gets a sheet with
-// Melden… alone, an AI player no longer there none.
+// bot}) when the sheet comes from a line; a person no longer at that seat
+// (left, or someone else sits there now) gets a sheet with Melden… alone,
+// an AI player no longer there none.
 export function openPlayer(seat, from = null) {
   const s = app.s;
   if (!s) return;
   const p = s.players[seat];
   if (from?.bot && !p?.bot) return;
-  const gone = !p || p.left || (!!from && !p.bot && (from.person ? from.person !== p.person : from.name !== p.name));
+  const gone = !p || p.left || (!!from && !p.bot && from.name !== p.name);
   if (gone) {
-    if (from || p?.left) departedSheet(seat, from?.name || p.name, from?.person ?? null);
+    if (from || p?.left) departedSheet(seat, from?.name || p.name);
     return;
   }
   if (seat === s.you) ownSheet(s, p);
@@ -75,15 +75,16 @@ function sheet(title, body, cls = '') {
 // "Geblokkeerd" in its place, this sheet is opened on purpose.
 function personSheet(s, seat, p) {
   const name = p.name;
-  const blocked = isBlocked(p);
+  const blocked = isBlocked(seat, p);
   const call = app.call;
   // Picture and sound on this device, while both are in the call.
-  const both = !!call?.inCall() && !!p.call && p.person != null;
+  const person = p.call?.person;
+  const both = !!call?.inCall() && person != null;
   const body = [head(p, name, stateText(s, seat) + (blocked && !p.blocked ? ' · geblokkeerd' : ''))];
   if (both) {
     body.push(h('section', { class: 'set-group pl-media' },
-      panels.toggleRow(`Beeld van ${name}`, '', call.seesPerson(p.person), on => call.showPerson(p.person, on)),
-      panels.toggleRow(`Geluid van ${name}`, '', call.hearsPerson(p.person), on => call.hearPerson(p.person, on)),
+      panels.toggleRow(`Beeld van ${name}`, '', call.seesPerson(person), on => call.showPerson(person, on)),
+      panels.toggleRow(`Geluid van ${name}`, '', call.hearsPerson(person), on => call.hearPerson(person, on)),
       h('p', { class: 'set-note', text: `Alleen op dit toestel, zolang je aan deze tafel zit. ${name} merkt er niets van.` })));
   }
   body.push(h('p', { class: 'pl-note', text: blocked
@@ -91,23 +92,23 @@ function personSheet(s, seat, p) {
     : `Blokkeren: je ziet de berichten van ${name} niet meer en jullie bellen niet meer met elkaar. ${name} krijgt daar geen bericht van.` }));
   body.push(h('div', { class: 'sheet-foot btn-row' },
     h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { m.close(true); block(seat, p, !blocked); } }, blocked ? 'Opheffen' : 'Blokkeren'),
-    h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name, p.person); } }, 'Melden…')));
+    h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name); } }, 'Melden…')));
   const m = sheet(name, body);
 }
 
 // Someone who wrote in the chat and is no longer at the table: they can
 // still be reported (the server keeps the last people to leave).
-function departedSheet(seat, name, person) {
+function departedSheet(seat, name) {
   const m = sheet(name, [
     h('div', { class: 'pl-head' }, avatar({ name }, 'pl-av'),
       h('div', { class: 'pl-who' }, h('b', { class: 'pl-name', text: name }), h('span', { class: 'pl-state', text: 'Niet meer aan tafel' }))),
     h('div', { class: 'sheet-foot btn-row' },
-      h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name, person); } }, 'Melden…')),
+      h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { m.close(true); openReport(seat, name); } }, 'Melden…')),
   ]);
 }
 
 function botSheet(p) {
-  sheet(p.name, [head(p, p.name, 'AI-speler'), app.chat ? h('section', { class: 'set-group' }, panels.botChatRow()) : null]);
+  sheet(p.name, [head(p, p.name, 'AI-speler'), h('section', { class: 'set-group' }, panels.botChatRow())]);
 }
 
 // One's own: the microphone and the camera, in the call.
@@ -119,21 +120,39 @@ function ownSheet(s, p) {
       panels.toggleRow('Camera', 'Je beeld staat op je plaats aan tafel', own.cam, own.setCam)) : null]);
 }
 
+// The person in the call (players[i].call.person) of each writer this page
+// blocked, by room and writer: Opheffen gives their picture and sound back
+// when the server has them out of the call, and the state no longer names
+// their person.
+const muted = new Map();
+
+// Hides the writer at seat called name at once on this page (on), before
+// the server's state marks them blocked, or shows them again: their lines,
+// and their picture and sound in the call. p: the person at seat as the
+// state has them now, null once they left (docs/frontend.md#blocking).
+function hide(seat, name, p, on) {
+  const who = panels.writer(seat, name);
+  const key = `${app.code} ${who}`;
+  if (on) panels.blocking.add(who);
+  else panels.blocking.delete(who);
+  const n = on ? p?.call?.person : muted.get(key);
+  if (on && n != null) muted.set(key, n);
+  else muted.delete(key);
+  if (n != null) {
+    app.call?.hearPerson(n, !on);
+    app.call?.showPerson(n, !on);
+  }
+  panels.chatRefresh();
+  if (on && p) panels.hush(seat);
+}
+
 // Blokkeren (on) or Opheffen: at once on this page, the person's lines and
-// bubble gone and their sound and picture off, before the server's state
-// marks them blocked (docs/frontend.md#blocking).
+// bubble gone and their sound and picture off.
 function block(seat, p, on) {
   sound.play('click');
-  if (p.person != null) {
-    if (on) panels.blocking.add(p.person);
-    else panels.blocking.delete(p.person);
-    app.call?.hearPerson(p.person, !on);
-    app.call?.showPerson(p.person, !on);
-  }
+  hide(seat, p.name, p, on);
   app.send({ t: 'block', seat, on });
-  panels.chatRefresh();
   if (on) {
-    panels.hush(seat);
     toast(`${p.name} is geblokkeerd.`, { sub: 'Opheffen kan via de naam.' });
   } else {
     toast(`${p.name} is niet meer geblokkeerd.`);
@@ -143,13 +162,13 @@ function block(seat, p, on) {
 // The report sheet: why (one of REASONS), what happened (optional) and
 // Melden, which also blocks the person (the server does; this page hides
 // them at once).
-function openReport(seat, name, person) {
+function openReport(seat, name) {
   sound.play('click');
   let reason = '';
   const send = h('button', { class: 'btn btn-danger btn-block', type: 'button', disabled: true, onclick: () => {
     sound.play('click');
     m.close(true);
-    report(seat, name, person, reason, text.value.trim().slice(0, TEXT_MAX));
+    report(seat, name, reason, text.value.trim().slice(0, TEXT_MAX));
   } }, 'Melden');
   const radios = REASONS.map(([code, label]) => h('label', { class: 'rep-reason' },
     h('input', { type: 'radio', name: 'rep-reason', value: code, onchange: () => { reason = code; send.disabled = false; } }),
@@ -165,18 +184,12 @@ function openReport(seat, name, person) {
   });
 }
 
-function report(seat, name, person, reason, text) {
+function report(seat, name, reason, text) {
   reporting = name;
   app.send({ t: 'report', seat, name, reason, text });
   // As a block, at once: the server blocks the person with the report.
   const p = app.s?.players[seat];
-  if (person != null) {
-    panels.blocking.add(person);
-    app.call?.hearPerson(person, false);
-    app.call?.showPerson(person, false);
-  }
-  panels.chatRefresh();
-  if (p && p.person === person) panels.hush(seat);
+  hide(seat, name, p && !p.bot && !p.left && p.name === name ? p : null, true);
 }
 
 // The server took the report.
@@ -240,7 +253,7 @@ export function openRules(name, go) {
   if (!name && matchMedia('(pointer: fine)').matches) setTimeout(() => field.focus(), 60);
 }
 
-// Spelers aan tafel (the ⋯ menu): who sits at the table, oneself first,
+// Spelers aan tafel (the ⋯ menu, the chat's head): who sits at the table, oneself first,
 // each with what they are and a tap to their sheet, and the link to the
 // rules of the table under them.
 export function openPeople() {
@@ -251,7 +264,7 @@ export function openPeople() {
   const m = panels.openModal({
     id: 'people', title: 'Spelers aan tafel', cls: 'm-sheet m-people', body: [h('div', { class: 'pl-list' }, order.map(seat => {
       const p = s.players[seat];
-      const state = stateText(s, seat) + (isBlocked(p) && !p.blocked ? ' · geblokkeerd' : '');
+      const state = stateText(s, seat) + (isBlocked(seat, p) && !p.blocked ? ' · geblokkeerd' : '');
       return h('button', { class: 'pl-row', type: 'button', onclick: () => { m.close(true); openPlayer(seat); } },
         avatar(p, 'pl-av'), h('span', { class: 'pl-who' }, h('b', { class: 'pl-name', text: p.name }), h('small', { class: 'pl-state', text: cap(state) })));
     })), h('p', { class: 'pl-foot' }, rulesLink())],

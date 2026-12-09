@@ -479,9 +479,8 @@ type (
 			Mic bool   `json:"mic"`
 			Cam bool   `json:"cam"`
 		} `json:"call"`
-		Cards  int    `json:"cards"`
-		Ready  bool   `json:"ready"`
-		Person uint64 `json:"person,omitempty"`
+		Cards int  `json:"cards"`
+		Ready bool `json:"ready"`
 	}
 	rosterEntry struct {
 		ID    string `json:"id"`

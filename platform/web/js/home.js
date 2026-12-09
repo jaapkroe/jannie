@@ -472,7 +472,7 @@ function renderLobbySeat(s, seat, host) {
   const kids = [];
   if (p) {
     const swap = host && p.bot;
-    const sheet = !me && !swap && (!p.bot || app.chat);
+    const sheet = !me && !swap;
     kids.push(h('button', {
       class: 'ls-main', type: 'button', disabled: !swap && !sheet,
       title: swap ? 'Tik om een andere AI-speler te kiezen' : shownName(p),

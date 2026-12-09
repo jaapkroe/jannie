@@ -335,6 +335,37 @@ func TestAppBuild(t *testing.T) {
 	}
 }
 
+// TestAppSeat: the seat of a connection that named a build is marked app
+// in everyone's state, a browser's seat is not, and the mark goes with the
+// connection: a browser that takes the app's seat back with its token
+// holds it unmarked (docs/protocol.md#the-shared-state). Well under a
+// second.
+func TestAppSeat(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServer(t)
+	a, err := dialQuery(ts, "10.9.1.1", "?app=7")
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	a.t = t
+	t.Cleanup(func() { a.conn.CloseNow() })
+	a.create("Appie", nil, false, false)
+	a.sit(0)
+	b := dial(t, ts)
+	b.join(a.code, "Bram", "")
+	b.sit(1)
+	s := b.waitState("the app's seat marked", func(s *state) bool { return s.Players[0] != nil && s.Players[0].App })
+	if s.Players[1].App {
+		t.Error("a browser's seat is marked app")
+	}
+	a.waitState("its own seat marked", func(s *state) bool {
+		return s.Players[0] != nil && s.Players[0].App && s.Players[1] != nil && !s.Players[1].App
+	})
+	w := dial(t, ts)
+	w.join(a.code, "Appie", a.token)
+	b.waitState("the seat unmarked in a browser's hands", func(s *state) bool { return s.Players[0] != nil && s.Players[0].Connected && !s.Players[0].App })
+}
+
 func TestShutdown(t *testing.T) {
 	t.Parallel()
 	s, ts := newTestServer(t)

@@ -1676,8 +1676,9 @@ CHECKS.support = async browser => {
 
 // Touch, with Twee tikken (one tap is the default): a lifted card says how
 // to play it, and a tap beside the hand puts it down again, also one lifted
-// while others play; a forced card plays on one tap. The chat badge stays
-// dark for bot and system lines.
+// while others play, and so does a tap on a seat, which opens no player
+// sheet then (docs/frontend.md#the-player-sheet); a forced card plays on
+// one tap. The chat badge stays dark for bot and system lines.
 CHECKS.taps = async browser => {
   const P = await page(browser, VP.phone, 'taps', { init: () => localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tap: 'two' })) });
   // Taps an empty spot of the felt; returns what is lifted then.
@@ -1708,9 +1709,9 @@ CHECKS.taps = async browser => {
     await quick(P);
     let lifted = false;
     let forced = false;
-    const aside = { mine: false, theirs: false };
+    const aside = { mine: false, theirs: false, seat: false };
     const t0 = Date.now();
-    while ((!lifted || !forced || !aside.mine || !aside.theirs) && Date.now() - t0 < 120000) {
+    while ((!lifted || !forced || !aside.mine || !aside.theirs || !aside.seat) && Date.now() - t0 < 120000) {
       const st = await P.page.evaluate(() => ({
         trump: !!document.querySelector('.panel-trump .suit-btn:not(:disabled)'),
         play: !!document.querySelector('.hand.my-turn .card.legal'),
@@ -1744,21 +1745,33 @@ CHECKS.taps = async browser => {
           const again = await P.page.$(`.hand .card.selected[data-card="${code}"]`);
           await pressEl(P, again);
         }
-      } else if (st.theirs && !aside.theirs) {
-        // Someone else's turn: a tap lifts a card, a tap beside puts it down.
+      } else if (st.theirs && (!aside.theirs || !aside.seat)) {
+        // Someone else's turn: a tap lifts a card, a tap beside puts it
+        // down; so does a tap on a seat, which then opens no player sheet.
         const el = await P.page.$('.hand .card');
         const code = await el.evaluate(e => e.dataset.card);
         await pressEl(P, el);
         await sleep(250);
         if (await P.page.$(`.hand .card.selected[data-card="${code}"]`)) {
-          const r = await tapAside();
-          if (r.lifted) throw new Error(`a tap beside the hand left ${r.lifted} lifted while others play`);
-          aside.theirs = true;
+          if (!aside.seat) {
+            await pressEl(P, await P.page.$('.seat-top .seat-id'));
+            await sleep(400);
+            const r = await P.page.evaluate(() => ({
+              lifted: [...document.querySelectorAll('.hand .card.selected')].map(e => e.dataset.card).join(),
+              sheet: !!document.querySelector('.m-player.open'),
+            }));
+            if (r.lifted || r.sheet) throw new Error(`a tap on a seat with ${code} lifted: ${JSON.stringify(r)}`);
+            aside.seat = true;
+          } else {
+            const r = await tapAside();
+            if (r.lifted) throw new Error(`a tap beside the hand left ${r.lifted} lifted while others play`);
+            aside.theirs = true;
+          }
         }
       }
       await sleep(120);
     }
-    if (!lifted || !forced || !aside.mine || !aside.theirs) throw new Error(`saw lifted ${lifted}, forced ${forced}, put down ${JSON.stringify(aside)}`);
+    if (!lifted || !forced || !aside.mine || !aside.theirs || !aside.seat) throw new Error(`saw lifted ${lifted}, forced ${forced}, put down ${JSON.stringify(aside)}`);
     const badge = await P.page.$eval('.topbar .chat-badge', e => (e.hidden ? '' : e.textContent));
     if (badge) throw new Error(`chat badge "${badge}" without anyone writing`);
   });
@@ -3850,7 +3863,7 @@ CHECKS.call = async browser => {
 // once, the guest's to the host only after the tap on its line. Beeld van
 // Host and Geluid van Host switch the host's video and sound off and on on
 // the guest's page. Under 600 px wide Spelers aan tafel lists the guest
-// first and leads to the host's sheet. Blokkeren takes the host's chat line
+// first and leads to the host's sheet; wide, the column's tabs open it. Blokkeren takes the host's chat line
 // and bubble away at once, with the server's messages held back, and the
 // seat then says Geblokkeerd; a later line of the host never comes.
 // Opheffen brings the name and the line back. Melden… opens the report
@@ -4010,6 +4023,10 @@ CHECKS.safety = async browser => {
     await close(G);
     await G.page.setViewport(VP.desktop);
     await sleep(600);
+    // Wide, without the menu: Spelers aan tafel beside the column's tabs.
+    await press(G, '.side-tabs .chat-people');
+    await opened(G, '.m-people', 'Spelers aan tafel from the column');
+    await close(G);
 
     // Blokkeren: the host's line and bubble go at once, before anything
     // of the server comes; then its seat says Geblokkeerd.

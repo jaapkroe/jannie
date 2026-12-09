@@ -96,7 +96,7 @@ export const CONTENT = {
         'Jouw kaarten liggen onderaan als een waaier. Je **maat** zit tegenover je, de tegenstanders links en rechts. Met z’n drieën zitten de twee anderen links en rechts; met z’n tweeën liggen jouw stapeltjes onderaan en die van de ander bovenaan.',
         'Er wordt met de klok mee gespeeld: na jou is links aan de beurt.',
         'Wie aan de beurt is, licht op. Het fiche met de **G** staat bij de gever.',
-        'Tik op het gezicht of de naam van een andere speler, of op een naam in de chat, om die speler te **blokkeren** of te **melden**. Wie je blokkeert, zie je niet meer in de chat, jullie bellen niet meer met elkaar en op die plaats staat “Geblokkeerd”. **Opheffen** gaat op dezelfde manier. Op een smalle telefoon staat onder ⋯ (Meer) ook **Spelers aan tafel**: wie er aan tafel zit, elk met dezelfde keuzes.',
+        'Tik op het gezicht of de naam van een andere speler, of op een naam in de chat, om die speler te **blokkeren** of te **melden**. Wie je blokkeert, zie je niet meer in de chat, jullie bellen niet meer met elkaar en op die plaats staat “Geblokkeerd”. **Opheffen** gaat op dezelfde manier. Onder ⋯ (Meer), of op een breder scherm bovenaan de chat, staat ook **Spelers aan tafel**: wie er aan tafel zit, elk met dezelfde keuzes.',
         'De terugknop van je telefoon of browser sluit eerst wat er openstaat, zoals het scorebord of de chat. Aan tafel vraagt hij of je het spel wilt verlaten.',
       ],
     },

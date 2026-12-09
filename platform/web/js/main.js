@@ -577,9 +577,12 @@ function onError(m) {
       return;
     }
     case 'app-oud':
+    case 'geweerd':
       // An app older than the server still speaks with
-      // (docs/server.md#apps-and-versions): home, where the games on the
-      // engine still play, and no connection until the next message.
+      // (docs/server.md#apps-and-versions), or a device or address the ban
+      // file names (docs/server.md#the-ban-file): home, where an app's
+      // games on the engine still play, and no connection until the next
+      // message, so the page does not knock again and again.
       net.rest();
       home.setBusy(false);
       sound.play('error');
@@ -640,8 +643,7 @@ function toCall(s) {
     return;
   }
   const others = s.players.some((p, seat) => seat !== s.you && p && !p.bot && p.connected);
-  // An app without chat has no call either (docs/app.md#chat-in-the-app).
-  if (callLoad || !others || !window.RTCPeerConnection || !app.chat) return;
+  if (callLoad || !others || !window.RTCPeerConnection) return;
   callLoad = import('./call.js').then(m => {
     app.call = m;
     if (callState && inRoom) m.state(callState);
@@ -712,7 +714,7 @@ async function applyUpdate(u) {
 
   if (next.phase === 'lobby') {
     app.s = next;
-    panels.chatBlocked(next);
+    panels.chatState(next);
     // Quick play and training start at once: the deal is on its way, so
     // the lobby would only flash by.
     if (starting) { holdLobby(); return; }
@@ -735,7 +737,7 @@ async function applyUpdate(u) {
   if (ev && prev) await table.animate(ev, prev, next);
   if (gen !== roomGen) return; // left the table, or went to another, while it animated
   app.s = next;
-  panels.chatBlocked(next);
+  panels.chatState(next);
   table.settle(next, ev);
   table.render(next);
   game.sync?.(next, ev);
@@ -803,7 +805,6 @@ function onChat(msg) {
 function boot() {
   watchKeyboard(); // before the table listens to resizes: it reads the result
   panels.useGame(game); // before anything builds the game's tools
-  if (mobile && !mobile.chat) app.chat = false; // before the tools too
   panels.applyPrefs();
   table.init();
   home.init(game);

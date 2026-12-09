@@ -1029,6 +1029,10 @@ function tap(code, type) {
   renderPrompt(s);
 }
 
+// Whether a card is lifted: a tap on a seat then puts it down (tapAside)
+// and opens no player sheet (panels.seatTap).
+export const lifted = () => !!selected;
+
 // A tap beside the hand (the felt, a seat, the trick; not a button) puts a
 // lifted card down again, or else goes on from a lesson step. Clicks in
 // the hand are its own: with the pointer captured, a tap on a card may

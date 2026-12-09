@@ -819,6 +819,7 @@ func (r *room) reclaim(c *client, i cards.Seat, key string) {
 func (r *room) reconnect(c *client, i cards.Seat) {
 	st := &r.seats[i]
 	wasConnected := st.client != nil
+	wasApp := wasConnected && st.client.app
 	if old := st.client; old != nil && old != c {
 		old.leaveRoom(r)
 		old.sendError(errUnknown, "Je speelt nu verder in een ander venster.")
@@ -840,8 +841,9 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 	if wasConnected {
 		// Another window of the same player: nothing changes for the game,
 		// so there is nothing to schedule either. Only a call of the old
-		// window ends, for everyone to see.
-		if hadCall {
+		// window ends, and a window of an app in a browser's place (or the
+		// other way round) changes the seat's app, for everyone to see.
+		if hadCall || wasApp != c.app {
 			r.emitTo(nil, c)
 		} else {
 			r.resync(c, i)

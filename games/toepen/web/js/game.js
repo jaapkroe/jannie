@@ -35,6 +35,9 @@ export const soundSub = 'Kaarten, toepen en je beurt';
 // is drawn again once it or Analyse van de AI changes.
 export const ruleTips = 'Onder de tafel staat welke regel voor je kaart geldt, zoals "Je moet bekennen (♥)"';
 export const onPrefs = () => { if (app.view) table.render(app.view); };
+// The reactions under the chat, in an app all one sends
+// (games/toepen/README.md#the-site).
+export const chatQuick = ['Hoi', '👍', '😂', '😭', '❤️', 'Mooi!', 'Goed gespeeld', 'Pech', 'Bluf!', 'Durf je?', 'Even wachten', 'Ik hoor je niet', 'Nog een potje?', 'Doei'];
 export const onError = () => table.onError();
 // After every update, the lobby's too: overlays of the game close once the
 // room moved on (game over → Spelers of regels wijzigen).
@@ -74,14 +77,10 @@ const OPTS = [
       'Sterk: speelt elke kaart honderden keren uit, met de kaarten die het niet ziet steeds anders verdeeld, en toept en past op die kansen.'] },
   { key: 'tempo', label: 'Tempo', choices: TEMPOS,
     info: 'Hoe snel de AI-spelers spelen en hoe lang de pauzes tussen de slagen duren.' },
-  // The seed of a game is told in the chat at its end, which an app may
-  // leave out (app.chat); Deel uitslag's card has it too.
   { key: 'seed', label: 'Seed', input: true, choices: [],
-    get info() {
-      return ['Leeg: elke partij krijgt nieuwe kaarten.',
-        'Met een getal (1 tot 999999999) krijg je bij dezelfde spelregels dezelfde kaarten, ook bij Nog een keer.',
-        app.chat ? 'De seed van een partij staat pas aan het eind in de chat.' : 'De seed van een partij staat pas aan het eind op de kaart van Deel uitslag.'];
-    } },
+    info: ['Leeg: elke partij krijgt nieuwe kaarten.',
+      'Met een getal (1 tot 999999999) krijg je bij dezelfde spelregels dezelfde kaarten, ook bij Nog een keer.',
+      'De seed van een partij staat pas aan het eind in de chat.'] },
 ];
 const LABELS = Object.fromEntries(OPTS.map(o => [o.key, Object.fromEntries(o.choices)]));
 

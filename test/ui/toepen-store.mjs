@@ -31,7 +31,7 @@ const SIZES = {
 // Before the page: KJ_APP as the iOS shell adds to app-config.js, a name,
 // and Analyse van de AI on, so the robot shows at the table.
 function shellInit(server) {
-  window.KJ_APP = { server, platform: 'ios', store: 'test' };
+  window.KJ_APP = { server, store: 'test' };
   localStorage.setItem('kj.name', 'Anna');
   const { rules } = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's
   localStorage.setItem('kj.prefs', JSON.stringify({ rules, why: true }));

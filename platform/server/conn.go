@@ -43,6 +43,7 @@ type client struct {
 	conn   wsConn
 	ip     string
 	device string // the browser's User-Agent, cut short (game log)
+	app    bool   // an app's page: it named its build (/ws?app=7; docs/server.md#apps-and-versions)
 
 	out      chan []byte   // bounded send queue
 	quit     chan struct{} // closed when the connection is closing

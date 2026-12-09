@@ -8,7 +8,7 @@
 // the people one chose to call with: someone who comes into the call later
 // gets them after one tap (docs/frontend.md#calling).
 import { sound } from './sound.js';
-import { app, h, icon, store, toast } from './util.js';
+import { app, h, icon, store, toast, listNames } from './util.js';
 import * as panels from './panels.js';
 
 // Public STUN servers tell each browser its address as the internet sees
@@ -49,9 +49,10 @@ const peers = new Map(); // session id → {id, seat, person, offerer, pc, audio
 const seen = new Set();  // sessions told as "belt mee"
 const rings = new Set(); // elements that show a seat: its video, or the call's mark
 const docks = new Set(); // elements that hold the call buttons
-// Per person at the table (players[i].person), for the room: who gets our
-// microphone and camera (confirmed), whose newcomer line was put off with
-// Niet nu (later), and whose picture and sound this device leaves out
+// Per person in the call (players[i].call.person), for the room: who gets
+// our microphone and camera (confirmed, which also holds those named in
+// the sheet before they joined: chosen), whose newcomer line was put off
+// with Niet nu (later), and whose picture and sound this device leaves out
 // (unseen, unheard). A reconnect keeps a person, and so these.
 const confirmed = new Set();
 const later = new Set();
@@ -134,6 +135,11 @@ function others(st = s) {
   return st.players.flatMap((p, seat) => (seat !== st.you && p && !p.bot && p.connected ? [{ p, seat }] : []));
 }
 
+// Whom a choice about one of others() is kept by: the person the call
+// gives them (players[i].call.person), or before they are in it their
+// seat and name, which reconcile turns into their person once they join.
+const chosen = o => o.p.call?.person ?? panels.writer(o.seat, o.p.name);
+
 // Calling makes sense: someone else is at the table, or we are in a call.
 export const possible = () => !!me || others().length > 0;
 
@@ -181,11 +187,14 @@ function reconcile() {
   const want = new Map();
   if (live) {
     s.players.forEach((p, seat) => {
-      if (seat !== s.you && p?.call && p.connected) want.set(p.call.id, { seat, person: p.person, ...p.call });
+      if (seat !== s.you && p?.call && p.connected) want.set(p.call.id, { seat, name: p.name, ...p.call });
     });
   }
   for (const [id, p] of [...peers]) if (!want.has(id)) closePeer(p);
   for (const [id, c] of want) {
+    // Named in the sheet before they were in the call: chosen by their
+    // person from now on.
+    if (c.person != null && confirmed.delete(panels.writer(c.seat, c.name))) confirmed.add(c.person);
     const p = peers.get(id) || addPeer(id, c.seat, c.person);
     p.seat = c.seat;
     p.person = c.person;
@@ -204,8 +213,11 @@ const confirmedPeer = p => p.person == null || confirmed.has(p.person);
 // (docs/frontend.md#calling). A server that names no persons has none.
 export function waiting(st, ok = confirmed, put = later) {
   if (!st) return [];
-  return st.players.flatMap((p, seat) => (seat !== st.you && p?.call && p.connected && p.person != null && !ok.has(p.person) && !put.has(p.person)
-    ? [{ person: p.person, name: p.name }] : []));
+  return st.players.flatMap((p, seat) => {
+    const n = p?.call?.person;
+    return n != null && seat !== st.you && p.connected && !ok.has(n) && !ok.has(panels.writer(seat, p.name)) && !put.has(n)
+      ? [{ person: n, name: p.name }] : [];
+  });
 }
 
 // The newcomer line for those waiting (names) and its answer: after
@@ -400,7 +412,8 @@ function mediaError({ mic: m, cam: c }) {
   const name = m || c;
   const what = { mic: 'de microfoon', cam: 'de camera', both: 'microfoon en camera' }[kind];
   let text = `Geen toegang tot ${what}`;
-  let sub = 'Sta het toe in de instellingen van je browser.' + (m ? ' Je hoort de anderen wel.' : '');
+  // In an app the permission is the phone's, not a browser's.
+  let sub = `Sta het toe in de instellingen van je ${globalThis.KJ_APP ? 'telefoon' : 'browser'}.` + (m ? ' Je hoort de anderen wel.' : '');
   if (name === 'NotFoundError') {
     text = { mic: 'Geen microfoon gevonden', cam: 'Geen camera gevonden', both: 'Geen microfoon of camera gevonden' }[kind];
     sub = '';
@@ -874,15 +887,13 @@ function paintLine() {
         h('button', { class: 'btn btn-go btn-sm', type: 'button', onclick: () => {
           sound.play('click');
           // After Automatisch meebellen: everyone at the table now.
-          confirm(auto ? others().map(o => o.p.person) : persons);
+          confirm(auto ? others().map(chosen) : persons);
         } }, go)));
   }
   document.documentElement.style.setProperty('--call-line', !lobby && who.length ? `${line.offsetHeight + 8}px` : '0px');
 }
 
 // ---------- the sheet ----------
-
-export const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
 
 // Not in the call (proposed at the start of a game, or the Bellen button):
 // join it, with the microphone and camera wanted (a browser without them:
@@ -893,11 +904,13 @@ export const listNames = names => (names.length < 2 ? names.join('') : `${names.
 export function openSheet({ proposal = false } = {}) {
   if (!s) return;
   const p = prefs();
-  const pick = { mic: p.mic ?? true, cam: p.cam ?? true, auto: false };
+  // Never chosen yet: the microphone on, the camera too, but off in an app
+  // (docs/frontend.md#calling).
+  const pick = { mic: p.mic ?? true, cam: p.cam ?? !globalThis.KJ_APP, auto: false };
   const names = others().map(o => o.p.name);
   // The people the sheet names, at the table as it opens: Meebellen (or
   // Aanzetten) gives them our microphone and camera.
-  const named = others().map(o => o.p.person);
+  const named = others().map(chosen);
   const calling = s.players.flatMap((q, seat) => (seat !== s.you && q?.call ? [q.name] : []));
   const inside = !!me;
   const own = devices();

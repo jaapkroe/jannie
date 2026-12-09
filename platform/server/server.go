@@ -267,6 +267,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := newClient(s, conn, ip, deviceOf(r.Header.Get("User-Agent")))
+	c.app = r.URL.Query().Has("app")
 	if !s.register(c) {
 		s.releaseIP(ip)
 		c.conn.Close(websocket.StatusGoingAway, errRestarting)

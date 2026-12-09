@@ -1407,7 +1407,8 @@ body.busy::after {
 @media (max-width: 599px) {
   .topbar .tb-score,
   .topbar .tb-help,
-  .topbar .tb-settings {
+  .topbar .tb-settings,
+  .chat-head .chat-people {
     display: none;
   }
 
@@ -3020,6 +3021,32 @@ button.msg-name:hover {
 
 .quick:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+/* On a phone, over the field at most two rows and a half, the rest a
+   scroll away: a game with many reactions leaves room for the lines, also
+   with the keyboard up. */
+@media (max-width: 599px), (max-height: 700px) {
+  .chat-quick:not(:last-child) {
+    max-height: 130px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* In an app the reactions end the chat: there is no field to type in. */
+.chat-quick:last-child {
+  padding-bottom: 12px;
+}
+
+/* Over the field: who at the table plays in an app and reads no typed
+   lines (panels.chatState). */
+.chat-app {
+  margin: 0;
+  padding: 6px 14px 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .chat-form {

@@ -68,6 +68,10 @@ export function init() {
   document.addEventListener('keydown', onKey);
 }
 
+// Whether a card is lifted: a tap on a seat then puts it down (init) and
+// opens no player sheet (panels.seatTap).
+export const lifted = () => !!selected;
+
 // ---------- render ----------
 
 export function render(s) {
@@ -667,7 +671,7 @@ export function openRules(tab, quiet = false, opts = null) {
   // screen, what each is and its default.
   const atTable = document.body.classList.contains('in-room');
   const o = atTable ? opts || app.s?.opts || app.view?.opts || {} : {};
-  const tabsOf = R.manual(o, { touch: touch.matches, table: atTable, chat: app.chat });
+  const tabsOf = R.manual(o, { touch: touch.matches, table: atTable });
   const content = h('div', { class: 'man-scroll tp-man', role: 'tabpanel' });
   const bar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Delen van de spelregels' });
   const btns = tabsOf.map(x => h('button', {

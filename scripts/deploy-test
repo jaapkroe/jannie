@@ -169,9 +169,8 @@ setting() {
 }
 settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
 # A game with an app sets all four of these, one without it none (docs/app.md);
-# APP_ENGINE, wasm or native, APP_FREE, yes, and APP_NO_CHAT, ios and/or android,
-# only with them.
-optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE APP_NO_CHAT'
+# APP_ENGINE, wasm or native, and APP_FREE, yes, only with them.
+optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
   for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
@@ -241,8 +240,6 @@ for g in $games; do
     "$(holds [ -z "$(val "$g" APP_ENGINE)" -o \( -n "$ai" -a \( "$(val "$g" APP_ENGINE)" = wasm -o "$(val "$g" APP_ENGINE)" = native \) \) ])"
   expect "$g: APP_FREE empty or yes, and only with an app" 1 \
     "$(holds [ -z "$(val "$g" APP_FREE)" -o \( -n "$ai" -a "$(val "$g" APP_FREE)" = yes \) ])"
-  expect "$g: APP_NO_CHAT empty, ios and/or android, and only with an app" 1 \
-    "$(holds [ -z "$(val "$g" APP_NO_CHAT)" -o \( -n "$ai" -a -z "$(printf '%s\n' $(val "$g" APP_NO_CHAT) | grep -v -x -E 'ios|android')" \) ])"
   [ -z "$ai" ] || {
     expect "$g: APP_VERSION as 1.2.3" 1 "$(printf '%s\n' "$av" | grep -c -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
     expect "$g: APP_BUILD a whole number from 1" 1 "$(printf '%s\n' "$ab" | grep -c -E '^[1-9][0-9]*$' || true)"

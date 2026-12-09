@@ -485,9 +485,8 @@ const RULE_DEFAULTS = { was: true, armoede: true, koning: true, boer: true, lijn
 // The manual (the sheet Spelregels): its tabs, each {id, title, parts},
 // a part [title, paragraphs]. The extra rules are options: at a table
 // (table) each says whether it is played there (o); elsewhere each is
-// explained with its default. Bediening differs by pointer, and leaves the
-// chat out in an app without it (chat).
-export function manual(o = {}, { touch = false, table = true, chat = true } = {}) {
+// explained with its default. Bediening differs by pointer.
+export function manual(o = {}, { touch = false, table = true } = {}) {
   const limit = o.limit || 10;
   const off = what => `Aan deze tafel speel je zonder ${what}.`;
   const on = k => !table || (o[k] ?? RULE_DEFAULTS[k]) === true;
@@ -607,13 +606,11 @@ export function manual(o = {}, { touch = false, table = true, chat = true } = {}
         'Bovenaan staan jouw strafpunten, het potje en de inzet. Tik op je punten voor de stand van iedereen en elk potje.',
         'Na het laatste potje tik je in de tabel op een potje om terug te zien wat er gebeurde: de vuile was, armoede, wie toepte, wie meeging of paste, en elke slag. Je ziet alleen wat op tafel kwam: handen die niemand zag, blijven verborgen.',
         'Met Deel uitslag deel je de eindstand als plaatje, bijvoorbeeld in een appgroep: met de namen, de strafpunten, de datum en het adres van de site. Kan je browser geen plaatje delen, dan wordt het opgeslagen.',
-        chat
-          ? 'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid, de chat van AI-spelers en de uitleg van de regels onder de tafel aan of uit. Met het ballonnetje open je de chat.'
-          : 'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid en de uitleg van de regels onder de tafel aan of uit.']],
-      ...(chat ? [['Met anderen aan tafel', [
-        'Tik op een andere speler aan tafel, of op een naam in de chat, om die speler te blokkeren of te melden. Wie je blokkeert, zie je niet meer in de chat, jullie bellen niet meer met elkaar en op die plaats staat Geblokkeerd. Opheffen gaat op dezelfde manier. Op een smalle telefoon staat onder de drie puntjes ook Spelers aan tafel.',
+        'Onder de drie puntjes vind je de stand, deze spelregels en de instellingen. Bij de instellingen zet je het geluid, de chat van AI-spelers en de uitleg van de regels onder de tafel aan of uit. Met het ballonnetje open je de chat. In de app typ je niet: je stuurt een reactie, zoals een duim of Goed gespeeld.']],
+      ['Met anderen aan tafel', [
+        'Tik op een andere speler aan tafel, of op een naam in de chat, om die speler te blokkeren of te melden. Wie je blokkeert, zie je niet meer in de chat, jullie bellen niet meer met elkaar en op die plaats staat Geblokkeerd. Opheffen gaat op dezelfde manier. Onder de drie puntjes, of op een breder scherm bovenaan de chat, staat ook Spelers aan tafel.',
         'Bel je mee, dan gaan je microfoon en camera alleen naar wie er aan tafel zat toen je op Meebellen tikte. Komt er later iemand in het gesprek, dan hoort en ziet die jou pas na één tik, bijvoorbeeld op Bel ook met Ellen. Met Automatisch meebellen bij de instellingen zit je meteen in het gesprek, en hoort en ziet nog niemand jou tot je op Laat je horen en zien tikt.',
-        'Bij de naam van iemand in het gesprek zet je het beeld of het geluid van die speler uit, alleen op jouw toestel.']]] : []),
+        'Bij de naam van iemand in het gesprek zet je het beeld of het geluid van die speler uit, alleen op jouw toestel.']],
       ['Alleen AI-spelers over', [
         'Ligt iedereen aan tafel eruit en spelen alleen AI-spelers nog, dan kies je onder de tafel: Toekijken, Versnellen (de AI-spelers spelen het spel snel uit, zodra iedereen aan tafel dat kiest) of Nieuw spel (je verlaat de tafel en begint meteen een spel met AI-spelers en dezelfde regels).']],
       ['Score bijhouden', [

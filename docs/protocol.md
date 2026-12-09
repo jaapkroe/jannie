@@ -134,9 +134,9 @@ the game's own keys follow:
   "players": [ // opts.players entries; null = empty seat
     { "name":"Piet", "bot":false, "botId":"", "emoji":"", "color":"",
       "connected":true, "away":false, "left":false, "vote":null,
-      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false}, "cards":8, "ready":false, "person":1 },
+      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false,"person":1}, "cards":8, "ready":false, "app":true },
     { "name":"Anna", "bot":false, "botId":"", "emoji":"", "color":"",
-      "connected":false, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false, "person":2 },
+      "connected":false, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false },
     { "name":"Opa Dirk (AI)", "bot":true, "botId":"dirk", "emoji":"👴", "color":"#8a5a2b",
       "connected":true, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false }, null ],
   "turn": 0,                       // -1 while paused or nobody's turn
@@ -146,7 +146,7 @@ the game's own keys follow:
 ```
 
 Every key above is always present, except `roster` (lobby only) and
-`person` (a seat a person holds). Further:
+`app` (a seat an app holds). Further:
 
 - `opts.seed` is the option: the seed chosen for the table, 0 when the
   server draws one per match. A drawn seed is in no message before game
@@ -166,16 +166,19 @@ Every key above is always present, except `roster` (lobby only) and
   moment after its voter dropped out. `away`: the substitute plays for a
   player who dropped out, with everyone's consent, until they return (or the
   match ends).
-- `players[i].call`: `{id, mic, cam}` while that human is in the call
-  ([server.md, "Calls"](server.md#calls)), else null; always null for bots
-  and for seats nobody is connected to, and for the person on the other
-  side of a block with you.
+- `players[i].call`: `{id, mic, cam, person}` while that human is in the
+  call ([server.md, "Calls"](server.md#calls)), else null; always null for
+  bots and for seats nobody is connected to, and for the person on the
+  other side of a block with you. `person` is a number for the person,
+  counted per room from 1 (`Table.Person`): the same while they hold the
+  seat (reconnects, a move in the lobby), new for someone else in it. The
+  page keeps by it whom it gives its microphone and camera and whose
+  picture and sound it leaves out ([frontend.md, "Calling"](frontend.md#calling)).
 - `players[i].blocked`: `true` for a person you blocked, and absent
   otherwise: the person blocked does not see it, and sees you as out of
   the call ([server.md, "Blocking"](server.md#blocking)).
-- `players[i].person`: a number for the person at that seat, counted per
-  room from 1 (`Table.Person`): the same while they hold the seat
-  (reconnects, a move in the lobby), new for someone else in it; absent
-  for an empty seat, a bot and a seat its player left. The page keeps by
-  it whom it gives its microphone and camera and whose lines it hides
-  ([frontend.md, "Calling"](frontend.md#calling)).
+- `players[i].app`: `true` while the connection that holds the seat is an
+  app's (its websocket's address names a build, `/ws?app=7`), and absent
+  otherwise: an app sends and shows only the game's reactions, and the
+  website says so over its chat's field
+  ([app.md, "Chat in the app"](app.md#chat-in-the-app)).

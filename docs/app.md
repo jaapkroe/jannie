@@ -22,10 +22,8 @@ platforms (permanent after the first upload to a store), `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
 one; `APP_ENGINE = native` gives its Android app the native engine
-([The native engine](#the-native-engine)), `APP_FREE = yes` makes the
-app free on every store ([A free app](#a-free-app)), and `APP_NO_CHAT`
-names the platforms where the app has no chat ([Chat in the
-app](#chat-in-the-app)). The shells take
+([The native engine](#the-native-engine)), and `APP_FREE = yes` makes the
+app free on every store ([A free app](#a-free-app)). The shells take
 everything else of the game from its folder: the icon and colours from its
 `web/`, the screens and engine from its bundle.
 
@@ -154,20 +152,32 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
 
 ## Chat in the app
 
-`APP_NO_CHAT` in `<game>.mk` names the platforms, `ios` or `android`,
-where the game's app has no chat; toepen's says `ios`. Apple asks an app
-in which players write to each other to filter what they write, to let a
-player report and block another and to answer reports in time (App Review
-Guideline 1.2); Toepjannie on iOS leaves the chat out instead.
+In every app nobody types: the chat is *Reacties*, the log and the game's
+reactions (`chatQuick`; klaverjas: 👍 😂 😱 😭 "Mooi!" "Nat!" "Goed
+gespeeld!"; toepen: [games/toepen/README.md, "The
+site"](../games/toepen/README.md#the-site)), in rows that wrap, and no
+field to type in. Of the lines of people the page shows only those whose
+text is one of the reactions, in the log and as a speech bubble; the
+table's lines, the AI players' (as Instellingen has them) and a lesson's
+coach show as on the website (`chatShown` in `panels.js`). A typed line
+of someone on the website still comes from the server, and the page
+drops it. Apple asks an app in which players write to each other to
+filter what they write, to let a player report and block another and to
+answer reports in time (App Review Guideline 1.2): with fixed reactions
+nothing typed reaches the app, and a tap on a name blocks or reports a
+person in the app as on the website
+([frontend.md, "The player sheet"](frontend.md#the-player-sheet)).
 
-The bundle's `app-config.js` lists the platforms (`KJ_APP.noChat`), and
-`mobile.js` compares them with the shell's (the bridge it finds, or
-`KJ_APP.platform` in a browser check). Without chat the page has no chat
-button, no chat drawer and no column beside the table (the manual is a
-modal there, as on a narrow screen), no line of chat and no speech
-bubble, and no *Chat* and no *Bellen* in Instellingen; it loads no call
-either, since a call is the table talking too. The others at the table
-still chat; the server sends the lines, and the page drops them.
+The page knows it is an app by `KJ_APP` (`app.typing` in `util.js` is
+false). It names its build in the websocket's address (`/ws?app=7`), and
+the server marks the seat of that connection `players[i].app`
+([protocol.md, "The shared state"](protocol.md#the-shared-state)), by
+which the website tells, over its chat's field, who reads no typed lines
+([frontend.md, "Chat"](frontend.md#chat)).
+
+Calls are in every app as on the website, with the microphone and camera
+the shell lets the page use; the first *Meebellen?* in an app has the
+camera off ([frontend.md, "Calling"](frontend.md#calling)).
 
 ## The site's pages
 
@@ -313,7 +323,7 @@ the same origins (`serve.Site.Extras`): toepen's score sheets
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
 `wasm_exec.js` and `app-config.js` (`KJ_APP`: the server, the bundle's
 version, the build (`APP_BUILD`), the contact and privacy addresses,
-`free` for a free app and `noChat`, the platforms without chat),
+and `free` for a free app),
 and, for `APP_ENGINE = native`, the native engine into `build/engine/GAME`
 (`APP_ENGINE` in the environment overrides the game's, for a check). It
 fills in `index.html` as the web image does, with no support link, and
@@ -492,9 +502,10 @@ The owner's iPhone and iPad test them.
   flavor's debug build). The app is free although a store is named, a
   round plays on the engine without the server, and *Score bijhouden* and
   *Met vrienden spelen* reach the server: in the emulator, both of its
-  websockets let the app's origin in. In Chromium, as on iOS
-  (`KJ_APP.platform`), the app has no chat; with a build the server no
-  longer speaks with, *Met vrienden spelen* goes home saying so, and Snel
-  spelen still plays.
+  websockets let the app's origin in. In Chromium the app's first table
+  with others asks for the rules of the table, its chat has the reactions
+  and no field, and a typed line of a guest on the website does not show
+  while a reaction does; with a build the server no longer speaks with,
+  *Met vrienden spelen* goes home saying so, and Snel spelen still plays.
 - `test/ui/app-icons.test.mjs`: a game with an app has its App Store icon,
   1024 px without an alpha channel.

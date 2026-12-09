@@ -498,7 +498,11 @@ is back. A rejoin of a page in the call joins it again
 with a new session (the server ended the old one with its connection).
 In an app the connection moves between the engine and the server, and
 opens only for the first message
-([app.md, "The page in the app"](app.md#the-page-in-the-app)).
+([app.md, "The page in the app"](app.md#the-page-in-the-app)). An
+`app-oud` (an app too old for the server) or a `geweerd` (the ban file:
+[server.md, "The ban file"](server.md#the-ban-file)) brings the page
+home with the message, and the connection rests until the next message
+the page sends, so the page does not knock again and again.
 
 As each connection opens, before the rejoin, the page sends a `ping`; every
 `pong` names the server's version. A page whose server has changed since its
@@ -643,8 +647,14 @@ again when the switch changes there (`game.onPrefs`).
 ### Chat
 
 Drawer (on wide screens the side column, below), quick reactions (the game's
-`chatQuick`; klaverjas: 👍 😂 😱 😭 "Mooi!" "Nat!" "Goed gespeeld!"), bot lines, system lines, unread badge (counts what
+`chatQuick`; klaverjas: 👍 😂 😱 😭 "Mooi!" "Nat!" "Goed gespeeld!"; a
+screen reader says an emoji's word: "duim omhoog", "lachen", "schrikken",
+"huilen", "hartje"; on a phone at most two rows and a half over the field,
+the rest scrolls), bot lines, system lines, unread badge (counts what
 people write; system lines and bot chatter, shown as speech bubbles, do not).
+Where the ⋯ menu is not (600 px wide and more), the drawer's head and the
+column's tabs have a button *Spelers aan tafel* at a table with another
+person, as the menu has ([The player sheet](#the-player-sheet)).
 Speech bubbles stay behind the cards of the trick and never overlap each
 other: a chat line in the way of another bubble waits for room (dropped
 after 6 s; it is in the chat log), while a bid (*Ik speel!*, *Pas*) shows at
@@ -678,8 +688,13 @@ is a button that opens their sheet ([The player sheet](#the-player-sheet)),
 also of someone who left the table since. The lines of a person the
 player blocked do not show ([Blocking](#blocking)).
 
-An app may have no chat at all ([app.md, "Chat in the
-app"](app.md#chat-in-the-app)): then none of this shows (`app.chat` false).
+In an app nobody types: the drawer is *Reacties*, with the log and the
+reactions and no field, and of people it shows only the lines that are
+one of the game's reactions ([app.md, "Chat in the
+app"](app.md#chat-in-the-app)). On the website, over the field, a line
+names who at the table plays in an app (`players[i].app`): "Kees speelt
+in de app en ziet geen getypte berichten, alleen reacties." ("Kees en
+Anna spelen in de app en zien …" for more).
 
 ### Calling
 
@@ -692,7 +707,8 @@ per room and page, not in a room where the page was in the call
 already; again after leaving the room and coming back) a
 dialog *Meebellen?* proposes the call: "Gast zit ook aan tafel. Bel mee
 met geluid, en met beeld als je wilt." (or who already calls), switches
-*Microfoon* and *Camera* as last chosen (on before the first choice), a
+*Microfoon* and *Camera* as last chosen (before the first choice the
+microphone on, and the camera on, but off in an app), a
 line that sound and picture go from device to device, not through the
 server (when the game is on screen also how to switch them during the
 game), and
@@ -745,7 +761,8 @@ the microphone may still come when the camera is blocked; refused after
 together) only one the browser already allows this page
 (`navigator.permissions`) is asked for again. What cannot be had is a
 toast while still in the call ("Geen toegang tot de camera" with "Sta het
-toe in de instellingen van je browser.", "Geen microfoon gevonden", "De
+toe in de instellingen van je browser.", in an app "… van je telefoon.",
+"Geen microfoon gevonden", "De
 camera is in gebruik"; for another error "Geen toegang tot …" with its
 name: "Fout: OverconstrainedError."), and the call goes on without it.
 A device that could not be had is remembered as off, but for one in use
@@ -828,10 +845,11 @@ under `play-and-record` and that hanging up and leaving while the
 devices are asked for give `ambient` back once the tracks have stopped.
 
 Who hears and sees the player: their microphone and camera go only to
-the people they chose to call with, by person (`players[i].person`, which
-a reconnect keeps, while the call's session changes). *Meebellen* in
+the people they chose to call with, by person (`players[i].call.person`,
+which a reconnect keeps, while the call's session changes). *Meebellen* in
 *Meebellen?* chooses the people the dialog names, those at the table as
-it opened; *Aanzetten* or *Uit laten* in *Microfoon en camera* those at
+it opened (one not in the call yet by seat and name, which becomes their
+person once they join); *Aanzetten* or *Uit laten* in *Microfoon en camera* those at
 the table then. *Automatisch meebellen* puts the page in the call with
 nobody chosen: it hears and sees the others, and they do not hear or see
 it. Someone who comes into the call later is not chosen either. While
@@ -864,7 +882,9 @@ readers, through `panels.seatTap`), a seat in the lobby, another's name
 on a chat line, and a row of *Spelers aan tafel*. A bottom sheet on a
 phone, as the other sheets; Escape and back close it, the focus stays
 inside, and with large text its body scrolls with the answers at its foot
-in view.
+in view. With Twee tikken, a tap on a seat while a card is lifted puts
+the card down, as a tap beside the hand does, and opens no sheet
+(`game.table.lifted`).
 
 - A person: face, name and what they are ("Belt mee", "Verbinding weg",
   "Vertrokken", "Geblokkeerd", else "Aan tafel"). In the call with the
@@ -875,12 +895,12 @@ in view.
 - Someone who wrote in the chat and is no longer at the table (left, or
   someone else sits at that seat now): name, "Niet meer aan tafel" and
   *Melden…* alone. An AI player no longer at its seat opens nothing.
-- An AI player: "AI-speler" and *Chat van AI-spelers* ([Chat](#chat)); in
-  an app without chat an AI player's seat opens nothing.
+- An AI player: "AI-speler" and *Chat van AI-spelers* ([Chat](#chat)).
 - Oneself (a row of *Spelers aan tafel*): "Jij", and in the call the
   switches *Microfoon* and *Camera*.
 
-*Spelers aan tafel* is in the ⋯ menu above *Instellingen*, at a table
+*Spelers aan tafel* is in the ⋯ menu above *Instellingen*, and where
+there is no ⋯ menu a button in the chat's head ([Chat](#chat)), at a table
 with another person (one who left counts): a row for everyone at the
 table, oneself first, with face, name and what they are; a tap opens the
 sheet. At its foot, *Tafelregels lezen*, the site's rules page
@@ -904,10 +924,13 @@ toast.
 a question and before the server's state comes: Kees's lines leave the
 chat list, the bubble at Kees's seat ends, Kees's picture and sound are
 off on this device, and the toast says "Kees is geblokkeerd." with
-"Opheffen kan via de naam.". The page keeps the persons it blocked
-(`panels.blocking`) and hides a line by the person who sat at its seat
-when it came, so a line that arrives before the server drops them hides
-too, and Kees's lines stay hidden once Kees has left. While the state
+"Opheffen kan via de naam.". The page keeps whom it blocked by seat and
+name (`panels.blocking`; the state names a person only in the call,
+`players[i].call.person`) and hides a line of that seat and name, so a
+line that arrives before the server drops them hides too, Kees's lines
+stay hidden once Kees has left, and someone else who takes the seat is
+not hidden. *Opheffen* gives back the picture and sound of the person
+blocked in the call. While the state
 has `blocked: true` for a seat, its seat, the score bar and the lobby
 show *Geblokkeerd* in place of the name, with a grey ring; the cards and
 moves show as ever. *Opheffen* sends `on: false`; the lines show again
@@ -916,11 +939,12 @@ server's chat log leaves the blocked person's lines out
 ([server.md, "Blocking"](server.md#blocking)).
 
 `app-checks.mjs --only safety` checks it with two pages at one table:
-the sheet from a lobby seat and a table seat; a page in the call by
+the rules sheet before the host's first table, and not at the next; the
+sheet from a lobby seat and a table seat; a page in the call by
 *Automatisch meebellen* whose line comes when the other joins later, and
 whose microphone goes to them only after the tap, while the other's, who
 named it, comes at once; *Beeld van …* and *Geluid van …*; *Spelers aan
-tafel* on a narrow screen; *Blokkeren* (the other's line and bubble gone
+tafel* on a narrow screen and beside the column's tabs; *Blokkeren* (the other's line and bubble gone
 at once, before the server's answer, then *Geblokkeerd* on the seat, and
 their next line never comes); the report sheet; and *Opheffen*, the name
 and the line back.

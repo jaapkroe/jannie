@@ -18,8 +18,7 @@
 # in the environment wins. APP_ENGINE in the environment overrides the
 # game's (a check of the native engine with another game). A game with
 # APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app),
-# as it does the game's APP_BUILD and the platforms of APP_NO_CHAT, where its
-# app has no chat (docs/app.md#chat-in-the-app).
+# as it does the game's APP_BUILD.
 # Go comes from the PATH when there is one (F-Droid's build), from
 # scripts/go otherwise.
 set -eu
@@ -59,10 +58,6 @@ esac
 case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
 appbuild=$(sed -n 's/^APP_BUILD *= *//p' "$root/$folder/$game.mk")
 case $appbuild in '' | *[!0-9]* | 0*) echo "app-bundle: APP_BUILD=$appbuild is not a build number" >&2; exit 2 ;; esac
-nochat=
-for p in $(sed -n 's/^APP_NO_CHAT *= *//p' "$root/$folder/$game.mk"); do
-  case $p in ios | android) nochat="$nochat${nochat:+, }\"$p\"" ;; *) echo "app-bundle: APP_NO_CHAT names $p, not ios or android" >&2; exit 2 ;; esac
-done
 free=$(sed -n 's/^APP_FREE *= *//p' "$root/$folder/$game.mk")
 case $free in
   '' | yes) ;;
@@ -110,8 +105,8 @@ rm -f "$out/privacy.html" "$out/support.html" "$out/tafelregels.html" "$out/css/
 # page's module, app-config.js. KJ_APP set before it (a test) keeps its
 # values.
 csp="default-src 'self'; connect-src 'self' $server $(echo "$server" | sed 's|^http|ws|'); img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
-printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s", build: %s%s%s%s%s }, window.KJ_APP);\n' "$server" "$version" "$appbuild" \
-  "${contact:+, contact: \"$contact\"}" "${privacy:+, privacy: \"$privacy\"}" "${free:+, free: true}" "${nochat:+, noChat: [$nochat]}" > "$out/app-config.js"
+printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s", build: %s%s%s%s }, window.KJ_APP);\n' "$server" "$version" "$appbuild" \
+  "${contact:+, contact: \"$contact\"}" "${privacy:+, privacy: \"$privacy\"}" "${free:+, free: true}" > "$out/app-config.js"
 sed -e "s|@SITE@|$host|g" -e "s|@VERSION@|$version|g" -e "s|@SUPPORT_URL@||g" "$root/$folder/web/index.html" |
   awk -v meta="<meta http-equiv=\"Content-Security-Policy\" content=\"$csp\">" '
     { print }

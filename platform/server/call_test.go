@@ -30,7 +30,50 @@ func callOf(c *tclient, seat int) *callState {
 	return nil
 }
 
-func sameCall(a, b *callState) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+// sameCall compares two calls by session and switches; the person in them
+// is the server's to give (TestCallPerson).
+func sameCall(a, b *callState) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.ID == b.ID && a.Mic == b.Mic && a.Cam == b.Cam
+}
+
+// TestCallPerson: a seat in the call carries the person who holds it
+// (docs/protocol.md#the-shared-state), a number of its own for each
+// person, kept by a switch of the microphone and by a new session after a
+// reconnect, gone when they hang up. Well under a second.
+func TestCallPerson(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServer(t)
+	h := dial(t, ts)
+	h.create("Host", nil, false, false)
+	h.sit(0)
+	g := dial(t, ts)
+	g.join(h.code, "Gast", "")
+	g.sit(1)
+	h.send(map[string]any{"t": "call", "id": "hostCall01", "mic": true, "cam": false})
+	g.send(map[string]any{"t": "call", "id": "gastCall01", "mic": false, "cam": false})
+	waitCall(h, 1, &callState{ID: "gastCall01"})
+	waitCall(h, 0, &callState{ID: "hostCall01", Mic: true})
+	host, gast := callOf(h, 0).Person, callOf(h, 1).Person
+	if host == 0 || gast == 0 || host == gast {
+		t.Fatalf("persons in the call: host %d, guest %d", host, gast)
+	}
+	g.send(map[string]any{"t": "call", "id": "gastCall01", "mic": true, "cam": false})
+	waitCall(h, 1, &callState{ID: "gastCall01", Mic: true})
+	if p := callOf(h, 1).Person; p != gast {
+		t.Errorf("after a switch: person %d, want %d", p, gast)
+	}
+	// The guest's second window takes the seat; its new session is the
+	// same person.
+	g2 := dial(t, ts)
+	g2.join(h.code, "Gast", g.token)
+	g2.send(map[string]any{"t": "call", "id": "gastCall02", "mic": true, "cam": false})
+	waitCall(h, 1, &callState{ID: "gastCall02", Mic: true})
+	if p := callOf(h, 1).Person; p != gast {
+		t.Errorf("after a reconnect: person %d, want %d", p, gast)
+	}
+	g2.send(map[string]any{"t": "call", "id": ""})
+	waitCall(h, 1, nil)
+}
 
 // waitCall waits until c sees seat in the call as want (nil: not in it).
 func waitCall(c *tclient, seat int, want *callState) {

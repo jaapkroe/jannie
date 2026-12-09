@@ -670,7 +670,9 @@ there bans nothing. An address the file names gets `error` `geweerd`,
 connection is closed (as for `app-oud`, "Apps and versions" below); a
 device key it names gets the same error at `create` and `join`, a join by
 seat token included. Someone at a table already plays on until they
-reconnect or join again. A key is the way to ban: many people share an
+reconnect or join again. The page goes home with the message, and
+connects again only when its player tries again, as for `app-oud`
+([frontend.md, "Connection"](frontend.md#connection)). A key is the way to ban: many people share an
 address (a club's wifi, a mobile carrier's CGNAT). How the owner adds a
 line is in [deployment.md, "The ban file"](deployment.md#the-ban-file).
 
@@ -689,6 +691,14 @@ games on the engine still play. 0 refuses none. A build from before this
 rule names none, as a browser does, and is never turned away: Toepjannie's
 builds 1 and 2. Score bijhouden's own connection (`/api/score`) names no
 build.
+
+A connection that names a build is an app's: while it holds a seat, the
+state has `app: true` for that seat
+([protocol.md, "The shared state"](protocol.md#the-shared-state)). An
+app sends and shows only the game's reactions, and the website tells its
+player who at the table reads no typed lines
+([app.md, "Chat in the app"](app.md#chat-in-the-app)). The server sends
+every page the same lines; the app leaves out the typed ones.
 
 The rule: a change to what the server sends or reads keeps the page of
 the newest build in each store working, the build every player can

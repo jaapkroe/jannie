@@ -281,12 +281,6 @@ const hello = bridge ? await ask({ op: 'hello' }, 1500) : {};
     }
   }
 }
-// Whether the page has chat: not on a platform the game's app leaves it
-// out on (KJ_APP.noChat, from APP_NO_CHAT; docs/app.md#chat-in-the-app).
-// The platform is the shell's bridge, known without waiting for hello, or
-// KJ_APP.platform in a browser check.
-const platform = globalThis.KJ_APP?.platform || (ios ? 'ios' : android ? 'android' : '');
-export const chat = !(globalThis.KJ_APP?.noChat || []).includes(platform);
 if (bridge) {
   // A webview without Web Share: the shell's share sheet instead. Android's
   // shell also takes a PNG (Deel uitslag), as base64.

@@ -31,36 +31,40 @@ Object.assign(globalThis, {
     documentElement: new FakeNode('html'),
   },
 });
-const { waiting, lineText, listNames } = await import('../../platform/web/js/call.js');
+const { waiting, lineText } = await import('../../platform/web/js/call.js');
 const { stateText, REASONS } = await import('../../platform/web/js/safety.js');
-const { blockedPerson, seatTap } = await import('../../platform/web/js/panels.js');
-const { shownName } = await import('../../platform/web/js/util.js');
+const { blockedPerson, seatTap, writer, chatShown } = await import('../../platform/web/js/panels.js');
+const { app, shownName, listNames } = await import('../../platform/web/js/util.js');
 
-// A table of four as the server sends it to seat 0 (Anna): Kees and Ellen
-// in the call, Piet at the table but not, a bot, persons 1 to 4.
+// A table of four as the server sends it to seat 0 (Anna): Anna, Kees and
+// Ellen in the call, persons 1 to 3, and a bot.
 const table = () => ({
   code: 'ABCD', you: 0, players: [
-    { name: 'Anna', person: 1, connected: true, call: { id: 'a1', mic: true, cam: true } },
-    { name: 'Kees', person: 2, connected: true, call: { id: 'k1', mic: true, cam: false } },
-    { name: 'Ellen', person: 3, connected: true, call: { id: 'e1', mic: false, cam: true } },
+    { name: 'Anna', connected: true, call: { id: 'a1', mic: true, cam: true, person: 1 } },
+    { name: 'Kees', connected: true, call: { id: 'k1', mic: true, cam: false, person: 2 } },
+    { name: 'Ellen', connected: true, call: { id: 'e1', mic: false, cam: true, person: 3 } },
     { name: 'Opa Dirk (AI)', bot: true, connected: true, call: null },
   ],
 });
 
 // Who waits for our microphone and camera: the others in the call, not
-// those confirmed or put off with Niet nu, never ourselves, a bot or
-// someone out of the call; a server without persons names nobody.
+// those confirmed (by person, or named before they joined, by seat and
+// name) or put off with Niet nu, never ourselves, a bot or someone out of
+// the call; a server without persons names nobody.
 test('the newcomers are the others in the call not confirmed or put off', () => {
   const s = table();
   assert.deepEqual(waiting(s, new Set(), new Set()), [{ person: 2, name: 'Kees' }, { person: 3, name: 'Ellen' }]);
   assert.deepEqual(waiting(s, new Set([2]), new Set()), [{ person: 3, name: 'Ellen' }]);
+  assert.deepEqual(waiting(s, new Set([writer(1, 'Kees')]), new Set()), [{ person: 3, name: 'Ellen' }]);
   assert.deepEqual(waiting(s, new Set([2]), new Set([3])), []);
   s.players[2].call = null; // Ellen hangs up, or is blocked (call null)
   assert.deepEqual(waiting(s, new Set(), new Set()), [{ person: 2, name: 'Kees' }]);
   s.players[1].connected = false;
   assert.deepEqual(waiting(s, new Set(), new Set()), []);
+  s.players[1] = null; // an empty seat
+  assert.deepEqual(waiting(s, new Set(), new Set()), []);
   const old = table();
-  for (const p of old.players) delete p.person;
+  for (const p of old.players) if (p.call) delete p.call.person;
   assert.deepEqual(waiting(old, new Set(), new Set()), []);
   assert.deepEqual(waiting(null, new Set(), new Set()), []);
 });
@@ -75,21 +79,41 @@ test('the newcomer line names who waits', () => {
   assert.equal(listNames(['Anna']), 'Anna');
 });
 
-// A line hides when its writer (the person at its seat as it came) is
-// blocked here, at once, or in the state, and stays hidden once they left;
-// a line of nobody's (a bot's, the table's) never.
+// A line hides when its writer (its seat and name) is blocked here, at
+// once, or in the state, and stays hidden once they left; a line of
+// nobody's (a bot's, the table's) never.
 test('the lines of a person blocked hide, also after they left', () => {
   const s = table();
-  assert.equal(blockedPerson(2, s, new Set()), false);
-  assert.equal(blockedPerson(2, s, new Set([2])), true, 'blocked here, before the state says so');
+  const kees = writer(1, 'Kees');
+  assert.equal(blockedPerson(kees, s, new Set()), false);
+  assert.equal(blockedPerson(kees, s, new Set([kees])), true, 'blocked here, before the state says so');
   s.players[1].blocked = true;
-  assert.equal(blockedPerson(2, s, new Set()), true, 'blocked in the state');
+  assert.equal(blockedPerson(kees, s, new Set()), true, 'blocked in the state');
   s.players[1] = { name: 'Kees', left: true, connected: false, call: null };
-  assert.equal(blockedPerson(2, s, new Set([2])), true, 'left, still hidden');
-  assert.equal(blockedPerson(2, s, new Set()), false, 'left, and blocked nowhere');
-  s.players[1] = { name: 'Wim', person: 5, connected: true, call: null, blocked: true };
-  assert.equal(blockedPerson(2, s, new Set()), false, 'someone else blocked in that seat later');
-  assert.equal(blockedPerson(undefined, s, new Set([2])), false);
+  assert.equal(blockedPerson(kees, s, new Set([kees])), true, 'left, still hidden');
+  assert.equal(blockedPerson(kees, s, new Set()), false, 'left, and blocked nowhere');
+  s.players[1] = { name: 'Wim', connected: true, call: null, blocked: true };
+  assert.equal(blockedPerson(kees, s, new Set()), false, 'someone else blocked in that seat later');
+  assert.equal(blockedPerson(writer(1, 'Wim'), s, new Set()), true);
+  assert.equal(blockedPerson('', s, new Set([kees])), false);
+});
+
+// In an app the chat shows of people only the game's reactions; the
+// table's and the coach's lines show as on the website, which shows every
+// line.
+test('an app shows only the reactions of people', () => {
+  const line = (text, more = {}) => ({ seat: 1, name: 'Kees', text, ...more });
+  assert.equal(chatShown(line('Hallo allemaal')), true, 'the website');
+  app.typing = false;
+  try {
+    assert.equal(chatShown(line('Hallo allemaal')), false);
+    assert.equal(chatShown(line('👍')), true);
+    assert.equal(chatShown(line('Goed gespeeld!')), true);
+    assert.equal(chatShown({ seat: -1, name: '', text: 'Kees is terug.', sys: true }), true);
+    assert.equal(chatShown(line('Kijk naar de troef.', { bot: true, coach: true })), true);
+  } finally {
+    app.typing = true;
+  }
 });
 
 // What a player is, on their sheet and row; the name the table shows.
@@ -104,7 +128,7 @@ test('the state of a player and the name the table shows', () => {
   assert.equal(stateText(s, 2), 'verbinding weg');
   s.players[2] = { name: 'Ellen', left: true, connected: false, call: null };
   assert.equal(stateText(s, 2), 'vertrokken');
-  s.players[2] = { name: 'Ellen', person: 3, connected: true, call: null };
+  s.players[2] = { name: 'Ellen', connected: true, call: null };
   assert.equal(stateText(s, 2), 'aan tafel');
   assert.equal(stateText(s, 5), '');
   assert.equal(shownName(s.players[1]), 'Geblokkeerd');
