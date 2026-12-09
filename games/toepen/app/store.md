@@ -28,11 +28,13 @@ below the App Store's texts. The addresses are those of the site in
 5. Trader status (EU Digital Services Act), in App Store Connect under
    Business: a trader's address, phone number and email are shown on the
    EU product page.
-6. Availability: the 27 countries of the European Union (Pricing and
-   Availability; in Google Play, Countries/regions). Outside them, several
-   US states and other countries require an age check through the store
-   (Apple's Declared Age Range, Google's Play Age Signals), which the app
-   does not do.
+6. Availability: the Netherlands and Belgium (Pricing and Availability;
+   in Google Play, Countries/regions), with new countries not added
+   automatically. Other countries of the European Union can be added
+   later without a new build. Outside the Union, several US states and
+   other countries require an age check through the store (Apple's
+   Declared Age Range, Google's Play Age Signals), which the app does not
+   do.
 
 ## App information
 
