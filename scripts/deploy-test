@@ -34,10 +34,6 @@
 # - the deployment's SUPPORT_URL (local.mk, which git ignores) reaches every
 #   web image build, and only from there or make's command line; a value that
 #   is not an https URL is refused; the repository itself holds no payment link;
-# - the deployment's MAIL_SECRET (local.mk or make's command line, never the
-#   environment) adds one line to each server's unit, which mounts that podman
-#   secret, and changes nothing else; without it the units have no secret, and
-#   a name that is not a podman secret's is refused;
 # - the Containerfile builds every game's server, from cmd/<game> or
 #   <folder>/cmd/<game>, and has one server target that takes the one GAME names
 #   and refuses a GAME that names none, a web target that takes the game's folder
@@ -301,7 +297,6 @@ for g in $games; do
            "Volume=$g-games:/data:U" 'Exec=-addr 127.0.0.1:8081 -games /data'; do
     expect "$g-server.container: $l" 1 "$(hasline "$l" "$units/$g-server.container")"
   done
-  expect "$g-server.container: no secret without MAIL_SECRET" 0 "$(grep -c '^Secret=' "$units/$g-server.container" || true)"
 done
 expect "no game log volume shared" "" "$(cat "$units"/*-server.container | grep '^Volume=' | sort | uniq -d)"
 # klaverjas's units as its running pod has them (their full text: make quadlet GAME=klaverjas).
@@ -682,55 +677,6 @@ printf 'APP_CONTACT = a@b.nl c@d.nl\n' > "$repo/local.mk"
 run image-web GAME=klaverjas
 expect "two addresses in APP_CONTACT, exit status" 2 "$status"
 expect "two addresses in APP_CONTACT build nothing" "" "$(cat "$calls")"
-rm "$repo/local.mk"
-
-# ---- MAIL_SECRET, the podman secret with the mail's settings ------------------------
-# In local.mk: make install rewrites each server's unit with one line more,
-# which mounts the secret at /run/secrets/mail (so make deploy restarts the pod
-# for it), and leaves every other unit as it was.
-printf 'MAIL_SECRET = jannie-mail \n' > "$repo/local.mk"
-mail=$tmp/mail-units
-cp -R "$units" "$mail"
-run install GAME=all QUADLET_DIR="$mail"
-expect "make install with MAIL_SECRET, exit status" 0 "$status"
-for g in $games; do
-  expect "$g-server.container with MAIL_SECRET: the secret" 'Secret=jannie-mail,type=mount,target=mail' \
-    "$(grep '^Secret=' "$mail/$g-server.container" || true)"
-  expect "$g-server.container with MAIL_SECRET: nothing else changed" "" \
-    "$(grep -v '^Secret=' "$mail/$g-server.container" | diff - "$units/$g-server.container" || true)"
-  expect "make install with MAIL_SECRET: $g-server.container written" 1 "$(hasline "$mail/$g-server.container" "$tmp/out")"
-  for u in "$g.pod" "$g-web.container"; do
-    expect "make install with MAIL_SECRET: $u unchanged" 1 "$(hasline "$mail/$u (unchanged)" "$tmp/out")"
-  done
-done
-if [ -n "$quadlet" ]; then
-  if QUADLET_UNIT_DIRS=$mail "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
-  expect "quadlet generator with MAIL_SECRET, exit status" 0 "$status"
-  for g in $games; do
-    awk -v s="---$g-server.service---" '$0 == s { p = 1; next } /^---.*---$/ { p = 0 } p' "$tmp/gen" > "$tmp/$g-server"
-    expect "$g-server with MAIL_SECRET: the secret mounted" 1 "$(has ' --secret jannie-mail,type=mount,target=mail ' "$tmp/$g-server")"
-  done
-fi
-# The command line wins over local.mk, an empty value too.
-run quadlet GAME=klaverjas MAIL_SECRET=
-expect "MAIL_SECRET= on the command line, over local.mk" 0 "$(grep -c '^Secret=' "$tmp/out" || true)"
-rm "$repo/local.mk"
-run quadlet GAME=klaverjas MAIL_SECRET=cli.mail_2
-expect "MAIL_SECRET on the command line" 'Secret=cli.mail_2,type=mount,target=mail' "$(grep '^Secret=' "$tmp/out" || true)"
-# One left in the shell's environment is not the deployment's.
-MAIL_SECRET=env-mail
-export MAIL_SECRET
-run quadlet
-unset MAIL_SECRET
-expect "a MAIL_SECRET in the environment: no unit mounts it" 0 "$(grep -c -e '^Secret=' -e 'env-mail' "$tmp/out" || true)"
-# A name that is not a podman secret's stops make before it writes anything.
-for bad in 'a b' "a'b" 'a"b' 'a,b' 'a|b' 'a&b' 'a/b' 'a\b' '-a' '.a'; do
-  printf 'MAIL_SECRET = %s\n' "$bad" > "$repo/local.mk"
-  run install GAME=klaverjas QUADLET_DIR="$tmp/bad-units"
-  expect "MAIL_SECRET=$bad in local.mk, exit status" 2 "$status"
-  expect "MAIL_SECRET=$bad in local.mk names MAIL_SECRET" 1 "$(has 'MAIL_SECRET=' "$tmp/out")"
-  expect "MAIL_SECRET=$bad in local.mk writes nothing" "" "$(cat "$calls"; ls "$tmp/bad-units" 2>/dev/null)"
-done
 rm "$repo/local.mk"
 # The repository holds no payment link: it would show on every fork's site.
 if command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
@@ -1159,8 +1105,7 @@ awk '$1 == "FROM" { p = ($NF == "server") } p' "$cf" > "$tmp/stage"
 expect "Containerfile: one target server" 1 "$(grep -c '^FROM scratch AS server$' "$cf" || true)"
 expect "Containerfile: no target of one game" 0 "$(grep -c '^FROM .* AS server-' "$cf" || true)"
 for l in 'ARG GAME' 'COPY --from=build /out/${GAME}/ /' 'ENTRYPOINT ["/server"]' 'USER 65532:65532' \
-         'CMD ["-addr", "127.0.0.1:8081"]' \
-         'COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt'; do
+         'CMD ["-addr", "127.0.0.1:8081"]'; do
   expect "server: $l" 1 "$(hasline "$l" "$tmp/stage")"
 done
 expect "server: labelled with its game" 1 "$(has 'org.opencontainers.image.title="${GAME} server"' "$tmp/stage")"

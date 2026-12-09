@@ -17,17 +17,13 @@ below the App Store's texts. The addresses are those of the site in
    with `APP_CONTACT` in `local.mk` so that they name an address.
 2. `https://SITE/privacy.html`, `https://SITE/support.html` and
    `https://SITE/tafelregels.html` answer.
-3. Reports and blocks reach the owner by mail: the podman secret and
-   `MAIL_SECRET` in `local.mk`
-   ([docs/deployment.md, "Mail"](../../../docs/deployment.md#mail)).
-   Without them a report is only in the game log and on the admin's page.
-4. A build uploaded with the GitHub run (*Run workflow*, *testflight*
+3. A build uploaded with the GitHub run (*Run workflow*, *testflight*
    `toepen`, [docs/app.md, "iOS"](../../../docs/app.md#ios)), with
    `APP_BUILD` raised for each upload.
-5. Trader status (EU Digital Services Act), in App Store Connect under
+4. Trader status (EU Digital Services Act), in App Store Connect under
    Business: a trader's address, phone number and email are shown on the
    EU product page.
-6. Availability: the 27 countries of the European Union (Pricing and
+5. Availability: the 27 countries of the European Union (Pricing and
    Availability; in Google Play, Countries/regions). Outside them, several
    US states and other countries require an age check through the store
    (Apple's Declared Age Range, Google's Play Age Signals), which the app
@@ -101,7 +97,7 @@ Store Connect asks of an app for iPhone and iPad:
 
 Sign-in required: no. Notes for the reviewer:
 
-> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. A table is found only by its code: there is no list of tables and no matchmaking. At a table with other people the app sends and shows only fixed reactions (such as 👍 or "Goed gespeeld"), never typed text; names pass a word filter; and the players may call each other with sound and video, directly between the devices. Before the first table with others, the player accepts the rules of the table (https://SITE/tafelregels.html): no abusive, offensive or sexual behaviour, in words or images, and whoever does it is kept out. To test blocking and reporting: open a table on this device, join it from the website on a second device or browser, then tap the other player's name on their seat, in a reaction, or under ⋯ > "Spelers aan tafel" (on a wide screen, the "Spelers aan tafel" button by the reactions). "Blokkeren" hides that player at once: their reactions, their sound and picture, both ways. "Melden…" sends a report to the developer by mail, with the last lines that player sent, and blocks them too. The developer can ban an abuser by their device key. The app is in Dutch: toepen is a Dutch card game.
+> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. A table is found only by its code: there is no list of tables and no matchmaking. At a table with other people the app sends and shows only fixed reactions (such as 👍 or "Goed gespeeld"), never typed text; names pass a word filter; and the players may call each other with sound and video, directly between the devices. Before the first table with others, the player accepts the rules of the table (https://SITE/tafelregels.html): no abusive, offensive or sexual behaviour, in words or images, and whoever does it is kept out. To test blocking and reporting: open a table on this device, join it from the website on a second device or browser, then tap the other player's name on their seat, in a reaction, or under ⋯ > "Spelers aan tafel" (on a wide screen, the "Spelers aan tafel" button by the reactions). "Blokkeren" hides that player at once: their reactions, their sound and picture, both ways. "Melden…" sends a report to the developer, with the last lines that player sent, and blocks them too. The developer can ban an abuser by their device key. The app is in Dutch: toepen is a Dutch card game.
 
 The contact person, phone number and email are the owner's.
 

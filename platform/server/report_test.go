@@ -42,21 +42,11 @@ func logLines(t *testing.T, dir, kind string) [][]byte {
 	return out
 }
 
-// told is what a test's Config.Notify heard: the kind and the record.
-type told struct {
-	kind string
-	rec  any
-}
-
 // logged is the tweak of a test server with a game log in a directory of
-// its own, dir, and a Notify that passes on what it hears.
-func logged(t *testing.T) (dir string, heard chan told, tweak func(*Server)) {
+// its own, dir.
+func logged(t *testing.T) (dir string, tweak func(*Server)) {
 	dir = t.TempDir()
-	heard = make(chan told, 16)
-	return dir, heard, func(s *Server) {
-		s.games = newGameLog(dir, s.log)
-		s.cfg.Notify = func(kind string, rec any) { heard <- told{kind, rec} }
-	}
+	return dir, func(s *Server) { s.games = newGameLog(dir, s.log) }
 }
 
 // TestReport: a report goes into the game log with the room, the match
@@ -64,13 +54,12 @@ func logged(t *testing.T) (dir string, heard chan told, tweak func(*Server)) {
 // name, address, device and key, and the last 10 lines the person reported
 // typed, oldest first, nobody else's; the reporter has the person
 // blocked, which is a block record of its own, and gets the state, the
-// chat log without the person's lines and reported, in that order. Notify
-// hears of the report, and not of the block, nor of the same block made
-// again, nor of a second report of the same person, which the game log
-// has. Lobby of three; well under a second.
+// chat log without the person's lines and reported, in that order. A
+// second report of the same person, after the block was lifted and made
+// again, is a record too. Lobby of three; well under a second.
 func TestReport(t *testing.T) {
 	t.Parallel()
-	dir, heard, tweak := logged(t)
+	dir, tweak := logged(t)
 	s, ts := newTestServer(t, tweak)
 	a, b, c := dial(t, ts), dial(t, ts), dial(t, ts)
 	a.createKey("Anna", keyA)
@@ -98,12 +87,7 @@ func TestReport(t *testing.T) {
 		t.Errorf("before reported: %s, Bram %+v", m.raw, a.s.Players[b.seat])
 	}
 	a.waitType("reported")
-	got := <-heard
-	if got.kind != "report" {
-		t.Fatalf("Notify heard %q first", got.kind)
-	}
-	// Lifted and made again: no word of the block; reported again: the game
-	// log has it, Notify hears nothing.
+	// Lifted and made again, and reported again.
 	a.blockSeat(b.seat, "Bram", false)
 	a.waitState("lifted", blockedAt(b.seat, false))
 	a.blockSeat(b.seat, "Bram", true)
@@ -111,11 +95,6 @@ func TestReport(t *testing.T) {
 	a.reportSeat(b.seat, "Bram", "anders", "")
 	a.waitType("reported")
 	s.games.close()
-	select {
-	case more := <-heard:
-		t.Errorf("Notify heard %q too", more.kind)
-	case <-time.After(50 * time.Millisecond):
-	}
 
 	reports := logLines(t, dir, "report")
 	if len(reports) != 2 {
@@ -142,15 +121,6 @@ func TestReport(t *testing.T) {
 	if want := "regel 3,regel 4,regel 5,regel 6,regel 7,regel 8,regel 9,regel 10,regel 11,regel 12"; strings.Join(texts, ",") != want {
 		t.Errorf("lines %q", texts)
 	}
-	if !slices.Equal(texts, func() []string { // the told record is the logged one
-		var x []string
-		for _, l := range got.rec.(logReport).Lines {
-			x = append(x, l.Text)
-		}
-		return x
-	}()) {
-		t.Errorf("told %+v", got.rec)
-	}
 	blocks := logLines(t, dir, "block")
 	if len(blocks) != 3 {
 		t.Fatalf("%d block records", len(blocks))
@@ -169,7 +139,7 @@ func TestReport(t *testing.T) {
 // well under a second.
 func TestReportLeft(t *testing.T) {
 	t.Parallel()
-	dir, heard, tweak := logged(t)
+	dir, tweak := logged(t)
 	s, ts := newTestServer(t, tweak)
 	a, b := dial(t, ts), dial(t, ts)
 	a.send(map[string]any{"t": "create", "name": "Anna", "key": keyA, "opts": map[string]any{"players": 2}})
@@ -189,9 +159,6 @@ func TestReportLeft(t *testing.T) {
 
 	a.reportSeat(seat, "Bram", "bedreigend", "")
 	a.waitType("reported")
-	if k := (<-heard).kind; k != "report" {
-		t.Fatalf("Notify heard %q", k)
-	}
 	if p := a.s.Players[seat]; p.Blocked {
 		t.Error("Dirk blocked for Bram's report")
 	}

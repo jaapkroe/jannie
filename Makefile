@@ -24,9 +24,7 @@
 #   APP_CONTACT = …@…
 # (or on make's command line; one in the shell's environment is ignored). Make
 # reads local.mk, so a # in the link is written \# and a $ as $$. Without the
-# link the web images have no support button. A third, MAIL_SECRET, names the
-# podman secret with the settings of the mail of reports and blocks; only with it
-# does a server's unit mount that secret (docs/deployment.md#mail).
+# link the web images have no support button.
 #
 # The admin, one page over every game's log, is no game: a folder of its own,
 # admin/, with its settings in admin/admin.mk and targets of its own (admin-*, at
@@ -75,18 +73,6 @@ endif
 override CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
 ifneq ($(strip $(word 2,$(CONTACT))$(foreach c,' ",$(findstring $(c),$(CONTACT)))),)
 $(error APP_CONTACT=$(CONTACT): not one email address without quotes or spaces (local.mk))
-endif
-# MAIL_SECRET, the podman secret with the mail's settings
-# (docs/deployment.md#mail), likewise: a name as podman takes it, a letter or
-# digit and then letters, digits, ., _ or -, so nothing sed or the unit would
-# read as its own.
-override MAIL_SECRET := $(if $(filter environment%,$(origin MAIL_SECRET)),,$(strip $(MAIL_SECRET)))
-NAME_CHARS := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z \
-	0 1 2 3 4 5 6 7 8 9 . _ -
-# $(1) without the characters of the list $(2).
-without = $(if $(2),$(call without,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-ifneq ($(strip $(word 2,$(MAIL_SECRET))$(filter .% _% -%,$(MAIL_SECRET))$(call without,$(MAIL_SECRET),$(NAME_CHARS))),)
-$(error MAIL_SECRET=$(MAIL_SECRET): not the name of a podman secret, letters, digits, ., _ and - (local.mk))
 endif
 # The one game the targets act on, or empty for all of them (GAME=all, or no GAME).
 ONE := $(filter $(GAMES),$(GAME))
@@ -160,13 +146,10 @@ else
 GIT_SHA := $(HEAD_REV)
 endif
 $(foreach v,$(SETTINGS),$(if $($(v)),,$(error $(GAME_DIR)/$(ONE).mk: $(v) is not set)))
-# Its three units, <game>.pod from deploy/game.pod.in and so on; with MAIL_SECRET
-# the server's mounts that secret where its @SECRETS@ line was.
+# Its three units, <game>.pod from deploy/game.pod.in and so on.
 UNIT_SUFFIXES := .pod -web.container -server.container
 UNITS = $(addprefix $(GAME),$(UNIT_SUFFIXES))
-MAIL_LINE = Secret=$(MAIL_SECRET),type=mount,target=mail
-RENDER = sed -e 's|@GAME@|$(GAME)|g' -e 's|@TITLE@|$(TITLE)|g' -e 's|@SITE@|$(SITE)|g' -e 's|@ADDR@|$(ADDR)|g' \
-	$(if $(MAIL_SECRET),-e '/^@SECRETS@/i $(MAIL_LINE)') -e '/^@SECRETS@/d'
+RENDER = sed -e 's|@GAME@|$(GAME)|g' -e 's|@TITLE@|$(TITLE)|g' -e 's|@SITE@|$(SITE)|g' -e 's|@ADDR@|$(ADDR)|g'
 # The web image is the game's: its files (its folder's web/), its host name in the
 # CSP and the link preview, and its name and verb on the 404 page; and the
 # deployment's support link, if any.

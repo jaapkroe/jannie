@@ -62,13 +62,11 @@ RUN case "$GAME" in '' | *[!a-z0-9-]*) false;; esac && [ -x "/out/$GAME/$GAME" ]
 # The game's server alone, /<game>, and /server, the link to it that the
 # ENTRYPOINT runs: an exec-form ENTRYPOINT cannot expand a build argument, and the
 # empty image has no shell that could. The binary's name is the game's, as in the
-# unit's HealthCmd. And the build image's CA roots, where Go looks for them, for
-# TLS to the mail's SMTP host (docs/deployment.md#mail).
+# unit's HealthCmd.
 FROM scratch AS server
 ARG GAME
 ARG GIT_SHA=dev
 LABEL org.opencontainers.image.title="${GAME} server" org.opencontainers.image.revision="${GIT_SHA}"
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/${GAME}/ /
 USER 65532:65532
 EXPOSE 8081

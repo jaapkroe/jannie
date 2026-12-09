@@ -30,8 +30,7 @@ The messages on the wire are in [protocol.md](protocol.md).
 serves `/ws` and `/api/health`. `Config`'s fields are in its doc comment (`server.go`):
 `Fast` scales every delay by 0.05 (tests), `MaxRooms` defaults to 1500,
 `GameLog` is the directory of the game log ("Game log" below) and of the
-ban file ("The ban file" below), `Notify` hears of a report and a block
-("Reporting" and "Blocking" below).
+ban file ("The ban file" below).
 
 `/api/health` counts the rooms (`rooms`), the people connected to a seat
 (`players`) and the matches in progress with a person at the table
@@ -220,13 +219,8 @@ without it, [docs/app.md, "Tables from the app"](app.md#tables-from-the-app)), `
 `http://127.0.0.1:8081/api/health`, exit 0/1; the scratch image has no
 curl). Logs with `log/slog` to stdout. Never log chat text or tokens; the
 one place chat text is written down is a report: its record in the game
-log and its mail hold the last lines of the person reported
-([Reporting](#reporting)). `Run` sets `Config.Notify` to the mailer of
-`platform/mail`, which mails the owner the reports and blocks once the
-mail's settings are mounted
-([deployment.md, "Mail"](deployment.md#mail)); the engine has none, and
-built for js/wasm the package links no mail at all (`notify.go` is
-`//go:build !js`).
+log holds the last lines of the person reported
+([Reporting](#reporting)).
 Built for js/wasm, `serve.Main` is the engine of a game's app instead: the
 same server without HTTP, its connections offered to the page in the same
 process ([docs/app.md, "The engine"](app.md#the-engine)).
@@ -629,11 +623,7 @@ them. Until the block is lifted or the room goes:
   they hung up. Every other state shows both as before. An `rtc` from
   one to the other is dropped.
 - Every block and every end of one is a `block` record in the game log
-  ("Game log" below). `Config.Notify`, if set, gets the record of the
-  first block of a person by another in a room, on a goroutine of its
-  own, so the owner can be told; the same two again, by the key or the
-  person, are in the game log only. A report blocks too ("Reporting"
-  below).
+  ("Game log" below). A report blocks too ("Reporting" below).
 
 The page sends the device's key with every `create` and `join`: 16
 random bytes in lowercase hex, kept in `kj.device`
@@ -678,16 +668,7 @@ A report:
   `update`. For someone who left, the block holds their key, and so holds
   when they come back on the same device;
 - is answered with a `chatlog`, the chat log as the reporter gets it now,
-  and then `reported`, once the record is queued;
-- goes to `Config.Notify` as kind `report`, on a goroutine of its own,
-  the first report of a person by another in a room; the same two again
-  are in the game log only, and the block a report makes is not told on
-  its own. `platform/mail` mails it to the owner, at most 30 mails an
-  hour for a server and 5 of them for the address of the person who
-  blocked or reported, so that one address cannot use up the others':
-  past that the record is still written, and the server log says once
-  that mails are held back
-  ([deployment.md, "Mail"](deployment.md#mail)).
+  and then `reported`, once the record is queued.
 
 ## The ban file
 

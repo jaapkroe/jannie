@@ -105,7 +105,6 @@ type room struct {
 	refusedAt time.Time       // the last refused-join notice (see refused)
 	locked    string          // a game's fixed table (Opening.Locked): the text that turns joiners away; "" for none
 	blocks    []block         // who blocked whom (block.go), until the room goes
-	told      []notice        // the blocks and reports handed to Config.Notify, once for each pair of people
 	people    uint64          // the persons who took a seat here so far (newHuman)
 	departed  []departed      // the last people to leave, whom a report may name (report.go)
 

@@ -93,8 +93,7 @@ func NewEngine(f Flags, version string, game server.Game) *server.Server {
 
 // Run serves game until SIGINT or SIGTERM, then shuts down: the players
 // are told the server restarts, and connections get a few seconds to
-// finish. Reports and blocks are mailed to the owner when the mail's
-// settings are mounted (platform/mail).
+// finish.
 func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags) error {
 	f.Origins = append(AppOrigins(site.Game), f.Origins...)
 	var static http.Handler
@@ -113,7 +112,6 @@ func Run(log *slog.Logger, site Site, version string, game server.Game, f Flags)
 		Logger:         log,
 		GameLog:        f.Games,
 		MinAppBuild:    site.MinAppBuild,
-		Notify:         notifier(site.Game, log),
 	})
 	api := srv.Handler()
 	mux := http.NewServeMux()

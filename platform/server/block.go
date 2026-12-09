@@ -143,11 +143,7 @@ func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
 	} else {
 		r.blocks = slices.DeleteFunc(r.blocks, sameBlock(b))
 	}
-	rec := r.blockRecord(r.lastSeen(i), of.who, *m.On)
-	r.srv.games.write(rec)
-	if *m.On && r.tell("block", b) {
-		r.notify("block", rec)
-	}
+	r.srv.games.write(r.blockRecord(r.lastSeen(i), of.who, *m.On))
 	r.emitState()
 	r.sendChatlog(c, i)
 }
@@ -275,31 +271,4 @@ func (r *room) matchOrLobby() string {
 		return ""
 	}
 	return r.matchID
-}
-
-// notice is what Config.Notify heard of: a block or a report (kind) of
-// one person by another (b).
-type notice struct {
-	kind string
-	b    block
-}
-
-// tell reports whether Config.Notify is yet to hear of the block or
-// report (kind) of b's two people, the first of its kind of one by the
-// other in the room, and from now on counts it as heard of.
-func (r *room) tell(kind string, b block) bool {
-	same := sameBlock(b)
-	if r.srv.cfg.Notify == nil || slices.ContainsFunc(r.told, func(n notice) bool { return n.kind == kind && same(n.b) }) {
-		return false
-	}
-	r.told = append(r.told, notice{kind, b})
-	return true
-}
-
-// notify hands a record to Config.Notify, if set, on a goroutine of its
-// own.
-func (r *room) notify(kind string, rec any) {
-	if n := r.srv.cfg.Notify; n != nil {
-		go n(kind, rec)
-	}
 }

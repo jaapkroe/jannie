@@ -19,7 +19,6 @@ DropCapability=ALL
 # Exec form: the image has no shell. Asks the server's own /api/health.
 HealthCmd=["/@GAME@","-healthcheck"]
 Volume=@GAME@-games:/data:U
-@SECRETS@ never rendered; optional: MAIL_SECRET in local.mk puts Secret=<it>,type=mount,target=mail here (podman secret create <it> mail.json; docs/deployment.md#mail)
 Exec=-addr 127.0.0.1:8081 -games /data
 HealthInterval=60s
 HealthRetries=3

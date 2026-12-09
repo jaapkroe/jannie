@@ -303,7 +303,7 @@ func lineOf(c *tclient, text string) chatMsg {
 // to, with his line. Lobby of four; well under a second.
 func TestBlockByLine(t *testing.T) {
 	t.Parallel()
-	dir, _, tweak := logged(t)
+	dir, tweak := logged(t)
 	s, ts := newTestServer(t, tweak)
 	a, b, c := dial(t, ts), dial(t, ts), dial(t, ts)
 	a.createKey("Anna", keyA)
@@ -453,22 +453,13 @@ func TestBlockRefused(t *testing.T) {
 
 // TestBlockLog: a block and its end go into the game log as block records
 // with the room, the match ("" in the lobby), on, and both people with
-// seat, name, address and key; Config.Notify hears of a person's block of
-// another once in a room, however often it is lifted and made again, also
-// across a rejoin by the key. The match record has the people's keys.
-// Lobby, then a match against bots; a second or so.
+// seat, name, address and key, every time, also across a rejoin by the
+// key. The match record has the people's keys. Lobby, then a match
+// against bots; a second or so.
 func TestBlockLog(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	told := make(chan logBlock, 8)
-	s, ts := newTestServer(t, func(s *Server) {
-		s.games = newGameLog(dir, s.log)
-		s.cfg.Notify = func(kind string, rec any) {
-			if b, ok := rec.(logBlock); kind == "block" && ok {
-				told <- b
-			}
-		}
-	})
+	dir, tweak := logged(t)
+	s, ts := newTestServer(t, tweak)
 	a, b := dial(t, ts), dial(t, ts)
 	a.createKey("Anna", keyA)
 	b.joinKey(a.code, "Bram", "", keyB)
@@ -488,20 +479,6 @@ func TestBlockLog(t *testing.T) {
 	r := roomOf(t, s, a.code)
 	call(r, func() { matchID = r.matchID })
 	s.games.close()
-
-	select {
-	case rec := <-told:
-		if !rec.On || rec.Match != "" || rec.By.Key != keyA || rec.Of.Key != keyB {
-			t.Errorf("told %+v", rec)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Notify not called")
-	}
-	select {
-	case rec := <-told:
-		t.Errorf("told twice: %+v", rec)
-	case <-time.After(50 * time.Millisecond):
-	}
 
 	var blocks []logBlock
 	var match MatchRecord
