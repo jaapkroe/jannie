@@ -63,13 +63,22 @@ jobs:
         run: |
           # An iPhone of the newest runtime the selected Xcode's SDK supports.
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          # A runtime's key holds its version, iOS-27-2, and on some images
+          # more after it (com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19).
           udid=$(xcrun simctl list devices available -j | SDK=$sdk python3 -c '
-          import json, os, sys
-          v = lambda s: [int(x) for x in s.split(".")]
+          import json, os, re, sys
+          sdk = [int(x) for x in os.environ["SDK"].split(".")][:2]
           d = json.load(sys.stdin)["devices"]
-          ios = [r for r in d if "iOS-" in r and v(r.rsplit("iOS-", 1)[1].replace("-", ".")) <= v(os.environ["SDK"])]
-          ios.sort(key=lambda r: v(r.rsplit("iOS-", 1)[1].replace("-", ".")))
-          print(next(x["udid"] for r in reversed(ios) for x in d[r] if x["name"].startswith("iPhone")))')
+          ios = []
+          for r in d:
+              m = re.search(r"iOS-(\d+)-(\d+)", r)
+              if m and [int(m[1]), int(m[2])] <= sdk:
+                  ios.append(([int(m[1]), int(m[2])], r))
+          ios.sort()
+          udid = next((x["udid"] for _, r in reversed(ios) for x in d[r] if x["name"].startswith("iPhone")), None)
+          if not udid:
+              sys.exit("::error::no iPhone simulator for iOS %s among %s" % (os.environ["SDK"], ", ".join(d)))
+          print(udid)')
           set -o pipefail
           xcodebuild test -project platform/app/ios/Shell.xcodeproj -scheme Shell \
             -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
