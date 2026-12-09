@@ -949,10 +949,11 @@ hiding ends, the toast says "Kees is geblokkeerd." with "Opheffen kan
 via de naam.", and Kees's picture and sound go back to what this device
 chose for Kees (the call's person, `players[i].call.person`), as the
 server has Kees out of the call from then on: after *Opheffen* Kees is
-seen and heard as before. A refusal (`ongeldig`, `limiet`) ends the
-hiding at once and shows the server's message instead; a block sent
-over a connection that dropped is let go without a toast, as the state
-and the chat log of the rejoin say whether it holds. While the state has
+seen and heard as before. A refusal (`ongeldig`, `limiet`, with `for`
+naming the block or report) ends the hiding at once and shows the
+server's message instead; a block sent over a connection that dropped
+is let go without a toast, as the state and the chat log of the rejoin
+say whether it holds. While the state has
 `blocked: true` for a seat, its seat, the score bar and the lobby show
 *Geblokkeerd* in place of the name, with a grey ring; the cards and
 moves show as ever. *Opheffen* sends `on: false`; the server's chat log

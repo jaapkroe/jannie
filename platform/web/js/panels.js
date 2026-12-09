@@ -538,12 +538,13 @@ export function onSaved() {
 
 // The server refused something (error m): feedback can be sent again (the
 // game frees what it waits for itself, game.onError), and a refused block
-// or report, the oldest pending, is undone: the person shows again, and
-// the error's toast says why instead of the toast of a block.
+// or report (the error's for), the oldest pending, is undone: the person
+// shows again, and the error's toast says why instead of the toast of a
+// block.
 export function onError(m) {
   feedbackWait?.failed();
   feedbackWait = null;
-  if (pending.length && (m?.code === 'ongeldig' || m?.code === 'limiet')) {
+  if (pending.length && (m?.for === 'block' || m?.for === 'report')) {
     pending.shift().release();
     chatRefresh();
   }
@@ -810,9 +811,16 @@ function openPeople() {
   loadSafety().then(x => x.openPeople(), notLoaded);
 }
 // The rules sheet (safety.js), with the name field holding name: go(name)
-// once the player accepted the rules (home.withName).
+// once the player accepted the rules (home.withName). A second call while
+// safety.js loads (Meedoen tapped as an invite's sheet comes) replaces the
+// first, so one sheet opens, the latest.
+let rulesWanted = null;
 export function openRules(name, go) {
-  loadSafety().then(x => x.openRules(name, go), notLoaded);
+  const loading = !!rulesWanted;
+  rulesWanted = { name, go };
+  if (loading) return;
+  const take = () => { const w = rulesWanted; rulesWanted = null; return w; };
+  loadSafety().then(x => { const w = take(); x.openRules(w.name, w.go); }, () => { take(); notLoaded(); });
 }
 const notLoaded = () => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' });
 // The server took a report (`reported`).

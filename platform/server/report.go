@@ -78,13 +78,13 @@ func (r *room) cmdReport(c *client, i cards.Seat, m *inMsg) {
 	of, why := r.target(i, m, "melden")
 	switch {
 	case why != "":
-		c.sendError(errInvalid, why)
+		c.refuse("report", errInvalid, why)
 		return
 	case !reportReasons[m.Reason]:
-		c.sendError(errInvalid, "Kies waarom je iemand meldt.")
+		c.refuse("report", errInvalid, "Kies waarom je iemand meldt.")
 		return
 	case !r.seats[i].report.take(time.Now()):
-		c.sendError(errLimit, "Je hebt net al iemand gemeld. Probeer het over een minuut opnieuw.")
+		c.refuse("report", errLimit, "Je hebt net al iemand gemeld. Probeer het over een minuut opnieuw.")
 		return
 	}
 	by := r.lastSeen(i)

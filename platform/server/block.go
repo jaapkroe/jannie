@@ -117,23 +117,25 @@ func (r *room) chatFor(i cards.Seat) []chatMsg {
 // (target). A block or its end takes a token of the seat's own bucket;
 // the same again changes nothing and is free. The blocker gets the state
 // and then the chat log as they see it now, so the page shows what the
-// server sends them.
+// server sends them; the same again gets the chat log alone, as every
+// block the page sends is answered (docs/protocol.md#client--server).
 func (r *room) cmdBlock(c *client, i cards.Seat, m *inMsg) {
 	if m.On == nil {
-		c.sendError(errInvalid, "Dat bericht begrijp ik niet.")
+		c.refuse("block", errInvalid, "Dat bericht begrijp ik niet.")
 		return
 	}
 	of, why := r.target(i, m, "blokkeren")
 	if why != "" {
-		c.sendError(errInvalid, why)
+		c.refuse("block", errInvalid, why)
 		return
 	}
 	b := newBlock(r.seats[i].party(), of.party)
 	if slices.ContainsFunc(r.blocks, sameBlock(b)) == *m.On {
+		r.sendChatlog(c, i)
 		return
 	}
 	if !r.seats[i].blocking.take(time.Now()) {
-		c.sendError(errLimit, "Even rustig aan: probeer het over een paar seconden opnieuw.")
+		c.refuse("block", errLimit, "Even rustig aan: probeer het over een paar seconden opnieuw.")
 		return
 	}
 	if *m.On {
@@ -163,7 +165,8 @@ type target struct {
 // m.Seat, m.Name and m.TS, wherever they sit now or among the last to
 // leave (findParty); without, or when that line is no longer in the log,
 // the person at m.Seat called m.Name, else the last of that name to leave
-// from that seat. The text says why there is no one.
+// from that seat, else, for a line, the one other person of that name at
+// the table (its writer moved since). The text says why there is no one.
 func (r *room) target(i cards.Seat, m *inMsg, verb string) (target, string) {
 	if m.Seat == nil || *m.Seat < 0 || *m.Seat >= len(r.seats) {
 		return target{}, "Die plaats bestaat niet."
@@ -191,6 +194,17 @@ func (r *room) target(i cards.Seat, m *inMsg, verb string) (target, string) {
 	for _, d := range slices.Backward(r.departed) {
 		if d.who.Seat == int(k) && d.who.Name == m.Name {
 			return d.target(), ""
+		}
+	}
+	if m.TS != 0 {
+		var at []cards.Seat
+		for j := range r.seats {
+			if st := &r.seats[j]; st.kind == seatHuman && st.name == m.Name && cards.Seat(j) != i {
+				at = append(at, cards.Seat(j))
+			}
+		}
+		if len(at) == 1 {
+			return r.seated(at[0]), ""
 		}
 	}
 	return target{}, "Die speler zit daar niet meer."

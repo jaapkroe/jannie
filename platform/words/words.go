@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"fmt"
 	"math/bits"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -151,12 +152,12 @@ type entry struct {
 
 // list is list.txt read: its entries by their first letter, those of
 // words in a row apart (spans), and the allowed words, those allowed only
-// where written in parts apart (allowChain).
+// where written in parts apart (allowChain, each by its parts).
 type list struct {
 	first      [26][]entry
 	spans      [26][]entry
 	allow      [][]run
-	allowChain [][]run
+	allowChain [][][]run
 }
 
 // theList reads list.txt when a name is first checked.
@@ -184,8 +185,9 @@ func parse(text string) (*list, error) {
 			return nil, fmt.Errorf("line %d: an allowed word has no *", n+1)
 		}
 		// A space between the words of an entry, a hyphen between the parts
-		// of an allowed word.
+		// of an allowed word (a cut: where a part ends among the runs).
 		span, chain, gap := false, false, true
+		var cuts []int
 		for _, c := range word {
 			switch {
 			case c == ' ' && !allowed || c == '-' && allowed:
@@ -193,12 +195,15 @@ func parse(text string) (*list, error) {
 					return nil, fmt.Errorf("line %d: %q has a space or hyphen out of place", n+1, word)
 				}
 				span, chain, gap = span || c == ' ', chain || c == '-', true
+				if c == '-' {
+					cuts = append(cuts, len(e.runs))
+				}
 				continue
 			case c < 'a' || c > 'z':
 				return nil, fmt.Errorf("line %d: %q is not a to z", n+1, word)
 			}
 			gap = false
-			if k := len(e.runs) - 1; k >= 0 && e.runs[k].bit == bit(c) {
+			if k := len(e.runs) - 1; k >= 0 && e.runs[k].bit == bit(c) && !slices.Contains(cuts, len(e.runs)) {
 				e.runs[k].n++
 			} else {
 				e.runs = append(e.runs, run{bit(c), 1})
@@ -209,7 +214,12 @@ func parse(text string) (*list, error) {
 		}
 		switch k := word[0] - 'a'; {
 		case chain:
-			l.allowChain = append(l.allowChain, e.runs)
+			parts, from := make([][]run, 0, len(cuts)+1), 0
+			for _, c := range append(cuts, len(e.runs)) {
+				parts = append(parts, e.runs[from:c])
+				from = c
+			}
+			l.allowChain = append(l.allowChain, parts)
 		case allowed:
 			l.allow = append(l.allow, e.runs)
 		case span:
@@ -225,7 +235,8 @@ func parse(text string) (*list, error) {
 // (chain) or the whole name: from a start in starts, or with inner from
 // inside a word too where the entry lets it; to an end in ends where the
 // entry asks for one. A match inside an allowed word is none, and in a
-// chain or the whole name neither is one inside a word allowed in parts.
+// chain or the whole name neither is one inside a word allowed in parts,
+// written in those parts (allowedParts).
 func (l *list) hit(first *[26][]entry, w []uint32, starts, ends uint64, inner, chain bool) bool {
 	for s := range w {
 		atStart := starts&(1<<s) != 0
@@ -241,8 +252,8 @@ func (l *list) hit(first *[26][]entry, w []uint32, starts, ends uint64, inner, c
 				if e.atEnd {
 					want = ends
 				}
-				if end := match(e.runs, w, s, want); end >= 0 && !l.allowed(l.allow, w, s, end) &&
-					!(chain && l.allowed(l.allowChain, w, s, end)) {
+				if end := match(e.runs, w, s, want); end >= 0 && !l.allowed(w, s, end) &&
+					!(chain && l.allowedParts(w, starts, ends, s, end)) {
 					return true
 				}
 			}
@@ -252,10 +263,37 @@ func (l *list) hit(first *[26][]entry, w []uint32, starts, ends uint64, inner, c
 }
 
 // allowed reports whether w[s:end] lies inside a word of allow.
-func (l *list) allowed(allow [][]run, w []uint32, s, end int) bool {
-	for _, a := range allow {
+func (l *list) allowed(w []uint32, s, end int) bool {
+	for _, a := range l.allow {
 		for t := 0; t <= s; t++ {
 			if match(a, w, t, ^uint64(0)<<end) >= 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// allowedParts reports whether w[s:end] lies inside parts of a chain or
+// the whole name (a part from a start in starts to the next end in ends)
+// that are, one for one, the parts of a word of allowChain: Kan-Kerkhof,
+// not Kank-Erkhof or k a n k e r k h o f.
+func (l *list) allowedParts(w []uint32, starts, ends uint64, s, end int) bool {
+	for _, a := range l.allowChain {
+		for t := 0; t <= s; t++ {
+			if starts&(1<<t) == 0 {
+				continue
+			}
+			k := t
+			for _, p := range a {
+				next := k + 1 + bits.TrailingZeros64(ends>>(k+1))
+				if next > len(w) || match(p, w, k, 1<<next) < 0 {
+					k = -1
+					break
+				}
+				k = next
+			}
+			if k >= end {
 				return true
 			}
 		}

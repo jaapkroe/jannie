@@ -295,10 +295,11 @@ func lineOf(c *tclient, text string) chatMsg {
 // the line's writer. Bram writes at one seat and moves to another in the
 // lobby, and Dirk sits down where Bram wrote: Anna's block by seat and
 // name is refused (Dirk sits there), by the line it blocks Bram, not
-// Dirk, and its chat log leaves Bram's line out. A report of one's own
-// line is refused. Once Bram left, Cor reports him by the line: the record
-// says he left, from the seat he moved to, with his line. Lobby of four;
-// well under a second.
+// Dirk, and its chat log leaves Bram's line out. Cor's block by a line
+// gone from the log (a ts the room no longer has) finds Bram by his name
+// where he sits now. A report of one's own line is refused. Once Bram
+// left, Cor reports him by the line: the record says he left, from the
+// seat he moved to, with his line. Lobby of four; well under a second.
 func TestBlockByLine(t *testing.T) {
 	t.Parallel()
 	dir, _, tweak := logged(t)
@@ -336,6 +337,11 @@ func TestBlockByLine(t *testing.T) {
 	if p, q := a.s.Players[free], a.s.Players[at]; !p.Blocked || q.Blocked {
 		t.Errorf("Anna sees Bram %+v, Dirk %+v", p, q)
 	}
+	c.send(map[string]any{"t": "block", "seat": at, "name": "Bram", "ts": 1, "on": true})
+	if m := answer(c); m.T != "chatlog" {
+		t.Errorf("by a line gone from the log: %s", m.raw)
+	}
+	c.waitState("Cor blocked Bram", func(s *state) bool { return s.Players[free] != nil && s.Players[free].Blocked })
 	a.send(map[string]any{"t": "chat", "text": "van Anna"})
 	chatTo(a, "van Anna")
 	a.send(map[string]any{"t": "report", "seat": a.seat, "name": "Anna", "ts": lineOf(a, "van Anna").TS, "reason": "grof"})
@@ -372,10 +378,11 @@ func answer(c *tclient) *msg {
 // TestBlockRefused: only another person at the table can be blocked: not
 // oneself, a bot, an empty seat or a seat off the table, nor without on,
 // nor by a name that does not sit at the seat (a sheet opened before
-// someone else sat down there); blocking again changes nothing. Blocks
-// have a bucket of their own, five at once: five chat lines take nothing
-// of it, each block or end is answered with the chat log, and the sixth
-// gets limiet. Lobby; well under a second.
+// someone else sat down there), each refusal with for "block"; blocking
+// again changes nothing. Blocks have a bucket of their own, five at once:
+// five chat lines take nothing of it, each block or end is answered with
+// the chat log, the same again too, and the sixth gets limiet. Lobby;
+// well under a second.
 func TestBlockRefused(t *testing.T) {
 	t.Parallel()
 	_, ts := newTestServer(t)
@@ -407,8 +414,8 @@ func TestBlockRefused(t *testing.T) {
 		{"t": "block", "seat": b.seat, "name": "Bea", "on": true},
 	} {
 		a.send(m)
-		if e := a.waitError(errInvalid); e.errMsg() == "" {
-			t.Errorf("%v: no text", m)
+		if e := a.waitError(errInvalid); e.errMsg() == "" || e.For != "block" {
+			t.Errorf("%v: text %q, for %q", m, e.errMsg(), e.For)
 		} else if m["name"] == "Bea" && e.errMsg() != "Die speler zit daar niet meer." {
 			t.Errorf("another name at the seat: %q", e.errMsg())
 		}
@@ -417,16 +424,19 @@ func TestBlockRefused(t *testing.T) {
 		a.send(map[string]any{"t": "chat", "text": fmt.Sprint("regel ", n)})
 		chatTo(a, fmt.Sprint("regel ", n))
 	}
-	// On and off, each a token; the same again changes nothing and is free.
+	// On and off, each a token; the same again changes nothing and is free,
+	// and is answered as well.
 	for k := range 5 {
 		a.blockSeat(b.seat, "Bram", k%2 == 0)
 		a.blockSeat(b.seat, "Bram", k%2 == 0)
-		if m := answer(a); m.T != "chatlog" {
-			t.Fatalf("block %d answered %s", k+1, m.raw)
+		for again := range 2 {
+			if m := answer(a); m.T != "chatlog" {
+				t.Fatalf("block %d (again %d) answered %s", k+1, again, m.raw)
+			}
 		}
 	}
 	a.blockSeat(b.seat, "Bram", false)
-	if m := answer(a); m.T != "error" || m.Code != errLimit {
+	if m := answer(a); m.T != "error" || m.Code != errLimit || m.For != "block" {
 		t.Errorf("the sixth answered %s", m.raw)
 	}
 }

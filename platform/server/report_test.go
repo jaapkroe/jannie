@@ -240,9 +240,9 @@ func TestDeparted(t *testing.T) {
 
 // TestReportRefused: no report of oneself, a bot, an empty seat, a seat
 // off the table, a name that is not there, nor without a reason of the
-// list, each with a text, and none of them counts; then three reports
-// pass, each answered, and the fourth gets limiet. Lobby; well under a
-// second.
+// list, each with a text and for "report", and none of them counts; then
+// three reports pass, each answered, and the fourth gets limiet. Lobby;
+// well under a second.
 func TestReportRefused(t *testing.T) {
 	t.Parallel()
 	_, ts := newTestServer(t)
@@ -277,8 +277,8 @@ func TestReportRefused(t *testing.T) {
 	} {
 		m["t"] = "report"
 		a.send(m)
-		if e := a.waitError(errInvalid); e.errMsg() == "" {
-			t.Errorf("%v: no text", m)
+		if e := a.waitError(errInvalid); e.errMsg() == "" || e.For != "report" {
+			t.Errorf("%v: text %q, for %q", m, e.errMsg(), e.For)
 		}
 	}
 	for _, reason := range []string{"grof", "seksueel", "anders"} {
@@ -286,5 +286,7 @@ func TestReportRefused(t *testing.T) {
 		a.waitType("reported")
 	}
 	a.reportSeat(b.seat, "Bram", "grof", "")
-	a.waitError(errLimit)
+	if e := a.waitError(errLimit); e.For != "report" {
+		t.Errorf("the fourth report's limiet: for %q", e.For)
+	}
 }

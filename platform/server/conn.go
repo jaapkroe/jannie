@@ -103,6 +103,12 @@ func (c *client) send(b []byte) {
 // sendError queues an error message.
 func (c *client) sendError(code, msg string) { c.send(errorJSON(code, msg)) }
 
+// refuse sends the error that refuses a message of type t whose sender
+// waits for its answer (a block or a report): the error's for names it.
+func (c *client) refuse(t, code, msg string) {
+	c.send(mustJSON(errorMsg{T: "error", Code: code, Msg: msg, For: t}))
+}
+
 // close starts closing the connection; the writer flushes what is queued,
 // then sends a close frame.
 func (c *client) close(code websocket.StatusCode, reason string) {

@@ -54,6 +54,7 @@ type errorMsg struct {
 	T    string `json:"t"`
 	Code string `json:"code"`
 	Msg  string `json:"msg"`
+	For  string `json:"for,omitempty"` // the refused message's type, for a block or a report
 }
 
 type joinedMsg struct {

@@ -11,9 +11,9 @@ import (
 // surname Kan-Kerkhof, Schwarzenegger), words of the card games, and the
 // words of the allowlist; the names that hold a listed word are refused,
 // in upper case, with accents, look-alike letters, digits and symbols for
-// letters, letters repeated, and spelled out or broken up, and the words
-// of an entry in a row with spaces between (Sieg Heil). Under a
-// millisecond.
+// letters, letters repeated, and spelled out or broken up (the double
+// surname too, in other parts than Kan-Kerkhof), and the words of an
+// entry in a row with spaces between (Sieg Heil). Under a millisecond.
 func TestOffensive(t *testing.T) {
 	pass := []string{
 		// Names.
@@ -39,6 +39,7 @@ func TestOffensive(t *testing.T) {
 		"neger", "negerzoen", "nikker", "flikker", "nazi", "fuck", "motherfucker", "shit", "cunt", "bitch",
 		"nigger", "faggot", "Jan de Lul", "lul-de-behanger", "kike", "Nazi",
 		"Godver", "Godverdomme", "Godverdomse", "porn", "porno", "pornoster", "pornstar", "Kankerkhof", "Kan-Ker",
+		"Kank-Erkhof", "Ka-Nkerkhof", "k a n k e r k h o f", "kan-ker-khof",
 		// Words in a row, with spaces or none.
 		"Sieg Heil", "sieg  heil", "SIEG HEIL", "Siegheil", "sieg-heil", "s i e g h e i l", "Sieg Heil Kees",
 		// Case, accents, look-alike letters, other alphabets.

@@ -1940,8 +1940,11 @@ CHECKS.nostorage = async browser => {
     const code = await newGame(H);
     await G.page.goto(`${BASE}/${code}`, { waitUntil: 'networkidle0' });
     await waitFor(G, () => document.querySelector('.invite:not([hidden]) .btn-hero'), { label: 'invite' });
-    await type(G, '#name', 'Bert');
-    await press(G, '.invite .btn-hero');
+    // Without storage the accepted rules are not remembered: the invite
+    // opens the rules sheet at once, and the name is typed there.
+    await waitFor(G, () => document.querySelector('.m-rules.open #rules-name'), { label: 'the rules sheet' });
+    await type(G, '.m-rules.open #rules-name', 'Bert');
+    await press(G, '.m-rules.open #btn-rules');
     await waitFor(H, () => [...document.querySelectorAll('.lseat .ls-name')].some(e => e.textContent === 'Bert'), { label: 'host sees Bert' });
   });
   await H.ctx.close().catch(() => {});

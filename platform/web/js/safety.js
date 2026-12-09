@@ -56,13 +56,15 @@ export function openPlayer(seat, from = null) {
   if (from?.bot && !p?.bot) return;
   const line = from && !from.bot ? { seat, ts: from.ts || 0 } : null;
   if (line && (!p || p.left || p.bot || p.name !== from.name)) {
-    const now = s.players.findIndex(q => q && !q.bot && !q.left && q.name === from.name);
-    if (now < 0) {
+    // The one other person of that name; with none, or two of it, the
+    // server finds the line's writer by its ts.
+    const now = s.players.flatMap((q, k) => (k !== s.you && q && !q.bot && !q.left && q.name === from.name ? [k] : []));
+    if (now.length !== 1) {
       departedSheet(line, from.name);
       return;
     }
-    seat = now;
-    p = s.players[now];
+    seat = now[0];
+    p = s.players[seat];
   }
   if (!p) return;
   if (p.left) departedSheet({ seat, ts: 0 }, p.name);
@@ -179,8 +181,12 @@ function sendWaiting(msg, keys, p, seat, ok) {
 }
 
 // What a block or report from a chat line adds to its message: the line's
-// ts, by which the server finds its writer.
-const byLine = line => (line?.ts ? { ts: line.ts } : {});
+// seat and ts, by which the server finds its writer.
+const byLine = line => (line?.ts ? { seat: line.seat, ts: line.ts } : {});
+
+// The keys a block or report hides at once: the person's lines of the
+// line's seat and of the seat they hold now.
+const hideKeys = (seat, name, line) => [...new Set([panels.writer(line?.seat ?? seat, name), panels.writer(seat, name)])];
 
 // Blokkeren (on) or Opheffen of p at seat, from a chat line or not. A
 // block hides the person at once, their lines of the line's seat and of
@@ -188,8 +194,7 @@ const byLine = line => (line?.ts ? { ts: line.ts } : {});
 function block(seat, p, on, line) {
   sound.play('click');
   const name = p.name;
-  const at = line?.seat ?? seat;
-  sendWaiting({ t: 'block', seat: at, name, on, ...byLine(line) }, on ? [...new Set([panels.writer(at, name), panels.writer(seat, name)])] : [],
+  sendWaiting({ t: 'block', seat, name, on, ...byLine(line) }, on ? hideKeys(seat, name, line) : [],
     on ? p : null, seat, () => toast(on ? `${name} is geblokkeerd.` : `${name} is niet meer geblokkeerd.`, on ? { sub: 'Opheffen kan via de naam.' } : {}));
 }
 
@@ -224,9 +229,8 @@ function openReport(seat, name, line = null, still = null) {
 // with the report); the toast comes with `reported` (onReported).
 function report(seat, name, reason, text, line) {
   reporting = name;
-  const at = line?.seat ?? seat;
   const p = app.s?.players[seat];
-  sendWaiting({ t: 'report', seat: at, name, reason, text, ...byLine(line) }, [...new Set([panels.writer(at, name), panels.writer(seat, name)])],
+  sendWaiting({ t: 'report', seat, name, reason, text, ...byLine(line) }, hideKeys(seat, name, line),
     p && !p.bot && !p.left && p.name === name ? p : null, seat, () => {});
 }
 

@@ -30,7 +30,7 @@ table's messages is in [server.md](server.md).
 | `chat` | `text` | Any time |
 | `call` | `id` (8–32 letters and digits; "" hangs up), `mic` bool, `cam` bool | Any time: join the call, switch the microphone or camera, hang up ([server.md, "Calls"](server.md#calls)). The same again changes nothing |
 | `rtc` | `to` (a session in the call), `desc`: `{type: "offer"\|"answer", sdp}` | In the call: a session description for that session, passed on as `rtc` ([server.md, "Calls"](server.md#calls)) |
-| `block` | `seat`, `name`, `on` bool, `ts` (optional) | Any time: block a person (`true`) or lift your block (`false`) ([server.md, "Blocking"](server.md#blocking)). `name` is the name the page showed: the person at `seat` called `name`, else the last person of that name to leave from that seat; someone else there now: `ongeldig`, "Die speler zit daar niet meer.". `ts`, from a tap on a chat line: the `ts` of that line, whose writer the server finds wherever they sit now or among those who left (the line's `seat` and `name` go with it). Answered by the `update` and a `chatlog`; oneself, a bot or someone not found: `ongeldig`; past 5 at once, then 1 a second: `limiet`. The same again changes nothing and is not answered |
+| `block` | `seat`, `name`, `on` bool, `ts` (optional) | Any time: block a person (`true`) or lift your block (`false`) ([server.md, "Blocking"](server.md#blocking)). `name` is the name the page showed: the person at `seat` called `name`, else the last person of that name to leave from that seat; someone else there now: `ongeldig`, "Die speler zit daar niet meer.". `ts`, from a tap on a chat line: the `ts` of that line, whose writer the server finds wherever they sit now or among those who left (the line's `seat` and `name` go with it); a line gone from the server's log finds them as without `ts`, and then as the one other person of that name at the table. Answered by the `update` and a `chatlog`; oneself, a bot or someone not found: `ongeldig`; past 5 at once, then 1 a second: `limiet`. The same again changes nothing and is answered by the `chatlog` alone |
 | `report` | `seat`, `name`, `reason`, `text` (optional), `ts` (optional) | Any time: report a person to the site's owner, and block them ([server.md, "Reporting"](server.md#reporting)). `seat`, `name` and `ts` find the person as for `block`. `reason`, a code; the page has the labels: `grof` (Grof of beledigend), `seksueel` (Seksueel of naakt), `bedreigend` (Bedreigend of pesten), `anders` (Iets anders). `text`: what happened, at most 300 characters. Answered by the `update` of the block it makes (none when the person was blocked already), a `chatlog` and `reported`; oneself, a bot, an empty seat, a name not found or another `reason`: `ongeldig`; past 3 at once, then 1 every 20 s: `limiet` |
 | `rematch` | | Host, phase `gameOver`: new match, same seats and options |
 | `lobby` | | Host, phase `gameOver`: back to the lobby, same code and options ([server.md, "Rematch and back to the lobby"](server.md#rematch-and-back-to-the-lobby)); refused in a room without a lobby |
@@ -57,7 +57,7 @@ and toepen refuses them.
 | `joined` | `code`, `seat`, `token` (store in localStorage under `kj.token.<code>`) |
 | `update` | `seq`, `ev` (event or null), `s` (full state for you) |
 | `chat` | `msg`: `{seat, name, text, ts, bot, sys}` (`sys`: system line, seat -1), and `coach: true` on a line of the game's coach (the bot at `seat`; a lesson step, klaverjas's Juf Jannie), which the client shows as the coach's, not as a speech bubble; other lines have no `coach` |
-| `chatlog` | `msgs`: last 50, sent after `joined`, and to the blocker after a `block`, its end and a `report`; it replaces the lines shown. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
+| `chatlog` | `msgs`: last 50, sent after `joined`, and to the blocker after every `block` (also one that changes nothing) and every `report`; it replaces the lines shown. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
 | `refused` | `name`: to the host only, someone could not join because the table is full ([server.md, "Joining"](server.md#joining)); no state change, so no `update` |
 | `rtc` | `from` (the sender's session), `seat` (the sender's), `desc` as sent: to the session named only ([server.md, "Calls"](server.md#calls)) |
 | `reported` | (none): to the reporter, the report is taken ([server.md, "Reporting"](server.md#reporting)), after the `update` of a block it makes and the `chatlog` |
@@ -92,6 +92,9 @@ naam.": [server.md, "Limits"](server.md#limits)), `geweerd`
 device's key, at `create` or `join`, or the address, sent once when the
 connection opens before the server closes it:
 [server.md, "The ban file"](server.md#the-ban-file)).
+An error that refuses a `block` or a `report` has `for`, the refused
+message's type (`block`, `report`): the page undoes the block it showed
+at once, and no other error does.
 
 ## Updates and seq
 

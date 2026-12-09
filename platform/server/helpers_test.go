@@ -351,6 +351,7 @@ func roomOf(t *testing.T, s *Server, code string) *room {
 type msg struct {
 	T     string          `json:"t"`
 	Code  string          `json:"code"`
+	For   string          `json:"for"`
 	Seat  int             `json:"seat"`
 	Token string          `json:"token"`
 	Seq   int             `json:"seq"`
