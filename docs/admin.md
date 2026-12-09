@@ -502,8 +502,9 @@ of the `Makefile`, the overlay's included, and with `ADMIN_NTFY_URL` and
 make's command line, never from the environment; a name podman takes,
 else `admin-install` and `admin-quadlet` refuse, and no game's target
 minds), `Secret=<name>,type=mount,target=ntfy-url` and
-`…,target=ntfy-token`, and with `ADMIN_NTFY_HOST`, a host name (alike:
-letters, digits, `.` and `-`), `AddHost=<host>:host-gateway`
+`…,target=ntfy-token`, and with `ADMIN_NTFY_HOST`, a host name (from
+the same places; letters, digits, `.` and `-`, starting with a letter or
+digit, else they refuse it too), `AddHost=<host>:host-gateway`
 ([Notifications](#notifications)). Quadlet turns
 `Environment=` into `--env` arguments of `podman run`, which local users
 can see while it starts the container: hence the token's hash there,

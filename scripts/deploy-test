@@ -46,9 +46,10 @@
 #   holds the hash of its token, without which make admin-install refuses;
 #   ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN (local.mk or make's command line,
 #   never the environment) add one line each, which mounts that podman
-#   secret, and ADMIN_NTFY_HOST one that maps that name to the host, and
-#   change nothing else; admin-install and admin-quadlet refuse a name that
-#   is not a podman secret's or a host's, a game's target does not; its
+#   secret, and ADMIN_NTFY_HOST one that maps the ntfy server's host name
+#   to the host, and change nothing else; admin-install and admin-quadlet
+#   refuse a name that is not a podman secret's or a host's, a game's
+#   target does not; its
 #   port follows the port rule and is no game's; its
 #   Containerfile uses the root's golang image and holds the CA roots;
 #   admin-install warns without a game of the overlay; make
@@ -447,9 +448,9 @@ if [ -n "$quadlet" ]; then
   expect "jannie-admin with ADMIN_NTFY_HOST: the host mapped" 1 "$(has " --add-host ntfy.proef.example:host-gateway " "$tmp/gen")"
 fi
 # The command line wins over local.mk, an empty value too.
-run admin-quadlet ADMIN_NTFY_URL= ADMIN_NTFY_TOKEN=cli.token_2
+run admin-quadlet ADMIN_NTFY_URL= ADMIN_NTFY_TOKEN=cli.token_2 ADMIN_NTFY_HOST=
 expect "ADMIN_NTFY_* on the command line, over local.mk" 'Secret=cli.token_2,type=mount,target=ntfy-token' \
-  "$(grep '^Secret=' "$tmp/out" || true)"
+  "$(grep -e '^Secret=' -e '^AddHost=' "$tmp/out" || true)"
 rm "$repo/local.mk"
 # One left in the shell's environment is not the deployment's.
 export ADMIN_NTFY_URL=env-url ADMIN_NTFY_TOKEN=env-token ADMIN_NTFY_HOST=env-host
@@ -482,6 +483,7 @@ for bad in 'a b' 'a_b' 'a:b' "a'b" 'a|b' 'a/b' '-a' '.a'; do
   expect "ADMIN_NTFY_HOST=$bad in local.mk writes nothing" "" "$(cat "$calls"; ls "$tmp/bad-admin" 2>/dev/null)"
   run admin-quadlet
   expect "ADMIN_NTFY_HOST=$bad in local.mk: admin-quadlet, exit status" 2 "$status"
+  expect "ADMIN_NTFY_HOST=$bad in local.mk: admin-quadlet says so" 1 "$(has "admin-quadlet: ADMIN_NTFY_HOST is not a host name" "$tmp/out")"
   expect "ADMIN_NTFY_HOST=$bad in local.mk: admin-quadlet shows no unit" 0 "$(grep -c '^\[Container\]' "$tmp/out" || true)"
 done
 run quadlet GAME=proef
