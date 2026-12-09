@@ -22,8 +22,9 @@ import (
 var embedded embed.FS
 
 // app is the admin: where the games' logs are, the page, the token's hash,
-// the names left out of the statistics, and for Start the clock and
-// where the machine's numbers are read.
+// the names left out of the statistics, for Start the clock and where the
+// machine's numbers are read, and the watch over the reports with whom it
+// tells of them.
 type app struct {
 	root    string // one directory per game
 	files   fs.FS  // the page
@@ -32,6 +33,8 @@ type app struct {
 	now     func() time.Time
 	proc    string // /proc
 	log     *slog.Logger
+	watch   watch
+	notify  func(notice) // nil: nobody is told (no ntfy settings)
 }
 
 // newApp is the admin over root's games; auth is the hex SHA-256 of the
@@ -64,7 +67,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 
 // handler serves the page and its API: every request but /api/health
 // needs the token, a POST must be same-origin JSON, and no GET changes
-// anything (docs/admin.md#protection).
+// anything but the ban files, as the rule holds (docs/admin.md#protection).
 func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/games", a.serveGames)
@@ -75,6 +78,9 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("POST /api/search", a.serveSearch)
 	mux.HandleFunc("GET /api/match/{game}/{id}", a.serveMatch)
 	mux.HandleFunc("GET /api/feedback", a.serveFeedback)
+	mux.HandleFunc("GET /api/reports", a.serveReports)
+	mux.HandleFunc("POST /api/ban", a.serveBan)
+	mux.HandleFunc("POST /api/lift", a.serveLift)
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Onbekende vraag.", http.StatusNotFound)
 	})
@@ -143,7 +149,7 @@ func (a *app) unreadable(game string, err error) string {
 // unreadableLine is the whole sentence, for an answer that is nothing
 // else: "Het logboek van Klaverjas is niet leesbaar. Geen leesrecht."
 func (a *app) unreadableLine(game string, err error) string {
-	return "Het logboek van " + strings.ToUpper(game[:1]) + game[1:] + " is niet leesbaar. " + a.unreadable(game, err)
+	return "Het logboek van " + gameTitle(game) + " is niet leesbaar. " + a.unreadable(game, err)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

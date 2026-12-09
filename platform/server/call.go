@@ -20,11 +20,14 @@ const (
 
 // callState is a seat's part in the call: a session the browser names, so
 // a description from an earlier one (a reload, a seat that changed hands)
-// cannot reach a later one.
+// cannot reach a later one, and the person in it (Table.Person), by which
+// a page keeps whom it gives its microphone and camera
+// (docs/protocol.md#the-shared-state).
 type callState struct {
-	ID  string `json:"id"`
-	Mic bool   `json:"mic"`
-	Cam bool   `json:"cam"`
+	ID     string `json:"id"`
+	Mic    bool   `json:"mic"`
+	Cam    bool   `json:"cam"`
+	Person uint64 `json:"person"`
 }
 
 // rtcDesc is a WebRTC session description: an offer or an answer, with the
@@ -72,7 +75,7 @@ func (r *room) cmdCall(c *client, i cards.Seat, m *inMsg) {
 				return
 			}
 		}
-		next = &callState{ID: m.ID, Mic: m.Mic != nil && *m.Mic, Cam: m.Cam != nil && *m.Cam}
+		next = &callState{ID: m.ID, Mic: m.Mic != nil && *m.Mic, Cam: m.Cam != nil && *m.Cam, Person: st.person}
 	}
 	if next == nil && st.call == nil || next != nil && st.call != nil && *next == *st.call {
 		return
@@ -101,6 +104,9 @@ func (r *room) cmdRTC(c *client, i cards.Seat, m *inMsg) {
 		st := &r.seats[k]
 		if st.kind != seatHuman || st.client == nil || st.call == nil || st.call.ID != m.To {
 			continue
+		}
+		if r.seatsApart(i, cards.Seat(k)) {
+			return // a block: neither is in the other's call (block.go)
 		}
 		if r.signalled(c, i) {
 			st.client.send(mustJSON(rtcOut{T: "rtc", From: from.ID, Seat: int(i), Desc: d}))

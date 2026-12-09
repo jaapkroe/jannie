@@ -10,12 +10,15 @@
 # (default https:// and the game's SITE); it goes into the page's CSP, its
 # link preview and app-config.js, which sets KJ_APP for the page. APP_CONTACT
 # is the address the app names for questions, APP_PRIVACY the https address
-# of its privacy policy. They are the deployment's,
+# of its privacy policy (default the site's privacy page, for a game that
+# has one). They are the
+# deployment's,
 # from local.mk next to the Makefile, which git ignores, the server as
 # APP_SERVER_<game> (docs/deployment.md#the-apps-server-and-contact); one
 # in the environment wins. APP_ENGINE in the environment overrides the
 # game's (a check of the native engine with another game). A game with
-# APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app).
+# APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app),
+# as it does the game's APP_BUILD.
 # Go comes from the PATH when there is one (F-Droid's build), from
 # scripts/go otherwise.
 set -eu
@@ -42,6 +45,7 @@ server=${APP_SERVER:-$(local_mk "APP_SERVER_$game")}
 server=${server:-https://$site}
 contact=${APP_CONTACT:-$(local_mk APP_CONTACT)}
 privacy=${APP_PRIVACY:-$(local_mk APP_PRIVACY)}
+[ ! -f "$root/$folder/web/privacy.html" ] || privacy=${privacy:-https://$site/privacy.html}
 case $privacy in
   '' | https://?*) ;;
   *) echo "app-bundle: APP_PRIVACY=$privacy is not an https address" >&2; exit 2 ;;
@@ -52,6 +56,8 @@ case $contact in
   *) echo "app-bundle: APP_CONTACT=$contact is not an email address" >&2; exit 2 ;;
 esac
 case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
+appbuild=$(sed -n 's/^APP_BUILD *= *//p' "$root/$folder/$game.mk")
+case $appbuild in '' | *[!0-9]* | 0*) echo "app-bundle: APP_BUILD=$appbuild is not a build number" >&2; exit 2 ;; esac
 free=$(sed -n 's/^APP_FREE *= *//p' "$root/$folder/$game.mk")
 case $free in
   '' | yes) ;;
@@ -87,6 +93,10 @@ esac
 rm -rf "$out"
 mkdir -p "$out"
 cp -R "$root/platform/web/." "$root/$folder/web/." "$root/platform/app/web/." "$out/"
+# The privacy, support and rules pages are the site's, which the web image
+# fills in: the app links to them there (KJ_APP.privacy, and the rules of
+# the table at KJ_APP.server).
+rm -f "$out/privacy.html" "$out/support.html" "$out/tafelregels.html" "$out/css/page.css"
 
 # The page as the web image fills it in (Containerfile, web-conf), with no
 # support button (an app takes no payment outside its store); the CSP that
@@ -95,7 +105,7 @@ cp -R "$root/platform/web/." "$root/$folder/web/." "$root/platform/app/web/." "$
 # page's module, app-config.js. KJ_APP set before it (a test) keeps its
 # values.
 csp="default-src 'self'; connect-src 'self' $server $(echo "$server" | sed 's|^http|ws|'); img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
-printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s"%s%s%s }, window.KJ_APP);\n' "$server" "$version" \
+printf 'window.KJ_APP = Object.assign({ server: "%s", version: "%s", build: %s%s%s%s }, window.KJ_APP);\n' "$server" "$version" "$appbuild" \
   "${contact:+, contact: \"$contact\"}" "${privacy:+, privacy: \"$privacy\"}" "${free:+, free: true}" > "$out/app-config.js"
 sed -e "s|@SITE@|$host|g" -e "s|@VERSION@|$version|g" -e "s|@SUPPORT_URL@||g" "$root/$folder/web/index.html" |
   awk -v meta="<meta http-equiv=\"Content-Security-Policy\" content=\"$csp\">" '

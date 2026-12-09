@@ -1,10 +1,12 @@
 package jannie.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -15,7 +17,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -54,7 +58,8 @@ import java.util.regex.Pattern;
  * message listener for that origin alone: share, keep the screen on, what
  * the shell is, the store's subscription (Store, a class per flavor) and
  * the game's native engine, if the app has one (Engine). An answer carries
- * the id of its question.
+ * the id of its question. The page may have the microphone and the camera
+ * for a call once the person allows them ({@link #mediaRequest}).
  */
 public final class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -68,12 +73,18 @@ public final class MainActivity extends Activity {
     // start before the app gives up (a page that crashes at every load).
     static final long CRASH_WINDOW_MS = 10000;
     static long lastGone;
+    // The request code of the system's question for the microphone and camera.
+    static final int ASK_MEDIA = 1;
 
     private WebView web;
     private Store store;
     private Engine engine;
     private boolean started;
     private boolean goneWhileStopped;
+    // The system's question for the microphone or camera is open (asking),
+    // for the page's request media, null once the page withdrew it.
+    private boolean asking;
+    private PermissionRequest media;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -142,6 +153,17 @@ public final class MainActivity extends Activity {
                 if (started) recreate();
                 else goneWhileStopped = true;
                 return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                mediaRequest(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == media) media = null;
             }
         });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -222,6 +244,61 @@ public final class MainActivity extends Activity {
         if (engine != null) engine.close();
         if (web != null) web.destroy();
         super.onDestroy();
+    }
+
+    // The page asks for the microphone or the camera (getUserMedia, after a
+    // tap on Meebellen or the camera's switch): granted to the app's own page
+    // alone, for those two alone, once the app has their permissions. A
+    // permission the app lacks the system asks the person for, one question
+    // at a time (another request meanwhile is refused); refused, the page's
+    // request is too, and the question comes again at its next request until
+    // Android stops asking after a second refusal. A request for both whose
+    // permissions are not both there is refused at once: the page then asks
+    // for each on its own (docs/frontend.md#calling), so the person may allow
+    // one and not the other, which a request for both cannot give.
+    private void mediaRequest(PermissionRequest r) {
+        Uri o = r.getOrigin();
+        String[] resources = r.getResources();
+        boolean ok = !asking && "https".equals(o.getScheme()) && HOST.equals(o.getHost()) && o.getPort() == -1;
+        String missing = null;
+        for (String res : resources) {
+            String p = permission(res);
+            if (p == null) ok = false;
+            else if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing = p;
+        }
+        if (!ok || (missing != null && resources.length > 1)) {
+            r.deny();
+        } else if (missing == null) {
+            r.grant(resources);
+        } else {
+            asking = true;
+            media = r;
+            requestPermissions(new String[] {missing}, ASK_MEDIA);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code != ASK_MEDIA) return;
+        PermissionRequest r = media;
+        asking = false;
+        media = null;
+        if (r == null) return;
+        for (String res : r.getResources()) {
+            if (checkSelfPermission(permission(res)) != PackageManager.PERMISSION_GRANTED) {
+                r.deny();
+                return;
+            }
+        }
+        r.grant(r.getResources());
+    }
+
+    // The Android permission a page's resource needs: null for any but the
+    // microphone and the camera.
+    private static String permission(String resource) {
+        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) return Manifest.permission.RECORD_AUDIO;
+        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) return Manifest.permission.CAMERA;
+        return null;
     }
 
     // A message from the page: {op, ...} as JSON.

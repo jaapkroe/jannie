@@ -207,10 +207,23 @@ export async function startAndroidApp(id, port, ready = P => waitFor(P, () => do
   return { browser, P };
 }
 
-// Isolated page (own storage) with error collection.
-export async function openPage(browser, vp, name, dpr = 0) {
+// For a page's evaluateOnNewDocument: this device accepted the rules of the
+// table (kj.prefs rules, RULES in util.js; docs/frontend.md#the-rules-sheet),
+// so the rules sheet does not come between a check and its first table. An
+// init that writes kj.prefs whole keeps the rules from here.
+export function rulesAccepted() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem('kj.prefs')) || {}; } catch { /* corrupt: start over */ }
+  localStorage.setItem('kj.prefs', JSON.stringify({ ...p, rules: 1 }));
+}
+
+// Isolated page (own storage) with error collection; one that has accepted
+// the rules of the table, unless rules is false (a check of the rules
+// sheet).
+export async function openPage(browser, vp, name, dpr = 0, { rules = true } = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
+  if (rules) await page.evaluateOnNewDocument(rulesAccepted);
   await page.setViewport(dpr ? { ...vp, deviceScaleFactor: dpr } : vp);
   const errors = [];
   page.on('console', m => {

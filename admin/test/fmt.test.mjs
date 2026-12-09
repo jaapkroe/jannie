@@ -2,14 +2,14 @@
 // sizes and durations, Amsterdam days across the DST changes of 2026,
 // the periods and the one before, the month picker across the year's
 // end, the charts' days and weeks, the comparisons, the donut's folding,
-// the games' colours, the fragment's round trip, the Klassement's order
-// and cards as text. No DOM; milliseconds.
+// the games' colours, the fragment's round trip, the Klassement's order,
+// cards as text and an open report's tag. No DOM; milliseconds.
 //   node --test admin/test/fmt.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   actsText, bucketOf, buckets, bytes, byHue, cardText, dateTime, delta, duration, flat, formatHash, hoursSpan, hues, instant, midnight,
-  minutes, monthName, monthStep, num, parseHash, pct, periodKind, periodRange, periodWords, previousRange, previousWords, rankOrder,
+  minutes, monthName, monthStep, num, openTag, parseHash, pct, periodKind, periodRange, periodWords, previousRange, previousWords, rankOrder,
   scale, series, shortVersion, slices, spanDays, thisMonth, unitFor, uptime, valueText, when,
 } from '../web/js/fmt.js';
 
@@ -215,4 +215,10 @@ test('cards as glyphs where they are clearly cards, other text as it is', () => 
   assert.equal(valueText('room', 'KDAS'), 'KDAS');
   assert.equal(valueText('text', 'x'.repeat(100)).length, 80);
   assert.deepEqual(flat({ hands: 16, signals: { aas: true }, lesson: '' }), [['hands', '16'], ['signals.aas', 'true'], ['lesson', '']]);
+});
+
+// An open report's tag: its reporters, and those who wait apart.
+test('the tag of an open report', () => {
+  assert.deepEqual([[1, 0], [2, 0], [1, 1], [2, 1], [3, 2]].map(([n, w]) => openTag(n, w)),
+    ['Open: één melder', 'Open: 2 melders', 'Open: één melder, 1 wacht', 'Open: 2 melders, 1 wacht', 'Open: 3 melders, 2 wachten']);
 });

@@ -123,6 +123,25 @@ RUN both=$( { (cd /tmp/shared && find . ! -type d; cd /tmp/game && find .) | sor
       /tmp/game/index.html > /tmp/index.html && \
     ! grep -q -e @SITE@ -e @VERSION@ -e @SUPPORT_URL@ /tmp/index.html && \
     grep -q "src=\"/v/${assets}/js/main.js\"" /tmp/index.html
+# The site's plain pages (docs/app.md#the-sites-pages): the game's
+# privacy.html and support.html where it has them, and the shell's
+# tafelregels.html, which every site has, with the host name, the game's
+# name and CONTACT, the deployment's address for questions (APP_CONTACT in
+# local.mk); without one, each line that names it is left out. Into
+# /tmp/pages, which the web stage copies over the two trees: /tmp/game is
+# root's, and this stage runs as nginx's user.
+ARG CONTACT=
+RUN case "$CONTACT" in '' | [A-Za-z0-9._%+-]*@[A-Za-z0-9.-]*.[A-Za-z]*) ;; *) false;; esac && \
+    case "$CONTACT" in *[\"\'\<\>\\\|\&[:space:]]*) false;; esac || { \
+      echo "CONTACT=$CONTACT: not an email address without quotes, spaces, <>, \\, | or &" >&2; exit 1; } && \
+    mkdir /tmp/pages && \
+    for f in game/privacy.html game/support.html shared/tafelregels.html; do \
+      [ -f "/tmp/$f" ] || continue; \
+      if [ -n "$CONTACT" ]; then contact="s|@CONTACT@|${CONTACT}|g"; else contact='/@CONTACT@/d'; fi && \
+      sed -e "$contact" -e "s|@SITE@|${SITE}|g" -e "s|@TITLE@|${TITLE}|g" "/tmp/$f" > "/tmp/pages/${f#*/}" && \
+      ! grep -q '@[A-Z_]*@' "/tmp/pages/${f#*/}" || exit 1; \
+    done && \
+    test -f /tmp/pages/tafelregels.html
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine AS web
 ARG GAME
@@ -142,5 +161,6 @@ COPY --from=web-conf --chown=0:0 /tmp/nginx.conf /etc/nginx/nginx.conf
 # What web-conf checked, so nothing here depends on GAME being set.
 COPY --from=web-conf --chown=0:0 /tmp/shared/ /usr/share/nginx/html/
 COPY --from=web-conf --chown=0:0 /tmp/game/ /usr/share/nginx/html/
+COPY --from=web-conf --chown=0:0 /tmp/pages/ /usr/share/nginx/html/
 COPY --from=web-conf --chown=0:0 /tmp/index.html /usr/share/nginx/html/index.html
 EXPOSE 8080

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"jannie/platform/words"
 )
 
 func TestHealth(t *testing.T) {
@@ -175,6 +177,41 @@ func TestCleanName(t *testing.T) {
 	}
 }
 
+// TestFoldAI: every character the "(AI)" check read as an A or an I
+// before it shared words's fold still reads so, and accented letters and
+// the letters of the mathematical and enclosed alphabets now do too.
+// Under a millisecond.
+func TestFoldAI(t *testing.T) {
+	t.Parallel()
+	for want, rs := range map[rune]string{
+		'A': "Aa\uFF21\uFF41\u0391\u0410\u0430\u1D00\u1D2C\u2090",
+		'I': "Iil|\uFF29\uFF49\uFF4C\uFF5C\u0399\u03B9\u0406\u0456\u04C0\u04CF\u01C0\u0131\u026A\u2160\u2170\u1D35\u2071\u2223",
+	} {
+		for _, r := range rs {
+			if got := foldAI(r); got != want {
+				t.Errorf("foldAI(%q) = %q, want %q", r, got, want)
+			}
+		}
+	}
+	for _, r := range "LＬʟ1!4" {
+		if got := foldAI(r); got != 'x' {
+			t.Errorf("foldAI(%q) = %q, want 'x'", r, got)
+		}
+	}
+	for in, want := range map[string]string{
+		"Opa Dirk (ÁÍ)":  "Opa Dirk",
+		"Opa Dirk (Äl)":  "Opa Dirk",
+		"Opa Dirk (𝐀𝐈)":  "Opa Dirk",
+		"Opa Dirk (ⓐⓘ)":  "Opa Dirk",
+		"Opa Dirk (AL)":  "Opa Dirk (AL)",
+		"Opa Dirk (Ali)": "Opa Dirk (Ali)",
+	} {
+		if got := cleanName(in); got != want {
+			t.Errorf("cleanName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestCleanChat(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
@@ -255,7 +292,7 @@ func TestHostStaysWhileNobodyConnected(t *testing.T) {
 	s, _ := newTestServer(t, func(s *Server) { s.scale = 1 })
 	r := newRoom(s, "HOST")
 	a, b := newClient(s, nil, "10.0.0.1", ""), newClient(s, nil, "10.0.0.2", "")
-	r.seats[0], r.seats[1] = newHuman("Anna"), newHuman("Bert")
+	r.seats[0], r.seats[1] = r.newHuman("Anna", ""), r.newHuman("Bert", "")
 	r.setClient(0, a)
 	r.setClient(1, b)
 	r.host = 0
@@ -315,6 +352,67 @@ func TestSeatsNL(t *testing.T) {
 	for n, want := range map[int]string{1: "1", 2: "twee", 4: "vier", 5: "vijf", 6: "zes", 8: "acht", 9: "9"} {
 		if got := seatsNL(n); got != want {
 			t.Errorf("seatsNL(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// TestNameRefused: a name with a word of platform/words's list gets naam,
+// "Kies een andere naam.", at create, where no room is made, and at join,
+// a full table's included: it reaches no chat line and no refused notice,
+// and counts as no failed join. A seat token brings its player back
+// whatever name comes with it. About 0.1 s.
+func TestNameRefused(t *testing.T) {
+	t.Parallel()
+	s, ts := newTestServer(t, func(s *Server) { s.joinFailMax = 2 })
+	c := dial(t, ts)
+	c.send(map[string]any{"t": "create", "name": "Kees K4NKER", "opts": map[string]any{"players": 2}})
+	if m := c.waitError(errName); m.errMsg() != msgName {
+		t.Errorf("create refused with %q", m.errMsg())
+	}
+	s.mu.Lock()
+	rooms := len(s.rooms)
+	s.mu.Unlock()
+	if rooms != 0 {
+		t.Errorf("%d rooms after a refused create", rooms)
+	}
+
+	h := dial(t, ts)
+	h.create("Host", map[string]any{"players": 2}, false, false)
+	const ip = "192.0.2.41"
+	x := dialIP(t, ts, ip)
+	for _, name := range []string{"k.u.t", "Dikke Lul", "tering"} { // more than joinFailMax
+		x.send(map[string]any{"t": "join", "code": h.code, "name": name})
+		x.waitError(errName)
+	}
+	g := dialIP(t, ts, ip) // not blocked
+	g.join(h.code, "Gast", "")
+	h.waitChat("Gast schuift aan.")
+	x.send(map[string]any{"t": "join", "code": h.code, "name": "fuck"})
+	x.waitError(errName) // not vol
+	s.mu.Lock()
+	fails := s.joins[ip]
+	s.mu.Unlock()
+	if fails != nil {
+		t.Errorf("%d failed joins counted", len(fails.fails))
+	}
+	// The first notice of the full table is the next joiner's.
+	y := dial(t, ts)
+	y.send(map[string]any{"t": "join", "code": h.code, "name": "Yara"})
+	y.waitError(errFull)
+	if m := h.waitType("refused"); m.Name != "Yara" {
+		t.Errorf("refused notice for %q", m.Name)
+	}
+	h.waitChat("Yara wilde aanschuiven, maar de tafel is vol.")
+
+	g.conn.CloseNow()
+	g2 := dialIP(t, ts, ip)
+	g2.join(h.code, "kut", g.token)
+	if g2.seat != g.seat || g2.s.Players[g.seat].Name != "Gast" {
+		t.Errorf("back at seat %d as %q, want %d as Gast", g2.seat, g2.s.Players[g2.seat].Name, g.seat)
+	}
+	for _, m := range h.chats {
+		if words.Offensive(m.Text) {
+			t.Errorf("chat line %q", m.Text)
 		}
 	}
 }

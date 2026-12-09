@@ -1,7 +1,7 @@
 // Entry point: routing, connection handling and the update queue that
 // animates every server event before rendering the new state.
 import { sound } from './sound.js';
-import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs } from './util.js';
+import { app, h, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs, rulesRead, rulesURL, siteURL } from './util.js';
 import * as game from './game.js';
 import * as panels from './panels.js';
 import * as home from './home.js';
@@ -21,6 +21,7 @@ const START_HOLD_MS = 2500; // quick play: how long the lobby may stay hidden
 
 let inRoom = false;   // joined a room (rejoin on reconnect)
 let joining = false;  // create/join sent, waiting for "joined"
+let welcome = false;  // "joined" came: the chat log next is the join's
 let starting = false; // created with start: the deal follows the lobby at once
 let queue = [];
 let busy = false;
@@ -108,12 +109,17 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
 
   // Sends now when open; otherwise keeps it for the next connection. The
   // outbox stays small: together with the rejoin it is sent in one burst,
-  // and the server allows 20 messages per second.
+  // and the server allows 20 messages per second. A full one drops its
+  // oldest message but a block or report, whose answer the page waits for
+  // (panels.pending).
   function send(m) {
     if (isOpen()) return raw(m);
     idle = false;
     outbox.push(m);
-    if (outbox.length > OUTBOX_MAX) outbox.shift();
+    if (outbox.length > OUTBOX_MAX) {
+      const k = outbox.findIndex(x => x.t !== 'block' && x.t !== 'report');
+      outbox.splice(Math.max(k, 0), 1);
+    }
     connect();
     return false;
   }
@@ -294,7 +300,8 @@ function send(m) {
 // ---------- actions ----------
 
 // name: given for a game with bots only (Snel spelen, Oefenen), which
-// needs none typed; otherwise the home screen asks for it.
+// needs none typed; otherwise the home screen asks for it, the first time
+// with the rules of the table (home.withName), and this runs again with it.
 function create({ opts = {}, training = false, start = false, name = '' }) {
   // In an app a table with friends needs the server, which offline cannot
   // be reached, and in the free tier today's game: both before the
@@ -306,8 +313,10 @@ function create({ opts = {}, training = false, start = false, name = '' }) {
     }
     if (!app.online()) return;
   }
-  name ||= home.currentName();
-  if (!name) return;
+  if (!name) {
+    home.withName(n => create({ opts, training, start, name: n }));
+    return;
+  }
   // A game whose Instellingen has the tempo opens its tables at that tempo.
   if (game.tempo) opts = { ...opts, tempo: prefs.tempo };
   if (mobile) {
@@ -319,7 +328,7 @@ function create({ opts = {}, training = false, start = false, name = '' }) {
   enterRoom('');
   setStarting(start);
   startJoining();
-  net.send({ t: 'create', name, opts, training, start });
+  net.send({ t: 'create', name, opts, training, start, key: deviceKey() });
 }
 
 function join(code) {
@@ -346,7 +355,20 @@ function join(code) {
   setStarting(false);
   startJoining();
   const token = store.get('token.' + code, '');
-  net.send({ t: 'join', code, name, ...(token ? { token } : {}) });
+  net.send({ t: 'join', code, name, key: deviceKey(), ...(token ? { token } : {}) });
+}
+
+// The device's key (kj.device: 16 random bytes in hex), made at the first
+// create or join and sent with every one, never in the address of /ws,
+// which proxies log: the server keeps a block by it, so a block holds when
+// the person blocked comes back under another name (docs/server.md#blocking).
+function deviceKey() {
+  let key = store.get('device', '');
+  if (!/^[0-9a-f]{32}$/.test(key)) {
+    key = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    store.set('device', key);
+  }
+  return key;
 }
 
 // Waits for "joined"; gives the buttons back when the server stays silent.
@@ -394,7 +416,7 @@ function sendLeaveLater() {
   const job = leaveLater;
   if (!job || job.busy) return;
   job.busy = true;
-  net.oneShot([{ t: 'join', code: job.code, name: job.name, token: job.token }, { t: 'leave' }], sent => {
+  net.oneShot([{ t: 'join', code: job.code, name: job.name, token: job.token, key: deviceKey() }, { t: 'leave' }], sent => {
     job.busy = false;
     if (!sent || leaveLater !== job) return;
     leaveLater = null;
@@ -439,7 +461,7 @@ function onOpen() {
   if (inRoom && app.code) {
     joining = true;
     const token = store.get('token.' + app.code, '');
-    net.raw({ t: 'join', code: app.code, name: store.get('name', '') || DEFAULT_NAME, ...(token ? { token } : {}) });
+    net.raw({ t: 'join', code: app.code, name: store.get('name', '') || DEFAULT_NAME, key: deviceKey(), ...(token ? { token } : {}) });
     // Requests that went out over the old connection, before the queued
     // ones go out over this one.
     panels.onReconnect();
@@ -481,10 +503,17 @@ function onMessage(m) {
     case 'joined': onJoined(m); break;
     case 'update': if (inRoom) { toCall(m.s); enqueue(m); } break;
     case 'chat': if (inRoom) queueChat(m); break;
-    case 'chatlog': if (inRoom) enqueue(m); break;
+    case 'chatlog':
+      // The one after joined is the join's; any other answers a block or
+      // report of ours (panels.answered), and replaces the lines in turn.
+      if (welcome) welcome = false;
+      else m.answer = panels.answered();
+      if (inRoom) enqueue(m);
+      break;
     case 'refused': if (inRoom) onRefused(m.name); break;
     case 'error': onError(m); break;
     case 'saved': panels.onSaved(m); break;
+    case 'reported': panels.onReported(); break;
     case 'rtc': if (inRoom) app.call?.onRTC(m); break;
     default:
       // The game's own messages: at once, or after the animations before them.
@@ -496,6 +525,7 @@ function onMessage(m) {
 }
 
 function onJoined(m) {
+  welcome = true;
   const code = String(m.code || '').toUpperCase();
   if (code !== app.code) enterRoom(code);
   // A rejoin: what the table still shows as sent or in flight may never
@@ -549,6 +579,31 @@ function onError(m) {
       joining = false;
       home.setBusy(false);
       break;
+    case 'naam': {
+      // A name the server refuses (docs/server.md#limits): back to the name
+      // field, a join's code kept for one tap on Meedoen.
+      const code = app.code;
+      sound.play('error');
+      goHome();
+      if (code) home.setCode(code);
+      home.askName(msg);
+      return;
+    }
+    case 'app-oud':
+    case 'geweerd':
+      // An app older than the server still speaks with
+      // (docs/server.md#apps-and-versions), or a device or address the ban
+      // file names (docs/server.md#the-ban-file): home, where an app's
+      // games on the engine still play, and no connection until the next
+      // message, so the page does not knock again and again. A ban says
+      // the server's words where they stay, with the way to ask about it.
+      net.rest();
+      home.setBusy(false);
+      sound.play('error');
+      goHome();
+      if (m.code === 'geweerd') banned(msg);
+      else toast(msg, { kind: 'error', ms: 7000 });
+      return;
     default:
       break;
   }
@@ -562,12 +617,23 @@ function onError(m) {
   // The game frees what it waits for (klaverjas: a rematch, a hand to look
   // back at, a question to the AI, which then shows Opnieuw).
   game.onError?.();
-  panels.onError();
+  panels.onError(m);
   // A refused lobby change: show the options as the server has them again.
   if (app.s?.phase === 'lobby') {
     home.resetLobby();
     home.renderLobby(app.s);
   }
+}
+
+// The server's words to a banned device, and where to ask whether they
+// are right (docs/frontend.md#connection): the site's support page (meta
+// help), at the site's address also in an app, else its rules of the
+// table, which every site has.
+function banned(msg) {
+  const help = document.querySelector('meta[name="help"]')?.content;
+  const link = help ? h('a', { href: siteURL() + help, target: '_blank', rel: 'noopener noreferrer', text: 'Kijk op de supportpagina' })
+    : h('a', { href: rulesURL(), target: '_blank', rel: 'noopener noreferrer', text: 'Kijk bij de tafelregels' });
+  panels.openModal({ id: 'banned', title: 'Geweerd', cls: 'm-info', body: [h('p', { text: msg }), h('p', {}, 'Klopt dat niet? ', link, '.')] });
 }
 
 // Someone was turned away from this full table: the host hears who, and
@@ -643,7 +709,7 @@ async function pump() {
       try {
         if (m.t === 'update') await applyUpdate(m);
         else if (m.t === 'chat') onChat(m.msg);
-        else if (m.t === 'chatlog') panels.chatSet(m.msgs);
+        else if (m.t === 'chatlog') panels.chatSet(m.msgs, m.answer);
         else if (game.queued?.[m.t]) game.queued[m.t](m);
         else if (m.t === 'rejoin') table.resync();
       } catch (e) {
@@ -674,6 +740,7 @@ async function applyUpdate(u) {
 
   if (next.phase === 'lobby') {
     app.s = next;
+    panels.chatState(next);
     // Quick play and training start at once: the deal is on its way, so
     // the lobby would only flash by.
     if (starting) { holdLobby(); return; }
@@ -696,6 +763,7 @@ async function applyUpdate(u) {
   if (ev && prev) await table.animate(ev, prev, next);
   if (gen !== roomGen) return; // left the table, or went to another, while it animated
   app.s = next;
+  panels.chatState(next);
   table.settle(next, ev);
   table.render(next);
   game.sync?.(next, ev);
@@ -779,8 +847,10 @@ function boot() {
   if (r) {
     const code = r[1].toUpperCase();
     // A seat token is a seat of ours: a reload in Snel spelen or Oefenen,
-    // which may be played without a name, goes back to it.
-    if (store.get('name', '') || store.get('token.' + code, '')) join(code);
+    // which may be played without a name, goes back to it. Without one the
+    // invite asks for the name, and the first time for the rules of the
+    // table with it.
+    if (store.get('token.' + code, '') || (store.get('name', '') && rulesRead())) join(code);
     else {
       home.show();
       home.showInvite(code);

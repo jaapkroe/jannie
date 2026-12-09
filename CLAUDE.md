@@ -201,7 +201,7 @@ cd test/ui
 node app-screens.mjs [--only iphone,desktop] [--dpr 2]   # every screen at six sizes, into test/ui/out/
 node app-perf.mjs                          # main-thread work and chat keystrokes on two emulated phones
 node app-play.mjs [--gedraaid | --multi | --training | --players 2|3]   # full games by tapping
-node app-checks.mjs [--only lessons,call]  # 38 checks, about 15 minutes for all
+node app-checks.mjs [--only lessons,call]  # 39 checks, about 15 minutes for all
 node og-image.mjs --site klaverjas         # rewrites the site's web/og.png (--out FILE elsewhere)
 ```
 
@@ -268,11 +268,15 @@ Toepjannie, as `app-mobile.mjs` and `app-android.mjs` do klaverjas's
 ```sh
 APP_SERVER=http://127.0.0.1:18400 scripts/app-bundle toepen
 GAME=toepen scripts/dev-server 18400 -fast -origin 127.0.0.1:18131
-cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about a minute
+cd test/ui && node toepen-app.mjs --url http://127.0.0.1:18400   # about half a minute
 APP_SERVER=http://10.0.2.2:18400 scripts/app-bundle toepen
 scripts/gradle -Pgame=toepen assemblePlayDebug && scripts/android-emulator
 cd test/ui && node toepen-android.mjs                            # about a minute
 ```
+
+`toepen-store.mjs` makes Toepjannie's App Store screenshots, iPhone and
+iPad, into `test/ui/out/store/`, with the bundle and server of
+`toepen-app.mjs` (games/toepen/app/store.md#screenshots).
 
 `admin-screens.mjs` drives the admin's page through every screen at phone
 and desktop size, light and dark, into `test/ui/out/`, against the admin

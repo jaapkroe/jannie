@@ -14,13 +14,17 @@
 # GAME=all goes through the games one after another, in the order of their names,
 # with one build time in their tags, and stops at the first one that fails.
 #
-# One setting belongs to the deployment rather than a game: SUPPORT_URL, the
-# payment link behind "Support deze app" on every game's home page. It goes in
-# local.mk next to this Makefile, which git ignores, as
+# Two settings that make reads belong to the deployment rather than a game:
+# SUPPORT_URL, the payment link behind "Support deze app" on every game's home
+# page, and APP_CONTACT, the address for questions on a game's pages, the rules
+# of the table and its privacy and support pages (and in its app,
+# docs/deployment.md#the-apps-server-and-contact).
+# They go in local.mk next to this Makefile, which git ignores, as
 #   SUPPORT_URL = https://…
+#   APP_CONTACT = …@…
 # (or on make's command line; one in the shell's environment is ignored). Make
-# reads local.mk, so a # in the link is written \# and a $ as $$. Without it
-# the web images have no support button.
+# reads local.mk, so a # in the link is written \# and a $ as $$. Without the
+# link the web images have no support button.
 #
 # The admin, one page over every game's log, is no game: a folder of its own,
 # admin/, with its settings in admin/admin.mk and targets of its own (admin-*, at
@@ -62,6 +66,13 @@ endif
 override SUPPORT_URL := $(if $(filter environment%,$(origin SUPPORT_URL)),,$(strip $(SUPPORT_URL)))
 ifneq ($(strip $(filter-out https://%,$(SUPPORT_URL))$(filter https://,$(SUPPORT_URL))$(word 2,$(SUPPORT_URL))$(foreach c,' " < >,$(findstring $(c),$(SUPPORT_URL)))),)
 $(error SUPPORT_URL=$(SUPPORT_URL): not an https URL without quotes, spaces, < or > (local.mk; see the top of the Makefile))
+endif
+# APP_CONTACT, the address for questions on the site's pages (the rules of the
+# table, privacy and support; docs/deployment.md#the-apps-server-and-contact),
+# likewise; the Containerfile checks it again.
+override CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
+ifneq ($(strip $(word 2,$(CONTACT))$(foreach c,' ",$(findstring $(c),$(CONTACT)))),)
+$(error APP_CONTACT=$(CONTACT): not one email address without quotes or spaces (local.mk))
 endif
 # The one game the targets act on, or empty for all of them (GAME=all, or no GAME).
 ONE := $(filter $(GAMES),$(GAME))
@@ -143,7 +154,7 @@ RENDER = sed -e 's|@GAME@|$(GAME)|g' -e 's|@TITLE@|$(TITLE)|g' -e 's|@SITE@|$(SI
 # CSP and the link preview, and its name and verb on the 404 page; and the
 # deployment's support link, if any.
 WEB_ARGS = --build-arg GAME=$(GAME) --build-arg GAME_DIR=$(GAME_DIR) --build-arg SITE=$(SITE) --build-arg 'TITLE=$(TITLE)' --build-arg 'VERB=$(VERB)' \
-	--build-arg 'SUPPORT_URL=$(SUPPORT_URL)'
+	--build-arg 'CONTACT=$(CONTACT)' --build-arg 'SUPPORT_URL=$(SUPPORT_URL)'
 
 e2e:       ## play full games over the websocket against GAME's server from source (every game's without GAME), at -fast pacing, and against its app's engine
 	@test -f $(E2E_SIM) || { echo "$(E2E_SIM) not found" >&2; exit 1; }
@@ -180,6 +191,7 @@ image-server:   ## build GAME's server image (fresh base image), tagged BUILD_TA
 	podman build --target server $(BUILD_ARGS) --build-arg GAME=$(GAME) -t localhost/$(GAME)-server:$(BUILD_TAG) .
 image-web:      ## build GAME's web image, tagged BUILD_TAG: nginx, its configuration for SITE, platform/web and the game's web/
 	$(if $(SUPPORT_URL),,@echo "No SUPPORT_URL (local.mk): $(GAME)'s web image has no support button.")
+	$(if $(CONTACT),,@echo "No APP_CONTACT (local.mk): $(GAME)'s pages (tafelregels, privacy and support where it has them) name no address.")
 	@mkdir -p extra
 	podman build --target web --build-arg BUILD_STAMP=$(STAMP) $(BUILD_ARGS) $(WEB_ARGS) -t localhost/$(GAME)-web:$(BUILD_TAG) .
 image: image-server image-web   ## build both images of GAME; the running pod keeps its :current ones
@@ -348,12 +360,32 @@ ADMIN_ADDR := $(shell sed -n 's/^ADDR = //p' admin/admin.mk 2>/dev/null)
 ADMIN_DEV_PORT := $(shell sed -n 's/^DEV_PORT = //p' admin/admin.mk 2>/dev/null)
 override ADMIN_AUTH := $(if $(filter environment%,$(origin ADMIN_AUTH)),,$(strip $(ADMIN_AUTH)))
 override ADMIN_EXCLUDE := $(if $(filter environment%,$(origin ADMIN_EXCLUDE)),,$(strip $(ADMIN_EXCLUDE)))
+# ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN, likewise, name the podman secrets with the
+# address of the owner's ntfy topic and its token (docs/admin.md#notifications);
+# only with them does the unit mount them. Each is a name as podman takes it, a
+# letter or digit and then letters, digits, ., _ or -, so nothing sed or the unit
+# would read as its own: admin-quadlet and admin-install refuse another.
+override ADMIN_NTFY_URL := $(if $(filter environment%,$(origin ADMIN_NTFY_URL)),,$(strip $(ADMIN_NTFY_URL)))
+override ADMIN_NTFY_TOKEN := $(if $(filter environment%,$(origin ADMIN_NTFY_TOKEN)),,$(strip $(ADMIN_NTFY_TOKEN)))
+NAME_CHARS := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z \
+	0 1 2 3 4 5 6 7 8 9 . _ -
+# $(1) without the characters of the list $(2).
+without = $(if $(2),$(call without,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+ADMIN_NTFY_BAD = $(strip $(foreach v,ADMIN_NTFY_URL ADMIN_NTFY_TOKEN,\
+  $(if $(strip $(word 2,$($(v)))$(filter .% _% -%,$($(v)))$(call without,$($(v)),$(NAME_CHARS))),$(v))))
+ADMIN_NTFY_SAY = echo "make $@: $(firstword $(ADMIN_NTFY_BAD)) is not the name of a podman secret, made of letters, digits, ., _ and - (local.mk)." >&2; exit 2
+ADMIN_NTFY_REFUSE = $(if $(ADMIN_NTFY_BAD),$(ADMIN_NTFY_SAY),:)
 ADMIN_TAG = $(HEAD_REV)-$(STAMP)
 # The SHA-256 of "dev", the password of `make admin-dev`, which serves admin/testdata only.
 ADMIN_DEV_AUTH = ef260e9aa3c673af240d17a2660480361a8e081d1ffeca2a5ed0e3219fc18567
-# The unit, with one volume per game of GAMES (the overlay's included), read-only.
+# The unit, with one volume per game of GAMES (the overlay's included), and the
+# ntfy secrets that are set.
+NTFY_URL_LINE = Secret=$(ADMIN_NTFY_URL),type=mount,target=ntfy-url
+NTFY_TOKEN_LINE = Secret=$(ADMIN_NTFY_TOKEN),type=mount,target=ntfy-token
 ADMIN_RENDER = sed -e 's|@ADDR@|$(ADMIN_ADDR)|g' -e 's|@AUTH@|$(ADMIN_AUTH)|g' -e 's|@EXCLUDE@|$(ADMIN_EXCLUDE)|g' \
-	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g):ro') -e '/^@VOLUMES@$$/d' admin/admin.container.in
+	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g)') -e '/^@VOLUMES@$$/d' \
+	$(if $(ADMIN_NTFY_URL),-e '/^@SECRETS@$$/i $(NTFY_URL_LINE)') $(if $(ADMIN_NTFY_TOKEN),-e '/^@SECRETS@$$/i $(NTFY_TOKEN_LINE)') \
+	-e '/^@SECRETS@$$/d' admin/admin.container.in
 # admin-install refuses an ADMIN_AUTH that is not 64 hex digits, and an
 # ADMIN_EXCLUDE with a character that sed or the unit would read as its own.
 ADMIN_BAD := $(strip $(foreach c,| & \ " % ',$(findstring $(c),$(ADMIN_EXCLUDE)))$(findstring $$,$(ADMIN_EXCLUDE)))
@@ -371,9 +403,11 @@ admin-dev:       ## run the admin from source over admin/testdata on 127.0.0.1:1
 admin-image:     ## build the admin's image (fresh base image), tagged with the commit and the time; its go vet and tests run inside the build
 	podman build -f admin/Containerfile --pull=newer --build-arg GIT_SHA=$(HEAD_REV) -t localhost/jannie-admin:$(ADMIN_TAG) .
 admin-quadlet:   ## show the admin's unit with its settings filled in
+	@$(ADMIN_NTFY_REFUSE)
 	@$(ADMIN_RENDER)
 admin-install:   ## install the admin's unit for your user; needs ADMIN_AUTH in local.mk
 	@$(ADMIN_REFUSE)
+	@$(ADMIN_NTFY_REFUSE)
 	@$(if $(filter extra/%,$(GAME_MKS)),:,echo "make admin-install: no game of extra/ (the overlay) in this checkout, so the admin" \
 	  "mounts the logs of $(GAMES) only (docs/admin.md#deployment)." >&2)
 	install -d $(QUADLET_DIR)

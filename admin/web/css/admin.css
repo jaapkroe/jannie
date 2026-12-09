@@ -609,6 +609,20 @@ pre { margin: 4px 0 10px; padding: 12px 14px; overflow-x: auto; background: var(
 .note .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-2); font-size: 13px; }
 .note .meta b { color: var(--ink); font-weight: 640; }
 .note .text { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+/* Meldingen: a report's people with their short keys, its last lines and what became of it. */
+.who { display: inline-flex; align-items: baseline; gap: 5px; }
+.key { color: var(--ink-3); font: 12px var(--mono); }
+.tag.bad { background: var(--bad-t); color: var(--bad); }
+.tag.warn { background: var(--u-sand); color: var(--u-sand-i); }
+.report details.lines { margin: 8px 0 0; font-size: 14px; }
+.report details.lines summary { color: var(--ink-2); }
+.report details.lines ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.report details.lines li { display: flex; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
+.report details.lines .at { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.report .small.faint { margin: 8px 0 0; }
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.verdict .why { color: var(--ink-2); font-size: 13px; }
+.verdict .btn { margin-left: auto; }
 .span12 { grid-column: span 12; margin: 0; }
 .scrolly { max-height: 360px; overflow-y: auto; }
 .ico.tiny { width: 13px; height: 13px; }
@@ -679,6 +693,10 @@ pre { margin: 4px 0 10px; padding: 12px 14px; overflow-x: auto; background: var(
   .nav a[aria-current] { background: none; }
   .nav a[aria-current] .ico { background: var(--accent-t); }
   .nav a:hover { background: none; }
+  /* Five tabs fit: Meldingen is reached from Feedback, whose tab stays lit there. */
+  .nav .side-only { display: none; }
+  .nav a[data-under] { color: var(--ink); }
+  .nav a[data-under] .ico { background: var(--accent-t); color: var(--accent); }
   main { padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
   .grid, .kpis { gap: 12px; }
   .s4, .s6 { grid-column: span 12; }

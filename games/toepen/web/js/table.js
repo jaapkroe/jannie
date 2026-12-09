@@ -6,7 +6,7 @@
 // over, the standings and the manual.
 // The shell (main.js, home.js, panels.js) does the rest; game.js ties the
 // two together. Pure parts: rules.js.
-import { app, h, clear, icon, toast, avatar, fillAvatar, playerName, wait, anim, dur, vibrate, chartBox, prefs } from './util.js';
+import { app, h, clear, icon, toast, avatar, fillAvatar, playerName, shownName, wait, anim, dur, vibrate, chartBox, prefs } from './util.js';
 import { createCard, createBack, cardName } from './cards.js';
 import { sound } from './sound.js';
 import * as panels from './panels.js';
@@ -67,6 +67,10 @@ export function init() {
   });
   document.addEventListener('keydown', onKey);
 }
+
+// Whether a card is lifted: a tap on a seat then puts it down (init) and
+// opens no player sheet (panels.seatTap).
+export const lifted = () => !!selected;
 
 // ---------- render ----------
 
@@ -168,10 +172,12 @@ function renderSeats(s) {
     const out = R.isOut(s, seat) || ['gepast', 'betrapt', 'eruit', 'uit'].includes(s.status?.[seat]);
     S.root.className = 'tp-seat' + (s.turn === seat && R.IN_HAND.has(s.phase) ? ' turn' : '') + (p ? '' : ' empty') +
       (p?.bot ? ' bot' : '') + (out && R.IN_HAND.has(s.phase) ? ' out' : '') + (R.isOut(s, seat) ? ' dead' : '') +
-      (s.armoede?.[seat] ? ' poor' : '') + (S.root.classList.contains('talking') ? ' talking' : '');
+      (s.armoede?.[seat] ? ' poor' : '') + (p?.blocked ? ' blocked' : '') + (S.root.classList.contains('talking') ? ' talking' : '');
     fillAvatar(S.av, p);
-    S.name.replaceChildren(playerName(p?.name || 'Vrij'));
-    S.root.title = p ? `${p.name}: ${R.pointsText(s.points?.[seat] ?? 0)}` : 'Lege plaats';
+    S.name.replaceChildren(playerName(p ? shownName(p) : 'Vrij'));
+    S.root.title = p ? `${shownName(p)}: ${R.pointsText(s.points?.[seat] ?? 0)}` : 'Lege plaats';
+    // A tap opens the player's sheet: Blokkeren, Melden (panels.seatTap).
+    panels.seatTap(S.root, s, seat);
     S.pts.textContent = `${s.points?.[seat] ?? 0}/${lim}`;
     S.status.hidden = !status;
     S.status.textContent = status;
@@ -781,6 +787,15 @@ async function fly(code, from, to, { ms = 380, back = false, fade = false } = {}
     { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(1)`, opacity: fade ? 0 : 1 },
   ], ms, { fill: 'forwards' });
   c.remove();
+}
+
+// Ends the bubble at seat at once: a person just blocked (panels.hush).
+export function hush(seat) {
+  const S = seatEls[seat];
+  if (!S) return;
+  clearTimeout(S.bubbleTimer);
+  S.bubble.hidden = true;
+  S.root.classList.remove('talking');
 }
 
 export function bubble(s, seat, text, kind = '', ms = 2400) {

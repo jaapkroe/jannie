@@ -25,6 +25,11 @@ type inMsg struct {
 	Cam   *bool           `json:"cam"`  // call: the camera is on
 	To    string          `json:"to"`   // rtc: the call session it is for
 	Desc  *rtcDesc        `json:"desc"` // rtc: the session description (call.go)
+	Key   string          `json:"key"`  // create, join: the device's key (block.go)
+	On    *bool           `json:"on"`   // block: on, or the block lifted
+	TS    int64           `json:"ts"`   // block, report: the ts of the chat line tapped, 0 for none (block.go)
+	// report: the code of its reason (report.go)
+	Reason string `json:"reason"`
 
 	raw json.RawMessage // the message as it came in: the game reads its own fields (Msg)
 }
@@ -40,12 +45,16 @@ const (
 	errLimit      = "limiet"
 	errTooMany    = "te-veel-spellen"
 	errRestarting = "herstart"
+	errAppOld     = "app-oud"
+	errName       = "naam"
+	errBanned     = "geweerd"
 )
 
 type errorMsg struct {
 	T    string `json:"t"`
 	Code string `json:"code"`
 	Msg  string `json:"msg"`
+	For  string `json:"for,omitempty"` // the refused message's type, for a block or a report
 }
 
 type joinedMsg struct {
@@ -73,6 +82,8 @@ type chatMsg struct {
 	// speech bubble (Table.CoachChat: klaverjas's Juf Jannie in training, a
 	// lesson step or the explanation of a trick).
 	Coach bool `json:"coach,omitempty"`
+
+	from *party // the person who typed it, never sent; nil for the table's and the bots' lines (block.go)
 }
 
 type chatOut struct {
@@ -89,6 +100,11 @@ type chatlogMsg struct {
 type refusedMsg struct {
 	T    string `json:"t"`
 	Name string `json:"name"`
+}
+
+// reportedMsg tells a reporter that the report is taken (report.go).
+type reportedMsg struct {
+	T string `json:"t"` // "reported"
 }
 
 // rtcOut passes a session description on from one call session to
@@ -159,6 +175,8 @@ type playerState struct {
 	Call      *callState `json:"call"`
 	Cards     int        `json:"cards"`
 	Ready     bool       `json:"ready"`
+	Blocked   bool       `json:"blocked,omitempty"` // for this viewer only: they blocked this player (block.go)
+	App       bool       `json:"app,omitempty"`     // the connection that holds the seat is an app's (client.app)
 }
 
 // takeoverState is the question to the table: may an AI play the seat the

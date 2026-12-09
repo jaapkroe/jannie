@@ -130,22 +130,29 @@ func (a *app) list(w http.ResponseWriter, f filter) {
 	writeJSON(w, out)
 }
 
-// note is a feedback record in the list of feedback.
+// note is a noted record in the list of feedback: what a player wrote
+// (kind "feedback"), or a person's block or report of another, Name's of
+// Of, in Room; a report with the code of its Reason.
 type note struct {
-	Game  string    `json:"game"`
-	Match string    `json:"match"`
-	At    time.Time `json:"at"`
-	Name  string    `json:"name"`
-	Text  string    `json:"text"`
-	Hand  int       `json:"hand,omitempty"`
-	Trick int       `json:"trick,omitempty"`
+	Kind   string    `json:"kind"`
+	Game   string    `json:"game"`
+	Match  string    `json:"match"`
+	At     time.Time `json:"at"`
+	Room   string    `json:"room,omitempty"`
+	Name   string    `json:"name"`
+	Of     string    `json:"of,omitempty"`
+	On     bool      `json:"on,omitempty"`
+	Reason string    `json:"reason,omitempty"`
+	Text   string    `json:"text"`
+	Hand   int       `json:"hand,omitempty"`
+	Trick  int       `json:"trick,omitempty"`
 }
 
 // maxNotes caps the Feedback screen: the newest so many.
 const maxNotes = 1000
 
-// feedback is the feedback written in f's period to games, newest first,
-// the newest maxNotes of it, with how much there is.
+// feedback is the noted records written in f's period to games, newest
+// first, the newest maxNotes of them, with how many there are.
 func (a *app) feedback(games []string, f filter) map[string]any {
 	notes := []note{}
 	errs := map[string]string{}
@@ -155,7 +162,17 @@ func (a *app) feedback(games []string, f filter) map[string]any {
 			errs[g] = a.unreadable(g, err)
 		}
 		for _, r := range fb {
-			notes = append(notes, note{Game: g, Match: r.Match, At: r.At, Name: r.Name, Text: r.Text, Hand: r.Hand, Trick: r.Trick})
+			n := note{Kind: r.T, Game: g, Match: r.Match, At: r.At, Room: r.Room, Name: r.Name, On: r.On, Text: r.Text, Hand: r.Hand, Trick: r.Trick}
+			if r.By != nil {
+				n.Name = r.By.Name
+			}
+			if r.Of != nil {
+				n.Of = r.Of.Name
+			}
+			if r.T == "report" {
+				n.Reason = r.Reason
+			}
+			notes = append(notes, n)
 		}
 	}
 	slices.SortStableFunc(notes, func(x, y note) int { return y.At.Compare(x.At) })

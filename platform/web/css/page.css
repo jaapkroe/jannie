@@ -1,0 +1,16 @@
+/* A site's plain pages beside the game, such as its privacy page
+   (docs/app.md#the-sites-pages): text in a readable column, in the
+   device's light or dark scheme. */
+body {
+  margin: 0;
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+h1 { font-size: 1.6rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
+p { margin: 0 0 0.75rem; }
+.page-foot { margin-top: 2.5rem; font-size: 0.9rem; opacity: 0.8; }

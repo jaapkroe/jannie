@@ -18,12 +18,15 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"jannie/platform/words"
 )
 
 // Config configures a Server.
@@ -34,7 +37,11 @@ type Config struct {
 	AllowedOrigins []string // websocket Origin patterns besides same-host
 	Version        string   // reported by /api/health
 	Logger         *slog.Logger
-	GameLog        string // directory of the game log (docs/server.md#game-log); "" keeps none
+	GameLog        string // directory of the game log (docs/server.md#game-log), and of the ban file (bans.go); "" keeps none
+	// MinAppBuild is the oldest build of the game's app whose page this
+	// server still speaks with (docs/server.md#apps-and-versions); 0
+	// refuses none.
+	MinAppBuild int
 }
 
 // Server holds all rooms and connections.
@@ -45,6 +52,7 @@ type Server struct {
 	maxSeats int  // the game's largest table: the seats of a room
 	personas []Persona
 	games    *gameLog // nil: no game log
+	bans     *bans    // nil: none
 
 	// Tunables; tests may change them before use.
 	scale          float64       // multiplier on every game delay
@@ -120,6 +128,7 @@ func New(cfg Config) *Server {
 		maxSeats:       most,
 		personas:       cfg.Game.Personas(),
 		games:          newGameLog(cfg.GameLog, log),
+		bans:           newBans(cfg.GameLog, log),
 		pong:           mustJSON(pongMsg{T: "pong", V: cfg.Version}),
 		scale:          1,
 		idleTimeout:    30 * time.Minute,
@@ -244,7 +253,16 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("websocket refused", "err", err.Error())
 		return
 	}
+	if code, text := s.turnedAway(r, ip); code != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+		conn.Write(ctx, websocket.MessageText, errorJSON(code, text))
+		cancel()
+		conn.Close(websocket.StatusPolicyViolation, code)
+		s.releaseIP(ip)
+		return
+	}
 	c := newClient(s, conn, ip, deviceOf(r.Header.Get("User-Agent")))
+	c.app = r.URL.Query().Has("app")
 	if !s.register(c) {
 		s.releaseIP(ip)
 		c.conn.Close(websocket.StatusGoingAway, errRestarting)
@@ -252,6 +270,32 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	s.serve(c)
 	s.releaseIP(ip)
+}
+
+// turnedAway is the error a new connection gets before it is closed, or
+// "": the page of an app this old may misread what the server sends now,
+// so it is told to update and plays only on its engine; an address the ban
+// file names may not play here (docs/server.md#the-ban-file).
+func (s *Server) turnedAway(r *http.Request, ip string) (code, text string) {
+	switch {
+	case s.appTooOld(r):
+		return errAppOld, "Werk de app bij om met anderen te spelen."
+	case s.bans.ip(ip):
+		return errBanned, msgBanned
+	}
+	return "", ""
+}
+
+// appTooOld tells whether r comes from a build of the game's app older than
+// MinAppBuild: the app's page names its build in the address (/ws?app=7), a
+// browser names none.
+func (s *Server) appTooOld(r *http.Request) bool {
+	b, ok := r.URL.Query()["app"]
+	if !ok || s.cfg.MinAppBuild <= 0 {
+		return false
+	}
+	n, err := strconv.Atoi(b[0])
+	return err != nil || n < s.cfg.MinAppBuild
 }
 
 // register adds a new connection, unless the server is shutting down.
@@ -290,9 +334,14 @@ func (s *Server) releaseIP(ip string) {
 	s.mu.Unlock()
 }
 
-// dispatch routes one client message: create and join find or make a room,
-// ping is answered here, everything else goes to the client's room.
+// dispatch routes one client message: create and join find or make a room
+// (not for a device key the ban file names), ping is answered here,
+// everything else goes to the client's room.
 func (s *Server) dispatch(c *client, m *inMsg) {
+	if (m.T == "create" || m.T == "join") && s.bans.key(keyOf(m)) {
+		c.sendError(errBanned, msgBanned)
+		return
+	}
 	switch m.T {
 	case "ping":
 		c.send(s.pong)
@@ -326,6 +375,12 @@ func (s *Server) switchRoom(c *client, r *room) {
 }
 
 func (s *Server) create(c *client, m *inMsg) {
+	// A name of the list is refused before a room is made
+	// (docs/server.md#limits).
+	if words.Offensive(cleanName(m.Name)) {
+		c.sendError(errName, msgName)
+		return
+	}
 	now := time.Now()
 	ip := c.ip
 	s.mu.Lock()
@@ -408,6 +463,8 @@ const (
 	msgNoRoom      = "Dit spel bestaat niet (meer). Controleer de code."
 	msgRestarting  = "De server wordt herstart. Het lopende spel stopt helaas."
 	msgJoinBlocked = "Te veel mislukte pogingen om mee te doen. Probeer het over een paar minuten opnieuw."
+	msgName        = "Kies een andere naam."
+	msgBanned      = "Je kunt hier niet meer aan tafel."
 )
 
 // joinRecord is the failed joins of one client address.

@@ -39,6 +39,10 @@ targets:
         ShellBackground: "${APP_BG}"
         LSApplicationCategoryType: public.app-category.card-games
         ITSAppUsesNonExemptEncryption: false
+        # What iOS shows when it asks for the microphone and the camera,
+        # the first time a call needs one (docs/app.md#ios).
+        NSMicrophoneUsageDescription: "Zodat de anderen aan tafel je horen als je meebelt."
+        NSCameraUsageDescription: "Zodat de anderen aan tafel je zien als je je camera aanzet."
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

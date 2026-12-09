@@ -1,7 +1,9 @@
 # Rendered by `make admin-install` into ~/.config/containers/systemd/jannie-admin.container.
-# The admin (docs/admin.md): one page over every game's log, read-only, on
-# loopback only, behind its own token. One volume per game, mounted
-# read-only; a new game needs `make admin-install` again.
+# The admin (docs/admin.md): one page over every game's log, on loopback
+# only, behind its own token. One volume per game, which it reads, and
+# where it writes the game's ban file, bans.txt; a new game needs
+# `make admin-install` again. With ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN it
+# mounts those podman secrets, for its notifications.
 #   restart: systemctl --user restart jannie-admin     logs: journalctl --user -u jannie-admin
 [Unit]
 Description=Jannie beheer, the admin over every game's log
@@ -19,6 +21,7 @@ PublishPort=@ADDR@:8080
 Environment=ADMIN_AUTH=@AUTH@
 Environment="ADMIN_EXCLUDE=@EXCLUDE@"
 @VOLUMES@
+@SECRETS@
 Exec=-addr :8080 -games /games
 # Exec form: the image has no shell. Asks the admin's own /api/health.
 HealthCmd=["/admin","-healthcheck","-addr",":8080"]

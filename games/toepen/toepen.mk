@@ -28,6 +28,6 @@ APP_ID = dev.kroes.toepen
 # Its release: the version people see, and the build number, which each upload to a
 # store raises by one (Android's versionCode, iOS's build).
 APP_VERSION = 0.1.0
-APP_BUILD = 2
+APP_BUILD = 3
 # Free on every store: no subscription and no limits (docs/app.md#a-free-app).
 APP_FREE = yes

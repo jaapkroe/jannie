@@ -865,7 +865,7 @@ func TestToySend(t *testing.T) {
 			t.Errorf("seat %d, %q: %s", seat, typ, m.Raw)
 		}
 	}
-	for _, typ := range []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "error", "pong", "", "los", "kanaal", "veld"} {
+	for _, typ := range []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "reported", "error", "pong", "", "los", "kanaal", "veld"} {
 		refuse(0, typ)
 	}
 	for _, seat := range []int{2, 3, -1} { // an empty seat, off the table

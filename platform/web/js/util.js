@@ -28,6 +28,10 @@ export const app = {
   // the free tier allows them.
   online: () => true,
   freeOpts: null,
+  // False in an app (KJ_APP, set before the page's modules): the chat has
+  // no field to type in, only the game's reactions, and shows of people
+  // only the lines that are one (docs/app.md#chat-in-the-app).
+  typing: !globalThis.KJ_APP,
 };
 
 // ---------- DOM ----------
@@ -159,7 +163,8 @@ export const store = {
 // shows, at an ordinary table and at a practice table
 // (docs/frontend.md#chat); why and whyPractice: the robot, the analysis of
 // the AI, shows there; tempo: the tempo of the tables you open, in a game
-// whose Instellingen has it (docs/frontend.md#settings). v: the version of
+// whose Instellingen has it (docs/frontend.md#settings); rules: the version
+// of the rules of the table this device accepted (RULES). v: the version of
 // what was saved.
 const saved = store.json('prefs', {});
 // Before version 2 a touchscreen saved two taps, then the default, with
@@ -177,6 +182,12 @@ export const prefs = Object.assign(
   saved,
 );
 export function savePrefs() { store.setJSON('prefs', prefs); }
+
+// The version of the rules of the table: the rules sheet shows them once
+// per device and version, the first time a name would reach other people
+// (docs/frontend.md#the-rules-sheet). A new version of the text asks again.
+export const RULES = 1;
+export const rulesRead = () => prefs.rules === RULES;
 
 // ---------- toasts ----------
 
@@ -357,6 +368,10 @@ export function supportURL(v) {
 // game's server (KJ_APP.server), whose site opens a table and plays.
 export const siteURL = () => globalThis.KJ_APP?.server || location.origin;
 
+// The site's page with the rules of the table (docs/app.md#the-sites-pages):
+// every site has it, and an app opens the site's in the browser.
+export const rulesURL = () => `${siteURL()}/tafelregels.html`;
+
 // ---------- game helpers ----------
 
 // The number of seats at the table of state s: four without a state yet.
@@ -390,6 +405,11 @@ export function nameOf(s, seat, jij = true) {
   return s.players?.[seat]?.name || DEFAULT_NAME;
 }
 
+// The name the table shows for player p (its seats, score bar and lobby):
+// "Geblokkeerd" for a person this page's player blocked, whose name it no
+// longer shows (docs/frontend.md#blocking).
+export const shownName = p => (p?.blocked ? 'Geblokkeerd' : p?.name || DEFAULT_NAME);
+
 // A name for a tight spot: a long name shortens with an ellipsis, but the
 // " (AI)" of a bot always stays readable ("Kees de Vi… (AI)"). The width
 // limit goes on cls (see .pname in app.css); title gives the full name.
@@ -420,6 +440,9 @@ export function suitify(text) {
 
 // First letter upper case: "harten is troef" → "Harten is troef".
 export const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : '');
+
+// Names in a sentence: "Kees", "Kees en Anna", "Kees, Anna en Piet".
+export const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
 
 // Avatar circle for a player: emoji for bots, initial for humans.
 export function avatar(p, cls = '') {

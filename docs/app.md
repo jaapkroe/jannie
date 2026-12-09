@@ -135,12 +135,84 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
   next message.
 - **Versions.** The engine and the server each have a version. The page
   reloads only when the one it is talking to changes
-  ([docs/frontend.md, "Connection"](frontend.md#connection)).
+  ([docs/frontend.md, "Connection"](frontend.md#connection)). A reload
+  brings no new page in an app, so the app names its build to the server
+  (`KJ_APP.build`, `/ws?app=7`), which turns away a build older than it
+  still speaks with: "Werk de app bij om met anderen te spelen.", and the
+  page goes home, where the games on the engine still play
+  ([server.md, "Apps and versions"](server.md#apps-and-versions)).
 - **Invite links** are the server's address with the code
   (`KJ_APP.server`/`ABCD`): the website opens them for someone without
   the app.
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
+- **Privacy** and **Tafelregels**, under the home screen's footer: the
+  site's privacy page (`KJ_APP.privacy`) and rules of the table, in the
+  browser ([The site's pages](#the-sites-pages)).
+
+## Chat in the app
+
+In every app nobody types: the chat is *Reacties*, the log and the game's
+reactions (`chatQuick`; klaverjas: 👍 😂 😱 😭 "Mooi!" "Nat!" "Goed
+gespeeld!"; toepen: [games/toepen/README.md, "The
+site"](../games/toepen/README.md#the-site)), in rows that wrap, and no
+field to type in. Of the lines of people the page shows only those whose
+text is one of the reactions, in the log and as a speech bubble; the
+table's lines, the AI players' (as Instellingen has them) and a lesson's
+coach show as on the website (`chatShown` in `panels.js`). A typed line
+of someone on the website still comes from the server, and the page
+drops it. Apple asks an app in which players write to each other to
+filter what they write, to let a player report and block another and to
+answer reports in time (App Review Guideline 1.2): with fixed reactions
+nothing typed reaches the app, and a tap on a name blocks or reports a
+person in the app as on the website
+([frontend.md, "The player sheet"](frontend.md#the-player-sheet)).
+
+The page knows it is an app by `KJ_APP` (`app.typing` in `util.js` is
+false). It names its build in the websocket's address (`/ws?app=7`), and
+the server marks the seat of that connection `players[i].app`
+([protocol.md, "The shared state"](protocol.md#the-shared-state)), by
+which the website tells, over its chat's field, who reads no typed lines
+([frontend.md, "Chat"](frontend.md#chat)).
+
+Calls are in every app as on the website, with the microphone and camera
+the shell lets the page use; the first *Meebellen?* in an app has the
+camera off ([frontend.md, "Calling"](frontend.md#calling)).
+
+## The site's pages
+
+A game may have two plain pages in its `web/`, beside the game:
+`privacy.html`, what is kept of whom and for how long, and `support.html`,
+where to ask a question or report a fault. The stores want both addresses
+in an app's listing, and Apple a link to the privacy page in the app
+itself. Klaverjas and toepen have them, and name the support page in
+their `index.html`, `<meta name="help" content="/support.html">`, which
+the page links when a ban turns its player away
+([frontend.md, "Connection"](frontend.md#connection)).
+
+Every site has a third, `tafelregels.html`, the rules of the table: what
+does not belong at a table, what happens to who does it, how to block or
+report someone, what a report passes on and how long it is kept, and that
+a call goes directly between the devices. It is one template for every
+game, `platform/web/tafelregels.html`, with the game's name filled in.
+
+- **Filled in by the web image** (the `Containerfile`): the site's host
+  name, the game's title, and `CONTACT`, the deployment's address for
+  questions (`APP_CONTACT` in `local.mk`,
+  [deployment.md](deployment.md#the-apps-server-and-contact)). Without one,
+  each line that names it is left out: the support page still points to
+  the public repository's issues. A server from source serves them as
+  they are.
+- **Their style** is `platform/web/css/page.css`: text in a column, in
+  the device's light or dark scheme, nothing of the game's.
+- **Linked** under the home screen's footer, *Privacy*: on the website
+  from `<meta name="privacy">` in the game's `index.html`; in the app the
+  site's own address, `KJ_APP.privacy` (`APP_PRIVACY`, by default
+  `https://` and the game's `SITE` and `/privacy.html`). *Tafelregels*
+  beside it, in the rules sheet and under *Spelers aan tafel* is the
+  site's `tafelregels.html`, in an app the site's own, in the browser
+  ([frontend.md, "The rules sheet"](frontend.md#the-rules-sheet)). The
+  bundle leaves the three pages out.
 
 ## The free tier
 
@@ -253,7 +325,8 @@ the same origins (`serve.Site.Extras`): toepen's score sheets
 `build/app/GAME/www`: `platform/web`, the game's `web/`,
 `platform/app/web`, the engine as `engine.wasm`, the toolchain's
 `wasm_exec.js` and `app-config.js` (`KJ_APP`: the server, the bundle's
-version, the contact and privacy addresses, and `free` for a free app),
+version, the build (`APP_BUILD`), the contact and privacy addresses,
+and `free` for a free app),
 and, for `APP_ENGINE = native`, the native engine into `build/engine/GAME`
 (`APP_ENGINE` in the environment overrides the game's, for a check). It
 fills in `index.html` as the web image does, with no support link, and
@@ -300,8 +373,21 @@ open in the browser.
   the shell opens the address it last had: at a table the page rejoins
   with its seat token, and a game on the engine says it is gone. A page
   whose process ends again within 10 s ends the app instead.
-- **Calls** need the camera and the microphone, which the app does not ask
-  for yet: in the app a call has neither.
+- **Calls.** The page asks for the microphone and the camera only after a
+  tap (*Meebellen*, the camera's switch;
+  [docs/frontend.md, "Calling"](frontend.md#calling)). The shell grants
+  the request (`onPermissionRequest` of its `WebChromeClient`) to the app's
+  own origin alone, for those two alone, once the app has their
+  permissions, `RECORD_AUDIO` and `CAMERA` (with `MODIFY_AUDIO_SETTINGS`
+  for the call's sound). A permission it lacks, Android asks the person
+  for then, one question at a time (a request meanwhile is refused);
+  refused, the page's request is refused too, and Android asks again at
+  the page's next request until it stops asking after a second refusal
+  (then only the app's settings give it). A request for both while a
+  permission is missing is refused at once: the page then asks for each
+  on its own, so the person may allow the microphone and not the camera,
+  which one request for both cannot give. A phone without a camera or
+  microphone still gets the app: neither is a required feature.
 - **Back** closes what the page has open (its sheets are history entries)
   and else sends the app to the background, as Home does, so a game goes
   on.
@@ -356,7 +442,18 @@ The owner's iPhone and iPad test them.
   page's last address, as on Android; a page whose process ends again
   within 10 s gets a message to close and open the app instead (an iOS app
   does not quit itself).
-- **Calls** have no camera or microphone in the app yet, as on Android.
+- **Calls.** The page asks for the microphone and the camera only after a
+  tap, as on Android. The shell's `WKUIDelegate`
+  (`requestMediaCapturePermissionFor`) grants it to the app's own page
+  (`jannie://<game>`, its main frame) and refuses anything else, so WebKit
+  asks no question of its own: iOS asks the person once for the app, for
+  the microphone and for the camera each the first time the page wants
+  it, with the purposes in the Info.plist ("Zodat de anderen aan tafel je
+  horen als je meebelt.", "Zodat de anderen aan tafel je zien als je je
+  camera aanzet."). Refused there, or later in Settings, the page's
+  request fails and the call goes on without it. The page under the
+  app's scheme is a secure context, as `getUserMedia` needs; the probe
+  checks it.
 - **iOS 16.0 to 16.3** lack two CSS features the site uses (`color-mix`,
   `@property`): some colours and transitions look plainer there.
 - **The bridge** is the message handler `kj`: the same `share`, `awake`,
@@ -366,7 +463,9 @@ The owner's iPhone and iPad test them.
   the invitation and the address without the picture.
 - **The probe** (`UITests/`) runs on a simulator: the page comes up from the
   bundle, and Snel spelen deals a hand, which takes the engine in its
-  worker.
+  worker; and the page is a secure context with `getUserMedia`, which the
+  shell, launched with the probe's argument (`-probeMedia`), shows on top
+  of the page.
 - **CI.** `.github/workflows/ios.yml` on the public mirror makes the
   project, builds it and runs the probe on a simulator, and archives it
   unsigned for a device, when the shell, the site, the engine or a game's
@@ -407,7 +506,8 @@ The owner's iPhone and iPad test them.
 - The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
   Android emulator (`scripts/android-emulator`: API 36 with Google's
-  WebView and the system bars), over the WebView's DevTools, with
+  WebView and the system bars, a silent microphone and the emulator's
+  front camera), over the WebView's DevTools, with
   screenshots. The page has `KJ_APP` and the bridge and stays clear of the
   bars; in flight mode Snel spelen plays a whole match, and *Deel
   uitslag* opens the share sheet with the picture (with a bundle made
@@ -432,6 +532,15 @@ The owner's iPhone and iPad test them.
   flavor's debug build). The app is free although a store is named, a
   round plays on the engine without the server, and *Score bijhouden* and
   *Met vrienden spelen* reach the server: in the emulator, both of its
-  websockets let the app's origin in.
+  websockets let the app's origin in. In the emulator, the page's
+  `getUserMedia` brings up Android's question: refused, it fails and the
+  page runs on; asked again and allowed, the page has the microphone; a
+  request for both is refused at once while the camera's permission is
+  missing, and the camera on its own is asked for and then given. In
+  Chromium the app's first table with others asks for the rules of the
+  table, its chat has the reactions and no field, and a typed line of a
+  guest on the website does not show while a reaction does; with a build
+  the server no longer speaks with, *Met vrienden spelen* goes home saying
+  so, and Snel spelen still plays.
 - `test/ui/app-icons.test.mjs`: a game with an app has its App Store icon,
   1024 px without an alpha channel.

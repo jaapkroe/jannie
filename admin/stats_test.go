@@ -29,7 +29,9 @@ func rec(t, id, at string, fields ...any) string {
 func person(seat int, name string) player {
 	return player{Seat: seat, Name: name, IP: "192.0.2.1", Device: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"}
 }
-func bot(seat int) player { return player{Seat: seat, Name: "Kees de Visser (AI)", Bot: "kees", Level: "normaal"} }
+func bot(seat int) player {
+	return player{Seat: seat, Name: "Kees de Visser (AI)", Bot: "kees", Level: "normaal"}
+}
 
 // logs writes files ("game/games-2026-11.jsonl": lines) under a new root.
 func logs(t *testing.T, files map[string]string) string {
@@ -262,6 +264,52 @@ func TestStandInAndSharedTop(t *testing.T) {
 	getJSON(t, testApp(t, root), "/api/stats", &o)
 	if top := o.Games[0].Top; len(top) != 1 || top[0].Winners[0].Name != "Anna" || top[0].Winners[0].Bot != "" {
 		t.Errorf("top: %+v", top)
+	}
+}
+
+// A block or report, in a match or in the lobby, is no record of the
+// match's own and does not lengthen it; the Feedback screen lists blocks
+// and reports with the feedback, by the names of who blocked or reported
+// whom, a report with its reason and text, while the statistics count only
+// the feedback. Milliseconds.
+func TestBlocks(t *testing.T) {
+	block := func(id, at string, on bool) string {
+		return rec("block", id, at, "room", "ABCD", "on", on, "by", person(0, "Anna"), "of", person(1, "Bram"))
+	}
+	log := block("", at("09:55"), true) +
+		rec("match", "b1", at("10:00"), "room", "ABCD", "players", []player{person(0, "Anna"), person(1, "Bram")}) +
+		rec("hand", "b1", at("10:05"), "hand", 1) +
+		block("b1", at("10:30"), false) +
+		rec("report", "b1", at("10:30"), "room", "ABCD", "reason", "grof", "text", "scheldt", "by", person(1, "Bram"), "of", person(0, "Anna"),
+			"lines", []map[string]string{{"at": at("10:29"), "text": "regel"}}) +
+		rec("feedback", "b1", at("10:31"), "name", "Anna", "text", "proef")
+	h := testApp(t, logs(t, map[string]string{"proef/games-2026-11.jsonl": log}))
+	var list struct{ Matches []row }
+	getJSON(t, h, "/api/matches?game=proef", &list)
+	if len(list.Matches) != 1 || list.Matches[0].Rounds != 1 || list.Matches[0].Secs != 300 || list.Matches[0].Feedback != 1 {
+		t.Errorf("matches: %+v", list.Matches)
+	}
+	var notes struct {
+		Feedback []note
+		Total    int
+	}
+	getJSON(t, h, "/api/feedback?game=proef", &notes)
+	want := []note{
+		{Kind: "feedback", Game: "proef", Match: "b1", Name: "Anna", Text: "proef"},
+		{Kind: "block", Game: "proef", Match: "b1", Room: "ABCD", Name: "Anna", Of: "Bram"},
+		{Kind: "report", Game: "proef", Match: "b1", Room: "ABCD", Name: "Bram", Of: "Anna", Reason: "grof", Text: "scheldt"},
+		{Kind: "block", Game: "proef", Room: "ABCD", Name: "Anna", Of: "Bram", On: true},
+	}
+	for i := range notes.Feedback {
+		notes.Feedback[i].At = time.Time{}
+	}
+	if !slices.Equal(notes.Feedback, want) || notes.Total != 4 {
+		t.Errorf("notes: %+v", notes)
+	}
+	var o overview
+	getJSON(t, h, "/api/stats?game=proef", &o)
+	if o.Feedback != 1 || o.Matches != 1 {
+		t.Errorf("stats: %d matches, %d feedback", o.Matches, o.Feedback)
 	}
 }
 

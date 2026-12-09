@@ -471,6 +471,10 @@ sterk decision takes about 4 ms.
   up.
 - The robot in the top bar and the sheet *Redenering van de AI*
   ([Redenering van de AI](#redenering-van-de-ai)).
+- The chat's reactions (`chatQuick` in `game.js`): Hoi, 👍, 😂, 😭, ❤️,
+  Mooi!, Goed gespeeld, Pech, Bluf!, Durf je?, Even wachten, Ik hoor je
+  niet, Nog een potje? and Doei, in rows that wrap; in the app all one
+  sends ([docs/frontend.md, "Chat"](../../docs/frontend.md#chat)).
 - **The overview of a round** (`openCourse`, from `R.courseView`): at
   game over a tap on a round in the course of the score (game over, or
   *Stand*) opens it, with ‹ › to the round before or after: *Potje 3 van
@@ -490,7 +494,7 @@ sterk decision takes about 4 ms.
   tokens), its own icons (a ten of hearts) and link preview.
 - Page load: 17 requests (html, app.css, cards.css, toepen.css, favicon,
   manifest, a PNG icon, the shell's 6 modules, game.js, table.js, rules.js,
-  the websocket); call.js and chart.js are lazy (the shell's), and so are
+  the websocket); call.js, safety.js and chart.js are lazy (the shell's), and so are
   score.js and scorecalc.js ([Score bijhouden](#score-bijhouden)), loaded
   when the score sheet opens.
 
@@ -523,8 +527,16 @@ subscription and no limits.
   address, which the website opens for someone without the app. The score
   service allows the apps' origins, as the table does
   ([docs/app.md, "Tables from the app"](../../docs/app.md#tables-from-the-app)).
-- **Its files**: the App Store's icon, `app/icon-1024.png`, and F-Droid's
-  recipe, `app/fdroid.yml`.
+- **Reactions, no typing**: the chat of the app sends and shows only the
+  reactions, and calls work as on the website
+  ([docs/app.md, "Chat in the app"](../../docs/app.md#chat-in-the-app)).
+- **The site's pages**, `web/privacy.html` and `web/support.html`, the
+  addresses of the stores' listings and the app's *Privacy*, beside the
+  rules of the table every site has
+  ([docs/app.md, "The site's pages"](../../docs/app.md#the-sites-pages)).
+- **Its files**: the App Store's icon, `app/icon-1024.png`, F-Droid's
+  recipe, `app/fdroid.yml`, and what goes into the App Store's listing,
+  `app/store.md`.
 
 ## Redenering van de AI
 
@@ -574,12 +586,12 @@ as `/ws`. Client → server, JSON with `t`:
 
 | `t` | fields | who |
 |---|---|---|
-| `new` | `limit` (10, 15), `names` (2–8, each 1–20 characters, no two alike regardless of case) | anyone: makes a sheet, the sender its host |
+| `new` | `limit` (10, 15), `names` (2–8, each 1–20 characters, no two alike regardless of case, none with a word that the table refuses in a name, [docs/server.md, "Limits"](../../docs/server.md#limits): error "Kies een andere naam.") | anyone: makes a sheet, the sender its host |
 | `open` | `code`, `token` (optional) | anyone: watch the sheet; with its token, as its host |
 | `round` | `winner`, `gains`, `passed` (one per player), `stake` (0–30, optional) | host |
 | `edit` | `i` and the fields of `round` | host |
 | `delete` | `i` | host |
-| `names` | `names`: renamed and added players, never fewer (a player's points stay theirs; one added gets 0 in every round so far) | host |
+| `names` | `names`: renamed and added players, never fewer, each as in `new` (a player's points stay theirs; one added gets 0 in every round so far) | host |
 | `limit` | `limit` | host |
 | `restart` | — : a new match, the rounds go, the players and the limit stay | host |
 | `ping` | — | anyone; answered `pong` |

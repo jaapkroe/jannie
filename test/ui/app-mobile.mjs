@@ -42,10 +42,11 @@ const HTTP_PORT = Number(process.env.HTTP_PORT) || 18131;
 // (fast for the tests), and Snel spelen's options of 4 potjes, at tempo
 // snel (Instellingen).
 function shellInit(server, store) {
-  window.KJ_APP = { server, fast: true, platform: 'test', ...(store ? { store } : {}) };
+  window.KJ_APP = { server, fast: true, ...(store ? { store } : {}) };
   // Snel spelen as the user last chose: short and quick.
   if (!localStorage.getItem('kj.opts')) localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
-  if (!localStorage.getItem('kj.prefs')) localStorage.setItem('kj.prefs', JSON.stringify({ v: 2, tempo: 'snel' }));
+  const p = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's rules, or more after a reload
+  if (!p.v) localStorage.setItem('kj.prefs', JSON.stringify({ ...p, v: 2, tempo: 'snel' }));
 }
 
 // A game on the engine opens no websocket.

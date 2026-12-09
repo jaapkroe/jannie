@@ -351,6 +351,7 @@ func roomOf(t *testing.T, s *Server, code string) *room {
 type msg struct {
 	T     string          `json:"t"`
 	Code  string          `json:"code"`
+	For   string          `json:"for"`
 	Seat  int             `json:"seat"`
 	Token string          `json:"token"`
 	Seq   int             `json:"seq"`
@@ -421,9 +422,14 @@ func dialIP(t *testing.T, ts *httptest.Server, ip string) *tclient {
 }
 
 func dialErr(ts *httptest.Server, ip string) (*tclient, error) {
+	return dialQuery(ts, ip, "")
+}
+
+// dialQuery is dialErr with a query on the address: "?app=7" as an app's page.
+func dialQuery(ts *httptest.Server, ip, query string) (*tclient, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(ts.URL, "http")+"/ws", &websocket.DialOptions{
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(ts.URL, "http")+"/ws"+query, &websocket.DialOptions{
 		HTTPHeader: http.Header{"X-Real-Ip": {ip}, "User-Agent": {"server-test/1.0"}},
 	})
 	if err != nil {

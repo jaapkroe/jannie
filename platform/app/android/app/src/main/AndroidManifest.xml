@@ -2,11 +2,19 @@
 <!-- The shell of a game's app (docs/app.md#android): one activity, a WebView
      with the game's bundle. INTERNET for tables with other people,
      ACCESS_NETWORK_STATE so that the page knows when it is offline
-     (navigator.onLine), VIBRATE for the tap on your turn. -->
+     (navigator.onLine), VIBRATE for the tap on your turn; RECORD_AUDIO,
+     CAMERA and MODIFY_AUDIO_SETTINGS (the call's sound) for calls, asked
+     for when the page asks. A phone without a camera or microphone still
+     gets the app: neither is required. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

@@ -1,8 +1,9 @@
 // Command admin is the owner's page over every game's log
-// (docs/admin.md): statistics, the matches, one match's records and the
-// feedback, read from the game log files in each game's volume, mounted
-// read-only. It is no game and imports nothing of the module, so a change
-// here restarts no game's pod.
+// (docs/admin.md): statistics, the matches, one match's records, the
+// feedback and the reports, read from the game log files in each game's
+// volume. It bans by the reports, in each game's ban file, and tells the
+// owner of them through ntfy. It is no game and imports nothing of the
+// module, so a change here restarts no game's pod.
 //
 //	ADMIN_AUTH=<hex SHA-256 of the token> admin -addr 127.0.0.1:18099 -games admin/testdata [-web admin/web]
 package main
@@ -27,6 +28,8 @@ func main() {
 	games := fs.String("games", "/games", "the directory with one directory per game, each holding that game's log")
 	web := fs.String("web", "", "serve the page from this directory instead of the embedded one (development)")
 	health := fs.Bool("healthcheck", false, "check /api/health on -addr and exit 0 (healthy) or 1")
+	secrets := fs.String("secrets", secretsDir, "the directory of the ntfy settings, ntfy-url and ntfy-token (docs/admin.md#notifications); none: no notifications")
+	poll := fs.Duration("poll", 10*time.Second, "how often to look for new reports")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		os.Exit(2)
 	}
@@ -40,6 +43,17 @@ func main() {
 		os.Exit(2)
 	}
 	a.log = log
+	switch n, err := loadNtfy(*secrets, log); {
+	case err != nil:
+		log.Error("ntfy: the settings cannot be used, so no notifications", "dir", *secrets, "err", err.Error())
+	case n == nil:
+		log.Info("ntfy: no settings, so no notifications", "dir", *secrets)
+	default:
+		log.Info("ntfy: settings read")
+		go n.run()
+		a.notify = n.tell
+	}
+	go a.watchLoop(*poll)
 	hs := &http.Server{
 		Addr:              *addr,
 		Handler:           a.handler(),

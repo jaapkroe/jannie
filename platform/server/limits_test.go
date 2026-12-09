@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -300,6 +301,69 @@ func TestOriginCheck(t *testing.T) {
 	if err := try("https://klaverjas.kroes.dev"); err != nil {
 		t.Errorf("allowed pattern refused: %v", err)
 	}
+}
+
+// TestAppBuild: a server with MinAppBuild 3 tells an app's page of build 2,
+// or one whose build is no number, to update and closes its connection, and
+// gives a table to build 3 and to a browser, which names no build
+// (docs/server.md#apps-and-versions). Well under a second.
+func TestAppBuild(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServer(t, func(s *Server) { s.cfg.MinAppBuild = 3 })
+	for i, q := range []string{"?app=2", "?app=x", "?app=3", ""} {
+		c, err := dialQuery(ts, fmt.Sprintf("10.9.0.%d", i+1), q)
+		if err != nil {
+			t.Fatalf("%q: dial: %v", q, err)
+		}
+		c.t = t
+		t.Cleanup(func() { c.conn.CloseNow() })
+		if i >= 2 {
+			c.create("Piet", map[string]any{}, false, true)
+			continue
+		}
+		if e := c.waitError(errAppOld); e.errMsg() != "Werk de app bij om met anderen te spelen." {
+			t.Errorf("%q: msg %q", q, e.errMsg())
+		}
+		select {
+		case _, ok := <-c.in:
+			if ok {
+				t.Errorf("%q: a message after the error", q)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%q: the connection stays open", q)
+		}
+	}
+}
+
+// TestAppSeat: the seat of a connection that named a build is marked app
+// in everyone's state, a browser's seat is not, and the mark goes with the
+// connection: a browser that takes the app's seat back with its token
+// holds it unmarked (docs/protocol.md#the-shared-state). Well under a
+// second.
+func TestAppSeat(t *testing.T) {
+	t.Parallel()
+	_, ts := newTestServer(t)
+	a, err := dialQuery(ts, "10.9.1.1", "?app=7")
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	a.t = t
+	t.Cleanup(func() { a.conn.CloseNow() })
+	a.create("Appie", nil, false, false)
+	a.sit(0)
+	b := dial(t, ts)
+	b.join(a.code, "Bram", "")
+	b.sit(1)
+	s := b.waitState("the app's seat marked", func(s *state) bool { return s.Players[0] != nil && s.Players[0].App })
+	if s.Players[1].App {
+		t.Error("a browser's seat is marked app")
+	}
+	a.waitState("its own seat marked", func(s *state) bool {
+		return s.Players[0] != nil && s.Players[0].App && s.Players[1] != nil && !s.Players[1].App
+	})
+	w := dial(t, ts)
+	w.join(a.code, "Appie", a.token)
+	b.waitState("the seat unmarked in a browser's hands", func(s *state) bool { return s.Players[0] != nil && s.Players[0].Connected && !s.Players[0].App })
 }
 
 func TestShutdown(t *testing.T) {

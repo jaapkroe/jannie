@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"jannie/platform/cards"
+	"jannie/platform/words"
 )
 
 // The table's phases on the wire; a hand has the game's (Table.SetPhase).
@@ -48,8 +49,11 @@ type seat struct {
 	// Humans; a seat its player left keeps only the name.
 	name   string
 	person uint64 // Table.Person: new with every person who takes a seat
+	key    string // the device's key (block.go), "" for none
 	token  string
 	client *client   // nil while disconnected
+	ip     string    // the address of the last connection (report.go)
+	device string    // and its device
 	leftAt time.Time // when the connection went
 	asked  bool      // gone on their turn so long that the others are asked about an AI
 	away   bool      // the others let a substitute play for them until they return
@@ -58,6 +62,9 @@ type seat struct {
 	chat   tokenBucket
 	call   *callState  // in the call (call.go); ends with the connection
 	signal tokenBucket // call and rtc messages
+	report tokenBucket // reports (report.go)
+	// blocks and their ends (block.go)
+	blocking tokenBucket
 
 	// Bots, and the substitute of a human.
 	persona  Persona
@@ -97,6 +104,9 @@ type room struct {
 	retired   map[string]bool // seat tokens replaced when a seat was taken back by name
 	refusedAt time.Time       // the last refused-join notice (see refused)
 	locked    string          // a game's fixed table (Opening.Locked): the text that turns joiners away; "" for none
+	blocks    []block         // who blocked whom (block.go), until the room goes
+	people    uint64          // the persons who took a seat here so far (newHuman)
+	departed  []departed      // the last people to leave, whom a report may name (report.go)
 
 	// The match.
 	handNo    int
@@ -279,6 +289,7 @@ func (r *room) setClient(i cards.Seat, c *client) {
 	}
 	st.client = c
 	if c != nil {
+		st.ip, st.device = c.ip, c.device
 		r.idleSince = time.Time{}
 		r.idle.Store(0)
 	} else if r.connectedHumans() == 0 {
@@ -340,18 +351,21 @@ func (r *room) botPlays(i cards.Seat) bool {
 	return st.kind == seatBot || (st.kind == seatHuman && st.away && st.client == nil)
 }
 
-// people numbers the persons who take a seat, over all rooms
-// (Table.Person).
-var people atomic.Uint64
-
-func newHuman(name string) seat {
+// newHuman is the seat of a person who takes it now: the room's next
+// person (Table.Person).
+func (r *room) newHuman(name, key string) seat {
+	r.people++
 	return seat{
 		kind:   seatHuman,
 		name:   name,
-		person: people.Add(1),
+		person: r.people,
+		key:    key,
 		token:  newToken(),
 		chat:   tokenBucket{tokens: 5, max: 5, rate: 1},
 		signal: tokenBucket{tokens: 10, max: 10, rate: 2},
+		report: tokenBucket{tokens: 3, max: 3, rate: 3.0 / 60},
+		// 5 blocks at once, then 1 a second.
+		blocking: tokenBucket{tokens: 5, max: 5, rate: 1},
 	}
 }
 
@@ -504,11 +518,7 @@ func (r *room) resync(c *client, i cards.Seat) {
 // welcome sends joined and the chat log.
 func (r *room) welcome(c *client, i cards.Seat) {
 	c.send(mustJSON(joinedMsg{T: "joined", Code: r.code, Seat: int(i), Token: r.seats[i].token}))
-	msgs := r.chat
-	if msgs == nil {
-		msgs = []chatMsg{}
-	}
-	c.send(mustJSON(chatlogMsg{T: "chatlog", Msgs: msgs}))
+	r.sendChatlog(c, i)
 }
 
 func (r *room) broadcast(b []byte) {
@@ -524,7 +534,18 @@ func (r *room) addChat(m chatMsg) {
 		r.chat = append(r.chat[:0], r.chat[len(r.chat)-chatLog+1:]...)
 	}
 	r.chat = append(r.chat, m)
-	r.broadcast(mustJSON(chatOut{T: "chat", Msg: m}))
+	b := mustJSON(chatOut{T: "chat", Msg: m})
+	if len(r.blocks) == 0 || m.from == nil {
+		r.broadcast(b)
+		return
+	}
+	// A person's line, with blocks in the room: not to anyone on the other
+	// side of a block with them.
+	for i := range r.seats {
+		if st := &r.seats[i]; st.kind == seatHuman && st.client != nil && !r.apart(*m.from, st.party()) {
+			st.client.send(b)
+		}
+	}
 }
 
 func (r *room) sysChat(format string, args ...any) {
@@ -546,7 +567,7 @@ func (r *room) handleCreate(c *client, m *inMsg) {
 	if !m.Start && o.ordinary() && r.opts.Seed == 0 {
 		i = r.randomSeat(func(st *seat) bool { return st.kind == seatEmpty })
 	}
-	r.seats[i] = newHuman(cleanName(m.Name))
+	r.seats[i] = r.newHuman(cleanName(m.Name), keyOf(m))
 	r.setClient(i, c)
 	r.host = i
 	r.openBots(o.Bots)
@@ -599,12 +620,16 @@ func (r *room) openBots(ids []string) {
 // name, in a random free lobby seat or in one a human left. With blocked (too
 // many failed joins from this address) only the seat token still works.
 func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
+	key := keyOf(m)
 	if i := r.seatOf(c); i != cards.NoSeat {
 		r.welcome(c, i)
 		r.resync(c, i)
 		return
 	}
 	if i := r.seatByToken(m.Token); i != cards.NoSeat {
+		if key != "" { // a page without one (an old app build) keeps the seat's
+			r.seats[i].key = key
+		}
 		r.reconnect(c, i)
 		return
 	}
@@ -623,9 +648,16 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 		fail(errUnknown, "Je plaats is overgenomen op een ander apparaat.")
 		return
 	}
+	// A name of the list is refused before anything shows it, and counts
+	// as no failed join: the code was right.
 	name := cleanName(m.Name)
+	if words.Offensive(name) {
+		c.leaveRoom(r)
+		c.sendError(errName, msgName)
+		return
+	}
 	if i := r.reclaimable(name); i != cards.NoSeat {
-		r.reclaim(c, i)
+		r.reclaim(c, i, key)
 		return
 	}
 	if r.locked != "" {
@@ -647,7 +679,7 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 			r.refused(name)
 			return
 		}
-		r.seats[i] = newHuman(name)
+		r.seats[i] = r.newHuman(name, key)
 		r.setClient(i, c)
 		if r.host == cards.NoSeat {
 			r.host = i
@@ -682,7 +714,7 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 		return
 	}
 	old := r.displayName(i)
-	r.seats[i] = newHuman(name)
+	r.seats[i] = r.newHuman(name, key)
 	r.setClient(i, c)
 	r.logSeat(i)
 	if r.phase == phaseHandEnd && r.humanCount() == 2 {
@@ -763,15 +795,16 @@ func (r *room) reclaimable(name string) cards.Seat {
 	return cards.NoSeat
 }
 
-// reclaim gives seat i to c with a new token; the old token now gets
-// onbekend.
-func (r *room) reclaim(c *client, i cards.Seat) {
+// reclaim gives seat i to c, on the device with key, with a new token; the
+// old token now gets onbekend.
+func (r *room) reclaim(c *client, i cards.Seat, key string) {
 	st := &r.seats[i]
 	if r.retired == nil {
 		r.retired = make(map[string]bool)
 	}
 	r.retired[st.token] = true
 	st.token = newToken()
+	st.key = key
 	st.away = false // this line instead of "… is terug."
 	r.sysChat("%s speelt verder op een ander apparaat.", st.name)
 	r.reconnect(c, i)
@@ -782,6 +815,7 @@ func (r *room) reclaim(c *client, i cards.Seat) {
 func (r *room) reconnect(c *client, i cards.Seat) {
 	st := &r.seats[i]
 	wasConnected := st.client != nil
+	wasApp := wasConnected && st.client.app
 	if old := st.client; old != nil && old != c {
 		old.leaveRoom(r)
 		old.sendError(errUnknown, "Je speelt nu verder in een ander venster.")
@@ -790,6 +824,7 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 	hadCall := st.call != nil
 	if wasConnected {
 		st.client = c // a new connection replaces the old one
+		st.ip, st.device = c.ip, c.device
 		st.call = nil
 	} else {
 		r.setClient(i, c)
@@ -802,8 +837,9 @@ func (r *room) reconnect(c *client, i cards.Seat) {
 	if wasConnected {
 		// Another window of the same player: nothing changes for the game,
 		// so there is nothing to schedule either. Only a call of the old
-		// window ends, for everyone to see.
-		if hadCall {
+		// window ends, and a window of an app in a browser's place (or the
+		// other way round) changes the seat's app, for everyone to see.
+		if hadCall || wasApp != c.app {
 			r.emitTo(nil, c)
 		} else {
 			r.resync(c, i)
@@ -867,6 +903,7 @@ func (r *room) disconnected(c *client) {
 func (r *room) leave(c *client, i cards.Seat) {
 	c.leaveRoom(r)
 	name := r.seats[i].name
+	r.depart(i)
 	r.setClient(i, nil)
 	if r.phase == phaseLobby {
 		r.seats[i] = seat{}
@@ -1016,6 +1053,10 @@ func (r *room) handle(c *client, m *inMsg) {
 		r.cmdCall(c, i, m)
 	case "rtc":
 		r.cmdRTC(c, i, m)
+	case "block":
+		r.cmdBlock(c, i, m)
+	case "report":
+		r.cmdReport(c, i, m)
 	case "rematch":
 		r.cmdRematch(c, i)
 	case "lobby":
@@ -1218,7 +1259,8 @@ func (r *room) cmdChat(c *client, i cards.Seat, m *inMsg) {
 		c.sendError(errLimit, "Rustig aan met chatten; wacht even.")
 		return
 	}
-	r.addChat(chatMsg{Seat: int(i), Name: st.name, Text: text, TS: time.Now().UnixMilli()})
+	from := st.party()
+	r.addChat(chatMsg{Seat: int(i), Name: st.name, Text: text, TS: time.Now().UnixMilli(), from: &from})
 	r.botReply(i, text)
 }
 
@@ -1267,6 +1309,7 @@ func (r *room) cmdLobby(c *client, i cards.Seat) {
 			*st = seat{}
 		case st.kind == seatHuman && st.client == nil && time.Since(st.leftAt) >= r.scaled(hostGrace):
 			r.sysChat("%s is er niet meer; de plaats is weer vrij.", st.name)
+			r.depart(cards.Seat(k))
 			*st = seat{}
 		case st.kind == seatHuman:
 			st.ready, st.away = false, false

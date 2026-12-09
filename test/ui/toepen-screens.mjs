@@ -25,7 +25,8 @@ const names = A.only ? A.only.split(',') : Object.keys(VIEWPORTS);
 // In the page before the app: Analyse van de AI on (the robot shows in
 // the top bar), and the last state handed on kept as window.kjState.
 function init() {
-  localStorage.setItem('kj.prefs', JSON.stringify({ why: true }));
+  const { rules } = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's
+  localStorage.setItem('kj.prefs', JSON.stringify({ rules, why: true }));
   window.kjPatch = m => { if (m.t === 'update') window.kjState = m.s; };
 }
 

@@ -103,11 +103,15 @@ platform/                    what every game shares
                              built for js/wasm, the engine of a game's app (docs/app.md#the-engine)
   persona/                   the personas' identities, shared by every game (bios per game)
   cards/                     the seats and the 32-card deck that klaverjas and toepen share
+  words/                     the words a name may not hold, read through a fold of look-alike letters
+                             that the "(AI)" check shares (docs/server.md#platformwords)
   web/                       the shell every game's site uses, vanilla ES modules (docs/frontend.md)
     css/app.css  css/cards.css
     js/main.js (routing, the websocket, the update queue)  js/util.js  js/panels.js  js/home.js
     js/cards.js  js/sound.js
     js/call.js               the call with the others at the table, loaded once another person sits there
+    js/safety.js             the player sheet: blocking, reporting, picture and sound per person, loaded at the first tap on a name; the rules sheet
+    tafelregels.html         the rules of the table, a page on every site (docs/app.md#the-sites-pages)
     js/chart.js              the course of a match as a line chart, loaded with the first chart shown or with resultcard.js
     js/mobile.js             the app's part: games against bots on the engine, loaded only in an app
   app/web/                   what only an app's bundle has: the engine's worker (docs/app.md)

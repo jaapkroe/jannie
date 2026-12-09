@@ -292,6 +292,9 @@ test('variant and manual follow the options', () => {
   const terms = tabs.find(t => t.id === 'begrippen').parts.map(([t]) => t);
   assert.deepEqual(terms, [...terms].sort((a, b) => a.localeCompare(b, 'nl')));
   assert.match(manual({}, { touch: true }).at(-1).parts[0][1][0], /^Tik op een kaart om hem te spelen/);
+  // Bediening names the chat, and the reactions of the app.
+  const controls = m => JSON.stringify(m.find(t => t.id === 'bediening').parts);
+  assert.match(controls(tabs), /ballonnetje.*In de app typ je niet/);
   // Bediening ends with what the server keeps, at a table and away from one.
   for (const t of [tabs, manual({}, { table: false })]) {
     const [title, [text]] = t.find(tab => tab.id === 'bediening').parts.at(-1);

@@ -43,6 +43,7 @@ type client struct {
 	conn   wsConn
 	ip     string
 	device string // the browser's User-Agent, cut short (game log)
+	app    bool   // an app's page: it named its build (/ws?app=7; docs/server.md#apps-and-versions)
 
 	out      chan []byte   // bounded send queue
 	quit     chan struct{} // closed when the connection is closing
@@ -101,6 +102,12 @@ func (c *client) send(b []byte) {
 
 // sendError queues an error message.
 func (c *client) sendError(code, msg string) { c.send(errorJSON(code, msg)) }
+
+// refuse sends the error that refuses a message of type t whose sender
+// waits for its answer (a block or a report): the error's for names it.
+func (c *client) refuse(t, code, msg string) {
+	c.send(mustJSON(errorMsg{T: "error", Code: code, Msg: msg, For: t}))
+}
 
 // close starts closing the connection; the writer flushes what is queued,
 // then sends a close frame.

@@ -116,7 +116,14 @@ server run from source has none either.
 ### ADMIN_AUTH and ADMIN_EXCLUDE
 
 Two more settings of `local.mk` belong to the admin, the hash of its token
-and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)).
+and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)),
+and two more name the podman secrets of its notifications, `ADMIN_NTFY_URL`
+and `ADMIN_NTFY_TOKEN` ([admin.md, "Notifications"](admin.md#notifications)):
+
+```make
+ADMIN_NTFY_URL = yannie-ntfy-url
+ADMIN_NTFY_TOKEN = yannie-ntfy-token
+```
 
 ### The source link
 
@@ -156,7 +163,14 @@ people on (default `https://` and the game's `SITE`; a plain `APP_SERVER`
 line is refused),
 `APP_CONTACT`, the address the app names for questions, and `APP_PRIVACY`,
 the https address of its privacy policy, which the sheet *Onbeperkt
-spelen* links to (the App Store wants it there; none without them).
+spelen* and the home screen's footer link to (the App Store wants it
+there; by default the site's privacy page, for a game that has one).
+`APP_CONTACT` is also the address on the site's pages (the rules of the
+table, and privacy and support where the game has them),
+which `make image-web` passes to the web image as `CONTACT`
+([app.md, "The site's pages"](app.md#the-sites-pages)); make takes it
+from `local.mk` or its command line, as `SUPPORT_URL`, never from the
+environment.
 `scripts/app-bundle` reads them there, so they are in no file of the
 repository; one in the environment wins, `APP_SERVER` for the server (the
 checks against a server from source):
@@ -400,6 +414,9 @@ expects the proxy to:
 - **Not add security headers**: they come from the pod, HSTS included, and
   the proxy passes them through. With HSTS switched on in the proxy too,
   browsers get it twice.
+- **Keep its access log for at most 12 months**: the address, the time,
+  the page and the browser of each request, as the privacy pages of
+  klaverjas and toepen say.
 - **Allow the request rate of a page load**: a page load is at most 17
   requests (`index.html` and what it links, all within a second or two),
   and the websocket counts once, however long the game lasts
@@ -629,7 +646,9 @@ once. `scripts/go` and `scripts/dev-server` read the build image from the
 `make logs GAME=<game>` follows both containers of a game in the journal,
 `make logs` every game's. nginx logs errors only: the reverse proxy logs
 the requests at the edge. The server logs to the journal with `log/slog`;
-it never logs chat text or seat tokens.
+it never logs chat text or seat tokens. It says when it reads the ban file
+(`bans read`, with the number of keys and addresses) and which of its
+lines it cannot use.
 
 ```sh
 journalctl --user -u toepen-server -n 100          # recent server log of one game
@@ -646,7 +665,9 @@ wherever they are with a code or a link. What that exposes:
 
 - **No accounts and no persistence.** There is nothing to log in to and
   nothing stored but the game log: names, chat and games exist in memory
-  only, until the room is removed or the server restarts. A room with
+  only, until the room is removed or the server restarts; the one
+  exception is a report, whose record holds the last lines of the person
+  reported ([server.md, "Reporting"](server.md#reporting)). A room with
   nobody connected goes after 5 minutes in its lobby, after the game or
   once every player has left, and after 30 minutes while a game is in
   progress; a finished game goes 30 minutes after it ended. A seat token in
@@ -684,9 +705,10 @@ wherever they are with a code or a link. What that exposes:
   loopback only, behind a host of the proxy with an access list, and asks
   its own token on every request, since an access list keeps out neither
   a local user nor a device on a network it admits. It mounts every
-  game's log read-only and writes nothing; names and addresses never go
-  in its URLs, which the proxy logs
-  ([admin.md, "Protection"](admin.md#protection)).
+  game's volume and writes there only the ban file; names and addresses
+  never go in its URLs, which the proxy logs
+  ([admin.md, "Protection"](admin.md#protection)). Its one way out is to
+  the owner's ntfy server, with a token from a podman secret.
 
 ## The game log
 
@@ -700,9 +722,12 @@ records are in [server.md, "Game log"](server.md#game-log). It holds:
 - the results (for klaverjas also the Spelanalyse, the review of each
   player's decisions);
 - the players' feedback (in klaverjas, from a player alone with bots, also
-  about one of their own decisions).
+  about one of their own decisions);
+- who blocked or reported whom, and for a report its reason, its text and
+  the last lines of the person reported.
 
-toepen's volume also holds the score sheets of games at a real table
+Next to the log may be the game's ban file, `bans.txt` ("The ban file"
+below). toepen's volume also holds the score sheets of games at a real table
 ([games/toepen/README.md, "Score bijhouden"](../games/toepen/README.md#score-bijhouden))
 in `scores/<CODE>.json`: the names a host typed in and the rounds, removed
 seven days after their last change. The prune of the game log leaves that
@@ -735,6 +760,40 @@ podman unshare rm "$dir/games-2026-10.jsonl"
 `make uninstall GAME=<game>` keeps the volume; `podman volume rm
 <game>-games` (with that pod stopped) removes it with every log of that
 game.
+
+## The ban file
+
+`bans.txt` next to a game's log keeps people away from that game's tables
+([server.md, "The ban file"](server.md#the-ban-file)): one device key a
+line as `key:` and its 32 hex digits, or an address or range; `#` starts a
+comment. A key is the way: an address bans everyone behind it, a club's
+wifi or a mobile carrier's shared address. In the game log the key is the
+`key` of a report's `of`.
+
+The admin writes it: a ban its rule makes of the reports, within seconds
+of the report, and on its page *Meldingen* *Weren*, a key a report names
+banned by hand, and *Opheffen*, a lift ([admin.md, "Bans"](admin.md#bans)).
+While the admin runs, ban and lift a key there: a line of the rule's
+taken out by hand comes back at the admin's next look, and an edit by
+hand that falls in the moment the admin replaces the file (with a new
+ban of its rule) is lost with the old file. An address or range is
+written by hand. The file belongs to the server's user in the volume, so
+write it with `podman unshare`, and look a few seconds later that the
+line is still there:
+
+```sh
+dir=$(podman volume inspect toepen-games --format '{{.Mountpoint}}')
+echo '198.51.100.0/24  # een netwerk vol nepspelers' | podman unshare tee -a "$dir/bans.txt"
+podman unshare grep -F 198.51.100.0/24 "$dir/bans.txt"   # a few seconds later: still there
+journalctl --user -u toepen-server -n 5            # "bans read", with the count
+```
+
+The server sees the change within 10 seconds, without a restart: a banned
+key can no longer create or join a table, a banned address no longer
+connects. Someone at a table already plays on until they reconnect.
+Removing an address's line lifts its ban the same way; a key's ban is
+lifted with *Opheffen*. Each game has its own file: a ban in
+`toepen-games` does not keep anyone from klaverjas.
 
 ## Troubleshooting
 

@@ -297,8 +297,11 @@ if (bridge) {
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
-// The socket for a game on the engine ('engine') or the server ('server').
+// The socket for a game on the engine ('engine') or the server ('server'),
+// which hears the app's build (KJ_APP.build) and turns away one too old
+// for it (docs/server.md#apps-and-versions).
 export function socket(where) {
   if (where === 'engine') return new EngineSocket(engineConnect);
-  return new WebSocket(globalThis.KJ_APP.server.replace(/^http/, 'ws') + '/ws');
+  const { server, build } = globalThis.KJ_APP;
+  return new WebSocket(server.replace(/^http/, 'ws') + '/ws' + (Number.isInteger(build) ? `?app=${build}` : ''));
 }

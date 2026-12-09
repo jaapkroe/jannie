@@ -503,8 +503,10 @@ func (t *Table) Bot(i cards.Seat) (Persona, bool) {
 // Person is a number for the person at seat i, the same while they hold
 // the seat (reconnects, a move in the lobby, back by name on another
 // device) and new when someone else takes it; 0 for a seat without a
-// person. A game keeps what is one player's (an analysis of their play)
-// with it.
+// person. The room counts its persons from 1, and a state has the number
+// of everyone in the call (players[i].call.person), by which a page keeps
+// what it settled about them (docs/protocol.md#the-shared-state). A game
+// keeps what is one player's (an analysis of their play) with it.
 func (t *Table) Person(i cards.Seat) uint64 {
 	if !t.Human(i) {
 		return 0
@@ -550,6 +552,9 @@ func (t *Table) Shared(i cards.Seat) Shared {
 	}
 	for k := range s.Players {
 		s.Players[k] = r.playerState(cards.Seat(k))
+	}
+	if len(r.blocks) > 0 {
+		r.hideBlocked(i, s.Players)
 	}
 	if r.phase == phaseLobby {
 		s.Roster = r.roster()
@@ -757,7 +762,7 @@ func (t *Table) CoachChat(i cards.Seat, text string) {
 
 // tableTypes are the types t of the table's own messages to a client
 // (docs/protocol.md#server--client): Send refuses them.
-var tableTypes = []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "error", "pong"}
+var tableTypes = []string{"joined", "update", "chat", "chatlog", "refused", "rtc", "reported", "error", "pong"}
 
 // Send sends msg, a message of the game's own, to the human at seat i if
 // connected (an answer to that player alone, such as the review of one

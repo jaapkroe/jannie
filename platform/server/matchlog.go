@@ -38,13 +38,22 @@ func (r *room) nameSeed() {
 // logPlayerAt is who sits at seat i now.
 func (r *room) logPlayerAt(i cards.Seat) LogPlayer {
 	st := &r.seats[i]
-	p := LogPlayer{Seat: int(i), Name: r.displayName(i)}
 	switch {
 	case st.kind == seatBot:
-		p.Bot, p.Level = st.persona.ID, r.opts.AI
+		return LogPlayer{Seat: int(i), Name: r.displayName(i), Bot: st.persona.ID, Level: r.opts.AI}
 	case st.away && st.client == nil:
-		p.Bot, p.Level = "invaller", "normaal" // an AI plays for the absent player (see decide)
-	case st.client != nil:
+		// An AI plays for the absent player (see decide).
+		return LogPlayer{Seat: int(i), Name: r.displayName(i), Bot: "invaller", Level: "normaal"}
+	}
+	return r.logPerson(i)
+}
+
+// logPerson is the person at seat i, or the name a seat its player left
+// keeps: with the device's key, and address and device while connected.
+func (r *room) logPerson(i cards.Seat) LogPlayer {
+	st := &r.seats[i]
+	p := LogPlayer{Seat: int(i), Name: r.displayName(i), Key: st.key}
+	if st.client != nil {
 		p.IP, p.Device = st.client.ip, st.client.device
 	}
 	return p

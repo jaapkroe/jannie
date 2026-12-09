@@ -17,6 +17,7 @@ func (r *room) playerState(i cards.Seat) *playerState {
 		return &playerState{
 			Name:      st.name,
 			Connected: st.client != nil,
+			App:       st.client != nil && st.client.app,
 			Away:      st.away,
 			Vote:      st.vote,
 			Call:      st.call,

@@ -5,9 +5,9 @@ JSON objects with a type field `t`. Seats are absolute (`0..players-1`); the
 client rotates so `you` is at the bottom.
 
 This file has the table's part, which every game shares: the messages of
-rooms, seats, the lobby, chat, calls and the takeover question, the error
-codes, how updates work, the table's events and the shared keys of the
-state. Each game adds its own moves, events and state keys
+rooms, seats, the lobby, chat, calls, blocks, reports and the takeover
+question, the error codes, how updates work, the table's events and the
+shared keys of the state. Each game adds its own moves, events and state keys
 ([games/klaverjas/README.md, "Protocol"](../games/klaverjas/README.md#protocol);
 [games/toepen/README.md, "Protocol"](../games/toepen/README.md#protocol)).
 A game's messages are unknown on another's server: they are answered with
@@ -18,8 +18,8 @@ table's messages is in [server.md](server.md).
 
 | `t` | Fields | When |
 |---|---|---|
-| `create` | `name`, `opts` (partial ok), `start` bool; a game may read more (klaverjas: `training`) | Home. `start:true` starts at once (quick play vs bots), with you at seat 0; without it the room waits in its lobby and you sit at a random seat, or at seat 0 when `opts` has a seed ([server.md, "Seats and the lobby"](server.md#seats-and-the-lobby)); a game may open the room otherwise ([server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)). `joined` names the seat |
-| `join` | `code`, `name`, `token` (optional) | Join link, code entry, reconnect. A newcomer to a lobby gets a random empty seat |
+| `create` | `name`, `opts` (partial ok), `start` bool, `key`; a game may read more (klaverjas: `training`) | Home. `start:true` starts at once (quick play vs bots), with you at seat 0; without it the room waits in its lobby and you sit at a random seat, or at seat 0 when `opts` has a seed ([server.md, "Seats and the lobby"](server.md#seats-and-the-lobby)); a game may open the room otherwise ([server.md, "Rooms without a lobby"](server.md#rooms-without-a-lobby)). `joined` names the seat |
+| `join` | `code`, `name`, `token` (optional), `key` | Join link, code entry, reconnect. A newcomer to a lobby gets a random empty seat. `key`, in `create` too: the device's key, 32 lowercase hex digits; another value counts as none ([server.md, "Blocking"](server.md#blocking)) |
 | `sit` | `seat` | Lobby: move to an empty seat |
 | `bot` | `seat`, `id` ("" = random) | Host, lobby: put a bot on an empty seat (or replace a bot) |
 | `unbot` | `seat` | Host, lobby: remove a bot |
@@ -30,6 +30,8 @@ table's messages is in [server.md](server.md).
 | `chat` | `text` | Any time |
 | `call` | `id` (8–32 letters and digits; "" hangs up), `mic` bool, `cam` bool | Any time: join the call, switch the microphone or camera, hang up ([server.md, "Calls"](server.md#calls)). The same again changes nothing |
 | `rtc` | `to` (a session in the call), `desc`: `{type: "offer"\|"answer", sdp}` | In the call: a session description for that session, passed on as `rtc` ([server.md, "Calls"](server.md#calls)) |
+| `block` | `seat`, `name`, `on` bool, `ts` (optional) | Any time: block a person (`true`) or lift your block (`false`) ([server.md, "Blocking"](server.md#blocking)). `name` is the name the page showed: the person at `seat` called `name`, else the last person of that name to leave from that seat; someone else there now: `ongeldig`, "Die speler zit daar niet meer.". `ts`, from a tap on a chat line: the `ts` of that line, whose writer the server finds wherever they sit now or among those who left (the line's `seat` and `name` go with it); a line gone from the server's log finds them as without `ts`, and then as the one other person of that name at the table, unless someone of that name left a moment ago. Answered by the `update` and a `chatlog`; oneself, a bot or someone not found: `ongeldig`; past 5 at once, then 1 a second: `limiet`. The same again changes nothing and is answered by the `chatlog` alone |
+| `report` | `seat`, `name`, `reason`, `text` (optional), `ts` (optional) | Any time: report a person to the site's owner, and block them ([server.md, "Reporting"](server.md#reporting)). `seat`, `name` and `ts` find the person as for `block`. `reason`, a code; the page has the labels: `grof` (Grof of beledigend), `seksueel` (Seksueel of naakt), `bedreigend` (Bedreigend of pesten), `anders` (Iets anders). `text`: what happened, at most 300 characters. Answered by the `update` of the block it makes (none when the person was blocked already), a `chatlog` and `reported`; oneself, a bot, an empty seat, a name not found or another `reason`: `ongeldig`; past 3 at once, then 1 every 20 s: `limiet` |
 | `rematch` | | Host, phase `gameOver`: new match, same seats and options |
 | `lobby` | | Host, phase `gameOver`: back to the lobby, same code and options ([server.md, "Rematch and back to the lobby"](server.md#rematch-and-back-to-the-lobby)); refused in a room without a lobby |
 | `leave` | | Leave the room |
@@ -55,9 +57,10 @@ and toepen refuses them.
 | `joined` | `code`, `seat`, `token` (store in localStorage under `kj.token.<code>`) |
 | `update` | `seq`, `ev` (event or null), `s` (full state for you) |
 | `chat` | `msg`: `{seat, name, text, ts, bot, sys}` (`sys`: system line, seat -1), and `coach: true` on a line of the game's coach (the bot at `seat`; a lesson step, klaverjas's Juf Jannie), which the client shows as the coach's, not as a speech bubble; other lines have no `coach` |
-| `chatlog` | `msgs`: last 50, sent after `joined` |
+| `chatlog` | `msgs`: last 50, sent after `joined`, and to the blocker after every `block` (also one that changes nothing) and every `report`; it replaces the lines shown. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
 | `refused` | `name`: to the host only, someone could not join because the table is full ([server.md, "Joining"](server.md#joining)); no state change, so no `update` |
 | `rtc` | `from` (the sender's session), `seat` (the sender's), `desc` as sent: to the session named only ([server.md, "Calls"](server.md#calls)) |
+| `reported` | (none): to the reporter, the report is taken ([server.md, "Reporting"](server.md#reporting)), after the `update` of a block it makes and the `chatlog` |
 | `error` | `code`, `msg` (Dutch, ready to show) |
 | `pong` | `v`: the server's version (`/api/health`'s), so a page sees when a new server has taken over ([frontend.md, "Connection"](frontend.md#connection)) |
 
@@ -80,7 +83,18 @@ a `vote` with no open question about
 that seat, or another one (`left` sent and different), also one that comes too late:
 "Die vraag staat niet (meer) open."), `limiet` (rate limit, also for joins after too many failed ones),
 `te-veel-spellen`, `herstart` (server restarting; client reconnects after a
-delay).
+delay), `app-oud` (an app's build older than the server speaks with, sent
+once on its connection before the server closes it:
+[server.md, "Apps and versions"](server.md#apps-and-versions)), `naam`
+(`create` or `join` with a name the table refuses, "Kies een andere
+naam.": [server.md, "Limits"](server.md#limits)), `geweerd`
+("Je kunt hier niet meer aan tafel.": the owner's ban file names the
+device's key, at `create` or `join`, or the address, sent once when the
+connection opens before the server closes it:
+[server.md, "The ban file"](server.md#the-ban-file)).
+An error that refuses a `block` or a `report` has `for`, the refused
+message's type (`block`, `report`): the page undoes the block it showed
+at once, and no other error does.
 
 ## Updates and seq
 
@@ -123,7 +137,7 @@ the game's own keys follow:
   "players": [ // opts.players entries; null = empty seat
     { "name":"Piet", "bot":false, "botId":"", "emoji":"", "color":"",
       "connected":true, "away":false, "left":false, "vote":null,
-      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false}, "cards":8, "ready":false },
+      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false,"person":1}, "cards":8, "ready":false, "app":true },
     { "name":"Anna", "bot":false, "botId":"", "emoji":"", "color":"",
       "connected":false, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false },
     { "name":"Opa Dirk (AI)", "bot":true, "botId":"dirk", "emoji":"👴", "color":"#8a5a2b",
@@ -134,7 +148,8 @@ the game's own keys follow:
 }
 ```
 
-Every key above is always present, except `roster` (lobby only). Further:
+Every key above is always present, except `roster` (lobby only) and
+`app` (a seat an app holds). Further:
 
 - `opts.seed` is the option: the seed chosen for the table, 0 when the
   server draws one per match. A drawn seed is in no message before game
@@ -154,6 +169,19 @@ Every key above is always present, except `roster` (lobby only). Further:
   moment after its voter dropped out. `away`: the substitute plays for a
   player who dropped out, with everyone's consent, until they return (or the
   match ends).
-- `players[i].call`: `{id, mic, cam}` while that human is in the call
-  ([server.md, "Calls"](server.md#calls)), else null; always null for bots
-  and for seats nobody is connected to.
+- `players[i].call`: `{id, mic, cam, person}` while that human is in the
+  call ([server.md, "Calls"](server.md#calls)), else null; always null for
+  bots and for seats nobody is connected to, and for the person on the
+  other side of a block with you. `person` is a number for the person,
+  counted per room from 1 (`Table.Person`): the same while they hold the
+  seat (reconnects, a move in the lobby), new for someone else in it. The
+  page keeps by it whom it gives its microphone and camera and whose
+  picture and sound it leaves out ([frontend.md, "Calling"](frontend.md#calling)).
+- `players[i].blocked`: `true` for a person you blocked, and absent
+  otherwise: the person blocked does not see it, and sees you as out of
+  the call ([server.md, "Blocking"](server.md#blocking)).
+- `players[i].app`: `true` while the connection that holds the seat is an
+  app's (its websocket's address names a build, `/ws?app=7`), and absent
+  otherwise: an app sends and shows only the game's reactions, and the
+  website says so over its chat's field
+  ([app.md, "Chat in the app"](app.md#chat-in-the-app)).

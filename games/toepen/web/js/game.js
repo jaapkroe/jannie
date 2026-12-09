@@ -35,6 +35,9 @@ export const soundSub = 'Kaarten, toepen en je beurt';
 // is drawn again once it or Analyse van de AI changes.
 export const ruleTips = 'Onder de tafel staat welke regel voor je kaart geldt, zoals "Je moet bekennen (♥)"';
 export const onPrefs = () => { if (app.view) table.render(app.view); };
+// The reactions under the chat, in an app all one sends
+// (games/toepen/README.md#the-site).
+export const chatQuick = ['Hoi', '👍', '😂', '😭', '❤️', 'Mooi!', 'Goed gespeeld', 'Pech', 'Bluf!', 'Durf je?', 'Even wachten', 'Ik hoor je niet', 'Nog een potje?', 'Doei'];
 export const onError = () => table.onError();
 // After every update, the lobby's too: overlays of the game close once the
 // room moved on (game over → Spelers of regels wijzigen).

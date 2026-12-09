@@ -6,12 +6,23 @@ import WebKit
 // secure context; links elsewhere open in Safari. The page talks to the shell
 // through the message handler kj: share, keep the screen on, what the shell
 // is, and the App Store's subscription (Store); its replies come back as the
-// promise of postMessage.
-final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+// promise of postMessage. The page may have the microphone and the camera
+// for a call once the person allows them (requestMediaCapturePermissionFor).
+final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     static let scheme = "jannie"
     // The page's process may end once more within this long of the last
     // start before the app gives up (a page that crashes at every load).
     static let crashWindow: TimeInterval = 10
+    // The probe's launch argument (UITests): the page then shows on top
+    // whether it may ask for the microphone and camera, as a call does: a
+    // secure context with getUserMedia.
+    static let probeMedia = "-probeMedia"
+    static let probeMediaScript = """
+        const p = document.createElement('p');
+        p.textContent = `probe: secure ${isSecureContext}, getUserMedia ${typeof navigator.mediaDevices?.getUserMedia}`;
+        p.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;margin:0;background:#fff;color:#000;pointer-events:none';
+        document.body.append(p);
+        """
     private var web: WKWebView!
     private var lastGone: Date?
 
@@ -21,8 +32,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         config.userContentController.addScriptMessageHandler(WeakHandler(self), contentWorld: .page, name: "kj")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        if ProcessInfo.processInfo.arguments.contains(Self.probeMedia) {
+            config.userContentController.addUserScript(WKUserScript(source: Self.probeMediaScript,
+                                                                    injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.isOpaque = false
         web.backgroundColor = Shell.background
         web.scrollView.backgroundColor = Shell.background
@@ -74,6 +90,18 @@ final class WebController: UIViewController, WKNavigationDelegate, WKScriptMessa
         }
         UIApplication.shared.open(url)
         decisionHandler(.cancel)
+    }
+
+    // The page asks for the microphone or the camera (getUserMedia, after a
+    // tap on Meebellen or the camera's switch): granted to the app's own
+    // page, so WebKit asks no question of its own and iOS asks the person
+    // once for the app, with the purpose in Info.plist (project.yml);
+    // refused to any other origin or frame.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let own = frame.isMainFrame && origin.protocol == Self.scheme && origin.host == Shell.game && origin.port == 0
+        decisionHandler(own ? .grant : .deny)
     }
 
     // The page's process ended (memory, or iOS reclaimed it in the

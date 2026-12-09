@@ -29,7 +29,8 @@ The messages on the wire are in [protocol.md](protocol.md).
 `New(Config)` makes the server of one game (`Config.Game`); its `Handler`
 serves `/ws` and `/api/health`. `Config`'s fields are in its doc comment (`server.go`):
 `Fast` scales every delay by 0.05 (tests), `MaxRooms` defaults to 1500,
-`GameLog` is the directory of the game log ("Game log" below).
+`GameLog` is the directory of the game log ("Game log" below) and of the
+ban file ("The ban file" below).
 
 `/api/health` counts the rooms (`rooms`), the people connected to a seat
 (`players`) and the matches in progress with a person at the table
@@ -216,7 +217,10 @@ start-up error; the same `/^[A-Za-z]{4}$/` → index.html rule as nginx,
 `-fast`, `-origin PATTERN` (repeatable; the apps' origins are allowed
 without it, [docs/app.md, "Tables from the app"](app.md#tables-from-the-app)), `-healthcheck` (GET
 `http://127.0.0.1:8081/api/health`, exit 0/1; the scratch image has no
-curl). Logs with `log/slog` to stdout. Never log chat text or tokens.
+curl). Logs with `log/slog` to stdout. Never log chat text or tokens; the
+one place chat text is written down is a report: its record in the game
+log holds the last lines of the person reported
+([Reporting](#reporting)).
 Built for js/wasm, `serve.Main` is the engine of a game's app instead: the
 same server without HTTP, its connections offered to the page in the same
 process ([docs/app.md, "The engine"](app.md#the-engine)).
@@ -229,6 +233,40 @@ wire codes and Dutch names; it imports nothing of the module
 ([games/klaverjas/README.md, "Package game"](../games/klaverjas/README.md#package-game)),
 and toepen uses them as they are. A 52-card game brings its own `Card` and
 `Rank`, and shares `Seat` and `Suit`.
+
+### platform/words
+
+The words a name may not hold ("Limits" below): Dutch and English
+profanity, sexual words, insults and slurs, and the Dutch curses with a
+disease (*kanker*, *tering*, *tyfus*, *klere*; not *pest*, which *pesten*,
+the card game, holds), about 150 entries in `list.txt`, chosen for the
+names people type rather than to be complete. Left out on purpose are
+words that are Dutch names or common words (Dick, Cock, Willy, Fokke, Kok,
+Prick, *kont*, *slag*) and words for who someone is (*homo*, *gay*), which a name
+may say. An entry is a whole word (`kut`), a stem (`tering*`, so
+*teringlijer*), an ending (`*lul`, so *dikkelul* but not *lullig*), a
+part anywhere in a word (`*kanker*`) or words in a row (`sieg heil`);
+an allowed word (`+negeren`, `+kleren`, `+steef`, `+schwarzenegger`)
+lifts a hit inside it, and one written in parts (`+kan-kerkhof`) lifts
+a hit only where the name has it in the same parts (the last may run on
+within its part), so the double surnames *Kan-Kerkhof* and
+*Kan-Kerkhofs* pass and *Kankerkhof* and *k a n k e r k h o f* do
+not. `porn` is a whole word only, for the Thai names *Pornthip* and
+*Pornchai*.
+
+A name is read as a person reads it. Case and accents make no
+difference, nor do look-alike letters (full width, Greek and Cyrillic of
+the same shape, small capitals, superscripts, the mathematical and
+enclosed alphabets), nor digits and symbols written for letters
+(0 o, 1 and the bar i or l, 3 e, 4 and @ a, 5 and $ s, 7 t, 8 b), nor a
+letter repeated (*kaaanker*; a letter an entry writes twice needs two, so
+*mongool* is not *Mongolië*), nor marks and invisible characters inside a
+word. A word spelled out (*k a n k e r*, *k.a.n.k.e.r*) or broken up
+without spaces (*kan-ker*, *kan.ker*) counts from the start of one of its
+parts, so two words side by side ("Dick Anker") never make one; only an
+entry of words in a row reads across spaces (*Sieg Heil*). The
+table's "(AI)" check reads letters with the same fold. A check takes about
+a microsecond.
 
 ### Benchmarks
 
@@ -543,9 +581,169 @@ back to the lobby. `rtc` passes a description (an offer or an answer, with
 every address found, at most 12000 bytes) from a seat in the call to the
 session it names (`to`), as `rtc` with the sender's session and seat; a
 description for a session that is no longer in the call, or from a seat
-that is not in it, is dropped. `call` and `rtc` share a bucket per seat:
+that is not in it, is dropped, and so is one between two people of a
+block ("Blocking" below). `call` and `rtc` share a bucket per seat:
 10, then 2 a second (more: error `limiet`). The page's side is in
 [frontend.md, "Calling"](frontend.md#calling).
+
+## Blocking
+
+A person at the table blocks another with `block` (`seat`, `name`,
+`on: true`, and `ts` from a chat line) and lifts the block with
+`on: false` (`block.go`). `name` is the name the page showed. Without
+`ts` (a tap on a seat or a row of *Spelers aan tafel*) the block is about
+the person at `seat` called `name`, else the last person of that name to
+leave from that seat; when neither is there, as when someone else sat
+down while the sheet was open, it gets `ongeldig` "Die speler zit daar
+niet meer.", so a sheet left open never blocks the wrong person. With
+`ts`, the `ts` of the line tapped, the server finds the line of that
+seat, name and `ts` in the room's chat log and takes its writer, kept
+with the line and never sent: wherever they sit now (they may have moved
+in the lobby), or among the last people to leave ("Reporting" below); by
+the person first, else by the device key, back under another name. A
+line no longer in the log falls back to `seat` and `name`, and then to
+the one other person of that name at the table (the writer moved
+since), unless someone of that name is among the last to leave.
+Oneself, a bot and someone not found get `ongeldig`. A block or its end
+takes a token of a bucket of its own, 5 at once, then 1 a second (more:
+`limiet`); the same again changes nothing and costs nothing, and gets
+the `chatlog` alone. The blocker gets the `update` and then a
+`chatlog`, the room's chat log as they get it now, after every block
+and every end of one, so the page shows exactly what the server sends
+them. Until the block is lifted or the room goes:
+
+- Neither gets the other's chat lines, live or in the chat log of a
+  join or reconnect; everyone else gets them, and the table's and the
+  bots' lines reach everyone. In a room without a block a line is
+  encoded once and sent to all, as ever.
+- The blocker's state has the person blocked with `blocked: true`, and
+  each has the other with `call` null, so their pages close the
+  connection between them (call.js's reconcile) and open it again once
+  the block is lifted; to the person blocked the blocker looks as if
+  they hung up. Every other state shows both as before. An `rtc` from
+  one to the other is dropped.
+- Every block and every end of one is a `block` record in the game log
+  ("Game log" below). A report blocks too ("Reporting" below).
+
+The page sends the device's key with every `create` and `join`: 16
+random bytes in lowercase hex, kept in `kj.device`
+([frontend.md, "Storage"](frontend.md#storage)), and never in the
+address of `/ws`, which proxies log. The server takes 32 lowercase hex
+digits and nothing else (another value counts as none), and the seat
+keeps it: a reconnect by seat token without one (an old app build) keeps
+the seat's, a reconnect with another brings that one, and a seat taken
+back by name, or taken by a joiner, has the joiner's. The room keeps a
+block by the key and the person (`Table.Person`) of each side, so it
+holds when the person blocked comes back under another name on the same
+device, and for a page without a key while the person keeps the seat.
+Two seats on one device are told apart by their person alone.
+
+## Reporting
+
+A person at the table reports another to the site's owner with `report`
+(`seat`, `name`, `reason`, `text`, and `ts` from a chat line;
+`report.go`). The person is found as for a block ("Blocking" above): by
+the chat line of `ts`, or the person at `seat` called `name`, or, when
+nobody of that name sits there now, the last person of that name to
+leave from that seat. The room keeps the last 8 people to leave it
+(by `leave`, or freed from their seat on the way back to the lobby), each
+with the seat they had, their name, the address and device of their last
+connection, their key and their last lines, so someone who abuses the
+chat and leaves at once, in the lobby too, where no match record names
+them, can still be reported while the room lasts. Oneself, a bot, an
+empty seat and a name not found get `ongeldig`, and so does a `reason`
+that is none of the codes `grof`, `seksueel`, `bedreigend` and `anders`
+([protocol.md, "Client → server"](protocol.md#client--server)). `text` is
+cleaned as a chat line ("Limits" below) and cut at 300 characters. A seat
+may report 3 times at once, then once every 20 seconds (more: `limiet`);
+a refused report does not count.
+
+A report:
+
+- is a `report` record in the game log ("Game log" below), with the last
+  10 lines the person reported typed in the room, from the room's chat
+  log of 50 lines (or, for someone who left, those kept when they left);
+- blocks the person reported for the reporter ("Blocking" above), unless
+  the reporter blocked them already: a `block` record of its own and an
+  `update`. For someone who left, the block holds their key, and so holds
+  when they come back on the same device;
+- is answered with a `chatlog`, the chat log as the reporter gets it now,
+  and then `reported`, once the record is queued;
+- may ban the person reported, or the reporter: the admin reads the
+  report records within seconds, applies its ban rule and writes each ban
+  in the ban file ("The ban file" below, [admin.md, "Bans"](admin.md#bans)).
+  The server keeps no count of reports: a ban refuses the person at their
+  next `create` or `join`, the `join` of a reconnect by seat token
+  included.
+
+## The ban file
+
+`bans.txt` in the game log's directory (`/data/bans.txt` in the game's
+volume; without `-games` there is none) turns people away (`bans.go`):
+one entry a line, `key:` and a device key ("Blocking" above), an address
+(`198.51.100.7`, `2001:db8::7`) or a range of them (`198.51.100.0/24`,
+`2001:db8::/64`); `#` starts a comment, blank lines are left out, and a
+line that is none of these is said in the server log, by its number. The
+server reads the file when it first needs it and again when its time or
+size changed, looking at most once every 10 seconds; a file that is not
+there bans nothing. An address the file names gets `error` `geweerd`,
+"Je kunt hier niet meer aan tafel.", when its websocket opens, and the
+connection is closed (as for `app-oud`, "Apps and versions" below); a
+device key it names gets the same error at `create` and `join`, a join by
+seat token included. Someone at a table already plays on until they
+reconnect or join again. The page goes home with the message, and
+connects again only when its player tries again, as for `app-oud`
+([frontend.md, "Connection"](frontend.md#connection)). A key is the way to ban: many people share an
+address (a club's wifi, a mobile carrier's CGNAT). How the owner adds a
+line is in [deployment.md, "The ban file"](deployment.md#the-ban-file).
+
+The server only reads the file. The admin writes it, for the bans its
+rule makes of the reports and those the owner makes or lifts on its page
+([admin.md, "Bans"](admin.md#bans)), and so may the owner by hand. Its
+lines, times in UTC as RFC 3339:
+
+- `key:<key>  # automatisch <time>: <name>, gemeld door <names>`, or
+  `…: <name>, meer dan 10 meldingen op een dag`: a ban of the rule, at the
+  time of the report that made it;
+- `key:<key>  # met de hand <time>: <name>`: a ban with *Weren*;
+- `# opgeheven key:<key> <time>: <the lifted line's comment>`: a lift with
+  *Opheffen*, which took the key's line out. A comment to the server; the
+  admin reads it as the moment the key's count starts again.
+
+The admin replaces the file whole, a temporary file renamed over it, so
+the server never reads half of it.
+
+## Apps and versions
+
+A game's app carries the page of its build, and an installed app keeps it
+until it is updated through its store, which takes days for some players
+and never for others; the server is always the newest. The app's page
+names its build when it connects, `/ws?app=7` (`APP_BUILD`,
+[app.md, "The page in the app"](app.md#the-page-in-the-app)); a browser
+names none. The game's `serve.Site.MinAppBuild` (`Config.MinAppBuild`) is
+the oldest build the server still speaks with: an older one, or a build
+that is no number, gets `error` `app-oud`, "Werk de app bij om met anderen
+te spelen.", and its connection is closed. Its page goes home, where the
+games on the engine still play. 0 refuses none. A build from before this
+rule names none, as a browser does, and is never turned away: Toepjannie's
+builds 1 and 2. Score bijhouden's own connection (`/api/score`) names no
+build.
+
+A connection that names a build is an app's: while it holds a seat, the
+state has `app: true` for that seat
+([protocol.md, "The shared state"](protocol.md#the-shared-state)). An
+app sends and shows only the game's reactions, and the website tells its
+player who at the table reads no typed lines
+([app.md, "Chat in the app"](app.md#chat-in-the-app)). The server sends
+every page the same lines; the app leaves out the typed ones.
+
+The rule: a change to what the server sends or reads keeps the page of
+the newest build in each store working, the build every player can
+update to. A change an older page cannot follow (a field it reads goes or
+changes its meaning) keeps sending what that page reads until the build
+that reads the new form is in every store, F-Droid's included; then
+`MinAppBuild` becomes that build. Toepen's is 1, which turns none of its
+builds away yet (`cmd/toepen`).
 
 ## Game log
 
@@ -569,6 +767,8 @@ Records, each with `t`, the `match` id and `at` (UTC):
   writes its own shape of it from these fields. Klaverjas's has no
   `game`, and always has `training`
   ([games/klaverjas/README.md, "Game log records"](../games/klaverjas/README.md#game-log-records)).
+  A person's entry, here and in `seat` and `block`, has `key`, the
+  device's key, when the page sent one ([Blocking](#blocking)).
 - `seat`: a seat that changed hands mid-match (`hand`, `player`). When an
   AI takes over for an absent player ([Takeover consent](#takeover-consent)),
   `player` has `bot` `invaller`, `level` `normaal` and that player's name;
@@ -576,6 +776,16 @@ Records, each with `t`, the `match` id and `at` (UTC):
 - `end`: `total`, `winner`.
 - `close`: a room removed before game over (`hand`, `reason`); a match cut
   short by a server restart has neither `end` nor `close`.
+- `block`: a person blocked another (`on` true) or lifted the block
+  ([Blocking](#blocking)): `room`, and `by` and `of`, each `{seat, name,
+  ip, device, key}` (address and device while connected); `match` is ""
+  in the lobby.
+- `report`: a person reported another ([Reporting](#reporting)): `room`,
+  `reason` (the code), `text`, `by` and `of` as in `block` but with the
+  address and device of their last connection, `left: true` when the
+  person reported had left the room, and `lines`, `[{at, text}]`, the
+  last lines they typed there, oldest first; `match` is "" in the lobby.
+  These lines are the only chat text the server writes down.
 
 A game on the Game API adds its own records with `Table.Log` (toepen:
 `round`); klaverjas writes `hand`, `review` and `feedback`
@@ -630,10 +840,17 @@ WebSocket messages ≤ 16 KiB (a call's session description takes several);
 per connection ≤ 20 messages/s (excess:
 disconnect) and ≤ 1 `join` per second (burst 3; more: error `limiet`); chat
 ≤ 200 characters, 1 per second with burst 5, which a change of the tempo
-counts against too; names 1–20 characters (nothing
+counts against too; a `block` or its end 5 at once per seat, then 1 a
+second; a `report` 3 at once per seat, then 1 every 20 seconds; names
+1–20 characters (nothing
 visible → "Speler") and never with "(AI)" in them, in any spelling (case, full
-width, look-alike letters or brackets, spaces or invisible characters in
-between): only bots carry it. Names and chat lose control and format
+width, accents, look-alike letters or brackets, spaces or invisible
+characters in between): only bots carry it. A name with a word of
+[platform/words](#platformwords)'s list gets error `naam`, "Kies een
+andere naam.", at `create`, before a room is made, and at `join`, before
+the name is shown anywhere (no system line, no `refused`); it counts as no
+failed join, and a `join` with a valid seat token is not checked again.
+Names and chat lose control and format
 characters (bidi controls, zero-width spaces, soft hyphens, tag characters; a
 zero-width joiner stays between visible characters, as in 👩‍🏫), blank fillers
 (Hangul fillers, the empty Braille pattern) count as spaces, runs of whitespace

@@ -2,9 +2,11 @@
 
 One page for the owner over every game's log: per game what runs and the
 commands to update it, the statistics, a Klassement of the players, the
-matches, one match's records and the feedback, and the machine as the
-admin sees it. It is a program of its own in `admin/`, and no game. It
-only reads: it touches no running game and changes no log
+matches, one match's records, the feedback and the reports, and the
+machine as the admin sees it. It is a program of its own in `admin/`, and
+no game. It bans by the reports, in each game's ban file, and tells the
+owner of every report through their ntfy server ([Bans](#bans)); beyond
+that it only reads: it touches no running game and changes no log
 ([What it does not do](#what-it-does-not-do)).
 
 ## Shape
@@ -25,44 +27,53 @@ only reads: it touches no running game and changes no log
   (`test/layout.test.mjs`). It reads the documented log format, not the
   writer's types: [server.md, "Game log"](server.md#game-log) and the
   games' own records named below are the contract between the two.
-- **No state.** No volume, no copy, no index: each request scans the month
-  files it needs. A month of one game is about 0.5 MB, a year of three
-  games about 20 MB; a game's own records are read only as far as their
-  first fields, except the rounds the Klassement counts.
+- **No state.** No volume of its own, no copy, no index: each request
+  scans the month files it needs. A month of one game is about 0.5 MB, a
+  year of three games about 20 MB; a game's own records are read only as
+  far as their first fields, except the rounds the Klassement counts. The
+  one thing it keeps is the reports in memory ([Bans](#bans)), read again
+  from the logs at its start.
 - **Unreadable.** A game whose log cannot be read says so once, in Dutch,
   with a short reason (no permission, not found); the system's own words
   go to the admin's log, never to the page.
 
 ## The data
 
-- Every game's volume, `<game>-games`, is mounted read-only at
-  `/games/<game>`. The games are the directories under `-games` with a
-  game's name; a link is none.
+- Every game's volume, `<game>-games`, is mounted at `/games/<game>`,
+  writable for the ban file alone. The games are the directories under
+  `-games` with a game's name; a link is none.
 - The admin reads only the regular files `games-YYYY-MM.jsonl` directly in
-  a game's directory: no subdirectory (toepen's `scores/` holds the hosts'
-  tokens) and no link.
+  a game's directory, and the ban file `bans.txt`
+  ([server.md, "The ban file"](server.md#the-ban-file)): no subdirectory
+  (toepen's `scores/` holds the hosts' tokens) and no link.
 - A line holds at most 1 MiB: a longer one is skipped, and so is a last
   line without a newline, which the writer may be appending. A line that
   is no JSON is skipped. A field of another type than expected, an old
   shape, is left out rather than the line, and a record of an unknown `t`
   is shown as it is.
 - The table's records carry the statistics: `match`, `seat`, `end` and
-  `close`. `feedback` (`name`, `text`, `hand`, `trick`) is the Feedback
-  screen. Every other record is a game's own and shows in its match's
-  timeline; the Klassement also reads klaverjas's `hand` and toepen's
+  `close`. `feedback` (`name`, `text`, `hand`, `trick`), `block` (`room`,
+  `on`, and the names of `by` and `of`) and `report` (`room`, `reason`,
+  `text`, and the names of `by` and `of`) are the Feedback screen, a
+  block or report without a match (one in the lobby) too; in a match
+  they show in its timeline. A `report` with the keys of `by` and `of`,
+  `left` and `lines` is also *Meldingen* and the ban rule's
+  ([Bans](#bans)). Every other record is a game's own and
+  shows in its match's timeline; the Klassement also reads klaverjas's `hand` and toepen's
   `round` in full ([Klassement](#klassement)).
 - **Rounds.** A match's rounds are its records of the game's own type
   that occurs most in it, the first type on a tie: klaverjas's `hand`,
   toepen's `round`, and likewise for a game that writes one record per
-  round. The table's records and `feedback` are not a game's own.
+  round. The table's records, `feedback`, `block` and `report` are not a
+  game's own.
 - A period selects matches by the `at` of their match record. The files
   read run from that month to the month after the period ends, since a
   match's last records can come after its month.
 - How a match ended: with `end` it is *uitgespeeld*, with `close`
   *verlaten*, with neither *afgebroken of bezig*: cut short by a restart,
   or still in play, which the log alone cannot tell.
-- Its duration runs to `end`, else to its latest record before `close` and
-  feedback, which come after a wait.
+- Its duration runs to `end`, else to its latest record but `close`,
+  feedback, blocks and reports, which come after a wait.
 - Its people are the players without `bot` in the match record and the
   seat records, each name once, case and surrounding space aside. The
   page counts names, never users: a name is typed at will.
@@ -107,8 +118,10 @@ itself.
   Without a valid `ADMIN_AUTH` the admin does not start.
 - **`/api/health`** answers `{"ok":true}` and nothing else, for the
   health check.
-- **Requests that change nothing.** Nothing in the admin changes anything.
-  A POST, the search, must come from the page itself
+- **Requests that change little.** No GET changes anything but a ban file,
+  where it holds a ban the rule makes. The POSTs are the search, *Weren*
+  (`/api/ban`) and *Opheffen* (`/api/lift`), the last two a game and a
+  device key; each must come from the page itself
   (`http.CrossOriginProtection`) with a JSON body (`415` otherwise), which
   a form of another site cannot send, of at most 64 KiB (`400` beyond).
 - **No names or addresses in URLs**, which the proxy logs. The API's URLs
@@ -146,7 +159,9 @@ contrast and for colour blindness in both modes, and fill with its
 pastel tint.
 
 On a desktop a sidebar, on a phone a tab bar: *Start*, *Statistieken*,
-*Klassement*, *Partijen*, *Feedback*. Above the content of the last four,
+*Klassement*, *Partijen*, *Feedback*, and in the sidebar *Meldingen*,
+which a phone reaches from Feedback (five tabs fit its width; Feedback's
+stays lit there). Above the content of Statistieken to Feedback,
 one row of filters: a period (*Vandaag*, *7 dagen*, *30 dagen*, *12 maanden*,
 *Alles*, or *Aangepast* with two dates; the Klassement also a month) and
 the games as chips (*Alle spellen* or one), wrapping on a narrow screen
@@ -339,7 +354,126 @@ of a match, said so when it has more.
 
 What players wrote, newest first, in full: name, game, date, the round
 and trick it is about if any, and a link to its match; the newest 1,000,
-said so when there is more.
+said so when there is more. Blocks and reports are among them: who
+blocked whom, or lifted the block, and who reported whom, with the
+reason's words and the text, each with the link to the match, or the
+table's code for one in the lobby (the server's side:
+[server.md, "Blocking"](server.md#blocking) and
+[server.md, "Reporting"](server.md#reporting)). A line above them leads
+to *Meldingen*.
+
+### Meldingen
+
+Who is banned, and every report with what became of it, for the chosen
+games (no period):
+
+- *Geweerd*: each game's ban file as it is, the lines written by hand
+  included: the comment (the name and why, without the kind and time the
+  admin writes before them), the key's first 8 digits or
+  the address, since when, and *automatisch* or *met de hand*. A key's
+  line has *Opheffen*, which asks first ([Bans](#bans)).
+- The reports, newest first, the newest 1,000: reporter and person
+  reported, each with the name and the key's first 8 digits (the whole
+  key as its tooltip), the reason's words, the game, the time, the link
+  to the match or the table's code, the text, and the last lines the
+  person reported typed, folded away. Then what became of it: *Geweerd,
+  automatisch* or *met de hand*, *Opgeheven* (a ban of the person was
+  lifted after it), *Geen sleutel* (the person has no key, an old app),
+  or *Open* with the reporters of the person's open reports and, apart,
+  those of them who wait now ("Open: 2 melders, 1 wacht", [The ban
+  rule](#the-ban-rule)); and why it did not count, when it did not. A
+  person reported with a key who is not banned has *Weren*, which asks
+  first.
+
+## Bans
+
+The admin bans by the reports, per game, in the game's ban file, which
+the game's server reads ([server.md, "The ban file"](server.md#the-ban-file)).
+It looks at every game's log every 10 seconds (`-poll`), reading only what
+the month files gained since, so a ban is in the file within seconds of
+the report, automatically, and refuses the person at their next `create`
+or `join`, the `join` of a reconnect included (the server reads the file
+again within 10 seconds of a change). The admin and the owner's hand are
+the only writers of the file.
+
+### The ban rule
+
+Over a game's reports in the order of time, by device key
+([server.md, "Blocking"](server.md#blocking)):
+
+- A report is open, toward a ban of the person reported, when both
+  people have a key and the keys differ, the reporter is not banned at
+  the time and the person reported is not banned already. A report of a
+  person without a key (an app from before the keys) cannot ban.
+- A ban is decided only when a report comes: it bans the person reported
+  when, with it, two different reporters, two keys, have an open report
+  of that person, and neither waits. One reporter twice is one.
+- A reporter who helped make a ban waits for 24 hours from the report
+  that made it. Their open reports of others wait with them, those from
+  before that ban as well as those made during the 24 hours, and count
+  again at a later report of the same person once the 24 hours are over,
+  not at the moment they end: between reports nothing is decided. The
+  owner hears of every report ([Notifications](#notifications)) and can
+  ban by hand with *Weren*.
+- A reporter who is banned, for too many reports, by hand or by the
+  rule, helps make no ban: their open reports are dropped, and stay
+  dropped after a lift.
+- More than 10 reports by one key within 24 hours ban that reporter
+  (10 do not). The report that makes it counts toward no ban of its
+  person.
+- Only reports after a key's last lift count, for a ban of that key and
+  for that key's own reports: a lift starts its count again. A ban by
+  hand holds from the time in its comment, else from the key's last lift,
+  else from the start.
+- The rule reads the report records and the ban file only, so it decides
+  the same every time, after a restart too. A ban of the rule that the
+  file lacks, a line an edit by hand lost, it writes again: to undo one,
+  lift it.
+
+### Weren and Opheffen
+
+*Weren* bans a key that a report of the game names, by hand: a line `met
+de hand` with the name the newest such report gives (`409` "Al geweerd."
+for a key banned already). *Opheffen* takes the key's line out and adds
+the lift line at the end. One look or change at a time: the
+admin reads the file, changes it and replaces it whole, a temporary file
+in the same directory (`.bans-*`) renamed over it, so the server never
+reads half a file; such a file left by an admin that died while writing
+goes at a look once it is a minute old. A file
+it cannot write says so, in Dutch, and in the admin's log. While the admin
+runs, its page is the way to change the file: an edit by hand at the
+same moment as a look may be lost under the admin's rename
+([deployment.md, "The ban file"](deployment.md#the-ban-file)).
+
+### Notifications
+
+With the owner's ntfy server the admin sends one notification per new
+report, in Dutch: titled *Melding bij Klaverjas*, or *Geweerd bij
+Klaverjas* when the report banned, with the tags `warning` or `no_entry`;
+its text says who reported whom and why ("Bram meldde Kees: grof of
+beledigend."), the reporter's text up to 140 characters, and what became
+of it: "Kees is geweerd, gemeld door Anna en Bram.", "Nog niet geweerd:
+één melder.", with the reporters who wait apart ("Nog niet geweerd: 2
+melders, van wie 1 de afgelopen 24 uur al iemand liet weren."), or why
+it does not count. A reporter banned for too many reports gets one of
+its own: "Anna is geweerd: meer dan 10 meldingen op een dag." The
+reports from before the admin's first look are not told, also when that
+look fails: the first look at a game that succeeds tells only of those
+that came after it. Each report is told once, known by its time, table
+and people, also when a look fails or the server's prune makes the
+admin read the log again. A notification has no link: the page is behind
+the proxy's access list anyway.
+
+The settings are two podman secrets, mounted at `/run/secrets/ntfy-url`,
+the topic's whole address, https only (`https://ntfy.example/<topic>`:
+the topic's name is a secret too), and
+`/run/secrets/ntfy-token`, an access token (left out: none), each trimmed
+of white space (`-secrets` names another directory). Without `ntfy-url`
+there are no notifications, and the admin's log says so once. Each goes
+as a POST with the token as a bearer token, one at a time; one that
+fails is said in the admin's log, without the address, and past 100
+waiting the next is dropped, said too. The image holds the CA roots, for
+https.
 
 ## Deployment
 
@@ -355,12 +489,18 @@ port rule ([deployment.md, "Settings"](deployment.md#settings));
 `PublishPort=127.0.0.1:8099:8080`, `ReadOnly`, `NoNewPrivileges`,
 `DropCapability=ALL`, `Pull=never`, the health check
 (`/admin -healthcheck`), `ADMIN_AUTH` and `ADMIN_EXCLUDE` as
-`Environment=`, and `Volume=<game>-games:/games/<game>:ro` for every game
-of the `Makefile`, the overlay's included. Quadlet turns `Environment=`
-into `--env` arguments of `podman run`, which local users can see while
-it starts the container: hence the token's hash there, never the token.
-The admin runs as uid 65532, the games' servers'
-user, so it reads what they write; it never writes there.
+`Environment=`, `Volume=<game>-games:/games/<game>` for every game
+of the `Makefile`, the overlay's included, and with `ADMIN_NTFY_URL` and
+`ADMIN_NTFY_TOKEN`, the names of two podman secrets (in `local.mk` or on
+make's command line, never from the environment; a name podman takes,
+else `admin-install` and `admin-quadlet` refuse, and no game's target
+minds), `Secret=<name>,type=mount,target=ntfy-url` and
+`…,target=ntfy-token` ([Notifications](#notifications)). Quadlet turns
+`Environment=` into `--env` arguments of `podman run`, which local users
+can see while it starts the container: hence the token's hash there,
+never the token, and the ntfy token in a secret. The admin runs as uid
+65532, the games' servers' user, so it reads what they write and may
+replace their ban file; it writes nothing else there.
 
 | Target | Does |
 |---|---|
@@ -388,6 +528,16 @@ printf %s "$token" | sha256sum | cut -d' ' -f1   # its hash
 make admin-install && make admin-deploy
 ```
 
+The notifications, once (the secrets of the user who runs the admin):
+
+```sh
+printf %s 'https://ntfy.example/<topic>' | podman secret create yannie-ntfy-url -
+printf %s '<access token>' | podman secret create yannie-ntfy-token -
+# in local.mk:  ADMIN_NTFY_URL = yannie-ntfy-url   and   ADMIN_NTFY_TOKEN = yannie-ntfy-token
+make admin-install && systemctl --user restart jannie-admin
+journalctl --user -u jannie-admin -n 5     # "ntfy: settings read"
+```
+
 Then a host in the reverse proxy for the admin, forwarding to
 `http://127.0.0.1:8099`, with an access list that admits only your own
 networks, and TLS. The browser asks for the password once; any user name
@@ -404,16 +554,23 @@ in the repository, a pull request or a screenshot. The tests:
 `scripts/go test ./admin/`, `node --test admin/test/*.test.mjs` (both in
 `make test`) and the screenshots of `test/ui/admin-screens.mjs` against
 `make admin-dev`, every screen at phone and desktop size, light and dark.
+The ban files of `admin/testdata` hold every ban the rule makes of its
+reports (a test checks), so `make admin-dev` writes nothing there until
+*Weren* or *Opheffen* is pressed, which changes `admin/testdata`; the
+screenshots dismiss *Weren*'s question.
 
 ## What it does not do
 
-The admin is a window on the game logs and the machine, nothing more, so
-that it keeps working however the games are run.
+The admin is a window on the game logs and the machine, and the keeper
+of the ban files, nothing more, so that it keeps working however the
+games are run.
 
-- It does not touch running games: no socket or API of a game server, and
+- It does not touch running games: no socket or API of a game server and
   no button that restarts or deploys; Start gives the commands to copy.
-- It removes nothing and writes nowhere: the logs are mounted read-only,
-  and removing a person's matches or names is not offered (the owner's
-  choice).
+- It removes nothing and writes nowhere but the ban files: it never
+  writes a log, and removing a person's matches or names is not offered
+  (the owner's choice).
+- It sends no mail: the owner hears of reports through their own ntfy
+  server.
 - It reads no server log or journal, only the game logs.
 - *Bezig* is an estimate from the log, not a server's state.

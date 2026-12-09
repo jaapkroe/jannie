@@ -6,7 +6,8 @@
 //   - a page load stays within 17 requests, which a rate limit in front of
 //     the site must let through at once, and
 //     every module main.js imports statically is preloaded, and every one
-//     they import when first needed is on the site, with what it imports;
+//     they import when first needed is on the site, with what it imports
+//     (the call's and the player sheet's among them);
 //   - the page links its stylesheets under /css/ and its modules under
 //     /js/, and no module imports by an absolute path: the image build puts
 //     them on a versioned path (docs/deployment.md#caching);
@@ -100,6 +101,9 @@ for (const game of GAMES) {
     };
     walk('js/main.js');
     seen.delete('js/main.js');
+    // The call and the player sheet come when first needed
+    // (docs/frontend.md#request-budget).
+    for (const p of ['js/call.js', 'js/safety.js']) assert.ok(later.has(p), `${p} is imported when first needed, not with the page`);
     assert.deepEqual([...seen].sort(), [...preload].sort(), 'the modules main.js imports statically are exactly the ones preloaded');
     for (const p of [...css, ...preload]) assert.ok(siteFile(game, '/' + p), `${p} exists on the site`);
     // html, favicon, manifest, one PNG icon (the install check) and the websocket.

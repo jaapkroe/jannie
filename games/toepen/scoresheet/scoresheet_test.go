@@ -186,6 +186,28 @@ func TestHostAndWatcher(t *testing.T) {
 	}
 }
 
+// TestNamesWords: a name with a word that the table refuses in a name
+// (platform/words) is refused on a new sheet and in a rename, with
+// "Kies een andere naam.", and the sheet keeps its names. Under 0.1 s.
+func TestNamesWords(t *testing.T) {
+	_, srv := start(t, Config{})
+	host := dial(t, srv.URL)
+	host.send(map[string]any{"t": "new", "limit": 10, "names": []string{"Jaap", "k4nker"}})
+	if msg := host.error(); msg != ErrWord.Error() {
+		t.Errorf("new: %q", msg)
+	}
+	host.send(map[string]any{"t": "new", "limit": 10, "names": []string{"Jaap", "Kees"}})
+	host.sheet()
+	host.send(map[string]any{"t": "names", "names": []string{"Jaap", "Kees", "Dikke Lul"}})
+	if msg := host.error(); msg != ErrWord.Error() {
+		t.Errorf("names: %q", msg)
+	}
+	host.send(map[string]any{"t": "names", "names": []string{"Jaap", "Kees", "Truus"}})
+	if s := host.sheet().Sheet; len(s.Names) != 3 || s.Names[2] != "Truus" {
+		t.Errorf("names after a refusal: %q", s.Names)
+	}
+}
+
 // Sheets survive a restart in their directory; a week untouched, they go.
 func TestKeptAndExpired(t *testing.T) {
 	dir := t.TempDir()
