@@ -4,7 +4,8 @@
 import { formatHash, hues, parseHash, shortVersion } from './fmt.js';
 import { h } from './ui.js';
 
-const MODULES = { start: 'start', statistieken: 'stats', klassement: 'klassement', partijen: 'matches', partij: 'match', feedback: 'feedback' };
+const MODULES = { start: 'start', statistieken: 'stats', klassement: 'klassement', partijen: 'matches', partij: 'match', feedback: 'feedback',
+  meldingen: 'meldingen' };
 const main = document.getElementById('main');
 let state = parseHash(location.hash);
 let games = [];
@@ -40,7 +41,8 @@ function query(range, extra = {}) {
 }
 
 // The navigation: each screen keeps the game and the period; Partij is
-// under Partijen.
+// under Partijen, and on a phone, which has no tab for it, Meldingen under
+// Feedback.
 function nav() {
   for (const a of document.querySelectorAll('.nav a')) {
     const s = a.dataset.screen;
@@ -48,6 +50,7 @@ function nav() {
     const on = s === state.screen || (s === 'partijen' && state.screen === 'partij');
     if (on) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
+    a.toggleAttribute('data-under', s === 'feedback' && state.screen === 'meldingen');
   }
 }
 
@@ -61,7 +64,7 @@ async function render() {
   let view;
   try {
     const mod = await import(`./screens/${MODULES[state.screen]}.js`);
-    view = await mod.render({ state, api, link, query, games, hue: hues(games) });
+    view = await mod.render({ state, api, link, query, games, hue: hues(games), refresh: render });
   } catch (e) {
     view = h('p', { class: 'error-line', text: e.message });
   }

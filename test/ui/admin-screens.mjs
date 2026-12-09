@@ -129,6 +129,18 @@ async function flows(P) {
   await tap(P, '.timeline li:nth-child(2) summary');
   await snapshot(P, 'partij');
   await screen(P, `#feedback?p=${SPAN}`, () => document.querySelectorAll('.note').length >= 1, 'feedback');
+  // Meldingen through Feedback's link, as on a phone, which has no tab for it.
+  await tap(P, '.summary a[href^="#meldingen"]');
+  await waitFor(P, () => document.querySelectorAll('.note.report').length >= 4 && document.querySelector('.tbl tbody tr'), { label: 'meldingen' });
+  await tap(P, '.report details.lines summary');
+  await waitFor(P, () => document.querySelector('.report details.lines[open] li'), { label: 'last lines' });
+  // Weren asks first; dismissed, it changes nothing (admin/testdata stays as it is).
+  let asked = '';
+  P.page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await tap(P, '.verdict .btn');
+  for (let i = 0; i < 50 && !asked; i++) await sleep(100);
+  if (!/ weren bij /.test(asked)) throw new Error(`Weren asked ${JSON.stringify(asked)}`);
+  await snapshot(P, 'meldingen');
 }
 
 const errors = await perViewport(A.cdp, names, async (browser, vp) => {

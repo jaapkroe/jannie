@@ -668,7 +668,13 @@ A report:
   `update`. For someone who left, the block holds their key, and so holds
   when they come back on the same device;
 - is answered with a `chatlog`, the chat log as the reporter gets it now,
-  and then `reported`, once the record is queued.
+  and then `reported`, once the record is queued;
+- may ban the person reported, or the reporter: the admin reads the
+  report records within seconds, applies its ban rule and writes each ban
+  in the ban file ("The ban file" below, [admin.md, "Bans"](admin.md#bans)).
+  The server keeps no count of reports and removes nobody from a table: a
+  ban holds from the person's next `create` or `join`, and whoever no
+  longer wants to play with someone blocks them or leaves.
 
 ## The ban file
 
@@ -690,6 +696,22 @@ connects again only when its player tries again, as for `app-oud`
 ([frontend.md, "Connection"](frontend.md#connection)). A key is the way to ban: many people share an
 address (a club's wifi, a mobile carrier's CGNAT). How the owner adds a
 line is in [deployment.md, "The ban file"](deployment.md#the-ban-file).
+
+The server only reads the file. The admin writes it, for the bans its
+rule makes of the reports and those the owner makes or lifts on its page
+([admin.md, "Bans"](admin.md#bans)), and so may the owner by hand. Its
+lines, times in UTC as RFC 3339:
+
+- `key:<key>  # automatisch <time>: <name>, gemeld door <names>`, or
+  `…: <name>, meer dan 10 meldingen op een dag`: a ban of the rule, at the
+  time of the report that made it;
+- `key:<key>  # met de hand <time>: <name>`: a ban with *Weren*;
+- `# opgeheven key:<key> <time>: <the lifted line's comment>`: a lift with
+  *Opheffen*, which took the key's line out. A comment to the server; the
+  admin reads it as the moment the key's count starts again.
+
+The admin replaces the file whole, a temporary file renamed over it, so
+the server never reads half of it.
 
 ## Apps and versions
 

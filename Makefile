@@ -360,12 +360,30 @@ ADMIN_ADDR := $(shell sed -n 's/^ADDR = //p' admin/admin.mk 2>/dev/null)
 ADMIN_DEV_PORT := $(shell sed -n 's/^DEV_PORT = //p' admin/admin.mk 2>/dev/null)
 override ADMIN_AUTH := $(if $(filter environment%,$(origin ADMIN_AUTH)),,$(strip $(ADMIN_AUTH)))
 override ADMIN_EXCLUDE := $(if $(filter environment%,$(origin ADMIN_EXCLUDE)),,$(strip $(ADMIN_EXCLUDE)))
+# ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN, likewise, name the podman secrets with the
+# address of the owner's ntfy topic and its token (docs/admin.md#notifications);
+# only with them does the unit mount them. Each is a name as podman takes it, a
+# letter or digit and then letters, digits, ., _ or -, so nothing sed or the unit
+# would read as its own.
+override ADMIN_NTFY_URL := $(if $(filter environment%,$(origin ADMIN_NTFY_URL)),,$(strip $(ADMIN_NTFY_URL)))
+override ADMIN_NTFY_TOKEN := $(if $(filter environment%,$(origin ADMIN_NTFY_TOKEN)),,$(strip $(ADMIN_NTFY_TOKEN)))
+NAME_CHARS := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z \
+	0 1 2 3 4 5 6 7 8 9 . _ -
+# $(1) without the characters of the list $(2).
+without = $(if $(2),$(call without,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+$(foreach v,ADMIN_NTFY_URL ADMIN_NTFY_TOKEN,$(if $(strip $(word 2,$($(v)))$(filter .% _% -%,$($(v)))$(call without,$($(v)),$(NAME_CHARS))),\
+  $(error $(v)=$($(v)): not the name of a podman secret, letters, digits, ., _ and - (local.mk))))
 ADMIN_TAG = $(HEAD_REV)-$(STAMP)
 # The SHA-256 of "dev", the password of `make admin-dev`, which serves admin/testdata only.
 ADMIN_DEV_AUTH = ef260e9aa3c673af240d17a2660480361a8e081d1ffeca2a5ed0e3219fc18567
-# The unit, with one volume per game of GAMES (the overlay's included), read-only.
+# The unit, with one volume per game of GAMES (the overlay's included), and the
+# ntfy secrets that are set.
+NTFY_URL_LINE = Secret=$(ADMIN_NTFY_URL),type=mount,target=ntfy-url
+NTFY_TOKEN_LINE = Secret=$(ADMIN_NTFY_TOKEN),type=mount,target=ntfy-token
 ADMIN_RENDER = sed -e 's|@ADDR@|$(ADMIN_ADDR)|g' -e 's|@AUTH@|$(ADMIN_AUTH)|g' -e 's|@EXCLUDE@|$(ADMIN_EXCLUDE)|g' \
-	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g):ro') -e '/^@VOLUMES@$$/d' admin/admin.container.in
+	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g)') -e '/^@VOLUMES@$$/d' \
+	$(if $(ADMIN_NTFY_URL),-e '/^@SECRETS@$$/i $(NTFY_URL_LINE)') $(if $(ADMIN_NTFY_TOKEN),-e '/^@SECRETS@$$/i $(NTFY_TOKEN_LINE)') \
+	-e '/^@SECRETS@$$/d' admin/admin.container.in
 # admin-install refuses an ADMIN_AUTH that is not 64 hex digits, and an
 # ADMIN_EXCLUDE with a character that sed or the unit would read as its own.
 ADMIN_BAD := $(strip $(foreach c,| & \ " % ',$(findstring $(c),$(ADMIN_EXCLUDE)))$(findstring $$,$(ADMIN_EXCLUDE)))

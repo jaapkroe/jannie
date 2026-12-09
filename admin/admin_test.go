@@ -64,7 +64,12 @@ var routes = [][3]string{
 	{"GET", "/", ""}, {"GET", "/js/main.js", ""}, {"GET", "/api/games", ""}, {"GET", "/api/start?" + nov, ""},
 	{"GET", "/api/stats?" + nov, ""}, {"GET", "/api/ranking/klaverjas?" + nov, ""}, {"GET", "/api/matches?" + nov, ""},
 	{"GET", "/api/feedback?" + nov, ""}, {"POST", "/api/search", `{"q":"Anna"}`}, {"GET", "/api/match/klaverjas/0123456789ab", ""},
+	{"GET", "/api/reports", ""}, {"POST", "/api/ban", unknownKey}, {"POST", "/api/lift", unknownKey},
 }
+
+// unknownKey is a ban or a lift of a key that admin/testdata neither names
+// nor bans, so a route's test changes no ban file.
+const unknownKey = `{"game":"klaverjas","key":"0000000000000000000000000000000f"}`
 
 // Every route but /api/health refuses without the token and with a wrong
 // one, asking for Basic credentials; /api/health says only that it is up.

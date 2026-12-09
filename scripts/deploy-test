@@ -42,10 +42,14 @@
 #   with its game);
 # - make test runs each game's JS tests, <folder>/test/*.test.mjs;
 # - the admin (admin/), which is no game: its unit publishes on loopback only,
-#   mounts every game's log read-only (never :U) and holds the hash of its
-#   token, without which make admin-install refuses; its port follows the
-#   port rule and is no game's; its Containerfile uses the root's golang
-#   image; admin-install warns without a game of the overlay; make
+#   mounts every game's log (never :U), where it writes the ban file, and
+#   holds the hash of its token, without which make admin-install refuses;
+#   ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN (local.mk or make's command line,
+#   never the environment) add one line each, which mounts that podman
+#   secret, and change nothing else; a name that is not a podman secret's is
+#   refused; its port follows the port rule and is no game's; its
+#   Containerfile uses the root's golang image and holds the CA roots;
+#   admin-install warns without a game of the overlay; make
 #   admin-deploy and admin-dev touch nothing of a game, and no game target
 #   touches the admin;
 # - scripts/dev-server runs a game's main package, cmd/<game> or
@@ -373,7 +377,8 @@ expect "admin: no game's port" "" "$(for g in $games; do a=$(val "$g" ADDR); ech
   | grep -x -e "$ap" -e "$adev" || true)"
 expect "admin/Containerfile: the root Containerfile's golang image" "$(grep '^FROM .*golang.* AS build$' "$root/Containerfile")" \
   "$(grep '^FROM .*golang.* AS build$' "$root/admin/Containerfile")"
-for l in 'FROM scratch' 'USER 65532:65532' 'ENTRYPOINT ["/admin"]'; do
+for l in 'FROM scratch' 'USER 65532:65532' 'ENTRYPOINT ["/admin"]' \
+         'COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt'; do
   expect "admin/Containerfile: $l" 1 "$(hasline "$l" "$root/admin/Containerfile")"
 done
 hash=$(printf proef | sha256sum | cut -c 1-64)
@@ -398,10 +403,11 @@ for l in 'Image=localhost/jannie-admin:current' 'ContainerName=jannie-admin' 'Pu
          'Exec=-addr :8080 -games /games' 'HealthCmd=["/admin","-healthcheck","-addr",":8080"]'; do
   expect "jannie-admin.container: $l" 1 "$(hasline "$l" "$f")"
 done
-expect "jannie-admin.container: every game's log, read-only, the overlay's too" \
-  "$(for g in $games; do echo "Volume=$g-games:/games/$g:ro"; done)" "$(grep '^Volume=' "$f")"
+expect "jannie-admin.container: every game's log, the overlay's too, writable for the ban file" \
+  "$(for g in $games; do echo "Volume=$g-games:/games/$g"; done)" "$(grep '^Volume=' "$f")"
 expect "jannie-admin.container: every placeholder filled in" 0 "$(grep -c '@[A-Z_]*@' "$f" || true)"
 expect "jannie-admin.container: no volume owned by the admin (:U)" 0 "$(grep -c ':U' "$f" || true)"
+expect "jannie-admin.container: no secret without ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN" 0 "$(grep -c '^Secret=' "$f" || true)"
 if [ -n "$quadlet" ]; then
   if QUADLET_UNIT_DIRS=$admin "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
   expect "jannie-admin: quadlet generator, exit status" 0 "$status"
@@ -411,9 +417,49 @@ if [ -n "$quadlet" ]; then
     expect "jannie-admin:$flag" 1 "$(has "$flag" "$tmp/jannie-admin")"
   done
   for g in $games; do
-    expect "jannie-admin: $g's log read-only" 1 "$(has " -v $g-games:/games/$g:ro " "$tmp/jannie-admin")"
+    expect "jannie-admin: $g's log" 1 "$(has " -v $g-games:/games/$g " "$tmp/jannie-admin")"
   done
 fi
+# ADMIN_NTFY_URL and ADMIN_NTFY_TOKEN, the podman secrets of the notifications,
+# in local.mk: the unit gets one line each, which mounts the secret at
+# /run/secrets/ntfy-url and ntfy-token, and nothing else changes.
+printf 'ADMIN_NTFY_URL = proef-ntfy-url \nADMIN_NTFY_TOKEN = proef-ntfy-token\n' > "$repo/local.mk"
+cp "$f" "$tmp/admin-before"
+run admin-install QUADLET_DIR="$admin" ADMIN_AUTH="$hash" 'ADMIN_EXCLUDE=Eigen Naam,Ander'
+expect "make admin-install with ADMIN_NTFY_*, exit status" 0 "$status"
+expect "jannie-admin.container with ADMIN_NTFY_*: the secrets" \
+  "Secret=proef-ntfy-url,type=mount,target=ntfy-url|Secret=proef-ntfy-token,type=mount,target=ntfy-token" \
+  "$(grep '^Secret=' "$f" | tr '\n' '|' | sed 's/|$//')"
+expect "jannie-admin.container with ADMIN_NTFY_*: nothing else changed" "" \
+  "$(grep -v '^Secret=' "$f" | diff - "$tmp/admin-before" || true)"
+if [ -n "$quadlet" ]; then
+  if QUADLET_UNIT_DIRS=$admin "$quadlet" -dryrun -user > "$tmp/gen" 2> "$tmp/gen.err"; then status=0; else status=$?; fi
+  expect "jannie-admin with ADMIN_NTFY_*: quadlet generator, exit status" 0 "$status"
+  for s in url token; do
+    expect "jannie-admin with ADMIN_NTFY_*: the $s mounted" 1 "$(has " --secret proef-ntfy-$s,type=mount,target=ntfy-$s " "$tmp/gen")"
+  done
+fi
+# The command line wins over local.mk, an empty value too.
+run admin-quadlet ADMIN_NTFY_URL= ADMIN_NTFY_TOKEN=cli.token_2
+expect "ADMIN_NTFY_* on the command line, over local.mk" 'Secret=cli.token_2,type=mount,target=ntfy-token' \
+  "$(grep '^Secret=' "$tmp/out" || true)"
+rm "$repo/local.mk"
+# One left in the shell's environment is not the deployment's.
+export ADMIN_NTFY_URL=env-url ADMIN_NTFY_TOKEN=env-token
+run admin-quadlet
+unset ADMIN_NTFY_URL ADMIN_NTFY_TOKEN
+expect "ADMIN_NTFY_* in the environment: no secret" 0 "$(grep -c -e '^Secret=' -e 'env-' "$tmp/out" || true)"
+# A name that is not a podman secret's stops make before it writes anything.
+for v in ADMIN_NTFY_URL ADMIN_NTFY_TOKEN; do
+  for bad in 'a b' "a'b" 'a"b' 'a,b' 'a|b' 'a&b' 'a/b' 'a\b' '-a' '.a'; do
+    printf '%s = %s\n' "$v" "$bad" > "$repo/local.mk"
+    run admin-install QUADLET_DIR="$tmp/bad-admin" ADMIN_AUTH="$hash"
+    expect "$v=$bad in local.mk, exit status" 2 "$status"
+    expect "$v=$bad in local.mk names $v" 1 "$(has "$v=" "$tmp/out")"
+    expect "$v=$bad in local.mk writes nothing" "" "$(cat "$calls"; ls "$tmp/bad-admin" 2>/dev/null)"
+  done
+done
+rm "$repo/local.mk"
 run admin-deploy
 expect "make admin-deploy, exit status" 0 "$status"
 expect "make admin-deploy: its own build, tagged with the commit and the time" 1 "$(grep -c "^podman build -f admin/Containerfile \

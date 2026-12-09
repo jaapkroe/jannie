@@ -40,19 +40,19 @@ export function kpi(iconName, tint, label, value, change, against) {
       h('span', { text: `t.o.v. ${against}` })) : h('span', { class: 'd', text: against ? 'niet te vergelijken' : 'geen vergelijking bij Alles' }));
 }
 
-// The filter row: the periods (with month, a month picker first), and the
-// games as chips, with all for a chip of every game. link(patch) is the
-// fragment of the state with patch.
-export function filters(ctx, { month = false, all = true } = {}) {
+// The filter row: the periods (with month, a month picker first; none
+// without period), and the games as chips, with all for a chip of every
+// game. link(patch) is the fragment of the state with patch.
+export function filters(ctx, { month = false, all = true, period = true } = {}) {
   const { state, link, games, hue } = ctx;
-  const kind = periodKind(state.p || ctx.period);
+  const kind = period ? periodKind(state.p || ctx.period) : '';
   const p = state.p || ctx.period;
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Periode' },
+  const seg = period ? h('div', { class: 'seg', role: 'group', 'aria-label': 'Periode' },
     month ? h('a', { href: link({ p: /^\d{4}-\d{2}$/.test(p) ? p : thisMonth() }), text: 'Maand', 'aria-current': kind === 'maand' ? 'true' : null }) : null,
     PERIODS.map(([k, label]) => h('a', {
       href: k === 'aangepast' ? link({ p: spanDays(p).join('..') }) : link({ p: k }), text: label,
       'aria-current': kind === k ? 'true' : null,
-    })));
+    }))) : null;
   const row = h('div', { class: 'filters' }, seg);
   if (kind === 'maand') {
     const next = monthStep(p, 1), last = next > thisMonth();

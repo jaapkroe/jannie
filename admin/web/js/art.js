@@ -91,7 +91,7 @@ export function heroArt() {
 
 // The screens' heads, 64 × 64: a pastel tile each, with Statistieken's
 // bars in the games' hues, the Klassement's podium and star, the list of
-// Partijen, Feedback's speech bubbles.
+// Partijen, Feedback's speech bubbles, the flag of Meldingen.
 export function headArt(screen) {
   const tile = cls => s('rect', { width: 64, height: 64, rx: 18, class: cls });
   const paper = (x, y, w, hh, r = 4) => s('rect', { x, y, width: w, height: hh, rx: r, class: 'a-paper' });
@@ -116,6 +116,11 @@ export function headArt(screen) {
       s('path', { d: 'M14 12h28a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H27l-7 6v-6h-6a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6z', class: 'a-paper' }),
       s('path', { d: 'M15 21h24M15 28h15', class: 'a-pline' }),
       s('path', { d: 'M38 34h12a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5h-1v5l-5-5h-6a5 5 0 0 1-5-5v-5a5 5 0 0 1 5-5z', class: 'a-lilac-i' })),
+    meldingen: () => g({}, tile('a-rose'),
+      s('rect', { x: 16, y: 11, width: 4.5, height: 43, rx: 2.25, class: 'a-rose-i' }),
+      s('path', { d: 'M20.5 14c7-4 12 3 19 0s9 0 9 0v19s-2-3-9 0-12-4-19 0z', class: 'a-paper' }),
+      s('path', { d: 'M27 22h14M27 28h9', class: 'a-pline' }),
+      sparkle(52, 46, 4), sparkle(10, 20, 3)),
   }[screen];
   return box(64, 64, 'art', draw ? draw() : null);
 }

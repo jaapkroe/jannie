@@ -116,7 +116,14 @@ server run from source has none either.
 ### ADMIN_AUTH and ADMIN_EXCLUDE
 
 Two more settings of `local.mk` belong to the admin, the hash of its token
-and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)).
+and the owner's own names ([admin.md, "Deployment"](admin.md#deployment)),
+and two more name the podman secrets of its notifications, `ADMIN_NTFY_URL`
+and `ADMIN_NTFY_TOKEN` ([admin.md, "Notifications"](admin.md#notifications)):
+
+```make
+ADMIN_NTFY_URL = yannie-ntfy-url
+ADMIN_NTFY_TOKEN = yannie-ntfy-token
+```
 
 ### The source link
 
@@ -407,6 +414,9 @@ expects the proxy to:
 - **Not add security headers**: they come from the pod, HSTS included, and
   the proxy passes them through. With HSTS switched on in the proxy too,
   browsers get it twice.
+- **Keep its access log for at most 12 months**: the address, the time,
+  the page and the browser of each request, as the privacy pages of
+  klaverjas and toepen say.
 - **Allow the request rate of a page load**: a page load is at most 17
   requests (`index.html` and what it links, all within a second or two),
   and the websocket counts once, however long the game lasts
@@ -695,9 +705,10 @@ wherever they are with a code or a link. What that exposes:
   loopback only, behind a host of the proxy with an access list, and asks
   its own token on every request, since an access list keeps out neither
   a local user nor a device on a network it admits. It mounts every
-  game's log read-only and writes nothing; names and addresses never go
-  in its URLs, which the proxy logs
-  ([admin.md, "Protection"](admin.md#protection)).
+  game's volume and writes there only the ban file; names and addresses
+  never go in its URLs, which the proxy logs
+  ([admin.md, "Protection"](admin.md#protection)). Its one way out is to
+  the owner's ntfy server, with a token from a podman secret.
 
 ## The game log
 
@@ -757,21 +768,26 @@ game.
 line as `key:` and its 32 hex digits, or an address or range; `#` starts a
 comment. A key is the way: an address bans everyone behind it, a club's
 wifi or a mobile carrier's shared address. In the game log the key is the
-`key` of a report's `of`. The file belongs to the server's user in the volume, so write it with
-`podman unshare`:
+`key` of a report's `of`.
+
+The admin writes it: a ban its rule makes of the reports, within seconds
+of the report, and *Weren* and *Opheffen* on its page *Meldingen*
+([admin.md, "Bans"](admin.md#bans)). Lift a ban there: a line of the
+rule's taken out by hand comes back at the admin's next look. An address
+or range is written by hand. The file belongs to the server's user in the
+volume, so write it with `podman unshare`:
 
 ```sh
 dir=$(podman volume inspect toepen-games --format '{{.Mountpoint}}')
-echo 'key:0123456789abcdef0123456789abcdef  # Kees, report of 9 december' | podman unshare tee -a "$dir/bans.txt"
+echo '198.51.100.0/24  # een netwerk vol nepspelers' | podman unshare tee -a "$dir/bans.txt"
 journalctl --user -u toepen-server -n 5            # "bans read", with the count
 ```
 
 The server sees the change within 10 seconds, without a restart: a banned
 key can no longer create or join a table, a banned address no longer
 connects. Someone at a table already plays on until they reconnect.
-Removing the line (`podman unshare` and an editor) lifts the ban the same
-way. Each game has its own file: a ban in `toepen-games` does not keep
-anyone from klaverjas.
+Removing a line lifts its ban the same way. Each game has its own file: a
+ban in `toepen-games` does not keep anyone from klaverjas.
 
 ## Troubleshooting
 

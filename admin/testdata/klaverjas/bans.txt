@@ -1,0 +1,5 @@
+# Synthetic: the bans of admin/testdata's klaverjas, as the admin writes them, and two by hand.
+key:e1b5d38a2f9c04e76b3a1d8f5c20e94b  # Zeurpiet, met de hand
+203.0.113.0/24  # een netwerk vol nepspelers
+key:7d2a4c91e05b38f6a1d94c27e8b05f13  # automatisch 2026-11-20T20:13:40Z: Dirk, gemeld door Piet en Anna
+# opgeheven key:9c4e27d1b80a53f6e2d17c94a05b8e3d 2026-11-22T09:30:00Z: met de hand 2026-11-21T21:00:00Z: Bram

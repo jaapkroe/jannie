@@ -20,6 +20,8 @@ FROM scratch
 ARG GIT_SHA=dev
 LABEL org.opencontainers.image.title="jannie admin" org.opencontainers.image.revision="${GIT_SHA}"
 COPY --from=build /out/admin /admin
+# The roots its notifications need to reach the ntfy server over https.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/admin"]

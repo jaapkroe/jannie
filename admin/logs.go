@@ -134,14 +134,23 @@ func eachLine(r io.Reader, fn func([]byte)) error {
 }
 
 // player is a seat in the match and seat records: a person by name,
-// address and device (the User-Agent), or a bot by persona and level.
+// address, device (the User-Agent) and the device's key, or a bot by
+// persona and level.
 type player struct {
 	Seat   int    `json:"seat"`
 	Name   string `json:"name"`
 	IP     string `json:"ip,omitempty"`
 	Device string `json:"device,omitempty"`
+	Key    string `json:"key,omitempty"`
 	Bot    string `json:"bot,omitempty"`
 	Level  string `json:"level,omitempty"`
+}
+
+// chatLine is a line of a report: the last lines the person reported
+// typed, with their time.
+type chatLine struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
 }
 
 // record is what the admin reads of a line: the start every record has,
@@ -167,6 +176,8 @@ type record struct {
 	On      bool           `json:"on"`
 	By      *player        `json:"by"`
 	Of      *player        `json:"of"`
+	Left    bool           `json:"left"`
+	Lines   []chatLine     `json:"lines"`
 }
 
 // noted are the records the Feedback screen lists: what a player wrote,
