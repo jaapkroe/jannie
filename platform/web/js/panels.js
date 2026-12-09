@@ -1,11 +1,12 @@
 // Overlays and side panels every game shares: the modal stack, the back
 // button, settings, the bot picker, the menu, info popovers, feedback,
-// chat and the side column with its tabs (chat, the game's manual). A
+// chat and the side column with its tabs (chat, the game's manual), and
+// the way to the player sheet (safety.js, loaded at the first tap). A
 // game's own overlays (score sheet, summary, game over, rules) are in its
 // own modules; useGame gives this module the game's tools, menu items and
 // texts (its game.js).
 import { sound } from './sound.js';
-import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify, aloneWithBots, siteURL } from './util.js';
+import { app, h, $$, icon, prefs, savePrefs, store, toast, dur, avatar, suitify, aloneWithBots, siteURL, shownName } from './util.js';
 
 let game = {}; // the game of this site (game.js), from useGame at boot
 export function useGame(g) { game = g; }
@@ -221,6 +222,10 @@ function openMenu() {
   const m = openModal({
     id: 'menu', cls: 'm-menu', label: 'Menu', body: [
       ...(game.menu?.(item) || []), // the game's own: score sheet, rules…
+      // At a table with another person (one who left counts: they can
+      // still be reported): who sits there, each a tap from the player
+      // sheet (docs/frontend.md#the-player-sheet).
+      s && s.players.some((p, seat) => seat !== s.you && p && !p.bot) ? item('users', 'Spelers aan tafel', openPeople) : null,
       item('settings', 'Instellingen', openSettings),
       // Calling and hanging up are in the top bar; the microphone and the
       // camera too, but for a narrow bar: there they are switched here.
@@ -359,17 +364,9 @@ function openSettings() {
       h('h3', { text: 'Bellen' }),
       toggleRow('Bellen voorstellen', 'Bij een spel met andere spelers vragen of je meebelt, als je niet automatisch meebelt', store.json('call', {}).ask !== false,
         on => store.setJSON('call', { ...store.json('call', {}), ask: on })),
-      toggleRow('Automatisch meebellen', 'Bij een spel met andere spelers zit je meteen in het gesprek', !!store.json('call', {}).auto,
+      toggleRow('Automatisch meebellen', 'Bij een spel met andere spelers zit je meteen in het gesprek. Wie erbij komt, hoort en ziet jou na één tik.', !!store.json('call', {}).auto,
         on => store.setJSON('call', { ...store.json('call', {}), auto: on }))) : null,
-    app.chat ? h('section', { class: 'set-group' },
-      h('h3', { text: 'Chat' }),
-      // One switch, kept per kind of table: at a practice table it is the
-      // practice tables', anywhere else the ordinary tables'.
-      practice()
-        ? toggleRow('Chat van AI-spelers', 'Wat AI-spelers zeggen aan een oefentafel. De uitleg van een les blijft.', prefs.botChatPractice,
-          on => { prefs.botChatPractice = on; savePrefs(); chatRefresh(); })
-        : toggleRow('Chat van AI-spelers', 'Wat AI-spelers zeggen aan tafel. Aan een oefentafel stel je dit apart in.', prefs.botChat,
-          on => { prefs.botChat = on; savePrefs(); chatRefresh(); })) : null,
+    app.chat ? h('section', { class: 'set-group' }, h('h3', { text: 'Chat' }), botChatRow()) : null,
     h('section', { class: 'set-group' },
       h('h3', { text: 'Weergave' }),
       game.ruleTips ? toggleRow('Uitleg van de regels', game.ruleTips, prefs.ruleTips, on => { prefs.ruleTips = on; savePrefs(); redraw(); }) : null,
@@ -393,6 +390,17 @@ function openSettings() {
       h('button', { class: 'btn btn-danger btn-block', type: 'button', onclick: () => { m.close(true); confirmLeave(); } }, icon('leave'), 'Spel verlaten')));
   }
   const m = openModal({ id: 'settings', title: 'Instellingen', cls: 'm-settings', body });
+}
+
+// The switch Chat van AI-spelers (docs/frontend.md#chat), of Instellingen
+// and the sheet of an AI player: one switch, kept per kind of table, at a
+// practice table the practice tables', anywhere else the ordinary tables'.
+export function botChatRow() {
+  return practice()
+    ? toggleRow('Chat van AI-spelers', 'Wat AI-spelers zeggen aan een oefentafel. De uitleg van een les blijft.', prefs.botChatPractice,
+      on => { prefs.botChatPractice = on; savePrefs(); chatRefresh(); })
+    : toggleRow('Chat van AI-spelers', 'Wat AI-spelers zeggen aan tafel. Aan een oefentafel stel je dit apart in.', prefs.botChat,
+      on => { prefs.botChat = on; savePrefs(); chatRefresh(); });
 }
 
 // The tempo (docs/frontend.md#settings): the device's for the tables it
@@ -722,14 +730,82 @@ const practice = (s = app.s) => !!s && (!!s.training || !!game.practice?.(s));
 // for this kind of table (kj.prefs why, whyPractice).
 export const whyOn = (s = app.s) => !!game.why && !app.locked?.('why') && aloneWithBots(s) && !!(practice(s) ? prefs.whyPractice : prefs.why);
 
-// Whether chat line m shows: none on a page without chat, what an AI
-// player says (not a lesson's coach line) only while the device has AI chat
-// on for this kind of table (kj.prefs botChat, botChatPractice;
-// docs/frontend.md#chat).
+// Whether chat line m shows: none on a page without chat, none of a person
+// this page's player blocked, what an AI player says (not a lesson's coach
+// line) only while the device has AI chat on for this kind of table
+// (kj.prefs botChat, botChatPractice; docs/frontend.md#chat).
 export function chatShown(m) {
-  if (!app.chat) return false;
+  if (!app.chat || blockedLine(m)) return false;
   if (!m.bot || m.coach || m.sys) return true;
   return practice() ? !!prefs.botChatPractice : !!prefs.botChat;
+}
+
+// The persons (players[i].person) this page's player blocked with
+// Blokkeren or Melden (safety.js), until Opheffen: their lines hide at once,
+// before the server's state says so, and stay hidden once they left
+// (docs/frontend.md#blocking).
+export const blocking = new Set();
+// The person who wrote a line: who sat at its seat when it came, or when
+// the first state came after a chat log.
+const authors = new WeakMap();
+
+function tagAuthor(m) {
+  if (m.sys || m.bot || m.seat < 0 || authors.has(m)) return;
+  const n = app.s?.players[m.seat]?.person;
+  if (n) authors.set(m, n);
+}
+
+// Whether person n is blocked: here (mine), or in state s (blocked).
+export const blockedPerson = (n, s = app.s, mine = blocking) => !!n && (mine.has(n) || !!s?.players.some(p => p?.blocked && p.person === n));
+const blockedLine = m => blockedPerson(authors.get(m));
+
+// The player sheet (safety.js, loaded at the first tap), for the player at
+// seat, or for the writer of chat line m who may have left the table since.
+const loadSafety = () => import('./safety.js');
+export function openPlayer(seat, m = null) {
+  sound.play('click');
+  loadSafety().then(x => x.openPlayer(seat, m && { name: m.name, person: authors.get(m), bot: !!m.bot }), notLoaded);
+}
+function openPeople() {
+  sound.play('click');
+  loadSafety().then(x => x.openPeople(), notLoaded);
+}
+const notLoaded = () => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' });
+// The server took a report (`reported`).
+export const onReported = () => loadSafety().then(x => x.onReported()).catch(() => {});
+
+// Ends the speech bubble at seat (the game's table.hush), of a person just
+// blocked.
+export const hush = seat => game.table?.hush?.(seat);
+
+// A seat on the table or in the lobby that opens the player sheet: a
+// button for screen readers ("Kees, opties"), while a person sits there or
+// an AI player whose chat can be switched (not in an app without chat).
+// The game calls it with every render; the listeners go on once.
+export function seatTap(el, s, seat) {
+  const p = s.players[seat];
+  const on = !!p && seat !== s.you && (!p.bot || app.chat);
+  if (!('tap' in el.dataset)) {
+    const go = () => { if (el.dataset.tap) openPlayer(Number(el.dataset.tap)); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && el.dataset.tap) {
+        e.preventDefault();
+        go();
+      }
+    });
+  }
+  el.dataset.tap = on ? String(seat) : '';
+  el.classList.toggle('tappable', on);
+  if (on) {
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    el.setAttribute('aria-label', `${shownName(p)}, opties`);
+  } else {
+    el.removeAttribute('role');
+    el.removeAttribute('tabindex');
+    el.removeAttribute('aria-label');
+  }
 }
 
 function msgEl(m) {
@@ -737,13 +813,17 @@ function msgEl(m) {
   const sys = m.sys || m.seat < 0;
   const mine = s && m.seat === s.you && !sys;
   const team = s && !sys && m.seat >= 0 ? game.chatCls?.(s, m.seat) || '' : ''; // a side's colour, where the game has sides
+  const name = m.name || 'Speler';
+  // Another's name opens the player sheet (also of one who left since).
   return h('div', { class: 'msg' + (sys ? ' sys' : '') + (mine ? ' mine' : '') + (m.bot ? ' bot' : '') + (m.coach ? ' coach-msg' : '') },
-    sys ? null : h('span', { class: 'msg-name ' + team, text: m.name || 'Speler' }),
+    sys ? null : mine ? h('span', { class: 'msg-name ' + team, text: name })
+      : h('button', { class: 'msg-name ' + team, type: 'button', text: name, 'aria-label': `${name}, opties`, onclick: () => openPlayer(m.seat, m) }),
     h('span', { class: 'msg-text' }, suitify(m.text)));
 }
 
 export function chatAdd(m, live = true) {
   const atEnd = C.list.scrollHeight - C.list.scrollTop - C.list.clientHeight < 40;
+  tagAuthor(m);
   log.push(m);
   if (log.length > 120) log.shift();
   // A line of an AI player with AI chat off stays in the log, unseen: it
@@ -765,6 +845,7 @@ export function chatAdd(m, live = true) {
 
 export function chatSet(msgs) {
   log = [...(msgs || [])];
+  for (const m of log) tagAuthor(m);
   C.list.replaceChildren(...log.filter(chatShown).map(msgEl));
   C.list.scrollTop = C.list.scrollHeight;
 }
@@ -774,8 +855,20 @@ export function chatRefresh() {
   chatSet(log);
 }
 
+// With each state the page shows: once it blocks or no longer blocks
+// someone (players[i].blocked), their lines hide or show.
+let blockedKey = '';
+export function chatBlocked(s) {
+  const key = s.players.flatMap(p => (p?.blocked ? [p.person] : [])).join();
+  if (key === blockedKey) return;
+  blockedKey = key;
+  chatRefresh();
+}
+
 export function chatReset() {
   log = [];
+  blocking.clear(); // a person is the room's
+  blockedKey = '';
   C.list.replaceChildren();
   clearUnread();
   setChat(false);

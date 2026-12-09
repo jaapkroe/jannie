@@ -5,7 +5,7 @@
 // (klaverjas: Oefenen), the help button, the texts that name the game, and
 // how the lobby places its seats.
 import { sound } from './sound.js';
-import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, countWord, copyText, DEFAULT_NAME, versionText, supportURL, siteURL, shareSheet } from './util.js';
+import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, shownName, countWord, copyText, DEFAULT_NAME, versionText, supportURL, siteURL, shareSheet } from './util.js';
 import * as panels from './panels.js';
 
 const E = {};
@@ -433,22 +433,27 @@ function codeHint(s, host, free, bots) {
 // what a free one says come from the game (game.lobby.slot: klaverjas has
 // partners, toepen only opponents), and the name of the place where the
 // game's picture has one (wind: klaverjas's Zuid, West, Noord and Oost).
+// Another person's seat opens their sheet (Blokkeren, Melden), as an AI
+// player's does for whoever cannot swap it (panels.openPlayer).
 function renderLobbySeat(s, seat, host) {
   const { el, cls, role: theirs, free, wind } = game.lobby.slot(s, seat);
   const place = () => (wind ? h('span', { class: 'ls-wind', text: wind }) : null);
   const p = s.players[seat];
   const me = seat === s.you;
   el.hidden = false;
-  el.className = `lseat ${cls}` + (p ? '' : ' empty') + (me ? ' me' : '') + (p?.bot ? ' bot' : '');
+  el.className = `lseat ${cls}` + (p ? '' : ' empty') + (me ? ' me' : '') + (p?.bot ? ' bot' : '') + (p?.blocked ? ' blocked' : '');
   const role = me ? 'jij' : theirs;
   const tag = [p && !p.bot && !p.connected ? 'weg' : role, seat === s.host ? 'host' : ''].filter(Boolean).join(' · ');
   const kids = [];
   if (p) {
+    const swap = host && p.bot;
+    const sheet = !me && !swap && (!p.bot || app.chat);
     kids.push(h('button', {
-      class: 'ls-main', type: 'button', disabled: !(host && p.bot),
-      title: host && p.bot ? 'Tik om een andere AI-speler te kiezen' : p.name,
-      onclick: host && p.bot ? () => panels.openBotPicker(seat, s) : null,
-    }, place(), E.lbAv[seat] = avatar(p), playerName(p.name, { cls: 'ls-name' }), h('span', { class: 'ls-tag', text: tag })));
+      class: 'ls-main', type: 'button', disabled: !swap && !sheet,
+      title: swap ? 'Tik om een andere AI-speler te kiezen' : shownName(p),
+      'aria-label': sheet ? `${shownName(p)}, opties` : null,
+      onclick: swap ? () => panels.openBotPicker(seat, s) : sheet ? () => panels.openPlayer(seat) : null,
+    }, place(), E.lbAv[seat] = avatar(p), playerName(shownName(p), { cls: 'ls-name' }), h('span', { class: 'ls-tag', text: tag })));
     if (host && p.bot) kids.push(h('button', { class: 'ls-x', type: 'button', title: 'AI-speler weghalen', 'aria-label': `${p.name} weghalen`, onclick: () => { sound.play('click'); app.send({ t: 'unbot', seat }); } }, icon('close')));
   } else {
     kids.push(h('button', {

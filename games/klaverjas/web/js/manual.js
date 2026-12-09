@@ -96,6 +96,7 @@ export const CONTENT = {
         'Jouw kaarten liggen onderaan als een waaier. Je **maat** zit tegenover je, de tegenstanders links en rechts. Met z’n drieën zitten de twee anderen links en rechts; met z’n tweeën liggen jouw stapeltjes onderaan en die van de ander bovenaan.',
         'Er wordt met de klok mee gespeeld: na jou is links aan de beurt.',
         'Wie aan de beurt is, licht op. Het fiche met de **G** staat bij de gever.',
+        'Tik op het gezicht of de naam van een andere speler, of op een naam in de chat, om die speler te **blokkeren** of te **melden**. Wie je blokkeert, zie je niet meer in de chat, jullie bellen niet meer met elkaar en op die plaats staat “Geblokkeerd”. **Opheffen** gaat op dezelfde manier. Op een smalle telefoon staat onder ⋯ (Meer) ook **Spelers aan tafel**: wie er aan tafel zit, elk met dezelfde keuzes.',
         'De terugknop van je telefoon of browser sluit eerst wat er openstaat, zoals het scorebord of de chat. Aan tafel vraagt hij of je het spel wilt verlaten.',
       ],
     },
@@ -128,7 +129,7 @@ export const CONTENT = {
         ['Chat', 'Kletsen met de tafel. Met de snelle reacties (👍 😂 😱 😭 Mooi! Nat! Goed gespeeld!) ben je in één tik klaar. Schrijft een andere speler iets, dan staat er een bolletje met het aantal nieuwe berichten op de knop. De AI-spelers praten ook terug. Dat zet je uit bij Instellingen, met **Chat van AI-spelers**. Bij Oefenen staat het uit tot je het daar aanzet; de uitleg van Juf Jannie staat altijd in de chat.', 'chat'],
         ['Handleiding', 'Deze uitleg, ook midden in een potje. Op een breed scherm staat hij naast de tafel, op een tabblad naast de chat. Met de knoppen naast die tabbladen maak je de kolom groter of sluit je hem; de knop Chat of Handleiding haalt hem terug.', 'help'],
         ['Instellingen', 'Geluidseffecten aan of uit en het volume, **Bellen voorstellen** en **Automatisch meebellen**, **Chat van AI-spelers**, vierkleurenspel (klaveren groen, ruiten blauw), **Eén tik** (standaard) of **Twee tikken** om een kaart te spelen, het **Tempo** (**Rustig**, **Normaal** of **Snel**: hoe vlot de AI-spelers spelen en hoe lang een slag blijft liggen; ook midden in een spel, en dan voor de hele tafel), **Uitleg van de regels** (de regel die boven je kaarten staat als je aan de beurt bent), minder animaties en je naam.', 'settings'],
-        ['Meer', 'Alleen op een smalle telefoon. Achter deze knop zitten het scorebord, de handleiding, de instellingen, tijdens een gesprek je microfoon en camera, en **Spel verlaten**. De knop voor de laatste slag staat dan naast je kaarten.', 'menu'],
+        ['Meer', 'Alleen op een smalle telefoon. Achter deze knop zitten het scorebord, de handleiding, met anderen aan tafel **Spelers aan tafel**, de instellingen, tijdens een gesprek je microfoon en camera, en **Spel verlaten**. De knop voor de laatste slag staat dan naast je kaarten.', 'menu'],
       ],
       chips: true,
     },
@@ -136,7 +137,8 @@ export const CONTENT = {
 
     { h: 'Bellen' },
     { p: 'Speel je met anderen, dan vraagt het spel bij de start of je meebelt: met je microfoon, en met je camera als je wilt. Je browser vraagt daarna om toestemming. Bel je niet meteen mee, dan kan het later met de knop Bellen. In het gesprek hoor en zie je wie de microfoon of camera aanheeft, ook als die van jou uitstaan.' },
-    { p: 'De eerste keer dat je meebelt, kun je ook **Automatisch meebellen** aanzetten. Dan zit je voortaan bij een spel met anderen meteen in het gesprek, al bij Klaarzetten, met je microfoon en camera zoals de vorige keer.' },
+    { p: 'De eerste keer dat je meebelt, kun je ook **Automatisch meebellen** aanzetten. Dan zit je voortaan bij een spel met anderen meteen in het gesprek, al bij Klaarzetten, met je microfoon en camera zoals de vorige keer. Wie erbij komt, hoort en ziet jou na één tik.' },
+    { p: 'Je microfoon en camera gaan alleen naar wie je koos: wie er aan tafel zat toen je op [Meebellen] tikte. Komt er later iemand in het gesprek, dan staat er bovenin bijvoorbeeld “Ellen belt mee en hoort en ziet jou nog niet.” Met [Bel ook met Ellen] hoort en ziet Ellen jou ook; [Niet nu] laat het zo. Zit je er door Automatisch meebellen in, dan hoort en ziet nog niemand jou tot je op [Laat je horen en zien] tikt.' },
     {
       dl: [
         ['Bellen', 'Meebellen met wie er aan tafel zit. De knop staat bovenin, vóór de andere knoppen, zodra er iemand anders aan tafel zit, en bij Klaarzetten onder de tafel.', 'phone'],
@@ -150,6 +152,7 @@ export const CONTENT = {
       ul: [
         'In het gesprek staan Microfoon, Camera en Ophangen bovenin, op de plaats van Bellen. Op een smalle telefoon staat daar alleen Ophangen: je microfoon en camera zet je dan aan of uit onder ⋯ (Meer).',
         'Staat bij iemand in het gesprek de microfoon uit, dan staat er een doorgestreept microfoontje in de cirkel op die plaats aan tafel.',
+        'Tik op de naam van iemand in het gesprek om **Beeld van** of **Geluid van** die speler uit te zetten. Dat geldt alleen op jouw toestel, zolang je aan deze tafel zit; de ander merkt er niets van.',
         'Of je microfoon en camera aanstonden, wordt onthouden voor het volgende spel. Krijgt het spel geen toegang tot je microfoon of camera, dan staat die de volgende keer uit. Wil je het niet meer gevraagd krijgen, zet dan **Bellen voorstellen** uit bij Instellingen. Daar zet je ook **Automatisch meebellen** aan of uit.',
       ],
     },

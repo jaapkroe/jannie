@@ -4,7 +4,9 @@
 // and passes the session descriptions on (`call`, `rtc`,
 // docs/protocol.md#client--server). Loaded once another person sits at the
 // table. In the call one hears and sees the others at once; one's own
-// microphone and camera are switched on apart from that.
+// microphone and camera are switched on apart from that, and go only to
+// the people one chose to call with: someone who comes into the call later
+// gets them after one tap (docs/frontend.md#calling).
 import { sound } from './sound.js';
 import { app, h, icon, store, toast } from './util.js';
 import * as panels from './panels.js';
@@ -43,16 +45,29 @@ let micOn = false;   // what the others get
 let camOn = false;
 let asked = '';      // the room we were in the call in, or it was proposed in: not again there
 let unlocking = false;
-const peers = new Map(); // session id → {id, seat, offerer, pc, audio, video, el, mic, cam, live, up, failed, tries, timer}
+const peers = new Map(); // session id → {id, seat, person, offerer, pc, audio, video, el, mic, cam, live, up, failed, tries, timer}
 const seen = new Set();  // sessions told as "belt mee"
 const rings = new Set(); // elements that show a seat: its video, or the call's mark
 const docks = new Set(); // elements that hold the call buttons
+// Per person at the table (players[i].person), for the room: who gets our
+// microphone and camera (confirmed), whose newcomer line was put off with
+// Niet nu (later), and whose picture and sound this device leaves out
+// (unseen, unheard). A reconnect keeps a person, and so these.
+const confirmed = new Set();
+const later = new Set();
+const unseen = new Set();
+const unheard = new Set();
+let autoIn = false; // in the call by Automatisch meebellen, nobody confirmed since
 // A tap counts once the finger lifts: Safari does not take a touch's
 // pointerdown for a gesture, and refuses to play from it (as sound.js).
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 const box = h('div', { class: 'call-media', hidden: true });
 const self = h('video', { class: 'call-video self', autoplay: true, muted: true, playsInline: true });
-document.body.append(box);
+// The line about the people in the call who do not hear and see us yet
+// (newcomers): at the table under the top bar, in the lobby under its call
+// buttons.
+const line = h('div', { class: 'call-line', role: 'status', hidden: true });
+document.body.append(box, line);
 
 // The others' sound and pictures play in elements made here, one pair for
 // each other seat, and started without anything in them at the first taps
@@ -128,7 +143,10 @@ export const possible = () => !!me || others().length > 0;
 export function state(next) {
   const prev = s;
   s = next;
-  if (prev?.code !== next.code) seen.clear();
+  if (prev?.code !== next.code) {
+    seen.clear();
+    forget();
+  }
   for (const [seat, p] of next.players.entries()) {
     const id = p?.call?.id;
     if (!id || seat === next.you || seen.has(id)) continue;
@@ -139,6 +157,12 @@ export function state(next) {
   reconcile();
   arrive();
   refresh();
+}
+
+// What was settled per person goes with the room.
+function forget() {
+  for (const set of [confirmed, later, unseen, unheard]) set.clear();
+  autoIn = false;
 }
 
 // A (re)join of the room: a call goes on with a session of its own, as the
@@ -157,30 +181,64 @@ function reconcile() {
   const want = new Map();
   if (live) {
     s.players.forEach((p, seat) => {
-      if (seat !== s.you && p?.call && p.connected) want.set(p.call.id, { seat, ...p.call });
+      if (seat !== s.you && p?.call && p.connected) want.set(p.call.id, { seat, person: p.person, ...p.call });
     });
   }
   for (const [id, p] of [...peers]) if (!want.has(id)) closePeer(p);
   for (const [id, c] of want) {
-    const p = peers.get(id) || addPeer(id, c.seat);
+    const p = peers.get(id) || addPeer(id, c.seat, c.person);
     p.seat = c.seat;
+    p.person = c.person;
     p.mic = c.mic;
     p.cam = c.cam;
+    p.audio.muted = unheard.has(p.person);
   }
+}
+
+// Whether the peer gets our microphone and camera: a person we confirmed,
+// or anyone from a server that names no persons (as before the rule).
+const confirmedPeer = p => p.person == null || confirmed.has(p.person);
+
+// The people in the call of state st who do not get our microphone and
+// camera yet, and whose line was not put off with Niet nu: [{person, name}]
+// (docs/frontend.md#calling). A server that names no persons has none.
+export function waiting(st, ok = confirmed, put = later) {
+  if (!st) return [];
+  return st.players.flatMap((p, seat) => (seat !== st.you && p?.call && p.connected && p.person != null && !ok.has(p.person) && !put.has(p.person)
+    ? [{ person: p.person, name: p.name }] : []));
+}
+
+// The newcomer line for those waiting (names) and its answer: after
+// Automatisch meebellen with nobody confirmed (auto) for everyone, else
+// the newcomers by name.
+export function lineText(names, auto) {
+  if (auto) return { text: 'Je belt mee. De anderen horen en zien jou nog niet.', go: 'Laat je horen en zien' };
+  if (names.length === 1) return { text: `${names[0]} belt mee en hoort en ziet jou nog niet.`, go: `Bel ook met ${names[0]}` };
+  return { text: `${listNames(names)} bellen mee en horen en zien jou nog niet.`, go: 'Bel ook met hen' };
+}
+
+// Our microphone and camera to these persons from now on.
+function confirm(persons) {
+  for (const n of persons) if (n != null) confirmed.add(n);
+  if (confirmed.size) autoIn = false;
+  attachAll();
+  refresh();
 }
 
 // At a table with other people, once per room. With Automatisch meebellen
 // in the call by ourselves, already in the lobby, with the microphone and
-// camera as last chosen; never chosen yet, the sheet asks for them, while
-// we already hear and see the others. Without it the call is proposed at
-// the start of a game (Bellen voorstellen). Neither after we were in the
-// call in this room: hung up, we stay out.
+// camera as last chosen, which go to nobody until a tap; never chosen yet,
+// the sheet asks for them, while we already hear and see the others.
+// Without it the call is proposed at the start of a game (Bellen
+// voorstellen). Neither after we were in the call in this room: hung up,
+// we stay out.
 function arrive() {
   if (me || !s || s.training || asked === s.code || !others().length) return;
   const p = prefs();
   if (p.auto) {
     asked = s.code;
     join(!!p.mic, !!p.cam);
+    autoIn = true; // listening and watching: nobody hears or sees us before a tap
     if (p.mic === undefined && p.cam === undefined && devices()) openSheet();
   } else if (s.phase !== 'lobby') {
     asked = s.code;
@@ -232,6 +290,7 @@ export function leave() {
   hangup(false);
   s = null;
   asked = '';
+  forget();
   refresh();
 }
 
@@ -381,14 +440,14 @@ function stopTracks({ mic: m, cam: c }) {
 
 // ---------- connections ----------
 
-function addPeer(id, seat) {
+function addPeer(id, seat, person) {
   let e = pool.find(x => !x.peer);
   if (!e) { // not at a table of four
     pool.push(e = pair());
     for (const type of GESTURES) addEventListener(type, prime, true);
   }
   const p = {
-    id, seat, offerer: me.id < id, pc: null, mic: false, cam: false, live: false, up: false, failed: false, tries: 0, timer: 0,
+    id, seat, person, offerer: me.id < id, pc: null, mic: false, cam: false, live: false, up: false, failed: false, tries: 0, timer: 0,
     audio: e.audio, video: e.video, el: e,
   };
   e.peer = p;
@@ -403,6 +462,7 @@ function closePeer(p) {
   p.pc?.close();
   p.pc = null;
   p.audio.srcObject = null;
+  p.audio.muted = false;
   p.video.srcObject = null;
   p.video.remove(); // out of its ring; the pair stays for the next one
   p.el.peer = null;
@@ -560,11 +620,14 @@ function onTrack(p, track) {
 }
 
 // Our tracks on a connection: the microphone and the camera while they are
-// on. Muted, the microphone is taken off too: no packets of silence.
+// on, to a person we confirmed. Muted, the microphone is taken off too: no
+// packets of silence. The transceivers stay, so a confirmation needs no new
+// offer.
 function attach(p) {
+  const to = confirmedPeer(p);
   for (const t of p.pc?.getTransceivers() || []) {
     const kind = t.receiver.track?.kind;
-    const track = kind === 'audio' ? (micOn ? mic : null) : kind === 'video' ? cam : null;
+    const track = !to ? null : kind === 'audio' ? (micOn ? mic : null) : kind === 'video' ? cam : null;
     if (t.sender.track !== track) t.sender.replaceTrack(track).catch(() => {});
   }
 }
@@ -621,16 +684,41 @@ function unlockMedia() {
 // ---------- on screen ----------
 
 // The video a seat holds, and whether it shows: ours while the camera is
-// on; another's while theirs is on, shown once pictures arrive. Until then
+// on; another's while theirs is on, shown once pictures arrive, unless
+// this device leaves that person's picture out (Beeld van …). Until then
 // it waits in the ring, out of sight: Safari plays a video in the page,
 // not one outside it.
 function videoFor(seat) {
   if (!s) return {};
   if (seat === s.you) return me && camOn ? { v: self, on: true } : {};
   for (const p of peers.values()) {
-    if (p.seat === seat && p.cam && p.up && p.video.srcObject) return { v: p.video, on: p.live };
+    if (p.seat === seat && p.cam && p.up && p.video.srcObject && !unseen.has(p.person)) return { v: p.video, on: p.live };
   }
   return {};
+}
+
+// The player sheet's switches (safety.js): whether this device shows the
+// picture of a person and plays their sound, and the switches themselves.
+// The other is not told; the stream still comes.
+export const seesPerson = person => !unseen.has(person);
+export const hearsPerson = person => !unheard.has(person);
+export function showPerson(person, on) {
+  if (on) unseen.delete(person);
+  else unseen.add(person);
+  refresh();
+}
+export function hearPerson(person, on) {
+  if (on) unheard.delete(person);
+  else unheard.add(person);
+  for (const p of peers.values()) if (p.person === person) p.audio.muted = !on;
+}
+
+// Our own microphone and camera, for the sheet of oneself: whether each
+// is on and its switch, while in the call on a device that has them; null
+// else.
+export function own() {
+  if (!me || !devices()) return null;
+  return { mic: micOn, cam: camOn, setMic: on => setDevices({ mic: on }), setCam: on => setDevices({ cam: on }) };
 }
 
 // Makes el (a seat's ring, a lobby avatar) show seat in the call: its
@@ -672,11 +760,15 @@ function paint(el) {
   tag.replaceChildren(icon(lost ? 'noLink' : 'micOff'));
 }
 
-// Registers el as a place for the call buttons.
+// Registers el as a place for the call buttons. Called with every render
+// of the table and the lobby, which also moves the newcomer line to the
+// screen in view.
 export function dock(el) {
-  if (docks.has(el)) return;
-  docks.add(el);
-  paintDock(el);
+  if (!docks.has(el)) {
+    docks.add(el);
+    paintDock(el);
+  }
+  paintLine();
 }
 
 // The menu's items for the microphone and the camera, in the call on a
@@ -745,15 +837,52 @@ function refresh() {
     if (el.isConnected) paintDock(el);
     else docks.delete(el);
   }
+  paintLine();
   const talking = !!s && s.players.some((p, seat) => seat !== s.you && p?.call?.mic && p.connected);
   held = !!me && (held || !!mic || asking || talking);
   sound.setCall(held);
   if (talking) tellBlocked();
 }
 
+// The newcomer line, while our microphone or camera is on and someone in
+// the call does not get them yet: who, Niet nu (not again for them) and
+// the tap that sends them our microphone and camera. In the lobby it sits
+// under the call buttons; at the table under the top bar, and the toasts
+// make room for it (--call-line, app.css).
+function paintLine() {
+  const who = me && (micOn || camOn) ? waiting(s) : [];
+  const auto = autoIn && !confirmed.size;
+  const lobby = document.body.dataset.screen === 'lobby' ? [...docks].find(el => el.isConnected && el.classList.contains('lb-call')) : null;
+  if (lobby) {
+    if (line.previousElementSibling !== lobby) lobby.after(line);
+  } else if (line.parentElement !== document.body) document.body.append(line);
+  const key = JSON.stringify([who, auto, !!lobby]);
+  if (line.dataset.key === key) return;
+  line.dataset.key = key;
+  line.hidden = !who.length;
+  if (!who.length) line.replaceChildren();
+  else {
+    const { text, go } = lineText(who.map(w => w.name), auto);
+    const persons = who.map(w => w.person);
+    line.replaceChildren(h('span', { class: 'call-line-txt', text }),
+      h('span', { class: 'call-line-btns' },
+        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+          sound.play('click');
+          for (const n of persons) later.add(n);
+          refresh();
+        } }, 'Niet nu'),
+        h('button', { class: 'btn btn-go btn-sm', type: 'button', onclick: () => {
+          sound.play('click');
+          // After Automatisch meebellen: everyone at the table now.
+          confirm(auto ? others().map(o => o.p.person) : persons);
+        } }, go)));
+  }
+  document.documentElement.style.setProperty('--call-line', !lobby && who.length ? `${line.offsetHeight + 8}px` : '0px');
+}
+
 // ---------- the sheet ----------
 
-const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
+export const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`);
 
 // Not in the call (proposed at the start of a game, or the Bellen button):
 // join it, with the microphone and camera wanted (a browser without them:
@@ -766,6 +895,9 @@ export function openSheet({ proposal = false } = {}) {
   const p = prefs();
   const pick = { mic: p.mic ?? true, cam: p.cam ?? true, auto: false };
   const names = others().map(o => o.p.name);
+  // The people the sheet names, at the table as it opens: Meebellen (or
+  // Aanzetten) gives them our microphone and camera.
+  const named = others().map(o => o.p.person);
   const calling = s.players.flatMap((q, seat) => (seat !== s.you && q?.call ? [q.name] : []));
   const inside = !!me;
   const own = devices();
@@ -799,7 +931,7 @@ export function openSheet({ proposal = false } = {}) {
           + (own && document.body.dataset.screen === 'game' ? ' Tijdens het spel zet je ze aan en uit met de knoppen bovenaan, op een smalle telefoon onder ⋯.' : '')
           + (inside ? ' Automatisch meebellen zet je uit bij Instellingen.' : '') })),
       h('div', { class: 'call-answer' },
-        first ? panels.toggleRow('Automatisch meebellen', 'Voortaan zit je bij een spel met andere spelers meteen in het gesprek', pick.auto, on => set('auto', on)) : null,
+        first ? panels.toggleRow('Automatisch meebellen', 'Voortaan zit je bij een spel met andere spelers meteen in het gesprek. Wie erbij komt, hoort en ziet jou na één tik.', pick.auto, on => set('auto', on)) : null,
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, inside || proposal ? 'Niet nu' : 'Annuleren'),
           h('button', {
@@ -808,6 +940,7 @@ export function openSheet({ proposal = false } = {}) {
               m.close(true);
               if (own) remember({ mic: pick.mic, cam: pick.cam });
               if (first) remember({ auto: pick.auto });
+              confirm(named);
               if (me) setDevices({ mic: pick.mic, cam: pick.cam });
               else join(pick.mic, pick.cam);
             },

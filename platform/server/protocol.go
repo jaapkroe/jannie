@@ -166,6 +166,7 @@ type playerState struct {
 	Cards     int        `json:"cards"`
 	Ready     bool       `json:"ready"`
 	Blocked   bool       `json:"blocked,omitempty"` // for this viewer only: they blocked this player (block.go)
+	Person    uint64     `json:"person,omitempty"`  // Table.Person, for a seat a person holds
 }
 
 // takeoverState is the question to the table: may an AI play the seat the

@@ -28,7 +28,8 @@ the websocket), the shell's 6 modules (main.js with the websocket, util,
 panels, home, sound, cards) and 2 stylesheets (app.css, cards.css), and at
 most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
-sits at the table, `chart.js` with the first score chart
+sits at the table, `safety.js` at the first tap on a name
+([The player sheet](#the-player-sheet)), `chart.js` with the first score chart
 ([The score chart](#the-score-chart)), `resultcard.js` (and `chart.js`,
 which it imports) when a game-over screen opens ([Game over](#game-over)),
 and a game's own extras (klaverjas's handleiding
@@ -120,7 +121,8 @@ built from the same shell:
   whether a turn is the player's and the box of the score chart),
   `panels.js` (modals, back button, settings, bot picker, menu, feedback,
   chat, the side column), `home.js` (home, invite, lobby), `sound.js`, `cards.js`, `call.js`,
-  `chart.js` and `resultcard.js` (all three lazy); `platform/web/css`: `app.css`, `cards.css`.
+  `safety.js` (the player sheet), `chart.js` and `resultcard.js` (all four lazy);
+  `platform/web/css`: `app.css`, `cards.css`.
 - the game's `web/`: `index.html`, `manifest.webmanifest`, `favicon.svg`,
   `icon-full.svg`, the PNG icons, `og.png`, and `js/game.js`, the game
   module, with the game's other modules and its stylesheet. A game's own
@@ -343,6 +345,8 @@ er nog iemand mee wil doen."). A `refused` gives the host a toast "… wil
 meedoen, maar de tafel is vol" with what to do (a bot away, *Zet Spelers
 op 3*; after game over *Spelers of regels wijzigen*). A joiner turned away with `vol` or `gestart` lands on home with
 the code back in the *Meedoen* field, so trying again is one tap.
+Another person's seat opens their sheet ([The player sheet](#the-player-sheet)),
+and so does an AI player's for whoever cannot swap it (not the host).
 
 The server seats everyone at a random seat
 ([server.md, "Seats and the lobby"](server.md#seats-and-the-lobby)); where
@@ -356,7 +360,9 @@ viewer's own seat is marked either way (*jij*).
 ### Player names
 
 Where a name must shorten (lobby seat, score bar, *Laatste slag*), only the
-name does: its "(AI)" stays readable ("Kees de Vi… (AI)").
+name does: its "(AI)" stays readable ("Kees de Vi… (AI)"). A person the
+player blocked shows as *Geblokkeerd* on the seats, in the score bar and
+in the lobby ([Blocking](#blocking)).
 
 ### Someone gone
 
@@ -633,6 +639,11 @@ stays in the log, and shows when the switch goes on. A lesson's coach
 lines (`coach`: Juf Jannie's explanation), system lines and what people
 write always show (`chatShown` in `panels.js`).
 
+Another's name on a line (a person's or an AI player's, not one's own)
+is a button that opens their sheet ([The player sheet](#the-player-sheet)),
+also of someone who left the table since. The lines of a person the
+player blocked do not show ([Blocking](#blocking)).
+
 An app may have no chat at all ([app.md, "Chat in the
 app"](app.md#chat-in-the-app)): then none of this shows (`app.chat` false).
 
@@ -659,13 +670,15 @@ proposal off. Not in the call, the
 *Bellen* button opens the same dialog, with *Annuleren*. Until the
 player has called once (`auto` unset), the dialog also asks *Automatisch
 meebellen* ("Voortaan zit je bij een spel met andere spelers meteen in
-het gesprek"), switched off; *Meebellen* keeps the answer,
+het gesprek. Wie erbij komt, hoort en ziet jou na één tik."), switched off; *Meebellen* keeps the answer,
 *Niet nu* and *Annuleren* keep nothing, so the next dialog asks again.
 With *Automatisch meebellen* on (also under Instellingen: "Bij een spel
-met andere spelers zit je meteen in het gesprek"; off by default), a
+met andere spelers zit je meteen in het gesprek. Wie erbij komt, hoort en
+ziet jou na één tik."; off by default), a
 page comes into the call by itself at a table with another person, once
 per room and page, already in the lobby, with its microphone and camera
-as last chosen (`mic`, `cam`), and is not proposed the call. A page that
+as last chosen (`mic`, `cam`), which go to nobody yet (below), and is not
+proposed the call. A page that
 has been in the call in a room, however it came in, is neither proposed
 it nor put in it again there: hung up, it stays out until the *Bellen*
 button (a reload, or leaving the room and coming back, starts afresh).
@@ -779,6 +792,102 @@ allows and remembers the camera as off; and, with a fake
 `navigator.audioSession` on the host, that the microphone is asked for
 under `play-and-record` and that hanging up and leaving while the
 devices are asked for give `ambient` back once the tracks have stopped.
+
+Who hears and sees the player: their microphone and camera go only to
+the people they chose to call with, by person (`players[i].person`, which
+a reconnect keeps, while the call's session changes). *Meebellen* in
+*Meebellen?* chooses the people the dialog names, those at the table as
+it opened; *Aanzetten* or *Uit laten* in *Microfoon en camera* those at
+the table then. *Automatisch meebellen* puts the page in the call with
+nobody chosen: it hears and sees the others, and they do not hear or see
+it. Someone who comes into the call later is not chosen either. While
+the microphone or camera is on and someone in the call does not get them,
+a line (`role="status"`) says so, at the table under the top bar (the
+toasts make room for it) and in the lobby under the call buttons: "Ellen
+belt mee en hoort en ziet jou nog niet." with *Niet nu* and *Bel ook met
+Ellen*; for several "Ellen en Kees bellen mee en horen en zien jou nog
+niet." with *Bel ook met hen*; after *Automatisch meebellen*, with nobody
+chosen yet, "Je belt mee. De anderen horen en zien jou nog niet." with
+*Laat je horen en zien*, which chooses everyone at the table then. The
+tap puts the tracks on the connections that are already there (no new
+offer); *Niet nu* puts the line away for those named, and it comes back
+for the next newcomer. What was chosen holds for the room, across hanging
+up and reconnects, and goes when the page leaves the room. A server that
+names no persons gets the tracks to everyone, as before the rule.
+
+Picture and sound per person: the player sheet of someone in the call
+with the player has *Beeld van Kees* and *Geluid van Kees* (both on).
+Off, this device shows the face in place of Kees's video, or plays Kees's
+audio muted; the stream still comes, and Kees is not told. It holds for
+the room, in memory.
+
+### The player sheet
+
+A tap on a person's name opens their sheet (`safety.js`, imported at the
+first tap, for every game): a seat at the table (each game's table makes
+the face and the name of a seat a button, "Kees, opties" for screen
+readers, through `panels.seatTap`), a seat in the lobby, another's name
+on a chat line, and a row of *Spelers aan tafel*. A bottom sheet on a
+phone, as the other sheets; Escape and back close it, the focus stays
+inside, and with large text its body scrolls with the answers at its foot
+in view.
+
+- A person: face, name and what they are ("Belt mee", "Verbinding weg",
+  "Vertrokken", "Geblokkeerd", else "Aan tafel"). In the call with the
+  player also *Beeld van Kees* and *Geluid van Kees* ([Calling](#calling)),
+  "Alleen op dit toestel, zolang je aan deze tafel zit. Kees merkt er
+  niets van."; then what *Blokkeren* does, and *Blokkeren* (*Opheffen*
+  for someone blocked) and *Melden…*.
+- Someone who wrote in the chat and is no longer at the table (left, or
+  someone else sits at that seat now): name, "Niet meer aan tafel" and
+  *Melden…* alone. An AI player no longer at its seat opens nothing.
+- An AI player: "AI-speler" and *Chat van AI-spelers* ([Chat](#chat)); in
+  an app without chat an AI player's seat opens nothing.
+- Oneself (a row of *Spelers aan tafel*): "Jij", and in the call the
+  switches *Microfoon* and *Camera*.
+
+*Spelers aan tafel* is in the ⋯ menu above *Instellingen*, at a table
+with another person (one who left counts): a row for everyone at the
+table, oneself first, with face, name and what they are; a tap opens the
+sheet. (*Spelers* alone is the option of the number of players.)
+
+*Melden…* opens "Kees melden": one radio group, *Grof of beledigend*
+(`grof`), *Seksueel of naakt* (`seksueel`), *Bedreigend of pesten*
+(`bedreigend`) and *Iets anders* (`anders`); a text field "Wat gebeurde
+er? (niet verplicht)" of at most 300 characters; "Kees wordt ook
+geblokkeerd."; and *Melden*, which waits for a reason. It sends `report`
+with the seat and the name shown, and hides Kees at once as
+*Blokkeren* does (the server blocks with the report). The server's
+`reported` gives the toast "De melding is ontvangen." with "Je ziet en
+hoort Kees niet meer."; a refusal (`ongeldig`, `limiet`) is the error
+toast.
+
+### Blocking
+
+*Blokkeren* sends `block` (`seat`, `on: true`) and acts at once, without
+a question and before the server's state comes: Kees's lines leave the
+chat list, the bubble at Kees's seat ends, Kees's picture and sound are
+off on this device, and the toast says "Kees is geblokkeerd." with
+"Opheffen kan via de naam.". The page keeps the persons it blocked
+(`panels.blocking`) and hides a line by the person who sat at its seat
+when it came, so a line that arrives before the server drops them hides
+too, and Kees's lines stay hidden once Kees has left. While the state
+has `blocked: true` for a seat, its seat, the score bar and the lobby
+show *Geblokkeerd* in place of the name, with a grey ring; the cards and
+moves show as ever. *Opheffen* sends `on: false`; the lines show again
+once the state no longer has `blocked`. After a reconnect or a reload the
+server's chat log leaves the blocked person's lines out
+([server.md, "Blocking"](server.md#blocking)).
+
+`app-checks.mjs --only safety` checks it with two pages at one table:
+the sheet from a lobby seat and a table seat; a page in the call by
+*Automatisch meebellen* whose line comes when the other joins later, and
+whose microphone goes to them only after the tap, while the other's, who
+named it, comes at once; *Beeld van …* and *Geluid van …*; *Spelers aan
+tafel* on a narrow screen; *Blokkeren* (the other's line and bubble gone
+at once, before the server's answer, then *Geblokkeerd* on the seat, and
+their next line never comes); the report sheet; and *Opheffen*, the name
+and the line back.
 
 ### The side column
 

@@ -31,6 +31,7 @@ table's messages is in [server.md](server.md).
 | `call` | `id` (8–32 letters and digits; "" hangs up), `mic` bool, `cam` bool | Any time: join the call, switch the microphone or camera, hang up ([server.md, "Calls"](server.md#calls)). The same again changes nothing |
 | `rtc` | `to` (a session in the call), `desc`: `{type: "offer"\|"answer", sdp}` | In the call: a session description for that session, passed on as `rtc` ([server.md, "Calls"](server.md#calls)) |
 | `block` | `seat`, `on` bool | Any time: block the person at that seat (`true`) or lift your block (`false`); only another person at the table, else `ongeldig` ([server.md, "Blocking"](server.md#blocking)). The same again changes nothing |
+| `report` | `seat`, `name` (as the page showed it), `reason` (`grof`, `seksueel`, `bedreigend`, `anders`), `text` (optional, at most 300 characters) | Any time: report the person at that seat, or the one of that name who left from it a moment ago; also blocks them. Answered with `reported` ([frontend.md, "The player sheet"](frontend.md#the-player-sheet)) |
 | `rematch` | | Host, phase `gameOver`: new match, same seats and options |
 | `lobby` | | Host, phase `gameOver`: back to the lobby, same code and options ([server.md, "Rematch and back to the lobby"](server.md#rematch-and-back-to-the-lobby)); refused in a room without a lobby |
 | `leave` | | Leave the room |
@@ -57,6 +58,7 @@ and toepen refuses them.
 | `update` | `seq`, `ev` (event or null), `s` (full state for you) |
 | `chat` | `msg`: `{seat, name, text, ts, bot, sys}` (`sys`: system line, seat -1), and `coach: true` on a line of the game's coach (the bot at `seat`; a lesson step, klaverjas's Juf Jannie), which the client shows as the coach's, not as a speech bubble; other lines have no `coach` |
 | `chatlog` | `msgs`: last 50, sent after `joined`. Neither it nor `chat` carries a person's line to someone on the other side of a block with them ([server.md, "Blocking"](server.md#blocking)) |
+| `reported` | to the reporter: the report is kept ([frontend.md, "The player sheet"](frontend.md#the-player-sheet)) |
 | `refused` | `name`: to the host only, someone could not join because the table is full ([server.md, "Joining"](server.md#joining)); no state change, so no `update` |
 | `rtc` | `from` (the sender's session), `seat` (the sender's), `desc` as sent: to the session named only ([server.md, "Calls"](server.md#calls)) |
 | `error` | `code`, `msg` (Dutch, ready to show) |
@@ -128,9 +130,9 @@ the game's own keys follow:
   "players": [ // opts.players entries; null = empty seat
     { "name":"Piet", "bot":false, "botId":"", "emoji":"", "color":"",
       "connected":true, "away":false, "left":false, "vote":null,
-      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false}, "cards":8, "ready":false },
+      "call":{"id":"9f2c41d07a3b88e1","mic":true,"cam":false}, "cards":8, "ready":false, "person":1 },
     { "name":"Anna", "bot":false, "botId":"", "emoji":"", "color":"",
-      "connected":false, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false },
+      "connected":false, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false, "person":2 },
     { "name":"Opa Dirk (AI)", "bot":true, "botId":"dirk", "emoji":"👴", "color":"#8a5a2b",
       "connected":true, "away":false, "left":false, "vote":null, "call":null, "cards":8, "ready":false }, null ],
   "turn": 0,                       // -1 while paused or nobody's turn
@@ -139,7 +141,8 @@ the game's own keys follow:
 }
 ```
 
-Every key above is always present, except `roster` (lobby only). Further:
+Every key above is always present, except `roster` (lobby only) and
+`person` (a seat a person holds). Further:
 
 - `opts.seed` is the option: the seed chosen for the table, 0 when the
   server draws one per match. A drawn seed is in no message before game
@@ -166,3 +169,9 @@ Every key above is always present, except `roster` (lobby only). Further:
 - `players[i].blocked`: `true` for a person you blocked, and absent
   otherwise: the person blocked does not see it, and sees you as out of
   the call ([server.md, "Blocking"](server.md#blocking)).
+- `players[i].person`: a number for the person at that seat, counted per
+  room from 1 (`Table.Person`): the same while they hold the seat
+  (reconnects, a move in the lobby), new for someone else in it; absent
+  for an empty seat, a bot and a seat its player left. The page keeps by
+  it whom it gives its microphone and camera and whose lines it hides
+  ([frontend.md, "Calling"](frontend.md#calling)).

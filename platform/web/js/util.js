@@ -395,6 +395,11 @@ export function nameOf(s, seat, jij = true) {
   return s.players?.[seat]?.name || DEFAULT_NAME;
 }
 
+// The name the table shows for player p (its seats, score bar and lobby):
+// "Geblokkeerd" for a person this page's player blocked, whose name it no
+// longer shows (docs/frontend.md#blocking).
+export const shownName = p => (p?.blocked ? 'Geblokkeerd' : p?.name || DEFAULT_NAME);
+
 // A name for a tight spot: a long name shortens with an ellipsis, but the
 // " (AI)" of a bot always stays readable ("Kees de Vi… (AI)"). The width
 // limit goes on cls (see .pname in app.css); title gives the full name.

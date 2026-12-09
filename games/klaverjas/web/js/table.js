@@ -6,7 +6,7 @@ import { createCard, createBack, cardShort, cardName, SUITS, RANKS } from './car
 import { sound } from './sound.js';
 import {
   app, h, clear, prefs, savePrefs, toast, wait, dur, anim, sleep, EASE, seatCount, nameOf, suitSym, suitName, suitText, isRed,
-  fillAvatar, countUp, icon, suitify, cap, playerName, shortLandscape, onKeyboard, chartBox,
+  fillAvatar, countUp, icon, suitify, cap, playerName, shownName, shortLandscape, onKeyboard, chartBox,
 } from './util.js';
 import {
   POS, posOf, isWij, teamCls, teamName, mySide, scorerOrder, scorerName, myScorer, handNow, handNowTitle, roemTotal, ROEM_NAMES, roemText,
@@ -140,7 +140,7 @@ function buildTopbar(bar) {
 function buildSeat(pos) {
   const S = {};
   S.root = h('div', { class: 'seat seat-' + pos },
-    h('div', { class: 'seat-id' },
+    S.id = h('div', { class: 'seat-id' },
       S.ring = h('span', { class: 'ring' },
         S.av = h('span', { class: 'avatar' }),
         S.chip = h('span', { class: 'dealer-chip', title: 'Gever: deze speler heeft gedeeld', text: 'G', hidden: true }),
@@ -190,9 +190,9 @@ export function renderCall() {
 function setScoreNames(el, s, k) {
   const names = [];
   if (seatCount(s) === 4) {
-    for (let seat = k; seat < 4; seat += 2) names.push(seat === s.you ? 'jij' : s.players[seat]?.name || 'vrij');
+    for (let seat = k; seat < 4; seat += 2) names.push(seat === s.you ? 'jij' : s.players[seat] ? shownName(s.players[seat]) : 'vrij');
   } else {
-    names.push(k === s.you ? 'jij' : s.players[k]?.name || 'vrij');
+    names.push(k === s.you ? 'jij' : s.players[k] ? shownName(s.players[k]) : 'vrij');
   }
   const all = names.join(' & ');
   if (el.title === all) return;
@@ -275,11 +275,15 @@ function renderSeat(s, seat, o) {
   if (p?.away) cls.push('away');
   if (p?.left) cls.push('left');
   if (p && !p.bot && !p.connected) cls.push('offline');
+  if (p?.blocked) cls.push('blocked');
   const keep = S.root.classList.contains('talking') ? ' talking' : '';
   S.root.className = cls.join(' ') + keep;
   fillAvatar(S.av, p);
-  S.name.textContent = p ? (pos === 'bottom' ? `${p.name}` : p.name) : 'Vrij';
-  S.root.title = p ? `${p.name}${seatCount(s) === 4 ? ` · ${isWij(s, seat) ? 'Wij' : 'Zij'}` : ''}${seat === s.you ? ' (jij)' : ''}` : 'Lege plaats';
+  S.name.textContent = p ? shownName(p) : 'Vrij';
+  S.root.title = p ? `${shownName(p)}${seatCount(s) === 4 ? ` · ${isWij(s, seat) ? 'Wij' : 'Zij'}` : ''}${seat === s.you ? ' (jij)' : ''}` : 'Lege plaats';
+  // A tap on the face or the name opens the player's sheet: Blokkeren,
+  // Melden (panels.seatTap).
+  panels.seatTap(S.id, s, seat);
   S.chip.hidden = s.dealer !== seat || s.phase === 'lobby';
   // A seat someone left keeps their name until a joiner or an AI takes it.
   const status = p?.left ? 'vertrokken' : p?.away ? 'AI speelt even mee' : p && !p.bot && !p.connected ? 'verbinding weg' : bidStatus(s, seat);
@@ -1101,7 +1105,7 @@ function onKey(e) {
   const s = app.s;
   if (!s || document.body.dataset.screen !== 'game' || panels.isOpen()) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) return;
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button, [role="button"]')) return;
   if ((e.key === 'Enter' || e.key === ' ') && shownLesson() && !selected) {
     e.preventDefault();
     readLesson();
@@ -1646,6 +1650,16 @@ function showBubble(b) {
     endBubble(S);
     showWaitingBubbles();
   }, b.ms || Math.min(6000, 2200 + b.text.length * 45));
+}
+
+// Ends the bubble at seat at once, and drops its lines waiting for room: a
+// person just blocked (panels.hush).
+export function hush(seat) {
+  const s = app.view;
+  if (!s || seat == null || seat < 0) return;
+  const pos = posOf(s, seat);
+  waitingBubbles = waitingBubbles.filter(b => b.pos !== pos);
+  if (seats[pos]) endBubble(seats[pos]);
 }
 
 function endBubble(S) {

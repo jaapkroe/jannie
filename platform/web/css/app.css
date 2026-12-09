@@ -1467,6 +1467,21 @@ body.busy::after {
   font-size: calc(var(--av) * 0.46);
 }
 
+/* A seat that opens the player sheet (panels.seatTap), and one of a person
+   this page's player blocked: a grey ring, "Geblokkeerd" for the name. */
+.tappable {
+  cursor: pointer;
+}
+
+.blocked .ring {
+  background: #5a605d;
+}
+
+.blocked .ring > .avatar,
+.lseat.blocked .avatar {
+  filter: grayscale(1) brightness(0.7);
+}
+
 .nm {
   max-width: 100%;
   overflow: hidden;
@@ -1710,6 +1725,45 @@ body.busy::after {
   }
 }
 
+/* The line about people in the call who do not hear and see us yet
+   (call.js): under the call buttons in the lobby; at the table under the
+   top bar, where the toasts make room for it (--call-line). */
+.call-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(242, 193, 78, 0.45);
+  border-radius: 16px;
+  background: rgba(8, 20, 16, 0.95);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+body > .call-line {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--tb-h) + 8px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 440px);
+  margin: 0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.call-line-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* speech bubbles */
 
 .bubble {
@@ -1765,7 +1819,7 @@ body.busy::after {
 #toasts {
   position: fixed;
   z-index: 95;
-  top: calc(var(--tb-h) + 8px);
+  top: calc(var(--tb-h) + 8px + var(--call-line, 0px));
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -2212,6 +2266,114 @@ body.busy::after {
   padding: 16px 20px calc(var(--sab) + 28px);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* The player sheet, Spelers aan tafel and the report sheet (safety.js). */
+.m-player > .dialog,
+.m-people > .dialog {
+  width: min(100%, 440px);
+}
+
+.pl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 0 12px;
+}
+
+.pl-head .pl-av {
+  width: 56px;
+  height: 56px;
+  font-size: 28px;
+}
+
+.pl-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+.pl-name {
+  font-size: 18px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.pl-state {
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+
+.pl-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.pl-list {
+  display: grid;
+  gap: 6px;
+}
+
+.pl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pl-row:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.rep-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.rep-reasons legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--ink-2);
+}
+
+.rep-reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rep-reason input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
+
+.rep-text {
+  min-height: 84px;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  resize: vertical;
 }
 
 /* bot picker */
@@ -2742,6 +2904,20 @@ body.chat-open .chat-scrim {
   font-size: 12px;
   font-weight: 900;
   color: var(--ink-2);
+}
+
+/* Another's name opens the player sheet (safety.js). */
+button.msg-name {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.msg-name:hover {
+  text-decoration: underline;
 }
 
 .msg-name.wij {

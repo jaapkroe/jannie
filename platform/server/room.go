@@ -101,6 +101,7 @@ type room struct {
 	locked    string          // a game's fixed table (Opening.Locked): the text that turns joiners away; "" for none
 	blocks    []block         // who blocked whom (block.go), until the room goes
 	told      []block         // the blocks handed to Config.Notify, once each
+	people    uint64          // the persons who took a seat here so far (newHuman)
 
 	// The match.
 	handNo    int
@@ -344,15 +345,14 @@ func (r *room) botPlays(i cards.Seat) bool {
 	return st.kind == seatBot || (st.kind == seatHuman && st.away && st.client == nil)
 }
 
-// people numbers the persons who take a seat, over all rooms
-// (Table.Person).
-var people atomic.Uint64
-
-func newHuman(name, key string) seat {
+// newHuman is the seat of a person who takes it now: the room's next
+// person (Table.Person).
+func (r *room) newHuman(name, key string) seat {
+	r.people++
 	return seat{
 		kind:   seatHuman,
 		name:   name,
-		person: people.Add(1),
+		person: r.people,
 		key:    key,
 		token:  newToken(),
 		chat:   tokenBucket{tokens: 5, max: 5, rate: 1},
@@ -565,7 +565,7 @@ func (r *room) handleCreate(c *client, m *inMsg) {
 	if !m.Start && o.ordinary() && r.opts.Seed == 0 {
 		i = r.randomSeat(func(st *seat) bool { return st.kind == seatEmpty })
 	}
-	r.seats[i] = newHuman(cleanName(m.Name), keyOf(m))
+	r.seats[i] = r.newHuman(cleanName(m.Name), keyOf(m))
 	r.setClient(i, c)
 	r.host = i
 	r.openBots(o.Bots)
@@ -677,7 +677,7 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 			r.refused(name)
 			return
 		}
-		r.seats[i] = newHuman(name, key)
+		r.seats[i] = r.newHuman(name, key)
 		r.setClient(i, c)
 		if r.host == cards.NoSeat {
 			r.host = i
@@ -712,7 +712,7 @@ func (r *room) handleJoin(c *client, m *inMsg, blocked bool) {
 		return
 	}
 	old := r.displayName(i)
-	r.seats[i] = newHuman(name, key)
+	r.seats[i] = r.newHuman(name, key)
 	r.setClient(i, c)
 	r.logSeat(i)
 	if r.phase == phaseHandEnd && r.humanCount() == 2 {

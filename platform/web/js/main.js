@@ -498,6 +498,7 @@ function onMessage(m) {
     case 'refused': if (inRoom) onRefused(m.name); break;
     case 'error': onError(m); break;
     case 'saved': panels.onSaved(m); break;
+    case 'reported': panels.onReported(); break;
     case 'rtc': if (inRoom) app.call?.onRTC(m); break;
     default:
       // The game's own messages: at once, or after the animations before them.
@@ -708,6 +709,7 @@ async function applyUpdate(u) {
 
   if (next.phase === 'lobby') {
     app.s = next;
+    panels.chatBlocked(next);
     // Quick play and training start at once: the deal is on its way, so
     // the lobby would only flash by.
     if (starting) { holdLobby(); return; }
@@ -730,6 +732,7 @@ async function applyUpdate(u) {
   if (ev && prev) await table.animate(ev, prev, next);
   if (gen !== roomGen) return; // left the table, or went to another, while it animated
   app.s = next;
+  panels.chatBlocked(next);
   table.settle(next, ev);
   table.render(next);
   game.sync?.(next, ev);

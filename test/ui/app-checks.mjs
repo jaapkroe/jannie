@@ -1688,7 +1688,7 @@ CHECKS.taps = async browser => {
           const x = t.left + t.width * fx;
           const y = t.top + t.height * fy;
           const el = document.elementFromPoint(x, y);
-          if (el && !hand.contains(el) && !el.closest('button, a, .card, .panel, .bubble')) return { x, y };
+          if (el && !hand.contains(el) && !el.closest('button, a, [role="button"], .card, .panel, .bubble')) return { x, y };
         }
       }
       return null;
@@ -3370,6 +3370,29 @@ CHECKS.takeover = async browser => {
   await L2.ctx.close().catch(() => {});
 };
 
+// Keeps a page's connections, for __sending(): for each connection up,
+// whether the microphone's track is on it, and the video's ceiling.
+function keepPCs() {
+  const Native = window.RTCPeerConnection;
+  const pcs = [];
+  window.RTCPeerConnection = class extends Native {
+    constructor(...a) {
+      super(...a);
+      pcs.push(this);
+    }
+  };
+  window.__sending = () => pcs.filter(pc => pc.connectionState === 'connected').map(pc => {
+    const sender = kind => pc.getTransceivers().find(t => t.receiver.track.kind === kind).sender;
+    return `${sender('audio').track ? 'mic' : 'none'}/${sender('video').getParameters().encodings[0]?.maxBitrate}`;
+  }).join(',');
+}
+
+// Waits until the seats (by name) that show a playing video are want.
+const shows = (P, label, want) => waitFor(P, w => [...document.querySelectorAll('.seat:not([hidden]) .ring.cam')].flatMap(r => {
+  const el = r.querySelector(':scope > video.call-video');
+  return el && el.videoWidth > 0 && !el.paused ? [r.closest('.seat').querySelector('.nm').textContent] : [];
+}).sort().join(',') === w, { label, timeout: 30000 }, want);
+
 // Calling: the call is offered in the lobby, not proposed, and not at all
 // alone with bots. The first time one calls, the sheet asks whether to
 // come into the call by oneself from then on (Automatisch meebellen, off);
@@ -3438,30 +3461,9 @@ CHECKS.call = async browser => {
       };
     },
   });
-  // Keeps the connections, for __sending(): for each connection up, whether
-  // the microphone's track is on it, and the video's ceiling.
-  const keepPCs = () => {
-    const Native = window.RTCPeerConnection;
-    const pcs = [];
-    window.RTCPeerConnection = class extends Native {
-      constructor(...a) {
-        super(...a);
-        pcs.push(this);
-      }
-    };
-    window.__sending = () => pcs.filter(pc => pc.connectionState === 'connected').map(pc => {
-      const sender = kind => pc.getTransceivers().find(t => t.receiver.track.kind === kind).sender;
-      return `${sender('audio').track ? 'mic' : 'none'}/${sender('video').getParameters().encodings[0]?.maxBitrate}`;
-    }).join(',');
-  };
   for (const P of [H, G]) await P.page.evaluateOnNewDocument(keepPCs);
   const sends = (P, label, want) => waitFor(P, w => window.__sending() === w, { label }, want);
-  // The seats (by name) that show a playing video, and the call marks
-  // (name:off|lost; none while the microphone is on).
-  const shows = (P, label, want) => waitFor(P, w => [...document.querySelectorAll('.seat:not([hidden]) .ring.cam')].flatMap(r => {
-    const el = r.querySelector(':scope > video.call-video');
-    return el && el.videoWidth > 0 && !el.paused ? [r.closest('.seat').querySelector('.nm').textContent] : [];
-  }).sort().join(',') === w, { label, timeout: 30000 }, want);
+  // The call marks (name:off|lost; none while the microphone is on).
   const marked = (P, label, want) => waitFor(P, w => [...document.querySelectorAll('.seat:not([hidden]) .ring')].flatMap(r => {
     const t = r.querySelector(':scope > .call-tag');
     return t ? [`${r.closest('.seat').querySelector('.nm').textContent}:${t.dataset.key}`] : [];
@@ -3829,6 +3831,190 @@ CHECKS.call = async browser => {
     if (left.log.at(-1) !== 'ambient/0' || left.type !== 'ambient') throw new Error(`the host's audio session after leaving: ${left.log.join(' ')}`);
   });
   await G.ctx.close().catch(() => {});
+};
+
+// The player sheet, blocking and the newcomers of a call
+// (docs/frontend.md#the-player-sheet, docs/frontend.md#blocking), with two
+// people at one table, about 15 seconds. In the lobby a tap on the other's
+// seat opens their sheet. The guest is in the call by Automatisch
+// meebellen with its microphone on; the host comes into it later with
+// Bellen, which names the guest: the host's microphone goes to the guest at
+// once, the guest's to the host only after the tap on its line. Beeld van
+// Host and Geluid van Host switch the host's video and sound off and on on
+// the guest's page. Under 600 px wide Spelers aan tafel lists the guest
+// first and leads to the host's sheet. Blokkeren takes the host's chat line
+// and bubble away at once, with the server's messages held back, and the
+// seat then says Geblokkeerd; a later line of the host never comes.
+// Opheffen brings the name and the line back. Melden… opens the report
+// sheet, whose Melden waits for a reason.
+CHECKS.safety = async browser => {
+  // The host is never proposed the call and calls with Bellen; the guest
+  // comes into it by itself, with the microphone.
+  const H = await page(browser, VP.desktop, 'safety-host', {
+    call: true, hooks: true,
+    init: () => localStorage.setItem('kj.call', JSON.stringify({ ask: false, auto: false, mic: true, cam: true })),
+  });
+  const G = await page(browser, VP.desktop, 'safety-guest', {
+    call: true, hooks: true,
+    init: () => localStorage.setItem('kj.call', JSON.stringify({ auto: true, mic: true, cam: false })),
+  });
+  for (const P of [H, G]) await P.page.evaluateOnNewDocument(keepPCs);
+  const LINE = 'Een lange regel van de gastheer, zodat zijn ballon een paar seconden aan tafel blijft staan.';
+  const opened = (P, sel, label) => waitFor(P, q => document.querySelector(q), { label }, `${sel}.open`);
+  const close = async P => {
+    await P.page.keyboard.press('Escape');
+    await waitFor(P, () => !document.querySelector('#modals .modal.open'), { label: 'sheet closed' });
+    await sleep(300);
+  };
+  const sheetFoot = P => P.page.$$eval('.m-player.open .sheet-foot .btn', els => els.map(e => e.textContent).join(','));
+  const sheetName = P => P.page.$eval('.m-player.open .pl-name', e => e.textContent);
+  const flipRow = async (P, label) => {
+    for (const r of await P.page.$$('.m-player.open .set-row')) if (await r.$eval('b', e => e.textContent) === label) return pressEl(P, await r.$('.switch'));
+    throw new Error(`[${P.name}] no switch ${label}`);
+  };
+  const sending = (P, label, re) => waitFor(P, r => new RegExp(r).test(window.__sending()), { label }, re);
+  await run(G, async () => {
+    await home(H, 'Host');
+    const code = await newGame(H);
+    await home(G, 'Gast', '/' + code);
+    await press(G, '.invite .btn-hero');
+    await waitFor(G, () => document.querySelector('.lb-call:not([hidden]) .tb-hangup'), { label: 'guest in the call in the lobby' });
+
+    // The host's seat in the lobby opens the host's sheet (the lobby
+    // rebuilds its seats with each state: once they have settled).
+    await sleep(1000);
+    await press(G, '.lseat .ls-main[aria-label="Host, opties"]');
+    await opened(G, '.m-player', 'the host\'s sheet in the lobby');
+    if (await sheetName(G) !== 'Host' || await sheetFoot(G) !== 'Blokkeren,Melden…') throw new Error(`the lobby's sheet: ${await sheetName(G)}, ${await sheetFoot(G)}`);
+    await close(G);
+
+    // The host starts and calls: its dialog names the guest, who gets its
+    // microphone at once. The guest's line says nobody hears it yet, and
+    // its microphone goes to the host after the tap.
+    await press(H, '#btn-start:not(:disabled)');
+    await waitFor(G, () => document.body.dataset.screen === 'game', { label: 'guest at the table' });
+    await press(H, '.topbar .call-dock .tb-call');
+    await opened(H, '.m-call', 'the host\'s call dialog');
+    await sleep(300);
+    await press(H, '.m-call .btn-go');
+    await sending(H, 'the host\'s microphone to the guest', '^mic/');
+    await waitFor(G, () => document.querySelector('.call-line:not([hidden]) .btn-go'), { label: 'the guest\'s line' });
+    const said = await G.page.$eval('.call-line', e => [e.getAttribute('role'), e.querySelector('.call-line-txt').textContent, ...[...e.querySelectorAll('.btn')].map(b => b.textContent)].join('|'));
+    if (said !== 'status|Je belt mee. De anderen horen en zien jou nog niet.|Niet nu|Laat je horen en zien') throw new Error(`the guest's line: ${said}`);
+    await sending(G, 'nothing of the guest to the host before the tap', '^none/');
+    if (await H.page.$('.call-line:not([hidden])')) throw new Error('a line on the host\'s page, who named the guest');
+    await press(G, '.call-line .btn-go');
+    await sending(G, 'the guest\'s microphone to the host after the tap', '^mic/');
+    await waitFor(G, () => document.querySelector('.call-line')?.hidden, { label: 'the line gone' });
+
+    // The host's seat, and its sheet: Beeld van Host off takes the host's
+    // video away on this page, on brings it back; Geluid van Host mutes it.
+    const pos = await G.page.evaluate(() => [...document.querySelectorAll('.seat')].find(e => e.querySelector('.nm')?.textContent === 'Host').className.match(/seat-(\w+)/)[1]);
+    const seatId = `.seat-${pos} .seat-id`;
+    const openSeat = async label => {
+      await pressEl(G, await G.page.$(seatId));
+      await opened(G, '.m-player', label);
+      await sleep(300);
+    };
+    if (await G.page.$eval(seatId, e => `${e.getAttribute('role')}|${e.getAttribute('aria-label')}`) !== 'button|Host, opties') throw new Error('the host\'s seat is no button "Host, opties"');
+    await shows(G, 'the host\'s video', 'Host');
+    // The sheet tells the state the table shows: once the deal has flown.
+    await waitFor(G, async () => (await import('/js/util.js')).app.s?.players.some(p => p?.name === 'Host' && p.call), { label: 'the host in the call at the table' });
+    await openSeat('the host\'s sheet in the call');
+    if (await G.page.$eval('.m-player.open .pl-state', e => e.textContent) !== 'Belt mee') throw new Error('the host\'s sheet does not say Belt mee');
+    await flipRow(G, 'Beeld van Host');
+    await shows(G, 'no video of the host', '');
+    await flipRow(G, 'Beeld van Host');
+    await shows(G, 'the host\'s video back', 'Host');
+    const muted = () => [...document.querySelectorAll('.call-media audio')].filter(a => a.srcObject).map(a => a.muted).join(',');
+    await flipRow(G, 'Geluid van Host');
+    if (await G.page.evaluate(muted) !== 'true') throw new Error(`Geluid van Host off: ${await G.page.evaluate(muted)}`);
+    await flipRow(G, 'Geluid van Host');
+    if (await G.page.evaluate(muted) !== 'false') throw new Error(`Geluid van Host on: ${await G.page.evaluate(muted)}`);
+    await shot(G, 'player-sheet');
+    await close(G);
+
+    // Narrow: Spelers aan tafel in the menu, just above Instellingen; the
+    // guest first, then a tap to the host's sheet.
+    await G.page.setViewport({ ...VP.desktop, width: 390, height: 844 });
+    await sleep(600);
+    await press(G, '.topbar .tb-menu');
+    await opened(G, '.m-menu', 'menu');
+    await sleep(250);
+    const items = await G.page.$$eval('.m-menu .menu-item', els => els.map(e => e.textContent));
+    if (items[items.indexOf('Instellingen') - 1] !== 'Spelers aan tafel') throw new Error(`menu items ${items}`);
+    await pressEl(G, (await G.page.$$('.m-menu .menu-item'))[items.indexOf('Spelers aan tafel')]);
+    await opened(G, '.m-people', 'Spelers aan tafel');
+    await sleep(300);
+    const rows = await G.page.$$eval('.m-people .pl-row', els => els.map(e => `${e.querySelector('.pl-name').textContent}:${e.querySelector('.pl-state').textContent}`));
+    if (rows[0] !== 'Gast:Jij · belt mee' || !rows.includes('Host:Belt mee')) throw new Error(`Spelers aan tafel: ${rows}`);
+    await shot(G, 'people');
+    await pressEl(G, (await G.page.$$('.m-people .pl-row'))[rows.indexOf('Host:Belt mee')]);
+    await opened(G, '.m-player', 'the host\'s sheet from the list');
+    if (await sheetName(G) !== 'Host' || await G.page.$('.m-people.open')) throw new Error('the list did not lead to the host\'s sheet');
+    await close(G);
+    await G.page.setViewport(VP.desktop);
+    await sleep(600);
+
+    // Blokkeren: the host's line and bubble go at once, before anything
+    // of the server comes; then its seat says Geblokkeerd.
+    await H.page.evaluate(t => window.__kj.last().send(JSON.stringify({ t: 'chat', text: t })), LINE);
+    const seen = (t, p) => ({
+      line: [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes(t)),
+      bubble: [...document.querySelectorAll(`.seat-${p} .bubble:not([hidden])`)].some(e => e.textContent === t),
+    });
+    await waitFor(G, (t, p) => [...document.querySelectorAll(`.seat-${p} .bubble:not([hidden])`)].some(e => e.textContent === t), { label: 'the host\'s bubble' }, LINE, pos);
+    await openSeat('the host\'s sheet');
+    await G.page.evaluate(() => { window.__kj.last().__hold = []; });
+    const before = await G.page.evaluate(seen, LINE, pos);
+    if (!before.line || !before.bubble) throw new Error(`the host's line and bubble went before Blokkeren; the check proves nothing: ${JSON.stringify(before)}`);
+    await press(G, '.m-player.open .sheet-foot .btn-ghost');
+    const after = await G.page.evaluate(seen, LINE, pos);
+    if (after.line || after.bubble) throw new Error(`after Blokkeren, before the server: ${JSON.stringify(after)}`);
+    const sent = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block')));
+    await waitFor(G, () => [...document.querySelectorAll('.toast')].some(e => e.textContent.includes('Host is geblokkeerd.') && e.textContent.includes('Opheffen kan via de naam.')), { label: 'the toast' });
+    await G.page.evaluate(() => window.__kj.release());
+    await waitFor(G, p => document.querySelector(`.seat-${p}`).classList.contains('blocked') && document.querySelector(`.seat-${p} .nm`).textContent === 'Geblokkeerd', { label: 'Geblokkeerd on the seat' }, pos);
+    if (!/^\[\{"t":"block","seat":\d,"on":true\}\]$/.test(sent)) throw new Error(`sent ${sent}`);
+    await shot(G, 'blocked');
+    // A later line of the host never comes.
+    await H.page.evaluate(() => window.__kj.last().send(JSON.stringify({ t: 'chat', text: 'Nog een regel.' })));
+    await sleep(1500);
+    if (await G.page.evaluate(() => [...document.querySelectorAll('.chat-list .msg, .bubble:not([hidden])')].some(e => e.textContent.includes('Nog een regel.')))) throw new Error('a line of the blocked host came');
+
+    // Melden… from the sheet of someone blocked: the report sheet, whose
+    // Melden waits for a reason (not sent).
+    await openSeat('the blocked host\'s sheet');
+    if (await sheetName(G) !== 'Host' || await sheetFoot(G) !== 'Opheffen,Melden…') throw new Error(`the blocked host's sheet: ${await sheetName(G)}, ${await sheetFoot(G)}`);
+    await press(G, '.m-player.open .sheet-foot .btn-danger');
+    await opened(G, '.m-report', 'the report sheet');
+    await sleep(300);
+    const rep = await G.page.evaluate(() => {
+      const m = document.querySelector('.m-report.open');
+      return {
+        title: m.querySelector('.dlg-head h2').textContent,
+        reasons: [...m.querySelectorAll('.rep-reasons input[type=radio]')].map(e => e.value).join(','),
+        max: m.querySelector('textarea.rep-text').maxLength,
+        note: m.querySelector('.pl-note').textContent,
+        waits: m.querySelector('.sheet-foot .btn').disabled,
+      };
+    });
+    if (JSON.stringify(rep) !== JSON.stringify({ title: 'Host melden', reasons: 'grof,seksueel,bedreigend,anders', max: 300, note: 'Host wordt ook geblokkeerd.', waits: true })) throw new Error(`the report sheet ${JSON.stringify(rep)}`);
+    await press(G, '.m-report .rep-reason');
+    await waitFor(G, () => !document.querySelector('.m-report .sheet-foot .btn').disabled, { label: 'Melden after a reason' });
+    await shot(G, 'report');
+    await close(G);
+    if (await G.page.evaluate(() => window.__kj.sent.some(m => m.t === 'report'))) throw new Error('a report was sent');
+
+    // Opheffen: the name and the first line are back.
+    await openSeat('the blocked host\'s sheet again');
+    await press(G, '.m-player.open .sheet-foot .btn-ghost');
+    await waitFor(G, p => document.querySelector(`.seat-${p} .nm`).textContent === 'Host' && !document.querySelector(`.seat-${p}`).classList.contains('blocked'), { label: 'the name back' }, pos);
+    await waitFor(G, t => [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes(t)), { label: 'the line back' }, LINE);
+    const last = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block').at(-1)));
+    if (!/"on":false/.test(last)) throw new Error(`Opheffen sent ${last}`);
+  });
+  await H.ctx.close().catch(() => {});
 };
 
 // ---------- runner ----------

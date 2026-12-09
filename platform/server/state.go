@@ -16,6 +16,7 @@ func (r *room) playerState(i cards.Seat) *playerState {
 	case seatHuman:
 		return &playerState{
 			Name:      st.name,
+			Person:    st.person,
 			Connected: st.client != nil,
 			Away:      st.away,
 			Vote:      st.vote,

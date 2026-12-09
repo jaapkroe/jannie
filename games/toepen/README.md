@@ -490,7 +490,7 @@ sterk decision takes about 4 ms.
   tokens), its own icons (a ten of hearts) and link preview.
 - Page load: 17 requests (html, app.css, cards.css, toepen.css, favicon,
   manifest, a PNG icon, the shell's 6 modules, game.js, table.js, rules.js,
-  the websocket); call.js and chart.js are lazy (the shell's), and so are
+  the websocket); call.js, safety.js and chart.js are lazy (the shell's), and so are
   score.js and scorecalc.js ([Score bijhouden](#score-bijhouden)), loaded
   when the score sheet opens.
 
