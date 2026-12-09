@@ -12,16 +12,30 @@ below the App Store's texts. The addresses are those of the site in
 1. The toepen server and web image of this commit, or later, run at
    `SITE`: the server allows the app's origin and knows its build
    ([docs/server.md, "Apps and versions"](../../../docs/server.md#apps-and-versions)),
-   and the web image has the privacy and support pages
+   and the web image has the privacy, support and rules pages
    ([docs/app.md, "The site's pages"](../../../docs/app.md#the-sites-pages)),
    with `APP_CONTACT` in `local.mk` so that they name an address.
-2. `https://SITE/privacy.html` and `https://SITE/support.html` answer.
-3. A build uploaded with the GitHub run (*Run workflow*, *testflight*
+2. `https://SITE/privacy.html`, `https://SITE/support.html` and
+   `https://SITE/tafelregels.html` answer.
+3. Reports and blocks reach the owner by mail: the podman secret and
+   `MAIL_SECRET` in `local.mk`
+   ([docs/deployment.md, "Mail"](../../../docs/deployment.md#mail)).
+   Without them a report is only in the game log and on the admin's page.
+4. A build uploaded with the GitHub run (*Run workflow*, *testflight*
    `toepen`, [docs/app.md, "iOS"](../../../docs/app.md#ios)), with
    `APP_BUILD` raised for each upload.
-4. Trader status (EU Digital Services Act), in App Store Connect under
+5. Trader status (EU Digital Services Act), in App Store Connect under
    Business: a trader's address, phone number and email are shown on the
    EU product page.
+6. Availability: the 27 countries of the European Union (Pricing and
+   Availability; in Google Play, Countries/regions). Outside them, several
+   US states and other countries require an age check through the store
+   (Apple's Declared Age Range, Google's Play Age Signals), which the app
+   does not do.
+7. A short video on a device for the review notes: the rules of the table
+   before the first table with others, a name the filter refuses, the
+   questions for the microphone and the camera, a tap on a name,
+   *Blokkeren*, *Melden…*, and the report arriving by mail.
 
 ## App information
 
@@ -91,13 +105,14 @@ Store Connect asks of an app for iPhone and iPad:
 
 Sign-in required: no. Notes for the reviewer:
 
-> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. At a table with other people the app sends and shows only fixed reactions (such as 👍 or "Goed gespeeld"), never typed text, and the players may call each other with sound and video, directly between the devices. A tap on a player's name blocks or reports them; the rules of the table are at https://SITE/tafelregels.html. The app is in Dutch: toepen is a Dutch card game.
+> No account is needed. "Snel spelen" starts a game against AI players at once; it plays on the device, also without a connection. "Nieuw spel" > "Met vrienden spelen" makes a table on our server with a four-letter code; a second device, or the website https://SITE/ in any browser, joins it with "Meedoen" and that code. "Score bijhouden" keeps the score of a game played with real cards. A table is found only by its code: there is no list of tables and no matchmaking. At a table with other people the app sends and shows only fixed reactions (such as 👍 or "Goed gespeeld"), never typed text; names pass a word filter; and the players may call each other with sound and video, directly between the devices. Before the first table with others, the player accepts the rules of the table (https://SITE/tafelregels.html): no abusive, offensive or sexual behaviour, in words or images, and whoever does it is kept out. To test blocking and reporting: open a table on this device, join it from the website on a second device or browser, then tap the other player's name on their seat, in a reaction, or under ⋯ > "Spelers aan tafel" (on a wide screen, the "Spelers aan tafel" button by the reactions). "Blokkeren" hides that player at once: their reactions, their sound and picture, both ways. "Melden…" sends a report to the developer by mail, with the last lines that player sent, and blocks them too. Reports are read and acted on within 24 hours; an abuser is banned by their device key. A video of these steps: VIDEO_URL. The app is in Dutch: toepen is a Dutch card game.
 
 The contact person, phone number and email are the owner's.
 
 ## Age rating
 
-Every question is answered None or No, which gives 4+:
+Every question is answered None or No but Messaging and Chat, which
+Apple's table lists at 4+ (take the rating App Store Connect computes):
 
 - No violence, horror, sexual content, profanity, drugs, alcohol or
   tobacco, medical information, contests or real-money gambling.
@@ -105,16 +120,19 @@ Every question is answered None or No, which gives 4+:
   stake is penalty points; nothing of value is won or lost, and nothing is
   bought.
 - Unrestricted web access: no; a link elsewhere opens in Safari.
-- Messaging and chat: no; the app sends and shows only fixed reactions,
-  no typed text
+- Messaging and Chat: yes. Apple counts voice and video chat, and the
+  players at a table call each other with sound and video, directly
+  between their devices. They send each other only fixed reactions, no
+  typed text
   ([docs/app.md, "Chat in the app"](../../../docs/app.md#chat-in-the-app)).
-  Calls with sound and video go directly between the players' devices.
-- User-generated content: what others see of a player is the name chosen
-  at the table, at most 20 characters, which passes a word filter
-  (`platform/words`), the reactions, and in a call their sound and
-  picture. A tap on a name blocks or reports a player, as Guideline 1.2
-  asks ([docs/frontend.md, "The player sheet"](../../../docs/frontend.md#the-player-sheet)).
+- User-Generated Content: no; nothing players make is distributed beyond
+  the table they share by its code. What others at the table see of a
+  player is the name chosen there, at most 20 characters, which passes a
+  word filter (`platform/words`), the reactions, and in a call their sound
+  and picture. A tap on a name blocks or reports a player, as Guideline
+  1.2 asks ([docs/frontend.md, "The player sheet"](../../../docs/frontend.md#the-player-sheet)).
 - Advertising: no.
+- Parental controls and age assurance: none in the app.
 
 ## App privacy
 
@@ -127,13 +145,40 @@ game, and the admin's page finds a player's games by them
 | Apple's data type | What it is | Purposes |
 |---|---|---|
 | User Content: Gameplay Content | The course of a game on the server: cards, moves, result | App Functionality, Analytics |
-| User Content: Other User Content | The name at a table; the names and scores of a score sheet; a report's reason, text and the last lines the person reported typed | App Functionality |
+| User Content: Other User Content | The name at a table; the reactions at a table, kept while the table lasts; the names and scores of a score sheet; a report's reason, text and the last lines the person reported sent | App Functionality |
 | Identifiers: Device ID | The device key: a random number the app makes, sent at a table and kept with each game, by which a block or a ban holds | App Functionality |
 | Diagnostics: Other Diagnostic Data | The kind of device and browser (user-agent) of a game on the server | Analytics |
 
 The IP address is in the game log too, for finding faults and abuse;
 Apple asks about it only as a source of location, which it is not here.
-Games against the AI in the app send nothing.
+Games against the AI in the app send nothing. Sound and picture of a call
+go directly between the devices, encrypted by WebRTC: not collected.
+
+## Google Play
+
+The same listing texts; the Play Console's App content questions:
+
+- Target audience: 13 and older (13–15, 16–17, 18+). Under 13 would bring
+  the Families policy.
+- Content rating (IARC): no violence, sexuality, language, controlled
+  substances or gambling; Users Interact: yes (reactions, calls); Shares
+  Location: no; Digital Purchases: no.
+- Ads: no. App access: everything without an account.
+- Data safety: data is encrypted in transit, nothing is shared with third
+  parties, and a player may ask the contact address to delete their data.
+  Collected, not shared:
+
+| Play's data type | What it is | Purposes |
+|---|---|---|
+| Personal info: Name | The name at a table (a nickname) and on a score sheet | App functionality |
+| Messages: Other in-app messages | The reactions at a table, kept while the table lasts; a report's text and the reported player's last lines | App functionality; Fraud prevention, security, and compliance |
+| App activity: Other actions | The course of a game on the server | App functionality, Analytics |
+| App info and performance: Diagnostics | The kind of device and browser (user-agent) | Analytics |
+| Device or other IDs | The device key, and the IP address, kept with each game; a block or ban holds by them | Fraud prevention, security, and compliance |
+
+  Camera and microphone (the permissions `CAMERA` and `RECORD_AUDIO`, for
+  calls): their sound and picture go directly between the devices and are
+  not collected.
 
 ## Export compliance
 
