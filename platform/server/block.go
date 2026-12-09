@@ -166,7 +166,9 @@ type target struct {
 // leave (findParty); without, or when that line is no longer in the log,
 // the person at m.Seat called m.Name, else the last of that name to leave
 // from that seat, else, for a line, the one other person of that name at
-// the table (its writer moved since). The text says why there is no one.
+// the table (its writer moved since), while none of that name is among
+// the last to leave (who may have written it). The text says why there is
+// no one.
 func (r *room) target(i cards.Seat, m *inMsg, verb string) (target, string) {
 	if m.Seat == nil || *m.Seat < 0 || *m.Seat >= len(r.seats) {
 		return target{}, "Die plaats bestaat niet."
@@ -203,7 +205,8 @@ func (r *room) target(i cards.Seat, m *inMsg, verb string) (target, string) {
 				at = append(at, cards.Seat(j))
 			}
 		}
-		if len(at) == 1 {
+		gone := slices.ContainsFunc(r.departed, func(d departed) bool { return d.who.Name == m.Name })
+		if len(at) == 1 && !gone {
 			return r.seated(at[0]), ""
 		}
 	}

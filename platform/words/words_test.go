@@ -24,7 +24,7 @@ func TestOffensive(t *testing.T) {
 		"Opa Dirk", "Tante Truus", "Juf Jannie", "Fatima", "Mohammed", "Gönül", "Zoë", "Ilse", "Inge",
 		"Niger", "Nigeria", "Mongolië", "Scunthorpe", "Dickens", "Penninx", "Speler", "Kees2",
 		"Anna95", "Piet 007", "Jan 1", "Kees ❤️ Anna", "🏳️‍🌈 Kim", "K", "A B", "Jos & Ria",
-		"Kan-Kerkhof", "van der Kan-Kerkhof", "Pornthip", "Pornchai", "Prick", "Schwarzenegger", "Sieg", "Heil",
+		"Kan-Kerkhof", "van der Kan-Kerkhof", "Kan-Kerkhofs", "Pornthip", "Pornchai", "Prick", "Schwarzenegger", "Sieg", "Heil",
 		"Kees Heil", "Siegfried Heil", "Godfried", "God", "Verdonk",
 		// Words.
 		"pesten", "negeren", "negeer", "genegeerd", "kleren", "klerenkast", "knikker", "knikkeren",

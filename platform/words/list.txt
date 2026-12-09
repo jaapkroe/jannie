@@ -16,8 +16,9 @@
 #             holds klere*)
 #   sieg heil words in a row, also with spaces between (Sieg Heil)
 #   +kan-kerkhof  allowed only where it is written in these parts, as a
-#             double surname is (Kan-Kerkhof); as one word or in other
-#             parts it is not (Kankerkhof, k a n k e r k h o f)
+#             double surname is (Kan-Kerkhof, Kan-Kerkhofs: the last part
+#             may run on); as one word or in other parts it is not
+#             (Kankerkhof, k a n k e r k h o f)
 # Each of them also matches the word alone.
 # A letter once matches it repeated too (kaaaanker); a letter twice needs
 # at least two (mongool* is not Mongolië). Left out on purpose: words that

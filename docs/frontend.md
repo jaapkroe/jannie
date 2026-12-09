@@ -489,7 +489,9 @@ was queued while offline goes out, requests sent over the old connection
 are settled: a feedback form's *Versturen* comes back (its `saved` went
 to the old connection), and the game settles its own (`game.onReconnect`;
 klaverjas's: [games/klaverjas/README.md, "Connection"](../games/klaverjas/README.md#connection));
-queued ones go out and are answered. A tab in the background still sounds
+queued ones go out and are answered (the queue keeps the last 8 and
+every block and report, whose answer the page waits for). A tab in the
+background still sounds
 the turn (and the takeover question) and shows "● Jouw beurt" in its
 title on your turn, and "● Vraag aan tafel" while the question waits for
 your answer. Leaving while offline sends `join` (with the seat
@@ -894,9 +896,10 @@ the card down, as a tap beside the hand does, and opens no sheet
   for someone blocked) and *Melden…*.
 - A chat line opens the sheet of its writer: where they sit now when
   someone else sits at the line's seat, or nobody, or an AI player, and
-  a person of that name sits at another seat (they moved in the lobby).
-  Someone who wrote in the chat and is at no seat now, or whose seat
-  shows them gone: name, "Niet meer aan tafel" and *Melden…* alone. An
+  one other person of that name (not oneself) sits at another seat
+  (they moved in the lobby). Someone who wrote in the chat and is at no
+  seat now, or whose seat shows them gone, or whose name two others
+  share: name, "Niet meer aan tafel" and *Melden…* alone. An
   AI player no longer at its seat opens nothing; a person's line never
   opens the sheet of the AI player who holds the seat now.
 - From a line, *Blokkeren* and *Melden* send the line's `seat` and `ts`

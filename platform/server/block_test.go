@@ -298,8 +298,9 @@ func lineOf(c *tclient, text string) chatMsg {
 // Dirk, and its chat log leaves Bram's line out. Cor's block by a line
 // gone from the log (a ts the room no longer has) finds Bram by his name
 // where he sits now. A report of one's own line is refused. Once Bram
-// left, Cor reports him by the line: the record says he left, from the
-// seat he moved to, with his line. Lobby of four; well under a second.
+// left and another Bram sat down, such a block is refused; Cor reports
+// the first by the line: the record says he left, from the seat he moved
+// to, with his line. Lobby of four; well under a second.
 func TestBlockByLine(t *testing.T) {
 	t.Parallel()
 	dir, _, tweak := logged(t)
@@ -351,6 +352,15 @@ func TestBlockByLine(t *testing.T) {
 
 	b.send(map[string]any{"t": "leave"})
 	c.waitChat("Bram is vertrokken.")
+	// Another Bram sits down: a line gone from the log is not his by the
+	// name, as the Bram who left may have written it.
+	b2 := dial(t, ts)
+	b2.joinKey(a.code, "Bram", "", "")
+	c.waitState("the second Bram", func(s *state) bool { return s.Players[b2.seat] != nil && s.Players[b2.seat].Name == "Bram" })
+	c.send(map[string]any{"t": "block", "seat": at, "name": "Bram", "ts": 1, "on": true})
+	if e := c.waitError(errInvalid); e.errMsg() != "Die speler zit daar niet meer." {
+		t.Errorf("by a gone line, a Bram left and another sits: %q", e.errMsg())
+	}
 	c.send(map[string]any{"t": "report", "seat": at, "name": "Bram", "ts": line.TS, "reason": "grof"})
 	c.waitType("reported")
 	s.games.close()

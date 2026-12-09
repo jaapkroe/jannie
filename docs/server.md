@@ -253,10 +253,12 @@ may say. An entry is a whole word (`kut`), a stem (`tering*`, so
 *teringlijer*), an ending (`*lul`, so *dikkelul* but not *lullig*), a
 part anywhere in a word (`*kanker*`) or words in a row (`sieg heil`);
 an allowed word (`+negeren`, `+kleren`, `+steef`, `+schwarzenegger`)
-lifts a hit inside it, and one written in parts (`+kan-kerkhof`) lifts a
-hit only where the name has it in the same parts, so the double surname
-*Kan-Kerkhof* passes and *Kankerkhof* and *k a n k e r k h o f* do not. `porn` is a whole word
-only, for the Thai names *Pornthip* and *Pornchai*.
+lifts a hit inside it, and one written in parts (`+kan-kerkhof`) lifts
+a hit only where the name has it in the same parts (the last may run on
+within its part), so the double surnames *Kan-Kerkhof* and
+*Kan-Kerkhofs* pass and *Kankerkhof* and *k a n k e r k h o f* do
+not. `porn` is a whole word only, for the Thai names *Pornthip* and
+*Pornchai*.
 
 A name is read as a person reads it. Case and accents make no
 difference, nor do look-alike letters (full width, Greek and Cyrillic of
@@ -606,15 +608,15 @@ with the line and never sent: wherever they sit now (they may have moved
 in the lobby), or among the last people to leave ("Reporting" below); by
 the person first, else by the device key, back under another name. A
 line no longer in the log falls back to `seat` and `name`, and then to
-the one other person of that name at the table (the writer moved since). Oneself, a
-bot and someone not found get `ongeldig`. A block or its end takes a
-token of a bucket of its own, 5 at once, then 1 a second (more:
+the one other person of that name at the table (the writer moved
+since), unless someone of that name is among the last to leave.
+Oneself, a bot and someone not found get `ongeldig`. A block or its end
+takes a token of a bucket of its own, 5 at once, then 1 a second (more:
 `limiet`); the same again changes nothing and costs nothing, and gets
 the `chatlog` alone. The blocker gets the `update` and then a
 `chatlog`, the room's chat log as they get it now, after every block
 and every end of one, so the page shows exactly what the server sends
-them. Until the block is
-lifted or the room goes:
+them. Until the block is lifted or the room goes:
 
 - Neither gets the other's chat lines, live or in the chat log of a
   join or reconnect; everyone else gets them, and the table's and the

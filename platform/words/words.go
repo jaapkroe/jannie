@@ -276,8 +276,9 @@ func (l *list) allowed(w []uint32, s, end int) bool {
 
 // allowedParts reports whether w[s:end] lies inside parts of a chain or
 // the whole name (a part from a start in starts to the next end in ends)
-// that are, one for one, the parts of a word of allowChain: Kan-Kerkhof,
-// not Kank-Erkhof or k a n k e r k h o f.
+// that are, one for one, the parts of a word of allowChain, the last of
+// which may run on within its part: Kan-Kerkhof and Kan-Kerkhofs, not
+// Kank-Erkhof, kan-ker-khof or k a n k e r k h o f.
 func (l *list) allowedParts(w []uint32, starts, ends uint64, s, end int) bool {
 	for _, a := range l.allowChain {
 		for t := 0; t <= s; t++ {
@@ -285,13 +286,19 @@ func (l *list) allowedParts(w []uint32, starts, ends uint64, s, end int) bool {
 				continue
 			}
 			k := t
-			for _, p := range a {
+			for n, p := range a {
 				next := k + 1 + bits.TrailingZeros64(ends>>(k+1))
-				if next > len(w) || match(p, w, k, 1<<next) < 0 {
+				if next > len(w) {
 					k = -1
 					break
 				}
-				k = next
+				want := uint64(1) << next
+				if n == len(a)-1 {
+					want = uint64(1)<<(next+1) - 1 // up to its part's end
+				}
+				if k = match(p, w, k, want); k < 0 {
+					break
+				}
 			}
 			if k >= end {
 				return true

@@ -109,12 +109,17 @@ function createNet({ onMessage, onOpen, onClose, onVersion }) {
 
   // Sends now when open; otherwise keeps it for the next connection. The
   // outbox stays small: together with the rejoin it is sent in one burst,
-  // and the server allows 20 messages per second.
+  // and the server allows 20 messages per second. A full one drops its
+  // oldest message but a block or report, whose answer the page waits for
+  // (panels.pending).
   function send(m) {
     if (isOpen()) return raw(m);
     idle = false;
     outbox.push(m);
-    if (outbox.length > OUTBOX_MAX) outbox.shift();
+    if (outbox.length > OUTBOX_MAX) {
+      const k = outbox.findIndex(x => x.t !== 'block' && x.t !== 'report');
+      outbox.splice(Math.max(k, 0), 1);
+    }
     connect();
     return false;
   }
