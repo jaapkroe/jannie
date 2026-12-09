@@ -370,8 +370,21 @@ open in the browser.
   the shell opens the address it last had: at a table the page rejoins
   with its seat token, and a game on the engine says it is gone. A page
   whose process ends again within 10 s ends the app instead.
-- **Calls** need the camera and the microphone, which the app does not ask
-  for yet: in the app a call has neither.
+- **Calls.** The page asks for the microphone and the camera only after a
+  tap (*Meebellen*, the camera's switch;
+  [docs/frontend.md, "Calling"](frontend.md#calling)). The shell grants
+  the request (`onPermissionRequest` of its `WebChromeClient`) to the app's
+  own origin alone, for those two alone, once the app has their
+  permissions, `RECORD_AUDIO` and `CAMERA` (with `MODIFY_AUDIO_SETTINGS`
+  for the call's sound). A permission it lacks, Android asks the person
+  for then, one question at a time (a request meanwhile is refused);
+  refused, the page's request is refused too, and Android asks again at
+  the page's next request until it stops asking after a second refusal
+  (then only the app's settings give it). A request for both while a
+  permission is missing is refused at once: the page then asks for each
+  on its own, so the person may allow the microphone and not the camera,
+  which one request for both cannot give. A phone without a camera or
+  microphone still gets the app: neither is a required feature.
 - **Back** closes what the page has open (its sheets are history entries)
   and else sends the app to the background, as Home does, so a game goes
   on.
@@ -426,7 +439,18 @@ The owner's iPhone and iPad test them.
   page's last address, as on Android; a page whose process ends again
   within 10 s gets a message to close and open the app instead (an iOS app
   does not quit itself).
-- **Calls** have no camera or microphone in the app yet, as on Android.
+- **Calls.** The page asks for the microphone and the camera only after a
+  tap, as on Android. The shell's `WKUIDelegate`
+  (`requestMediaCapturePermissionFor`) grants it to the app's own page
+  (`jannie://<game>`, its main frame) and refuses anything else, so WebKit
+  asks no question of its own: iOS asks the person once for the app, for
+  the microphone and for the camera each the first time the page wants
+  it, with the purposes in the Info.plist ("Zodat de anderen aan tafel je
+  horen als je meebelt.", "Zodat de anderen aan tafel je zien als je je
+  camera aanzet."). Refused there, or later in Settings, the page's
+  request fails and the call goes on without it. The page under the
+  app's scheme is a secure context, as `getUserMedia` needs; the probe
+  checks it.
 - **iOS 16.0 to 16.3** lack two CSS features the site uses (`color-mix`,
   `@property`): some colours and transitions look plainer there.
 - **The bridge** is the message handler `kj`: the same `share`, `awake`,
@@ -436,7 +460,9 @@ The owner's iPhone and iPad test them.
   the invitation and the address without the picture.
 - **The probe** (`UITests/`) runs on a simulator: the page comes up from the
   bundle, and Snel spelen deals a hand, which takes the engine in its
-  worker.
+  worker; and the page is a secure context with `getUserMedia`, which the
+  shell, launched with the probe's argument (`-probeMedia`), shows on top
+  of the page.
 - **CI.** `.github/workflows/ios.yml` on the public mirror makes the
   project, builds it and runs the probe on a simulator, and archives it
   unsigned for a device, when the shell, the site, the engine or a game's
@@ -477,7 +503,8 @@ The owner's iPhone and iPad test them.
 - The iOS probe on a simulator, in CI ([iOS](#ios)).
 - `test/ui/app-android.mjs`: the debug build of the `fdroid` flavor in an
   Android emulator (`scripts/android-emulator`: API 36 with Google's
-  WebView and the system bars), over the WebView's DevTools, with
+  WebView and the system bars, a silent microphone and the emulator's
+  front camera), over the WebView's DevTools, with
   screenshots. The page has `KJ_APP` and the bridge and stays clear of the
   bars; in flight mode Snel spelen plays a whole match, and *Deel
   uitslag* opens the share sheet with the picture (with a bundle made
@@ -502,10 +529,15 @@ The owner's iPhone and iPad test them.
   flavor's debug build). The app is free although a store is named, a
   round plays on the engine without the server, and *Score bijhouden* and
   *Met vrienden spelen* reach the server: in the emulator, both of its
-  websockets let the app's origin in. In Chromium the app's first table
-  with others asks for the rules of the table, its chat has the reactions
-  and no field, and a typed line of a guest on the website does not show
-  while a reaction does; with a build the server no longer speaks with,
-  *Met vrienden spelen* goes home saying so, and Snel spelen still plays.
+  websockets let the app's origin in. In the emulator, the page's
+  `getUserMedia` brings up Android's question: refused, it fails and the
+  page runs on; asked again and allowed, the page has the microphone; a
+  request for both is refused at once while the camera's permission is
+  missing, and the camera on its own is asked for and then given. In
+  Chromium the app's first table with others asks for the rules of the
+  table, its chat has the reactions and no field, and a typed line of a
+  guest on the website does not show while a reaction does; with a build
+  the server no longer speaks with, *Met vrienden spelen* goes home saying
+  so, and Snel spelen still plays.
 - `test/ui/app-icons.test.mjs`: a game with an app has its App Store icon,
   1024 px without an alpha channel.

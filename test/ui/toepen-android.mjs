@@ -8,7 +8,13 @@
 //   - in flight mode, Snel spelen plays a round on the engine;
 //   - with the network back, Score bijhouden keeps a sheet on the server and
 //     Met vrienden spelen makes a table there: both of the server's
-//     websockets let the app's origin in.
+//     websockets let the app's origin in;
+//   - the page's getUserMedia, as a call asks (docs/app.md#android), brings
+//     up the system's question: refused, the request fails and the page
+//     runs on; asked again and allowed, the page has the microphone; a
+//     request for both is refused at once while the camera's permission is
+//     missing, the camera on its own brings up the question, and allowed,
+//     the page has both. About 15 s of the check.
 //
 //   APP_SERVER=http://10.0.2.2:18400 scripts/app-bundle toepen
 //   scripts/gradle -Pgame=toepen assemblePlayDebug
@@ -39,6 +45,39 @@ async function reload(P) {
   await P.page.reload({ waitUntil: 'load' });
   await shellReady(P);
   await P.page.evaluate(() => { globalThis.KJ_APP.fast = true; });
+}
+
+// getUserMedia in the page with these constraints, not awaited: settled()
+// gives {got, ms}, got the kinds of the tracks it got ("audio+video"),
+// stopped at once, or the name of its error, after ms.
+const askMedia = (P, c) => P.page.evaluate(c => {
+  const t0 = performance.now();
+  window.__media = navigator.mediaDevices.getUserMedia(c).then(s => {
+    const kinds = s.getTracks().map(t => t.kind).sort().join('+');
+    s.getTracks().forEach(t => t.stop());
+    return kinds;
+  }, e => e.name).then(got => ({ got, ms: Math.round(performance.now() - t0) }));
+}, c);
+const settled = P => P.page.evaluate(() => window.__media);
+
+// Taps the button with this id in the system's question for a permission
+// (permission_deny_button, permission_allow_foreground_only_button), once
+// the question shows.
+async function answer(button) {
+  const id = new RegExp(`resource-id="com\\.android\\.permissioncontroller:id/${button}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`);
+  for (let i = 0; i < 20; i++) {
+    let m = null;
+    try {
+      adb('shell', 'uiautomator', 'dump', '/data/local/tmp/ui.xml');
+      m = adb('shell', 'cat', '/data/local/tmp/ui.xml').match(id);
+    } catch { /* the screen was not idle */ }
+    if (m) {
+      adb('shell', 'input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
+      return;
+    }
+    await sleep(250);
+  }
+  throw new Error(`no system question with ${button}`);
 }
 
 const errors = [];
@@ -96,6 +135,30 @@ try {
   await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'the lobby on the server', timeout: 30000 });
   console.log(`  toepen-android: Met vrienden spelen made ${await P.page.evaluate(() => location.pathname.slice(1))} on the server`);
   shot('lobby');
+
+  // The microphone and camera, as a call asks for them (docs/app.md#android).
+  await askMedia(P, { audio: true });
+  await answer('permission_deny_button');
+  const refused = await settled(P);
+  if (refused.got !== 'NotAllowedError') throw new Error(`a refused microphone gave ${refused.got}`);
+  if (!adb('shell', 'pidof', APP_ID).trim() || !(await has(P, 'body[data-screen="lobby"]'))) throw new Error('the app did not run on after a refusal');
+  await askMedia(P, { audio: true });
+  await answer('permission_allow_foreground_only_button');
+  const mic = await settled(P);
+  if (mic.got !== 'audio') throw new Error(`an allowed microphone gave ${mic.got}`);
+  // Both, with the camera's permission missing: refused before the page's
+  // 0.8 s, so the page asks for each on its own (docs/frontend.md#calling).
+  await askMedia(P, { audio: true, video: true });
+  const early = await settled(P);
+  if (early.got !== 'NotAllowedError' || early.ms > 800) throw new Error(`both, without the camera's permission, gave ${early.got} after ${early.ms} ms`);
+  await askMedia(P, { video: true });
+  await answer('permission_allow_foreground_only_button');
+  const cam = await settled(P);
+  if (cam.got !== 'video') throw new Error(`an allowed camera gave ${cam.got}`);
+  await askMedia(P, { audio: true, video: true });
+  const both = await settled(P);
+  if (both.got !== 'audio+video') throw new Error(`both, allowed, gave ${both.got}`);
+  console.log('  toepen-android: the system asks for the microphone and the camera; refused, getUserMedia fails; allowed, the page has them');
 } catch (e) {
   errors.push(`[android] ${e.message}`);
 } finally {

@@ -8,7 +8,7 @@ ARG CMDLINE_TOOLS=16111833
 ARG GRADLE=9.9.3
 ENV ANDROID_HOME=/opt/android-sdk GRADLE_HOME=/opt/gradle
 ENV PATH=$PATH:/opt/gradle/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools
-RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/* && \
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip && rm -rf /var/lib/apt/lists/* && \
     cd /tmp && \
     curl -fsSLo tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS}_latest.zip" && \
     mkdir -p "$ANDROID_HOME/cmdline-tools" && unzip -q tools.zip -d "$ANDROID_HOME/cmdline-tools" && \

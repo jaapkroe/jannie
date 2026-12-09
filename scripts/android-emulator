@@ -3,7 +3,9 @@
 # platform/app/android/Containerfile, for the app's checks
 # (docs/app.md#android), and waits until it has booted. It needs /dev/kvm and
 # runs on the host's network, so a forward of adb (the WebView's DevTools)
-# reaches the host; the repository is mounted read-only at /src.
+# reaches the host; the repository is mounted read-only at /src. The phone
+# has a microphone (silent) and the emulator's emulated camera at the front,
+# for a call's getUserMedia.
 #   scripts/android-emulator
 #   podman exec kj-android adb install -r /src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk
 #   podman stop kj-android
@@ -17,7 +19,7 @@ podman image exists "$img" || podman build --target emulator -t "$img" -f "$dir/
 podman rm -f "$name" >/dev/null 2>&1 || true
 podman run -d --rm --name "$name" --device /dev/kvm --network host -v "$root":/src:ro "$img" \
   emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-  -camera-back none -camera-front none >/dev/null
+  -camera-back none -camera-front emulated >/dev/null
 i=0
 until [ "$(podman exec "$name" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
   i=$((i + 1))
