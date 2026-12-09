@@ -33,7 +33,8 @@ const SIZES = {
 function shellInit(server) {
   window.KJ_APP = { server, platform: 'ios', store: 'test' };
   localStorage.setItem('kj.name', 'Anna');
-  localStorage.setItem('kj.prefs', JSON.stringify({ why: true }));
+  const { rules } = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's
+  localStorage.setItem('kj.prefs', JSON.stringify({ rules, why: true }));
 }
 
 async function shoot(P, file) {

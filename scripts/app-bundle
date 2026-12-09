@@ -98,9 +98,10 @@ esac
 rm -rf "$out"
 mkdir -p "$out"
 cp -R "$root/platform/web/." "$root/$folder/web/." "$root/platform/app/web/." "$out/"
-# The privacy and support pages are the site's, which the web image fills
-# in: the app links to them there (KJ_APP.privacy).
-rm -f "$out/privacy.html" "$out/support.html" "$out/css/page.css"
+# The privacy, support and rules pages are the site's, which the web image
+# fills in: the app links to them there (KJ_APP.privacy, and the rules of
+# the table at KJ_APP.server).
+rm -f "$out/privacy.html" "$out/support.html" "$out/tafelregels.html" "$out/css/page.css"
 
 # The page as the web image fills it in (Containerfile, web-conf), with no
 # support button (an app takes no payment outside its store); the CSP that

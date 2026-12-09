@@ -4,9 +4,10 @@
 // has, in the call, Beeld van … and Geluid van … on this device, then
 // Blokkeren (or Opheffen) and Melden…; an AI player's the switch of the AI
 // players' chat; one's own the microphone and the camera in the call.
-// Loaded at the first tap (panels.openPlayer).
+// Also the rules sheet, before a name first reaches other people. Loaded
+// at the first tap (panels.openPlayer, panels.openRules).
 import { sound } from './sound.js';
-import { app, h, toast, avatar, cap } from './util.js';
+import { app, h, toast, avatar, cap, prefs, savePrefs, RULES, rulesURL } from './util.js';
 import * as panels from './panels.js';
 
 // The reasons of a report, each [code, label] (the server knows the codes;
@@ -185,19 +186,74 @@ export function onReported() {
   toast('De melding is ontvangen.', { sub: name ? `Je ziet en hoort ${name} niet meer.` : '', ms: 5000 });
 }
 
+// The rules of the table, as the rules sheet says them.
+export const RULE_LINES = [
+  'Een tafel vind je alleen met de code: speel met mensen die je kent.',
+  'Grof, kwetsend of seksueel gedrag, in woord of beeld, hoort hier niet: wie dat doet, wordt geweerd.',
+  'Last van iemand? Tik op de naam: Blokkeren of Melden.',
+];
+
+const rulesLink = () => h('a', { class: 'rules-link', href: rulesURL(), target: '_blank', rel: 'noopener noreferrer', text: 'Tafelregels lezen' });
+
+// The rules sheet (docs/frontend.md#the-rules-sheet): the first time on
+// this device that a name would reach other people (a table for friends,
+// Meedoen, an invite link), the name field (name in it) with the rules of
+// the table. Akkoord with a name keeps that this device accepted the rules
+// (kj.prefs rules) and gives go the name; Terug, Escape and back leave it.
+export function openRules(name, go) {
+  const field = h('input', {
+    id: 'rules-name', class: 'field field-name', type: 'text', maxLength: 20, value: name, placeholder: 'Hoe heet je?',
+    autocomplete: 'nickname', autocapitalize: 'words', spellcheck: false, enterKeyHint: 'done',
+  });
+  const ask = h('p', { class: 'rules-ask', role: 'status' });
+  const accept = () => {
+    const v = field.value.replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!v) {
+      ask.textContent = 'Vul je naam in, dan weten de anderen aan tafel wie je bent.';
+      field.focus();
+      return;
+    }
+    sound.play('click');
+    prefs.rules = RULES;
+    savePrefs();
+    m.close(true);
+    go(v);
+  };
+  field.addEventListener('input', () => { ask.textContent = ''; });
+  field.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    accept();
+  });
+  const m = panels.openModal({
+    id: 'rules', title: 'Met anderen aan tafel', cls: 'm-sheet m-rules', body: [
+      h('label', { class: 'rules-lbl', for: 'rules-name', text: 'Je naam aan tafel' }), field, ask,
+      h('ul', { class: 'rules-list' }, RULE_LINES.map(t => h('li', { text: t }))),
+      h('div', { class: 'sheet-foot' }, rulesLink(),
+        h('div', { class: 'btn-row' },
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'Terug'),
+          h('button', { class: 'btn btn-go', type: 'button', id: 'btn-rules', onclick: accept }, 'Akkoord'))),
+    ],
+  });
+  // A keyboard user types the name at once; on a touch screen the keyboard
+  // would come up over the rules.
+  if (!name && matchMedia('(pointer: fine)').matches) setTimeout(() => field.focus(), 60);
+}
+
 // Spelers aan tafel (the ⋯ menu): who sits at the table, oneself first,
-// each with what they are and a tap to their sheet.
+// each with what they are and a tap to their sheet, and the link to the
+// rules of the table under them.
 export function openPeople() {
   const s = app.s;
   if (!s) return;
   const order = s.players.map((p, seat) => seat).filter(seat => s.players[seat]).sort((a, b) => (b === s.you) - (a === s.you));
   // A row's sheet takes the list's place: the list would not follow a block.
   const m = panels.openModal({
-    id: 'people', title: 'Spelers aan tafel', cls: 'm-sheet m-people', body: h('div', { class: 'pl-list' }, order.map(seat => {
+    id: 'people', title: 'Spelers aan tafel', cls: 'm-sheet m-people', body: [h('div', { class: 'pl-list' }, order.map(seat => {
       const p = s.players[seat];
       const state = stateText(s, seat) + (isBlocked(p) && !p.blocked ? ' · geblokkeerd' : '');
       return h('button', { class: 'pl-row', type: 'button', onclick: () => { m.close(true); openPlayer(seat); } },
         avatar(p, 'pl-av'), h('span', { class: 'pl-who' }, h('b', { class: 'pl-name', text: p.name }), h('small', { class: 'pl-state', text: cap(state) })));
-    })),
+    })), h('p', { class: 'pl-foot' }, rulesLink())],
   });
 }

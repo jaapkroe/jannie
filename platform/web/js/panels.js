@@ -770,6 +770,11 @@ function openPeople() {
   sound.play('click');
   loadSafety().then(x => x.openPeople(), notLoaded);
 }
+// The rules sheet (safety.js), with the name field holding name: go(name)
+// once the player accepted the rules (home.withName).
+export function openRules(name, go) {
+  loadSafety().then(x => x.openRules(name, go), notLoaded);
+}
 const notLoaded = () => toast('Laden lukte niet', { sub: 'Controleer je internet en probeer het nog eens.', kind: 'error' });
 // The server took a report (`reported`).
 export const onReported = () => loadSafety().then(x => x.onReported()).catch(() => {});

@@ -642,7 +642,8 @@ expect "make help lists deploy" 1 "$(grep -c "^deploy$(printf '\t')" "$tmp/out" 
 # In local.mk, which git ignores: the tree is still the commit, and every web
 # image gets the link as it is (the stub shows it unquoted), the server images
 # nothing of it.
-# APP_CONTACT, the address on the site's privacy and support pages, likewise.
+# APP_CONTACT, the address on the site's pages (the rules of the table, privacy
+# and support), likewise.
 pay='https://pay.example/r/AbC123?a=1&b=2'
 printf '# This deployment only.\nSUPPORT_URL = %s\nAPP_CONTACT = vragen@example.org \n' "$pay" > "$repo/local.mk"
 run deploy GAME=all

@@ -526,7 +526,8 @@ subscription and no limits.
 - **No chat on iOS** (`APP_NO_CHAT = ios`): no chat and no call in the
   iOS app ([docs/app.md, "Chat in the app"](../../docs/app.md#chat-in-the-app)).
 - **The site's pages**, `web/privacy.html` and `web/support.html`, the
-  addresses of the stores' listings and the app's *Privacy*
+  addresses of the stores' listings and the app's *Privacy*, beside the
+  rules of the table every site has
   ([docs/app.md, "The site's pages"](../../docs/app.md#the-sites-pages)).
 - **Its files**: the App Store's icon, `app/icon-1024.png`, F-Droid's
   recipe, `app/fdroid.yml`, and what goes into the App Store's listing,

@@ -91,6 +91,8 @@ try {
   await waitFor(P, () => document.querySelector('.m-new.open #btn-friends'), { label: 'new game sheet' });
   await sleep(450);
   await press(P, '.m-new.open #btn-friends');
+  // The first table with others on this device: the rules of the table.
+  await press(P, '.m-rules.open #btn-rules');
   await waitFor(P, () => /^\/[A-Z]{4}$/.test(location.pathname) && document.body.dataset.screen === 'lobby', { label: 'the lobby on the server', timeout: 30000 });
   console.log(`  toepen-android: Met vrienden spelen made ${await P.page.evaluate(() => location.pathname.slice(1))} on the server`);
   shot('lobby');

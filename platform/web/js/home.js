@@ -5,7 +5,7 @@
 // (klaverjas: Oefenen), the help button, the texts that name the game, and
 // how the lobby places its seats.
 import { sound } from './sound.js';
-import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, shownName, countWord, copyText, DEFAULT_NAME, versionText, supportURL, siteURL, shareSheet } from './util.js';
+import { app, h, clear, icon, store, toast, seatCount, avatar, playerName, shownName, countWord, copyText, DEFAULT_NAME, versionText, supportURL, siteURL, shareSheet, rulesRead, rulesURL } from './util.js';
 import * as panels from './panels.js';
 
 const E = {};
@@ -89,7 +89,7 @@ export function init(g) {
     if (document.body.classList.contains('busy')) return; // already joining
     if (!E.invite.hidden) {
       sound.unlock();
-      if (app.online(E.inviteCode) && currentName()) app.join(E.inviteCode);
+      if (app.online(E.inviteCode)) withName(() => app.join(E.inviteCode));
     } else if (CODE_RE.test(E.code.value)) joinCode(E.code.value);
     else {
       saveName();
@@ -140,6 +140,8 @@ export function init(g) {
           h('span', { class: 'home-word', text: 'Versie', 'aria-hidden': true }), ' ',
           h('a', { class: 'home-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Broncode', 'aria-label': `Versie ${version}, broncode`, text: version })),
         privacy ? h('a', { class: 'home-src', href: privacy, target: '_blank', rel: 'noopener noreferrer', text: 'Privacy' }) : null,
+        // The rules of the table, a page every site has.
+        h('a', { class: 'home-src', id: 'home-rules', href: rulesURL(), target: '_blank', rel: 'noopener noreferrer', text: 'Tafelregels' }),
         support ? h('button', { class: 'home-support', type: 'button', id: 'btn-support', onclick: () => openSupport(support) }, icon('hand'), 'Support deze app') : null,
         // In an app from a store (no support button there): its free tier's sheet.
         app.upsell ? h('button', { class: 'home-support', type: 'button', id: 'btn-plan', onclick: () => app.upsell('') }, icon('play'), 'Onbeperkt spelen') : null)),
@@ -157,7 +159,7 @@ function saveName() {
 
 // The player's name, or '' after asking for it: for a game with friends,
 // who will see it. The field takes the focus, with a word on why.
-export function currentName() {
+function currentName() {
   const v = saveName();
   if (v) return v;
   askName('Hoe heet je?', 'Vul je naam in, dan weten de anderen aan tafel wie je bent.');
@@ -172,6 +174,25 @@ export function askName(text, sub = '') {
   E.name.classList.add('ask');
   if (E.name.value) E.name.select();
   toast(text, { sub });
+}
+
+// For a table with other people (a table for friends, Meedoen, an invite
+// link): go(name) with the player's name. The first time on this device the
+// rules sheet asks for it, with the rules of the table, and go waits for
+// its Akkoord (docs/frontend.md#the-rules-sheet); after that a missing name
+// is asked for in the field (currentName), and go follows at once or not at
+// all.
+export function withName(go) {
+  if (rulesRead()) {
+    const name = currentName();
+    if (name) go(name);
+    return;
+  }
+  panels.openRules(saveName(), name => {
+    E.name.value = name;
+    E.name.classList.remove('ask');
+    go(saveName());
+  });
 }
 
 // Snel spelen and Oefenen are with bots only: they never wait for a name.
@@ -191,20 +212,23 @@ export function show() {
   if (!E.name.value && matchMedia('(pointer: fine)').matches) setTimeout(() => E.name.focus(), 50);
 }
 
-// Join link without a stored name: ask only for the name. The keyboard's
-// go key joins as well (see init).
+// Join link without a stored name, or before this device accepted the rules
+// of the table: ask only for the name, the first time in the rules sheet,
+// which opens at once. The keyboard's go key joins as well (see init).
 export function showInvite(code) {
   E.main.hidden = true;
   E.invite.hidden = false;
   E.inviteCode = code;
   E.name.enterKeyHint = 'go';
+  const go = () => { if (app.online(code)) withName(() => app.join(code)); };
   E.invite.replaceChildren(
     h('p', { class: 'invite-txt' }, 'Je bent uitgenodigd voor spel ', h('b', { class: 'code-inline', text: code })),
-    h('button', { class: 'btn btn-hero', type: 'button', onclick: () => { if (app.online(code) && currentName()) app.join(code); } },
+    h('button', { class: 'btn btn-hero', type: 'button', onclick: go },
       h('span', { class: 'hero-ico', 'aria-hidden': 'true' }, icon('enter')),
       h('span', { class: 'hero-txt' }, h('b', { text: 'Meedoen' }), h('small', { text: 'Vul je naam in en schuif aan' }))),
     h('button', { class: 'btn btn-link', type: 'button', onclick: () => { history.replaceState(history.state, '', '/'); show(); } }, 'Liever zelf een spel beginnen'));
-  setTimeout(() => E.name.focus(), 50);
+  if (!rulesRead()) go();
+  else setTimeout(() => E.name.focus(), 50);
 }
 
 // Puts a code in the join field without joining (the field joins on
@@ -231,9 +255,9 @@ function joinCode(v) {
     return;
   }
   sound.unlock();
-  if (!app.online(code) || !currentName()) return;
+  if (!app.online(code)) return;
   E.code.blur();
-  app.join(code);
+  withName(() => app.join(code));
 }
 
 function openNewGame() {
@@ -244,7 +268,9 @@ function openNewGame() {
   // (docs/app.md#the-page-in-the-app). The website makes the table, whose
   // empty seats AI players fill.
   const inApp = !!globalThis.KJ_APP;
-  if (!inApp && !currentName()) return; // friends will see it: ask before the options
+  // Friends will see it: ask before the options, or, the first time on this
+  // device, in the rules sheet at Maak spel.
+  if (!inApp && rulesRead() && !currentName()) return;
   // In an app's free tier a locked choice shows as what it plays.
   let opts = { ...defaults(), ...store.json('opts', {}) };
   if (app.freeOpts) opts = app.freeOpts(opts);
@@ -263,13 +289,12 @@ function openNewGame() {
             app.create({ opts, start: true, name: soloName() });
           } }, 'Spelen tegen de AI'),
           // create asks what such a table needs: a network, the free
-          // tier's game of the day, a name.
+          // tier's game of the day, a name (withName).
           h('button', { class: 'btn btn-ghost btn-block', type: 'button', id: 'btn-friends', onclick: () => {
             m.close(true);
             app.create({ opts, start: false });
           } }, 'Met vrienden spelen'))
         : h('div', { class: 'sheet-foot' }, h('button', { class: 'btn btn-go btn-big btn-block', type: 'button', id: 'btn-create', onclick: () => {
-          if (!currentName()) { m.close(); return; }
           m.close(true);
           app.create({ opts, start: false });
         } }, 'Maak spel')),

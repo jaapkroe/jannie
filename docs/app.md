@@ -148,9 +148,9 @@ stay. With it, `main.js` imports `mobile.js`; the website never loads it
   the app.
 - **No support button**: the bundle leaves `SUPPORT_URL` out. An app takes
   no payment outside its store.
-- **Privacy**, under the home screen's footer: the site's privacy page
-  (`KJ_APP.privacy`), in the browser ([The site's
-  pages](#the-sites-pages)).
+- **Privacy** and **Tafelregels**, under the home screen's footer: the
+  site's privacy page (`KJ_APP.privacy`) and rules of the table, in the
+  browser ([The site's pages](#the-sites-pages)).
 
 ## Chat in the app
 
@@ -175,11 +175,17 @@ A game may have two plain pages in its `web/`, beside the game:
 `privacy.html`, what is kept of whom and for how long, and `support.html`,
 where to ask a question or report a fault. The stores want both addresses
 in an app's listing, and Apple a link to the privacy page in the app
-itself. Toepen has them.
+itself. Klaverjas and toepen have them.
+
+Every site has a third, `tafelregels.html`, the rules of the table: what
+does not belong at a table, what happens to who does it, how to block or
+report someone, what a report passes on and how long it is kept, and that
+a call goes directly between the devices. It is one template for every
+game, `platform/web/tafelregels.html`, with the game's name filled in.
 
 - **Filled in by the web image** (the `Containerfile`): the site's host
-  name, and `CONTACT`, the deployment's address for questions
-  (`APP_CONTACT` in `local.mk`,
+  name, the game's title, and `CONTACT`, the deployment's address for
+  questions (`APP_CONTACT` in `local.mk`,
   [deployment.md](deployment.md#the-apps-server-and-contact)). Without one,
   each line that names it is left out: the support page still points to
   the public repository's issues. A server from source serves them as
@@ -189,8 +195,11 @@ itself. Toepen has them.
 - **Linked** under the home screen's footer, *Privacy*: on the website
   from `<meta name="privacy">` in the game's `index.html`; in the app the
   site's own address, `KJ_APP.privacy` (`APP_PRIVACY`, by default
-  `https://` and the game's `SITE` and `/privacy.html`). The bundle leaves
-  the two pages out.
+  `https://` and the game's `SITE` and `/privacy.html`). *Tafelregels*
+  beside it, in the rules sheet and under *Spelers aan tafel* is the
+  site's `tafelregels.html`, in an app the site's own, in the browser
+  ([frontend.md, "The rules sheet"](frontend.md#the-rules-sheet)). The
+  bundle leaves the three pages out.
 
 ## The free tier
 

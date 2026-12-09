@@ -1,7 +1,7 @@
 // Entry point: routing, connection handling and the update queue that
 // animates every server event before rendering the new state.
 import { sound } from './sound.js';
-import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs } from './util.js';
+import { app, store, toast, vibrate, watchKeyboard, isMyTurn, turnOpens, DEFAULT_NAME, prefs, rulesRead } from './util.js';
 import * as game from './game.js';
 import * as panels from './panels.js';
 import * as home from './home.js';
@@ -294,7 +294,8 @@ function send(m) {
 // ---------- actions ----------
 
 // name: given for a game with bots only (Snel spelen, Oefenen), which
-// needs none typed; otherwise the home screen asks for it.
+// needs none typed; otherwise the home screen asks for it, the first time
+// with the rules of the table (home.withName), and this runs again with it.
 function create({ opts = {}, training = false, start = false, name = '' }) {
   // In an app a table with friends needs the server, which offline cannot
   // be reached, and in the free tier today's game: both before the
@@ -306,8 +307,10 @@ function create({ opts = {}, training = false, start = false, name = '' }) {
     }
     if (!app.online()) return;
   }
-  name ||= home.currentName();
-  if (!name) return;
+  if (!name) {
+    home.withName(n => create({ opts, training, start, name: n }));
+    return;
+  }
   // A game whose Instellingen has the tempo opens its tables at that tempo.
   if (game.tempo) opts = { ...opts, tempo: prefs.tempo };
   if (mobile) {
@@ -817,8 +820,10 @@ function boot() {
   if (r) {
     const code = r[1].toUpperCase();
     // A seat token is a seat of ours: a reload in Snel spelen or Oefenen,
-    // which may be played without a name, goes back to it.
-    if (store.get('name', '') || store.get('token.' + code, '')) join(code);
+    // which may be played without a name, goes back to it. Without one the
+    // invite asks for the name, and the first time for the rules of the
+    // table with it.
+    if (store.get('token.' + code, '') || (store.get('name', '') && rulesRead())) join(code);
     else {
       home.show();
       home.showInvite(code);

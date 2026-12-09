@@ -175,7 +175,8 @@ line is refused),
 the https address of its privacy policy, which the sheet *Onbeperkt
 spelen* and the home screen's footer link to (the App Store wants it
 there; by default the site's privacy page, for a game that has one).
-`APP_CONTACT` is also the address on the site's privacy and support pages,
+`APP_CONTACT` is also the address on the site's pages (the rules of the
+table, and privacy and support where the game has them),
 which `make image-web` passes to the web image as `CONTACT`
 ([app.md, "The site's pages"](app.md#the-sites-pages)); make takes it
 from `local.mk` or its command line, as `SUPPORT_URL`, never from the

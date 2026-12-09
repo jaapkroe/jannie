@@ -39,7 +39,8 @@ const errors = [];
 // entries.
 function init() {
   try {
-    localStorage.setItem('kj.prefs', JSON.stringify({ tap: 'one' }));
+    const { rules } = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's
+    localStorage.setItem('kj.prefs', JSON.stringify({ rules, tap: 'one' }));
     localStorage.setItem('kj.train', JSON.stringify({ lesson: 'vrij' }));
   } catch {}
   window.kjEvents = [];

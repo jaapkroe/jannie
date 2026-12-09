@@ -29,7 +29,8 @@ panels, home, sound, cards) and 2 stylesheets (app.css, cards.css), and at
 most 3 page-load modules and 1 stylesheet of the game. Every other module
 is imported when first needed: the shell's `call.js` once another person
 sits at the table, `safety.js` at the first tap on a name
-([The player sheet](#the-player-sheet)), `chart.js` with the first score chart
+([The player sheet](#the-player-sheet)) or with the rules sheet
+([The rules sheet](#the-rules-sheet)), `chart.js` with the first score chart
 ([The score chart](#the-score-chart)), `resultcard.js` (and `chart.js`,
 which it imports) when a game-over screen opens ([Game over](#game-over)),
 and a game's own extras (klaverjas's handleiding
@@ -299,7 +300,7 @@ small: "Versie a05a087", the commit the web image was built from (the
 Containerfile fills in index.html's `<meta name="version">`; `versionText`
 shortens it, both commits of a game of the overlay, "dev" when run from source; `pod-check` compares it with
 the web image's revision). The server's own commit, in `/api/health`, is older when a deploy left the
-server as it was ([deployment.md, "Make targets"](deployment.md#make-targets)). Beside it, *Privacy* links to the site's privacy page where the game has one ([app.md, "The site's pages"](app.md#the-sites-pages)). The commit is a link to the source, `SOURCE_URL` in
+server as it was ([deployment.md, "Make targets"](deployment.md#make-targets)). Beside it, *Privacy* links to the site's privacy page where the game has one, and *Tafelregels* to the rules of the table ([app.md, "The site's pages"](app.md#the-sites-pages)). The commit is a link to the source, `SOURCE_URL` in
 `home.js` (the public repository), in a new tab: a site that runs a
 modified version must offer its players that version's source (section 13
 of the AGPL), so a fork points it at its own (in short landscape the
@@ -318,7 +319,9 @@ the store.
 *Nieuw spel* and
 *Meedoen*, where others see the name, ask for it first, gently (in an
 app *Nieuw spel* asks at *Met vrienden spelen*, its options also playing
-against AI players: [docs/app.md](app.md#the-page-in-the-app)): the name
+against AI players: [docs/app.md](app.md#the-page-in-the-app)). The first
+time on a device the rules sheet asks for it, with the rules of the table
+([The rules sheet](#the-rules-sheet)); after that the name
 field takes the focus with a soft glow and a toast "Hoe heet je?" says why.
 A name the server refuses (error `naam`,
 [server.md, "Limits"](server.md#limits)) brings the page back home to the
@@ -327,8 +330,39 @@ naam.", with a join's code kept in the code field for one tap on
 *Meedoen*.
 Opening a join link `/ABCD` goes straight to joining (asks only for a name if
 none is stored and the browser holds no seat token for that room, so a
-reload in a game without a name goes back to the seat). Enter (the keyboard's go key) in the name field joins that
+reload in a game without a name goes back to the seat; before the device
+accepted the rules of the table the rules sheet opens at once). Enter (the keyboard's go key) in the name field joins that
 invite, or the code typed before the name was asked for.
+
+### The rules sheet
+
+The first time a name would reach other people on a device (a table for
+friends, *Meedoen* with a code, a join link; on every site and in every
+app, not Snel spelen nor a game's tiles with bots only), one sheet asks
+for the name and shows the rules of the table in its place: "Met anderen
+aan tafel", the field "Je naam aan tafel" (the stored name filled in),
+then three lines:
+
+- "Een tafel vind je alleen met de code: speel met mensen die je kent."
+- "Grof, kwetsend of seksueel gedrag, in woord of beeld, hoort hier niet:
+  wie dat doet, wordt geweerd."
+- "Last van iemand? Tik op de naam: Blokkeren of Melden."
+
+At its foot *Tafelregels lezen*, the site's rules page in a new tab (in
+an app the site's, in the browser: [app.md, "The site's
+pages"](app.md#the-sites-pages)), *Terug* and *Akkoord*. *Akkoord* (or
+Enter in the field) with a name stores the name and the version of the
+rules accepted (`rules` in `kj.prefs`, `RULES` in `util.js`) and goes on
+with what was tapped; without a name it says "Vul je naam in, dan weten
+de anderen aan tafel wie je bent." under the field. *Terug*, Escape and
+back cancel. The sheet comes once per device and version: a new version
+of the text asks again. A name the server then refuses brings the page
+back to the name field, as above. The sheet is in `safety.js`, imported
+when it opens ([Request budget](#request-budget)).
+
+The rules page is linked under the home screen's footer, *Tafelregels*
+beside *Privacy*, and at the foot of *Spelers aan tafel*
+([The player sheet](#the-player-sheet)).
 
 ### Lobby
 
@@ -849,7 +883,9 @@ in view.
 *Spelers aan tafel* is in the ⋯ menu above *Instellingen*, at a table
 with another person (one who left counts): a row for everyone at the
 table, oneself first, with face, name and what they are; a tap opens the
-sheet. (*Spelers* alone is the option of the number of players.)
+sheet. At its foot, *Tafelregels lezen*, the site's rules page
+([The rules sheet](#the-rules-sheet)). (*Spelers* alone is the option of
+the number of players.)
 
 *Melden…* opens "Kees melden": one radio group, *Grof of beledigend*
 (`grof`), *Seksueel of naakt* (`seksueel`), *Bedreigend of pesten*

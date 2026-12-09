@@ -16,8 +16,9 @@
 #
 # Two settings that make reads belong to the deployment rather than a game:
 # SUPPORT_URL, the payment link behind "Support deze app" on every game's home
-# page, and APP_CONTACT, the address for questions on a game's privacy and
-# support pages (and in its app, docs/deployment.md#the-apps-server-and-contact).
+# page, and APP_CONTACT, the address for questions on a game's pages, the rules
+# of the table and its privacy and support pages (and in its app,
+# docs/deployment.md#the-apps-server-and-contact).
 # They go in local.mk next to this Makefile, which git ignores, as
 #   SUPPORT_URL = https://…
 #   APP_CONTACT = …@…
@@ -68,9 +69,9 @@ override SUPPORT_URL := $(if $(filter environment%,$(origin SUPPORT_URL)),,$(str
 ifneq ($(strip $(filter-out https://%,$(SUPPORT_URL))$(filter https://,$(SUPPORT_URL))$(word 2,$(SUPPORT_URL))$(foreach c,' " < >,$(findstring $(c),$(SUPPORT_URL)))),)
 $(error SUPPORT_URL=$(SUPPORT_URL): not an https URL without quotes, spaces, < or > (local.mk; see the top of the Makefile))
 endif
-# APP_CONTACT, the address for questions on the site's privacy and support pages
-# (docs/deployment.md#the-apps-server-and-contact), likewise; the Containerfile
-# checks it again.
+# APP_CONTACT, the address for questions on the site's pages (the rules of the
+# table, privacy and support; docs/deployment.md#the-apps-server-and-contact),
+# likewise; the Containerfile checks it again.
 override CONTACT := $(if $(filter environment%,$(origin APP_CONTACT)),,$(strip $(APP_CONTACT)))
 ifneq ($(strip $(word 2,$(CONTACT))$(foreach c,' ",$(findstring $(c),$(CONTACT)))),)
 $(error APP_CONTACT=$(CONTACT): not one email address without quotes or spaces (local.mk))
@@ -207,7 +208,7 @@ image-server:   ## build GAME's server image (fresh base image), tagged BUILD_TA
 	podman build --target server $(BUILD_ARGS) --build-arg GAME=$(GAME) -t localhost/$(GAME)-server:$(BUILD_TAG) .
 image-web:      ## build GAME's web image, tagged BUILD_TAG: nginx, its configuration for SITE, platform/web and the game's web/
 	$(if $(SUPPORT_URL),,@echo "No SUPPORT_URL (local.mk): $(GAME)'s web image has no support button.")
-	$(if $(CONTACT),,$(if $(wildcard $(GAME_DIR)/web/privacy.html $(GAME_DIR)/web/support.html),@echo "No APP_CONTACT (local.mk): $(GAME)'s privacy and support pages name no address."))
+	$(if $(CONTACT),,@echo "No APP_CONTACT (local.mk): $(GAME)'s pages (tafelregels, privacy and support where it has them) name no address.")
 	@mkdir -p extra
 	podman build --target web --build-arg BUILD_STAMP=$(STAMP) $(BUILD_ARGS) $(WEB_ARGS) -t localhost/$(GAME)-web:$(BUILD_TAG) .
 image: image-server image-web   ## build both images of GAME; the running pod keeps its :current ones

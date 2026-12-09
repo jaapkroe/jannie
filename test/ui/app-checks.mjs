@@ -72,9 +72,10 @@ function netHooks() {
 
 // A game with other people proposes the call (call.js) in a dialog; the
 // checks about other things answer it in advance, as a player can under
-// Instellingen. With `call`, the page is asked.
-async function page(browser, vp, name, { hooks = false, init = null, call = false, snel = false } = {}) {
-  const P = await openPage(browser, vp, name);
+// Instellingen. With `call`, the page is asked. With `rules: false` the
+// page has not accepted the rules of the table yet.
+async function page(browser, vp, name, { hooks = false, init = null, call = false, snel = false, rules = true } = {}) {
+  const P = await openPage(browser, vp, name, 0, { rules });
   await ownAddress(P, BASE);
   if (hooks) await P.page.evaluateOnNewDocument(netHooks);
   if (!call) await P.page.evaluateOnNewDocument(() => localStorage.setItem('kj.call', JSON.stringify({ ask: false })));
@@ -965,7 +966,8 @@ CHECKS.why = async browser => {
   const P = await page(browser, VP.iphone, 'why', {
     hooks: true,
     init: () => {
-      localStorage.setItem('kj.prefs', JSON.stringify({ why: true }));
+      const { rules } = JSON.parse(localStorage.getItem('kj.prefs') || '{}'); // openPage's
+      localStorage.setItem('kj.prefs', JSON.stringify({ rules, why: true }));
       localStorage.setItem('kj.opts', JSON.stringify({ hands: 4 }));
     },
   });
@@ -3833,10 +3835,16 @@ CHECKS.call = async browser => {
   await G.ctx.close().catch(() => {});
 };
 
-// The player sheet, blocking and the newcomers of a call
-// (docs/frontend.md#the-player-sheet, docs/frontend.md#blocking), with two
-// people at one table, about 15 seconds. In the lobby a tap on the other's
-// seat opens their sheet. The guest is in the call by Automatisch
+// The rules sheet, the player sheet, blocking and the newcomers of a call
+// (docs/frontend.md#the-rules-sheet, docs/frontend.md#the-player-sheet,
+// docs/frontend.md#blocking), with two people at one table, about 20
+// seconds. The host's first table with others asks for the rules of the
+// table at Maak spel, with the name typed and the three lines: Terug stays
+// home, Akkoord without a name asks for one, Akkoord with it makes the
+// table; the footer and Spelers aan tafel link the site's rules page,
+// which the server serves; and the host's next table, at the end, comes
+// without the sheet. In the lobby a tap on the other's seat opens their
+// sheet. The guest is in the call by Automatisch
 // meebellen with its microphone on; the host comes into it later with
 // Bellen, which names the guest: the host's microphone goes to the guest at
 // once, the guest's to the host only after the tap on its line. Beeld van
@@ -3851,7 +3859,7 @@ CHECKS.safety = async browser => {
   // The host is never proposed the call and calls with Bellen; the guest
   // comes into it by itself, with the microphone.
   const H = await page(browser, VP.desktop, 'safety-host', {
-    call: true, hooks: true,
+    call: true, hooks: true, rules: false,
     init: () => localStorage.setItem('kj.call', JSON.stringify({ ask: false, auto: false, mic: true, cam: true })),
   });
   const G = await page(browser, VP.desktop, 'safety-guest', {
@@ -3874,8 +3882,53 @@ CHECKS.safety = async browser => {
   };
   const sending = (P, label, re) => waitFor(P, r => new RegExp(r).test(window.__sending()), { label }, re);
   await run(G, async () => {
+    // The host's first table with others: the rules sheet at Maak spel.
     await home(H, 'Host');
-    const code = await newGame(H);
+    const rulesPage = (await H.page.$eval('#home-rules', e => `${e.textContent}|${e.target}|${new URL(e.href).pathname}`));
+    if (rulesPage !== 'Tafelregels|_blank|/tafelregels.html') throw new Error(`the footer's rules link: ${rulesPage}`);
+    const served = await H.page.evaluate(async () => { const r = await fetch('/tafelregels.html'); return `${r.status}|${(await r.text()).includes('<h1>Tafelregels</h1>')}`; });
+    if (served !== '200|true') throw new Error(`the rules page: ${served}`);
+    const maak = async () => {
+      await press(H, '#btn-new');
+      await opened(H, '.m-new', 'new game sheet');
+      await sleep(300);
+      await pickOpt(H, '.m-new', 'players', '4');
+      await pickOpt(H, '.m-new', 'hands', '4');
+      await press(H, '#btn-create');
+      await opened(H, '.m-rules', 'the rules sheet');
+      await sleep(300);
+    };
+    await maak();
+    const rules = await H.page.evaluate(() => {
+      const m = document.querySelector('.m-rules.open');
+      return {
+        title: m.querySelector('.dlg-head h2').textContent,
+        name: m.querySelector('#rules-name').value,
+        lines: [...m.querySelectorAll('.rules-list li')].map(e => e.textContent),
+        link: `${m.querySelector('.rules-link').textContent}|${new URL(m.querySelector('.rules-link').href).pathname}`,
+        btns: [...m.querySelectorAll('.sheet-foot .btn')].map(e => e.textContent).join(','),
+      };
+    });
+    const LINES = [
+      'Een tafel vind je alleen met de code: speel met mensen die je kent.',
+      'Grof, kwetsend of seksueel gedrag, in woord of beeld, hoort hier niet: wie dat doet, wordt geweerd.',
+      'Last van iemand? Tik op de naam: Blokkeren of Melden.',
+    ];
+    if (JSON.stringify(rules) !== JSON.stringify({ title: 'Met anderen aan tafel', name: 'Host', lines: LINES, link: 'Tafelregels lezen|/tafelregels.html', btns: 'Terug,Akkoord' })) throw new Error(`the rules sheet ${JSON.stringify(rules)}`);
+    await shot(H, 'rules');
+    await press(H, '.m-rules.open .sheet-foot .btn-ghost');
+    await waitFor(H, () => !document.querySelector('#modals .modal.open') && document.body.dataset.screen === 'home', { label: 'Terug: home' });
+    if (await H.page.evaluate(() => JSON.parse(localStorage.getItem('kj.prefs') || '{}').rules)) throw new Error('Terug accepted the rules');
+    await sleep(300);
+    await maak();
+    await H.page.$eval('#rules-name', e => { e.value = ''; });
+    await press(H, '#btn-rules');
+    await waitFor(H, () => document.querySelector('.m-rules.open .rules-ask')?.textContent.startsWith('Vul je naam in'), { label: 'Akkoord without a name asks for one' });
+    await type(H, '#rules-name', 'Host');
+    await press(H, '#btn-rules');
+    await waitFor(H, () => document.body.dataset.screen === 'lobby' && document.querySelector('.code-big span'), { label: 'lobby after Akkoord' });
+    if (await H.page.evaluate(() => JSON.parse(localStorage.getItem('kj.prefs')).rules) !== 1) throw new Error('Akkoord kept no rules');
+    const code = await H.page.$$eval('.code-big span', els => els.map(e => e.textContent).join(''));
     await home(G, 'Gast', '/' + code);
     await press(G, '.invite .btn-hero');
     await waitFor(G, () => document.querySelector('.lb-call:not([hidden]) .tb-hangup'), { label: 'guest in the call in the lobby' });
@@ -3948,6 +4001,8 @@ CHECKS.safety = async browser => {
     await sleep(300);
     const rows = await G.page.$$eval('.m-people .pl-row', els => els.map(e => `${e.querySelector('.pl-name').textContent}:${e.querySelector('.pl-state').textContent}`));
     if (rows[0] !== 'Gast:Jij · belt mee' || !rows.includes('Host:Belt mee')) throw new Error(`Spelers aan tafel: ${rows}`);
+    const foot = await G.page.$eval('.m-people .pl-foot .rules-link', e => `${e.textContent}|${new URL(e.href).pathname}`);
+    if (foot !== 'Tafelregels lezen|/tafelregels.html') throw new Error(`Spelers aan tafel's rules link: ${foot}`);
     await shot(G, 'people');
     await pressEl(G, (await G.page.$$('.m-people .pl-row'))[rows.indexOf('Host:Belt mee')]);
     await opened(G, '.m-player', 'the host\'s sheet from the list');
@@ -4013,6 +4068,16 @@ CHECKS.safety = async browser => {
     await waitFor(G, t => [...document.querySelectorAll('.chat-list .msg')].some(e => e.textContent.includes(t)), { label: 'the line back' }, LINE);
     const last = await G.page.evaluate(() => JSON.stringify(window.__kj.sent.filter(m => m.t === 'block').at(-1)));
     if (!/"on":false/.test(last)) throw new Error(`Opheffen sent ${last}`);
+
+    // The host's next table with others comes without the rules sheet.
+    await H.page.goto(BASE + '/', { waitUntil: 'networkidle0' });
+    await waitFor(H, () => document.body.dataset.screen === 'home', { label: 'the host home' });
+    await press(H, '#btn-new');
+    await opened(H, '.m-new', 'new game sheet');
+    await sleep(300);
+    await press(H, '#btn-create');
+    await waitFor(H, () => document.querySelector('.m-rules.open') || document.body.dataset.screen === 'lobby', { label: 'the next table' });
+    if (await H.page.$('.m-rules.open')) throw new Error('the rules sheet came again');
   });
   await H.ctx.close().catch(() => {});
 };

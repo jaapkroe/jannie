@@ -164,7 +164,8 @@ export const store = {
 // shows, at an ordinary table and at a practice table
 // (docs/frontend.md#chat); why and whyPractice: the robot, the analysis of
 // the AI, shows there; tempo: the tempo of the tables you open, in a game
-// whose Instellingen has it (docs/frontend.md#settings). v: the version of
+// whose Instellingen has it (docs/frontend.md#settings); rules: the version
+// of the rules of the table this device accepted (RULES). v: the version of
 // what was saved.
 const saved = store.json('prefs', {});
 // Before version 2 a touchscreen saved two taps, then the default, with
@@ -182,6 +183,12 @@ export const prefs = Object.assign(
   saved,
 );
 export function savePrefs() { store.setJSON('prefs', prefs); }
+
+// The version of the rules of the table: the rules sheet shows them once
+// per device and version, the first time a name would reach other people
+// (docs/frontend.md#the-rules-sheet). A new version of the text asks again.
+export const RULES = 1;
+export const rulesRead = () => prefs.rules === RULES;
 
 // ---------- toasts ----------
 
@@ -361,6 +368,10 @@ export function supportURL(v) {
 // The site's address, for an invite and Deel uitslag: in an app its
 // game's server (KJ_APP.server), whose site opens a table and plays.
 export const siteURL = () => globalThis.KJ_APP?.server || location.origin;
+
+// The site's page with the rules of the table (docs/app.md#the-sites-pages):
+// every site has it, and an app opens the site's in the browser.
+export const rulesURL = () => `${siteURL()}/tafelregels.html`;
 
 // ---------- game helpers ----------
 
