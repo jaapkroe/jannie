@@ -101,7 +101,7 @@ into `test/ui/out/store/`: the home screen, a round at the table, the
 settings of *Nieuw spel* and a score sheet, each at the two sizes App
 Store Connect asks of an app for iPhone and iPad:
 
-- iPhone 6.9": 1320 × 2868
+- iPhone with Dynamic Island, medium display (6.3"): 1206 × 2622
 - iPad 13": 2064 × 2752
 
 ## App Review information

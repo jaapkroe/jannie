@@ -1,7 +1,7 @@
 // Toepjannie's screenshots for the App Store (games/toepen/app/store.md#screenshots):
 // the app's bundle as toepen-app.mjs serves it, as on iOS, at the two sizes
-// App Store Connect asks of an app for iPhone (6.9", 1320 × 2868) and iPad
-// (13", 2064 × 2752), into test/ui/out/store/<size>-<n>-<what>.png: the
+// App Store Connect asks of an app for iPhone (with Dynamic Island, medium
+// display: 6.3", 1206 × 2622) and iPad (13", 2064 × 2752), into test/ui/out/store/<size>-<n>-<what>.png: the
 // home screen, Nieuw spel's sheet, a round at the table on the player's
 // turn, and a score sheet with two rounds.
 //
@@ -24,7 +24,7 @@ const BUNDLE = path.join(HERE, '../../build/app/toepen/www');
 const HTTP_PORT = Number(process.env.HTTP_PORT) || 18131;
 const DIR = path.join(OUT, 'store');
 const SIZES = {
-  iphone: { width: 440, height: 956, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+  iphone: { width: 402, height: 874, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
   ipad: { width: 1032, height: 1376, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
 
