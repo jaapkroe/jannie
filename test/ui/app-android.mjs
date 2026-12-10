@@ -25,11 +25,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, OUT, adb, androidShot, airplane, startAndroidApp } from './app-lib.mjs';
+import { args, connect, openPage, VIEWPORTS, press, waitFor, sleep, playLegal, finish, OUT, adb, androidShot, airplane, startAndroidApp, appId } from './app-lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const A = args();
-const APP_ID = fs.readFileSync(path.join(HERE, '../../games/klaverjas/klaverjas.mk'), 'utf8').match(/^APP_ID = (.+)$/m)[1];
+const APP_ID = appId('klaverjas');
 const APK = '/src/platform/app/android/app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk';
 const DEVTOOLS_PORT = 9351;
 const NATIVE = fs.existsSync(path.join(HERE, '../../build/engine/klaverjas/arm64-v8a/libengine.so'));

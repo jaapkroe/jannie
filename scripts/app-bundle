@@ -13,11 +13,14 @@
 # reach its server plays only against bots. APP_CONTACT
 # is the address the app names for questions, APP_PRIVACY the https address
 # of its privacy policy (default the site's privacy page, for a game that
-# has one). They are the
-# deployment's,
+# has one). APP_ID is the app's ID on Android and iOS, which the script
+# writes to build/app/GAME/app-id for the app's builds; without one the
+# bundle is still made (make e2e), but no app can be built from it
+# (docs/deployment.md#the-apps-ids). They are the deployment's,
 # from local.mk next to the Makefile, which git ignores, the server as
-# APP_SERVER_<game> or SITE_<game> (docs/deployment.md#the-apps-server-and-contact);
-# one in the environment wins (CI's, from the repository's secrets). APP_ENGINE in the environment overrides the
+# APP_SERVER_<game> or SITE_<game> (docs/deployment.md#the-apps-server-and-contact)
+# and the ID as APP_ID_<game>; one in the environment wins (CI's, from the
+# repository's secrets). APP_ENGINE in the environment overrides the
 # game's (a check of the native engine with another game). A game with
 # APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app),
 # as it does the game's APP_BUILD.
@@ -59,6 +62,17 @@ case $contact in
   *) echo "app-bundle: APP_CONTACT=$contact is not an email address" >&2; exit 2 ;;
 esac
 case $contact in *[\"\'\<\>\\[:space:]]*) echo "app-bundle: APP_CONTACT=$contact: no quotes, spaces, <> or \\" >&2; exit 2 ;; esac
+# What both stores take as an ID: a.b.c in lower case, each part from a
+# letter, no hyphen (Android) and no underscore (iOS). A failed run leaves no
+# ID behind.
+appid=${APP_ID:-$(local_mk "APP_ID_$game")}
+idfile=$root/build/app/$game/app-id
+rm -f "$idfile"
+case $appid in
+  '' | *[!a-z0-9.]* | *..* | *. | *.[!a-z]*) ;;
+  [a-z]*.[a-z]*) ok=1 ;;
+esac
+[ -z "$appid" ] || [ -n "${ok:-}" ] || { echo "app-bundle: APP_ID_$game (or APP_ID) is not an app ID, a.b.c in lower case (docs/deployment.md#the-apps-ids)" >&2; exit 2; }
 appbuild=$(sed -n 's/^APP_BUILD *= *//p' "$root/$folder/$game.mk")
 case $appbuild in '' | *[!0-9]* | 0*) echo "app-bundle: APP_BUILD=$appbuild is not a build number" >&2; exit 2 ;; esac
 free=$(sed -n 's/^APP_FREE *= *//p' "$root/$folder/$game.mk")
@@ -150,4 +164,5 @@ if [ "$engine" = native ]; then
 fi
 grep -q 'globalThis.Go = class' "$out/wasm_exec.js" || { echo "app-bundle: $out/wasm_exec.js is not Go's" >&2; exit 1; }
 [ -s "$out/engine.wasm" ] || { echo "app-bundle: no $out/engine.wasm" >&2; exit 1; }
+[ -z "$appid" ] || { mkdir -p "${idfile%/*}" && printf '%s\n' "$appid" > "$idfile"; }
 echo "app-bundle: $game into $out (server $server, version $version, engine $(wc -c < "$out/engine.wasm") bytes${engine:+, $engine})"

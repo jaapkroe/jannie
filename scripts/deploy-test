@@ -37,7 +37,8 @@
 # - each game's host name is the deployment's, SITE_<game> in local.mk: no
 #   <game>.mk sets one, what puts it into a unit, an image or a check stops
 #   without it or with one that is no host name, a server from source needs
-#   none, and the repository names none of local.mk's sites;
+#   none, and the repository names none of local.mk's sites; nor any of its
+#   apps' IDs (APP_ID_<game>), which no <game>.mk sets either;
 # - the Containerfile builds every game's server, from cmd/<game> or
 #   <folder>/cmd/<game>, and has one server target that takes the one GAME names
 #   and refuses a GAME that names none, a web target that takes the game's folder
@@ -180,9 +181,11 @@ setting() {
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
 settings='TITLE VERB ADDR DEV_PORT E2E_PORT E2E_SIM'
-# A game with an app sets all four of these, one without it none (docs/app.md);
-# APP_ENGINE, wasm or native, and APP_FREE, yes, only with them.
-optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE'
+# A game with an app sets the first three of these, one without it none
+# (docs/app.md); APP_ENGINE, wasm or native, and APP_FREE, yes, only with them.
+# Its ID is the deployment's (docs/deployment.md#the-apps-ids): an APP_ID in a
+# <game>.mk fails "settings only" below.
+optional='APP_NAME APP_VERSION APP_BUILD APP_ENGINE APP_FREE'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
   for v in $settings SITE $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
@@ -246,21 +249,17 @@ for g in $games; do
   done
   expect "$g: SITE a host name" 1 "$(val "$g" SITE | grep -c '^[a-z0-9.-]*\.[a-z]*$' || true)"
   expect "$g: E2E_SIM a path" 1 "$(val "$g" E2E_SIM | grep -c '^[A-Za-z0-9_./-]*$' || true)"
-  an=$(val "$g" APP_NAME) ai=$(val "$g" APP_ID) av=$(val "$g" APP_VERSION) ab=$(val "$g" APP_BUILD)
-  expect "$g: APP_NAME, APP_ID, APP_VERSION and APP_BUILD all or none" 1 \
-    "$(holds [ "${an:+set}${ai:+set}${av:+set}${ab:+set}" = "" -o "${an:+set}${ai:+set}${av:+set}${ab:+set}" = setsetsetset ])"
+  an=$(val "$g" APP_NAME) av=$(val "$g" APP_VERSION) ab=$(val "$g" APP_BUILD)
+  expect "$g: APP_NAME, APP_VERSION and APP_BUILD all or none" 1 \
+    "$(holds [ "${an:+set}${av:+set}${ab:+set}" = "" -o "${an:+set}${av:+set}${ab:+set}" = setsetset ])"
   expect "$g: APP_ENGINE empty, wasm or native, and only with an app" 1 \
-    "$(holds [ -z "$(val "$g" APP_ENGINE)" -o \( -n "$ai" -a \( "$(val "$g" APP_ENGINE)" = wasm -o "$(val "$g" APP_ENGINE)" = native \) \) ])"
+    "$(holds [ -z "$(val "$g" APP_ENGINE)" -o \( -n "$an" -a \( "$(val "$g" APP_ENGINE)" = wasm -o "$(val "$g" APP_ENGINE)" = native \) \) ])"
   expect "$g: APP_FREE empty or yes, and only with an app" 1 \
-    "$(holds [ -z "$(val "$g" APP_FREE)" -o \( -n "$ai" -a "$(val "$g" APP_FREE)" = yes \) ])"
-  [ -z "$ai" ] || {
+    "$(holds [ -z "$(val "$g" APP_FREE)" -o \( -n "$an" -a "$(val "$g" APP_FREE)" = yes \) ])"
+  [ -z "$an" ] || {
     expect "$g: APP_VERSION as 1.2.3" 1 "$(printf '%s\n' "$av" | grep -c -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
     expect "$g: APP_BUILD a whole number from 1" 1 "$(printf '%s\n' "$ab" | grep -c -E '^[1-9][0-9]*$' || true)"
   }
-  # The ID of an app on Android and iOS: what both take, no hyphen (Android)
-  # and no underscore (iOS).
-  [ -z "$(val "$g" APP_ID)" ] ||
-    expect "$g: APP_ID an app ID, as a.b.c in lower case" 1 "$(val "$g" APP_ID | grep -c -E '^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$' || true)"
   # Only the reverse proxy, on the same machine, may reach a pod.
   addr=$(val "$g" ADDR) p=${addr##*:}
   case $p in '' | *[!0-9]*) p=0 ;; esac
@@ -270,7 +269,7 @@ for g in $games; do
   expect "$g: DEV_PORT 10000 + ADDR's port" $((10000 + p)) "$(val "$g" DEV_PORT)"
   expect "$g: E2E_PORT 10001 + ADDR's port" $((10001 + p)) "$(val "$g" E2E_PORT)"
 done
-for v in SITE ADDR TITLE APP_NAME APP_ID; do
+for v in SITE ADDR TITLE APP_NAME; do
   expect "every game's own $v" "" "$(for g in $games; do val "$g" $v; done | grep . | sort | uniq -d)"
 done
 expect "every game's own ports" "" \
@@ -690,7 +689,7 @@ expect "make e2e: every game's simulation against its server from source, then i
     p=$(val "$g" E2E_PORT)
     echo "GAME=$g dev-server $p -fast"; echo "node $(val "$g" E2E_SIM) http://127.0.0.1:$p"
     echo "podman stop -t 3 kj-dev-$p"
-    [ -z "$(val "$g" APP_ID)" ] || { echo "app-bundle $g"
+    [ -z "$(val "$g" APP_NAME)" ] || { echo "app-bundle $g"
       if [ "$(val "$g" APP_ENGINE)" = native ] && [ "$(uname -sm)" = "Linux x86_64" ]; then
         echo "node test/e2e/engine.mjs --native build/engine/$g/x86_64/libengine.so build/app/$g/www $(val "$g" E2E_SIM)"
       else echo "node test/e2e/engine.mjs build/app/$g/www $(val "$g" E2E_SIM)"; fi; }
@@ -799,7 +798,7 @@ run dev GAME="$first"
 expect "make dev GAME=$first without SITE_$first, exit status" 0 "$status"
 # Without its site, make e2e bundles the app for the e2e server.
 for g in $games; do
-  [ -n "$(val "$g" APP_ID)" ] || continue
+  [ -n "$(val "$g" APP_NAME)" ] || continue
   printf '%s\n' "$sites" | grep -v "^SITE_$g " > "$repo/local.mk"
   run e2e GAME="$g"
   expect "make e2e GAME=$g without SITE_$g: the app's bundle for the e2e server" 1 \
@@ -808,15 +807,16 @@ for g in $games; do
 done
 local_mk
 # The repository names none of the deployment's sites (SITE_<game>, and the
-# host of APP_SERVER_<game>, in this checkout's local.mk): a fork's site
-# would name ours.
-hosts=$(sed -n -E 's#^(SITE|APP_SERVER)_[a-z0-9-]+ *= *(https?://)?([^/ ]+).*#\3#p' "$root/local.mk" 2>/dev/null | sort -u)
-if [ -z "$hosts" ]; then
-  note "no SITE_<game> in $root/local.mk; the check that the repository names no site is skipped"
+# host of APP_SERVER_<game>, in this checkout's local.mk), nor its apps' IDs
+# (APP_ID_<game>): a fork's site or app would name ours.
+names=$(sed -n -E -e 's#^(SITE|APP_SERVER)_[a-z0-9-]+ *= *(https?://)?([^/ ]+).*#\3#p' \
+  -e 's#^APP_ID_[a-z0-9-]+ *= *([^ ]+).*#\1#p' "$root/local.mk" 2>/dev/null | sort -u)
+if [ -z "$names" ]; then
+  note "no SITE_<game> or APP_ID_<game> in $root/local.mk; the check that the repository names none is skipped"
 elif command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   for d in "$root" "$root/extra"; do
     [ "$d" = "$root" ] || command git -C "$d" rev-parse --is-inside-work-tree > /dev/null 2>&1 || continue
-    expect "no site of local.mk in $(basename "$d")" "" "$(printf '%s\n' "$hosts" |
+    expect "no site or app ID of local.mk in $(basename "$d")" "" "$(printf '%s\n' "$names" |
       command git -C "$d" grep -I -l --untracked -F -f - -- . ':!local.mk' | tr '\n' ' ')"
   done
 fi

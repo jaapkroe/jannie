@@ -91,10 +91,10 @@ test(`${game}: the apple-touch-icon is an opaque 180×180 PNG`, () => {
   assert.ok(opaque(img), 'no transparent pixels (iOS fills them black)');
 });
 
-// A game with an app (APP_ID in its <game>.mk, docs/app.md#ios): the icon
+// A game with an app (APP_NAME in its <game>.mk, docs/app.md#ios): the icon
 // scripts/app-ios puts into the asset catalog, without an alpha channel,
 // which the App Store refuses.
-if (/^APP_ID = ./m.test(fs.readFileSync(path.join(gameDir(game), `${game}.mk`), 'utf8'))) {
+if (/^APP_NAME = ./m.test(fs.readFileSync(path.join(gameDir(game), `${game}.mk`), 'utf8'))) {
   test(`${game}: the app's App Store icon, app/icon-1024.png, is a 1024×1024 PNG without alpha`, () => {
     const img = readPNG(path.join(gameDir(game), 'app', 'icon-1024.png'));
     assert.deepEqual([img.w, img.h], [1024, 1024]);

@@ -55,10 +55,12 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Project
-        # The game's server is not in the repository: the secret
-        # APP_SERVER_<GAME>, an origin (docs/deployment.md#the-apps-server-and-contact).
+        # The game's server and its app's ID are not in the repository: the
+        # secrets APP_SERVER_<GAME>, an origin, and APP_ID_<GAME>
+        # (docs/deployment.md#the-apps-server-and-contact, #the-apps-ids).
         env:
           APP_SERVER: ${{ secrets[format('APP_SERVER_{0}', matrix.game)] }}
+          APP_ID: ${{ secrets[format('APP_ID_{0}', matrix.game)] }}
         run: |
           xcodebuild -version
           brew install xcodegen

@@ -175,7 +175,7 @@ e2e:       ## play full games over the websocket against GAME's server from sour
 	@trap '$(call STOP_DEV,$(E2E_PORT))' EXIT INT TERM; \
 	  addr=127.0.0.1:$(E2E_PORT); tries=180; $(WAIT_HEALTH); \
 	  node $(E2E_SIM) "http://$$addr"
-ifneq ($(APP_ID),)
+ifneq ($(APP_NAME),)
 	@# Without the deployment's site the bundle names the e2e server; the engine
 	@# plays on the device either way.
 	$(if $(SITE),,APP_SERVER=http://127.0.0.1:$(E2E_PORT) )scripts/app-bundle $(GAME)
@@ -186,7 +186,7 @@ ifneq ($(APP_ID),)
 	else node test/e2e/engine.mjs build/app/$(GAME)/www $(E2E_SIM); fi
 endif
 app-bundle: ## put GAME's site and its engine into build/app/GAME/www for its app (docs/app.md#the-bundle)
-	$(if $(APP_ID),scripts/app-bundle $(GAME),@echo "$(GAME) has no app (no APP_ID in its $(GAME).mk)")
+	$(if $(APP_NAME),scripts/app-bundle $(GAME),@echo "$(GAME) has no app (no APP_NAME in its $(GAME).mk)")
 # Starts the server from source and waits for it; `make dev`, also for GAME=all.
 dev-up:
 	GAME=$(GAME) scripts/dev-server $(DEV_PORT)
