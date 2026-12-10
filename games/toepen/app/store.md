@@ -18,7 +18,8 @@ below the App Store's texts. The addresses are those of the site in
 2. `https://SITE/privacy.html`, `https://SITE/support.html` and
    `https://SITE/tafelregels.html` answer.
 3. The admin runs with its notifications, `ADMIN_NTFY_URL` and
-   `ADMIN_NTFY_TOKEN` in `local.mk` and `make admin-install`
+   `ADMIN_NTFY_TOKEN` in `local.mk` (and `ADMIN_NTFY_HOST` for an ntfy
+   server on this machine) and `make admin-install`
    ([docs/admin.md, "Notifications"](../../../docs/admin.md#notifications)):
    it bans by the reports and tells the owner of each one
    ([docs/admin.md, "Bans"](../../../docs/admin.md#bans)).
@@ -100,7 +101,7 @@ into `test/ui/out/store/`: the home screen, a round at the table, the
 settings of *Nieuw spel* and a score sheet, each at the two sizes App
 Store Connect asks of an app for iPhone and iPad:
 
-- iPhone 6.9": 1320 × 2868
+- iPhone with Dynamic Island, medium display (6.3"): 1206 × 2622
 - iPad 13": 2064 × 2752
 
 ## App Review information
