@@ -954,7 +954,8 @@ func (d *Deal) Dealt(seat cards.Seat) []cards.Card {
 		}
 	}
 	for _, p := range d.current.Cards {
-		if p.Seat == seat {
+		// Once the round is over, the last trick is both taken and current.
+		if p.Seat == seat && !slices.Contains(h, p.Card) {
 			h = append(h, p.Card)
 		}
 	}

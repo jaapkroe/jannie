@@ -370,6 +370,19 @@ func knownWinner(v *toepen.View) bool {
 // it cannot take the last trick, and who will knows it.
 func pointless(v *toepen.View) bool { return lostForSure(v) && knownWinner(v) }
 
+// toepBar is the chance on the last trick above which sterk toeps.
+// Toepen asks the others to pay the stake or play for more: with a fair
+// chance, more of them pass than it costs. Fewer players in, a higher bar:
+// one opponent left is a coin flip for more points.
+func (p *Player) toepBar(v *toepen.View) float64 {
+	return 0.6 + 0.06*float64(3-min(v.InCount(), 3)) - 0.1*p.aggr
+}
+
+// raiseBar is the chance above which sterk overtoeps.
+func (p *Player) raiseBar(v *toepen.View) float64 {
+	return 0.68 + 0.06*float64(v.Stake-2) + 0.05*float64(3-min(v.InCount(), 3)) - 0.08*p.aggr
+}
+
 // Toep decides, on v.Seat's turn to play, whether to toep first.
 func (p *Player) Toep(v toepen.View) bool {
 	if !v.CanToep || pointless(&v) {
@@ -381,10 +394,7 @@ func (p *Player) Toep(v toepen.View) bool {
 	case Makkelijk:
 		bar = 0.7 - 0.1*p.aggr
 	case Sterk:
-		// Toepen asks the others to pay the stake or play for more: with a
-		// fair chance, more of them pass than it costs. Fewer players in,
-		// a higher bar: one opponent left is a coin flip for more points.
-		bar = 0.6 + 0.06*float64(3-min(v.InCount(), 3)) - 0.1*p.aggr
+		bar = p.toepBar(&v)
 	}
 	if q >= bar {
 		return true
@@ -455,7 +465,7 @@ func (p *Player) Overtoep(v toepen.View) bool {
 	switch {
 	case p.lvl == Makkelijk:
 		return q >= 0.9 && p.rng.Float64() < 0.5
-	case p.lvl == Sterk && q >= 0.68+climb+0.05*float64(3-min(v.InCount(), 3))-0.08*p.aggr:
+	case p.lvl == Sterk && q >= p.raiseBar(&v):
 		return true
 	case p.lvl == Normaal && q >= 0.85+climb-0.05*p.aggr:
 		return true
@@ -517,21 +527,72 @@ func (p *Player) Was(v toepen.View) bool {
 	return p.rng.Float64() < rate*(0.5+p.aggr)
 }
 
-// Check decides whether to check the claimed was of v.Claimant. The cards
-// v.Seat can see make a real was more or less likely; a check of a real one
-// costs a point, of a bluff it costs the claimant one, and the round.
+// Check decides whether to check the claimed was of v.Claimant, with the
+// chance of claimOdds.
 func (p *Player) Check(v toepen.View) bool {
-	if p.lvl == Makkelijk {
-		return p.rng.Float64() < 0.15
+	return p.rng.Float64() < p.claimOdds(&v).check
+}
+
+// claimOdds is how a bot weighs a claimed was: g, the share of the hands
+// of four among the cards it does not see that are a was; rate, the share
+// of the claimant's claims the table saw that were bluffs (with the prior
+// of one in eight); bluff, the
+// chance that this claim is one; out, whether a wrong check would put the
+// bot out of the match; and check, the chance that it checks.
+type claimOdds struct {
+	g, rate, bluff float64
+	out            bool
+	check          float64
+}
+
+// tableCheck is the share of claims the table checks when it has no reason
+// to doubt them, by the number of others asked: 35% with one, 5% more for
+// every other, at most 60%, near what people do (games/toepen/README.md#bots).
+func tableCheck(others int) float64 { return min(0.3+0.05*float64(others), 0.6) }
+
+// outCheckBar is the chance of a bluff above which a bot checks when a
+// wrong check would put it out.
+const outCheckBar = 0.85
+
+// wasDeck is the share of the hands of four of the whole deck that are a
+// was: what an average hand of one's own leaves unseen.
+var wasDeck = wasChance(cards.NewDeck())
+
+// claimOdds works out how v.Seat weighs the claim of v.Claimant. The odds
+// of a bluff are the claimant's, as far as the table saw, times how much
+// likelier the bot's own cards make one (the fewer hands of four the
+// cards unseen make a was, the likelier). A check of a real was costs the
+// checker a point; a bluff caught costs the claimant one, a gain the
+// checker shares with the rest of the table, who may check too. So a bot
+// checks now and then: its share of tableCheck, with odds scaled by how
+// much likelier a bluff is here than in an average claim. Who would go out
+// by a wrong check checks only above outCheckBar; makkelijk reads neither
+// its cards nor the record.
+func (p *Player) claimOdds(v *toepen.View) claimOdds {
+	others := max(v.InCount()-1, 1)
+	share := 1 - math.Pow(1-tableCheck(others), 1/float64(others))
+	prior := priorBluffs / priorSeen
+	o := claimOdds{g: wasDeck, rate: prior, out: cost(v.Points[v.Seat], 1, v.Rules.Limit) > 1}
+	if p.lvl != Makkelijk {
+		o.g, o.rate = wasChance(unseen(v)), claimBluffRate(v, v.Claimant)
 	}
-	g := wasChance(unseen(&v))
-	bluff := claimBluffRate(&v, v.Claimant) // who bluffed before is checked sooner
-	pb := bluff * (1 - g) / (bluff*(1-g) + g)
-	bar := 0.5
-	if cost(v.Points[v.Seat], 1, v.Rules.Limit) > 1 {
-		bar = 0.85 // a wrong check would put it out
+	if o.g == 0 {
+		o.bluff, o.check = 1, 1 // no hand it cannot see is a was
+		return o
 	}
-	return pb > bar
+	likelier := (1 - o.g) / o.g / ((1 - wasDeck) / wasDeck)
+	odds := o.rate / (1 - o.rate) * likelier
+	o.bluff = odds / (1 + odds)
+	switch {
+	case o.out:
+		if o.bluff > outCheckBar {
+			o.check = 1
+		}
+	default:
+		c := share / (1 - share) * odds / (prior / (1 - prior))
+		o.check = c / (1 + c)
+	}
+	return o
 }
 
 // wasChance is the chance that four cards drawn from pool are a was.

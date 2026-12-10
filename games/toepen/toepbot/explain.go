@@ -131,16 +131,6 @@ func ruleCard(hand []cards.Card, t toepen.Trick, in func(cards.Seat) bool) (card
 	return c, "Beken met je laagste kaart: je beste bewaar je voor de laatste slag."
 }
 
-// toepBar is the chance on the last trick above which sterk toeps.
-func (p *Player) toepBar(v *toepen.View) float64 {
-	return 0.6 + 0.06*float64(3-min(v.InCount(), 3)) - 0.1*p.aggr
-}
-
-// raiseBar is the chance above which sterk overtoeps.
-func (p *Player) raiseBar(v *toepen.View) float64 {
-	return 0.68 + 0.06*float64(v.Stake-2) + 0.05*float64(3-min(v.InCount(), 3)) - 0.08*p.aggr
-}
-
 func (p *Player) explainPlay(v *toepen.View) Explanation {
 	legal := v.Legal
 	if len(legal) == 0 {
@@ -287,28 +277,26 @@ func (p *Player) explainWas(v *toepen.View) Explanation {
 
 func (p *Player) explainCheck(v *toepen.View) Explanation {
 	e := Explanation{Decision: "controle", Chance: -1}
-	g := wasChance(unseen(v))
-	bluff := claimBluffRate(v, v.Claimant)
-	pb := bluff * (1 - g) / (bluff*(1-g) + g)
-	bar := 0.5
-	if cost(v.Points[v.Seat], 1, v.Rules.Limit) > 1 {
-		bar = 0.85
-	}
-	check := pb > bar
-	e.Options = []Option{{Label: "Controleren", Value: pb, Best: check}, {Label: "Laten gaan", Value: 1 - pb, Best: !check}}
+	o := p.claimOdds(v)
+	check := o.check >= 0.5
+	e.Options = []Option{{Label: "Controleren", Value: o.bluff, Best: check}, {Label: "Laten gaan", Value: 1 - o.bluff, Best: !check}}
 	e.Advice = map[bool]string{true: "Controleer", false: "Laat gaan"}[check]
-	seen := "De bots gaan uit van zo'n " + pct(bluff) + " bluf"
+	seen := "De bots gaan uit van zo'n " + pct(o.rate) + " bluf bij een vuile was"
 	if r := v.Record[v.Claimant]; r.Claims > 0 {
-		seen = fmt.Sprintf("Gecontroleerde vuile wassen van deze speler: %d, waarvan %d bluf; reken op zo'n %s", r.Claims, r.ClaimBluffs, pct(bluff))
+		seen = fmt.Sprintf("Gecontroleerde vuile wassen van deze speler: %d, waarvan %d bluf; reken op zo'n %s", r.Claims, r.ClaimBluffs, pct(o.rate))
 	}
-	e.Why = fmt.Sprintf("Van de kaarten die jij niet ziet, vormt %s van de mogelijke handen van vier kaarten een vuile was. %s. Samen is de kans dat dit bluf is %s; controleer boven %s",
-		pct(g), seen, pct(pb), pct(bar))
-	if bar > 0.5 {
-		e.Why += ", want een verkeerde controle zet je eruit."
-	} else {
-		e.Why += "."
+	e.Why = fmt.Sprintf("Van de kaarten die jij niet ziet, vormt %s van de mogelijke handen van vier kaarten een vuile was. %s. Samen is de kans dat dit bluf is %s.",
+		pct(o.g), seen, pct(o.bluff))
+	switch {
+	case o.out:
+		e.Why += fmt.Sprintf(" Een verkeerde controle zet je eruit: de AI controleert dan alleen bij meer dan %s kans op bluf.", pct(outCheckBar))
+	case v.InCount() > 2:
+		e.Why += fmt.Sprintf(" Een verkeerde controle kost jou een strafpunt. Een betrapte bluf kost de ander er een, en dat voordeel deel je met de rest van de tafel. De AI controleert hier in %s van de gevallen.",
+			pct(o.check))
+	default:
+		e.Why += fmt.Sprintf(" Een verkeerde controle kost jou een strafpunt, een betrapte bluf de ander. De AI controleert hier in %s van de gevallen.", pct(o.check))
 	}
-	e.Rule = "Heb je zelf veel plaatjes en zevens, dan is een echte vuile was onwaarschijnlijk: controleer. Wees voorzichtig als een fout je eruit zet."
+	e.Rule = "Controleer niet te vaak: een verkeerde controle kost jou een strafpunt. Controleer eerder met veel plaatjes en zevens in je eigen hand, of bij wie al eens betrapt is. Zet een fout je eruit, controleer dan alleen een (bijna) zekere bluf."
 	return e
 }
 

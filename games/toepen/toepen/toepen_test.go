@@ -801,7 +801,8 @@ func TestMatch(t *testing.T) {
 
 // Random matches at every table size and rule set: every round ends, the
 // winner of a round takes no points, points only grow, the cards add up,
-// and the match ends with one player left.
+// every seat's dealt hand comes back whole once the round is over, and
+// the match ends with one player left.
 func TestRandomMatches(t *testing.T) {
 	rng := rand.New(rand.NewPCG(7, 11))
 	n := 3000
@@ -830,6 +831,11 @@ func TestRandomMatches(t *testing.T) {
 				t.Fatalf("match %d: koningsspel %v with %d of %d on armoede", k, d.Koning(), poor, left)
 			}
 			playRandom(t, rng, d)
+			for s := range cards.Seat(players) {
+				if h := d.Dealt(s); len(h) != 0 && len(h) != d.DealtSize() {
+					t.Fatalf("match %d: seat %d was dealt %v", k, s, h)
+				}
+			}
 			r := d.Result()
 			checked := 0 // a winner pays only for checking a genuine was, or a bluff caught (rule Bluf)
 			for _, c := range d.Checks() {

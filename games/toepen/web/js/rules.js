@@ -564,6 +564,7 @@ export function manual(o = {}, { touch = false, table = true } = {}) {
         'Lever een echte vuile was altijd in: vier nieuwe kaarten zijn bijna altijd beter, en wie controleert, krijgt zelf een strafpunt.',
         'Bluf af en toe met een kansloze hand, maar nooit op armoede: daar mag het niet.']],
       ['Controleren', [
+        'Een verkeerde controle kost jou een strafpunt. Een betrapte bluf kost de ander er een, en daar heeft de hele tafel wat aan. Controleer dus niet elke vuile was; aan een grotere tafel kunnen de anderen het ook.',
         'Heb je zelf veel plaatjes en zevens, dan is een echte vuile was bij een ander minder waarschijnlijk: controleren loont dan eerder.',
         'Wees voorzichtig als een verkeerde controle je eruit zet.']],
       ['Koningsspel', [
