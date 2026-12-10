@@ -1,4 +1,4 @@
-# Klaverjas, https://klaverjas.kroes.dev/: the settings of `make … GAME=klaverjas`.
+# Klaverjas: the settings of `make … GAME=klaverjas`.
 # Plain `=`: a variable of the same name in the shell's environment does not change
 # a build, one on make's command line does (`make quadlet GAME=klaverjas ADDR=…`).
 # After a change: make install GAME=klaverjas && make deploy GAME=klaverjas.
@@ -9,8 +9,7 @@
 TITLE = Klaverjas
 # The 404 page's way back: "Terug naar klaverjassen".
 VERB = klaverjassen
-# Public host name. The reverse proxy terminates TLS for it and forwards to ADDR.
-SITE = klaverjas.kroes.dev
+# Its public host name is the deployment's: SITE_klaverjas in local.mk (docs/deployment.md#site).
 # Where the pod listens. Loopback, because the proxy runs on the same machine; see
 # docs/deployment.md#reverse-proxy before changing it. The port rule of every game:
 # an odd port P here, DEV_PORT 10000+P and E2E_PORT 10001+P (scripts/deploy-test

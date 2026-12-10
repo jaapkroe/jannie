@@ -54,7 +54,7 @@ export const CONTENT = {
       dl: [
         ['Snel spelen', 'Eén tik en je zit aan tafel met AI-spelers. Het spel begint meteen, met de spelregels die je het laatst bij Nieuw spel koos, ook het aantal spelers.', 'bolt'],
         ['Nieuw spel', 'Speel met vrienden. Kies de spelregels (zie hieronder) en tik op [Maak spel]. Je krijgt een spelcode en een link om te delen.', 'users'],
-        ['Meedoen', 'Typ de spelcode van vier letters bij **Meedoen met een code**. Zodra de vierde letter staat, schuif je aan. Een link zoals **klaverjas.kroes.dev/ABCD** werkt ook: openen en je zit erin.', 'enter'],
+        ['Meedoen', 'Typ de spelcode van vier letters bij **Meedoen met een code**. Zodra de vierde letter staat, schuif je aan. Een gedeelde link met de code werkt ook: openen en je zit erin.', 'enter'],
         ['Oefenen', 'Leer het spel in losse lessen met Juf Jannie (AI) als maat, of speel vrij met een tip bij elke zet. Meer daarover onderaan.', 'school'],
         ['Handleiding', 'Deze uitleg. Aan tafel open je hem met de knop Handleiding.', 'book'],
       ],

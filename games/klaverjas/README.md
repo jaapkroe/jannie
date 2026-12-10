@@ -1,6 +1,6 @@
 # Klaverjas
 
-The site **klaverjas.kroes.dev**: klaverjas for two to four players, with
+The klaverjas site: klaverjas for two to four players, with
 friends and bots, with lessons by Juf Jannie, the Spelanalyse after a match
 and the reasoning of the AI for a player alone with bots. It is played at
 the table of

@@ -34,6 +34,10 @@
 # - the deployment's SUPPORT_URL (local.mk, which git ignores) reaches every
 #   web image build, and only from there or make's command line; a value that
 #   is not an https URL is refused; the repository itself holds no payment link;
+# - each game's host name is the deployment's, SITE_<game> in local.mk: no
+#   <game>.mk sets one, what puts it into a unit, an image or a check stops
+#   without it or with one that is no host name, a server from source needs
+#   none, and the repository names none of local.mk's sites;
 # - the Containerfile builds every game's server, from cmd/<game> or
 #   <folder>/cmd/<game>, and has one server target that takes the one GAME names
 #   and refuses a GAME that names none, a web target that takes the game's folder
@@ -116,7 +120,7 @@ done
 # JS test in its folder.
 mkdir -p "$repo/extra/proef/test"
 sed -e 's/^TITLE = .*/TITLE = Proef/' -e 's/^VERB = .*/VERB = proeven/' \
-  -e 's/^SITE = .*/SITE = proef.example/' -e 's/^ADDR = .*/ADDR = 127.0.0.1:8997/' \
+  -e 's/^ADDR = .*/ADDR = 127.0.0.1:8997/' \
   -e 's/^DEV_PORT = .*/DEV_PORT = 18997/' -e 's/^E2E_PORT = .*/E2E_PORT = 18998/' \
   -e 's|^E2E_SIM = .*|E2E_SIM = extra/proef/test/e2e.mjs|' -e '/^APP_[A-Z]* = /d' \
   "$root/games/klaverjas/klaverjas.mk" > "$repo/extra/proef/proef.mk"
@@ -142,7 +146,7 @@ export STUB_RUNNING STUB_SINCE
 printf '#!/bin/sh\necho "GAME=${GAME:-} dev-server $*" >> "%s"\n' "$calls" > "$repo/scripts/dev-server"
 printf '#!/bin/sh\necho "go $* (${KJ_GO_ENV:-}: ${ADMIN_AUTH:-} ${ADMIN_EXCLUDE:-})" >> "%s"\n' "$calls" > "$repo/scripts/go"
 chmod +x "$repo/scripts/go"
-printf '#!/bin/sh\necho "app-bundle $*" >> "%s"\n' "$calls" > "$repo/scripts/app-bundle"
+printf '#!/bin/sh\necho "app-bundle $*${APP_SERVER:+ APP_SERVER=$APP_SERVER}" >> "%s"\n' "$calls" > "$repo/scripts/app-bundle"
 # curl fails when its arguments hold $FAIL_CURL (an address that does not answer).
 # /api/health answers $HEALTH, from the $HEALTH_FROM-th time it is asked on (1
 # when unset), counted in $tmp/health.n; nothing when $HEALTH is empty.
@@ -166,17 +170,22 @@ mk() { : > "$calls"; echo 0 > "$tmp/health.n"; PATH=$tmp/bin:$PATH make -s -C "$
 run() { if mk "$@"; then status=0; else status=$?; fi; }
 # Make's own answer: $(GAMES), and setting $2 of game $1.
 games=$(make -s -C "$repo" --no-print-directory --eval='deploy-test-games: ; @echo $(GAMES)' deploy-test-games)
+# Each game's host name is the deployment's (local.mk): every local.mk below
+# starts with them, then printf's arguments.
+sites=$(for g in $games; do echo "SITE_$g = $g.example"; done)
+local_mk() { { printf '%s\n' "$sites"; [ $# -eq 0 ] || printf "$@"; } > "$repo/local.mk"; }
+local_mk
 setting() {
   make -s -C "$repo" --no-print-directory GAME="$1" V="$2" \
     --eval='deploy-test-setting: ; @printf "%s\n" "$($(V))"' deploy-test-setting
 }
-settings='TITLE VERB SITE ADDR DEV_PORT E2E_PORT E2E_SIM'
+settings='TITLE VERB ADDR DEV_PORT E2E_PORT E2E_SIM'
 # A game with an app sets all four of these, one without it none (docs/app.md);
 # APP_ENGINE, wasm or native, and APP_FREE, yes, only with them.
 optional='APP_NAME APP_ID APP_VERSION APP_BUILD APP_ENGINE APP_FREE'
 for g in $games; do
   # A file make cannot read leaves its settings empty, which fails below.
-  for v in $settings $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
+  for v in $settings SITE $optional; do setting "$g" "$v" > "$tmp/set/$g.$v" || true; done
 done
 val() { cat "$tmp/set/$1.$2"; }
 # The folder of game $1 in the throwaway repository, games/<game> or extra/<game>.
@@ -230,6 +239,7 @@ for g in $games; do
   for v in $settings; do
     expect "$g: $v is set" 1 "$(holds [ -n "$(val "$g" "$v")" ])"
   done
+  expect "$g: SITE from local.mk's SITE_$g" "$g.example" "$(val "$g" SITE)"
   # sed, the units, nginx and the Containerfile take TITLE and VERB as they are.
   for v in TITLE VERB; do
     expect "$g: $v without ' \" \\ | & @ \$ \`" 0 "$(val "$g" $v | grep -c "['\"\\\\|&@\$\`]" || true)"
@@ -266,7 +276,7 @@ done
 expect "every game's own ports" "" \
   "$(for g in $games; do a=$(val "$g" ADDR); echo "${a##*:}"; val "$g" DEV_PORT; val "$g" E2E_PORT; done | sort | uniq -d)"
 # klaverjas's site must not change: its settings as they were before the other games.
-for kv in 'TITLE Klaverjas' 'VERB klaverjassen' 'SITE klaverjas.kroes.dev' 'ADDR 127.0.0.1:8093' \
+for kv in 'TITLE Klaverjas' 'VERB klaverjassen' 'ADDR 127.0.0.1:8093' \
           'DEV_PORT 18093' 'E2E_PORT 18094' 'E2E_SIM test/e2e/sim.mjs'; do
   expect "klaverjas: ${kv%% *}" "${kv#* }" "$(val klaverjas "${kv%% *}" 2>/dev/null || true)"
 done
@@ -307,15 +317,15 @@ for g in $games; do
 done
 expect "no game log volume shared" "" "$(cat "$units"/*-server.container | grep '^Volume=' | sort | uniq -d)"
 # klaverjas's units as its running pod has them (their full text: make quadlet GAME=klaverjas).
-for l in 'Description=Klaverjas pod, https://klaverjas.kroes.dev/' 'PodName=klaverjas' \
+for l in 'Description=Klaverjas pod, https://klaverjas.example/' 'PodName=klaverjas' \
          'PublishPort=127.0.0.1:8093:8080'; do
   expect "klaverjas.pod: $l" 1 "$(hasline "$l" "$units/klaverjas.pod")"
 done
-for l in 'Description=Klaverjas web (nginx), https://klaverjas.kroes.dev/' \
+for l in 'Description=Klaverjas web (nginx), https://klaverjas.example/' \
          'Image=localhost/klaverjas-web:current' 'ContainerName=klaverjas-web' 'Pod=klaverjas.pod'; do
   expect "klaverjas-web.container: $l" 1 "$(hasline "$l" "$units/klaverjas-web.container")"
 done
-for l in 'Description=Klaverjas game server, https://klaverjas.kroes.dev/' \
+for l in 'Description=Klaverjas game server, https://klaverjas.example/' \
          'Image=localhost/klaverjas-server:current' 'ContainerName=klaverjas-server' 'Pod=klaverjas.pod' \
          'HealthCmd=["/klaverjas","-healthcheck"]' 'Volume=klaverjas-games:/data:U'; do
   expect "klaverjas-server.container: $l" 1 "$(hasline "$l" "$units/klaverjas-server.container")"
@@ -428,7 +438,7 @@ fi
 # in local.mk: the unit gets one line each, which mounts the secret at
 # /run/secrets/ntfy-url and ntfy-token; ADMIN_NTFY_HOST, an ntfy server on
 # this machine, one that maps its name to the host; nothing else changes.
-printf 'ADMIN_NTFY_URL = proef-ntfy-url \nADMIN_NTFY_TOKEN = proef-ntfy-token\nADMIN_NTFY_HOST = ntfy.proef.example\n' > "$repo/local.mk"
+local_mk 'ADMIN_NTFY_URL = proef-ntfy-url \nADMIN_NTFY_TOKEN = proef-ntfy-token\nADMIN_NTFY_HOST = ntfy.proef.example\n'
 cp "$f" "$tmp/admin-before"
 run admin-install QUADLET_DIR="$admin" ADMIN_AUTH="$hash" 'ADMIN_EXCLUDE=Eigen Naam,Ander'
 expect "make admin-install with ADMIN_NTFY_*, exit status" 0 "$status"
@@ -451,7 +461,7 @@ fi
 run admin-quadlet ADMIN_NTFY_URL= ADMIN_NTFY_TOKEN=cli.token_2 ADMIN_NTFY_HOST=
 expect "ADMIN_NTFY_* on the command line, over local.mk" 'Secret=cli.token_2,type=mount,target=ntfy-token' \
   "$(grep -e '^Secret=' -e '^AddHost=' "$tmp/out" || true)"
-rm "$repo/local.mk"
+local_mk
 # One left in the shell's environment is not the deployment's.
 export ADMIN_NTFY_URL=env-url ADMIN_NTFY_TOKEN=env-token ADMIN_NTFY_HOST=env-host
 run admin-quadlet
@@ -462,7 +472,7 @@ expect "ADMIN_NTFY_* in the environment: no secret, no host" 0 "$(grep -c -e '^S
 # goes on.
 for v in ADMIN_NTFY_URL ADMIN_NTFY_TOKEN; do
   for bad in 'a b' "a'b" 'a"b' 'a,b' 'a|b' 'a&b' 'a/b' 'a\b' '-a' '.a'; do
-    printf '%s = %s\n' "$v" "$bad" > "$repo/local.mk"
+    local_mk '%s = %s\n' "$v" "$bad"
     run admin-install QUADLET_DIR="$tmp/bad-admin" ADMIN_AUTH="$hash"
     expect "$v=$bad in local.mk, exit status" 2 "$status"
     expect "$v=$bad in local.mk names $v" 1 "$(has "admin-install: $v is not the name" "$tmp/out")"
@@ -476,7 +486,7 @@ run quadlet GAME=proef
 expect "a bad ADMIN_NTFY_TOKEN in local.mk: make quadlet GAME=proef, exit status" 0 "$status"
 # A host name that is not one stops them alike; a game's target goes on.
 for bad in 'a b' 'a_b' 'a:b' "a'b" 'a|b' 'a/b' '-a' '.a'; do
-  printf 'ADMIN_NTFY_HOST = %s\n' "$bad" > "$repo/local.mk"
+  local_mk 'ADMIN_NTFY_HOST = %s\n' "$bad"
   run admin-install QUADLET_DIR="$tmp/bad-admin" ADMIN_AUTH="$hash"
   expect "ADMIN_NTFY_HOST=$bad in local.mk, exit status" 2 "$status"
   expect "ADMIN_NTFY_HOST=$bad in local.mk says so" 1 "$(has "admin-install: ADMIN_NTFY_HOST is not a host name" "$tmp/out")"
@@ -488,7 +498,7 @@ for bad in 'a b' 'a_b' 'a:b' "a'b" 'a|b' 'a/b' '-a' '.a'; do
 done
 run quadlet GAME=proef
 expect "a bad ADMIN_NTFY_HOST in local.mk: make quadlet GAME=proef, exit status" 0 "$status"
-rm "$repo/local.mk"
+local_mk
 run admin-deploy
 expect "make admin-deploy, exit status" 0 "$status"
 expect "make admin-deploy: its own build, tagged with the commit and the time" 1 "$(grep -c "^podman build -f admin/Containerfile \
@@ -544,7 +554,7 @@ for c in server web; do
   expect "make deploy points klaverjas-$c:current at the build, before the restart" 1 \
     "$(if [ "$t" -gt 0 ] && [ "$t" -lt "$(line 'systemctl --user restart')" ]; then echo 1; else echo 0; fi)"
 done
-expect "make deploy runs pod-check" 1 "$(hasline 'pod-check 127.0.0.1:8093 klaverjas.kroes.dev Klaverjas  ' "$calls")"
+expect "make deploy runs pod-check" 1 "$(hasline 'pod-check 127.0.0.1:8093 klaverjas.example Klaverjas  ' "$calls")"
 t=$(line "$(inspect klaverjas-server)")
 expect "make deploy looks up the server the pod runs, before it builds" 1 \
   "$(if [ "$t" -gt 0 ] && [ "$t" -lt "$(line 'podman build')" ]; then echo 1; else echo 0; fi)"
@@ -554,7 +564,7 @@ expect "klaverjas's server image" 1 \
   "$(has "podman build --target server --pull=newer --build-arg GIT_SHA=$head --build-arg GAME=klaverjas -t localhost/klaverjas-server:" "$calls")"
 expect "klaverjas's web image, with the build's time" 1 "$(holds grep -q "^podman build --target web --build-arg BUILD_STAMP=$stamp \
 --pull=newer --build-arg GIT_SHA=$head \
---build-arg GAME=klaverjas --build-arg GAME_DIR=games/klaverjas --build-arg SITE=klaverjas\.kroes\.dev --build-arg TITLE=Klaverjas \
+--build-arg GAME=klaverjas --build-arg GAME_DIR=games/klaverjas --build-arg SITE=klaverjas\.example --build-arg TITLE=Klaverjas \
 --build-arg VERB=klaverjassen --build-arg CONTACT= --build-arg SUPPORT_URL= -t localhost/klaverjas-web:" "$calls")"
 # A rebuild of the same commit (for a fixed base image) keeps the build before it.
 sleep 1
@@ -712,7 +722,7 @@ expect "make help lists deploy" 1 "$(grep -c "^deploy$(printf '\t')" "$tmp/out" 
 # APP_CONTACT, the address on the site's pages (the rules of the table, privacy
 # and support), likewise.
 pay='https://pay.example/r/AbC123?a=1&b=2'
-printf '# This deployment only.\nSUPPORT_URL = %s\nAPP_CONTACT = vragen@example.org \n' "$pay" > "$repo/local.mk"
+local_mk '# This deployment only.\nSUPPORT_URL = %s\nAPP_CONTACT = vragen@example.org \n' "$pay"
 run deploy GAME=all
 expect "make deploy GAME=all with local.mk, exit status" 0 "$status"
 expect "make deploy GAME=all with local.mk: the tree is the commit" 0 "$(has "$head-dirty" "$calls")"
@@ -723,7 +733,7 @@ done
 expect "make deploy GAME=all with local.mk: no server image gets SUPPORT_URL or CONTACT" 0 \
   "$(grep '^podman build --target server ' "$calls" | grep -c 'SUPPORT_URL\|CONTACT' || true)"
 # A space after the value, easily left in local.mk, is not part of it.
-printf 'SUPPORT_URL = %s  \n' "$pay" > "$repo/local.mk"
+local_mk 'SUPPORT_URL = %s  \n' "$pay"
 run image-web GAME=klaverjas
 expect "SUPPORT_URL in local.mk with a space after it" 1 "$(has "--build-arg SUPPORT_URL=$pay -t " "$calls")"
 # The command line wins over local.mk: a build without the link.
@@ -732,13 +742,13 @@ expect "SUPPORT_URL= on the command line, over local.mk" 1 "$(has '--build-arg S
 # A value that is not one https URL stops make before it builds anything.
 for bad in 'http://pay.example/r' 'pay.example/r' 'https://' 'https://pay.example/a b' "https://pay.example/a'b" \
            'https://pay.example/a"b' 'https://pay.example/<b>'; do
-  printf 'SUPPORT_URL = %s\n' "$bad" > "$repo/local.mk"
+  local_mk 'SUPPORT_URL = %s\n' "$bad"
   run image-web GAME=klaverjas
   expect "SUPPORT_URL=$bad in local.mk, exit status" 2 "$status"
   expect "SUPPORT_URL=$bad in local.mk names SUPPORT_URL" 1 "$(has 'SUPPORT_URL=' "$tmp/out")"
   expect "SUPPORT_URL=$bad in local.mk builds nothing" "" "$(cat "$calls")"
 done
-rm "$repo/local.mk"
+local_mk
 # One left in the shell's environment is not the deployment's.
 SUPPORT_URL=https://elsewhere.example/r APP_CONTACT=vragen@elsewhere.example
 export SUPPORT_URL APP_CONTACT
@@ -748,11 +758,11 @@ expect "a SUPPORT_URL or APP_CONTACT in the environment changes no build" 0 "$(h
 expect "a SUPPORT_URL in the environment: a build without the link" 1 "$(has '--build-arg SUPPORT_URL= -t ' "$calls")"
 expect "an APP_CONTACT in the environment: a build without the address" 1 "$(has '--build-arg CONTACT= --build-arg' "$calls")"
 # An APP_CONTACT that is not one address without quotes stops make.
-printf 'APP_CONTACT = a@b.nl c@d.nl\n' > "$repo/local.mk"
+local_mk 'APP_CONTACT = a@b.nl c@d.nl\n'
 run image-web GAME=klaverjas
 expect "two addresses in APP_CONTACT, exit status" 2 "$status"
 expect "two addresses in APP_CONTACT build nothing" "" "$(cat "$calls")"
-rm "$repo/local.mk"
+local_mk
 # The repository holds no payment link: it would show on every fork's site.
 if command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   expect "local.mk ignored by git" 1 "$(holds command git -C "$root" check-ignore -q --no-index local.mk)"
@@ -760,6 +770,55 @@ if command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     'ing\.nl/pay[r]eq|bunq\.me/|tikkie\.me/|paypal\.me/' -- . ':!local.mk' | tr '\n' ' ')"
 else
   note "$root is not a git work tree; the payment link checks are skipped"
+fi
+
+# ---- SITE, each game's host name ------------------------------------------------
+# The deployment's, from local.mk: without one, or with one that is no host
+# name, nothing that would carry it is built, written or checked.
+nosite=$(printf '%s\n' "$sites" | grep -v "^SITE_$first ")
+for t in image-web quadlet install check deploy; do
+  printf '%s\n' "$nosite" > "$repo/local.mk"
+  run $t GAME="$first" QUADLET_DIR="$tmp/no-site"
+  expect "no SITE_$first: make $t GAME=$first, exit status" 2 "$status"
+  expect "no SITE_$first: make $t says so" 1 "$(has "no SITE_$first in local.mk" "$tmp/out")"
+  expect "no SITE_$first: make $t builds, writes and checks nothing" 0 \
+    "$(grep -c -e '^podman build' -e '^pod-check' -e '^systemctl' "$calls" || true)$(ls "$tmp/no-site" 2>/dev/null)"
+  expect "no SITE_$first: make $t shows no unit" 0 "$(grep -c '^\[' "$tmp/out" || true)"
+done
+for bad in 'a|b.example' '-a.example' 'a b.example'; do
+  printf '%s\nSITE_%s = %s\n' "$nosite" "$first" "$bad" > "$repo/local.mk"
+  run quadlet GAME="$first"
+  expect "SITE_$first=$bad: exit status" 2 "$status"
+  expect "SITE_$first=$bad: not a host name" 1 "$(has "is not a host name" "$tmp/out")"
+done
+# SITE= with GAME= on the command line wins; a server from source needs none.
+printf '%s\n' "$nosite" > "$repo/local.mk"
+run quadlet GAME="$first" SITE=cli.proef.example
+expect "SITE= on the command line, without SITE_$first" 1 "$(has "https://cli.proef.example/" "$tmp/out")"
+run dev GAME="$first"
+expect "make dev GAME=$first without SITE_$first, exit status" 0 "$status"
+# Without its site, make e2e bundles the app for the e2e server.
+for g in $games; do
+  [ -n "$(val "$g" APP_ID)" ] || continue
+  printf '%s\n' "$sites" | grep -v "^SITE_$g " > "$repo/local.mk"
+  run e2e GAME="$g"
+  expect "make e2e GAME=$g without SITE_$g: the app's bundle for the e2e server" 1 \
+    "$(hasline "app-bundle $g APP_SERVER=http://127.0.0.1:$(val "$g" E2E_PORT)" "$calls")"
+  break
+done
+local_mk
+# The repository names none of the deployment's sites (SITE_<game>, and the
+# host of APP_SERVER_<game>, in this checkout's local.mk): a fork's site
+# would name ours.
+hosts=$(sed -n -E 's#^(SITE|APP_SERVER)_[a-z0-9-]+ *= *(https?://)?([^/ ]+).*#\3#p' "$root/local.mk" 2>/dev/null | sort -u)
+if [ -z "$hosts" ]; then
+  note "no SITE_<game> in $root/local.mk; the check that the repository names no site is skipped"
+elif command git -C "$root" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  for d in "$root" "$root/extra"; do
+    [ "$d" = "$root" ] || command git -C "$d" rev-parse --is-inside-work-tree > /dev/null 2>&1 || continue
+    expect "no site of local.mk in $(basename "$d")" "" "$(printf '%s\n' "$hosts" |
+      command git -C "$d" grep -I -l --untracked -F -f - -- . ':!local.mk' | tr '\n' ' ')"
+  done
 fi
 
 # ---- a tree that is not a commit ------------------------------------------------
@@ -1071,10 +1130,11 @@ expect "revision of a tree with a changed file" 2 "$(grep -c -- "--build-arg GIT
 # ---- a new game is a new folder with its <game>.mk --------------------------------
 # presidenten-server, the longest name to come, still fits make status's column.
 sed -e 's/^TITLE = .*/TITLE = Presidenten/' -e 's/^VERB = .*/VERB = presidenten/' \
-  -e 's/^SITE = .*/SITE = presidenten.example/' -e 's/^ADDR = .*/ADDR = 127.0.0.1:8999/' \
+  -e 's/^ADDR = .*/ADDR = 127.0.0.1:8999/' \
   -e 's/^DEV_PORT = .*/DEV_PORT = 18999/' -e 's/^E2E_PORT = .*/E2E_PORT = 19000/' \
   "$repo/games/klaverjas/klaverjas.mk" > "$tmp/presidenten.mk"
 mkdir "$repo/games/presidenten" && mv "$tmp/presidenten.mk" "$repo/games/presidenten/"
+local_mk 'SITE_presidenten = presidenten.example\n'
 run quadlet GAME=presidenten
 expect "make quadlet GAME=presidenten, a new game" 1 "$(hasline 'PodName=presidenten' "$tmp/out")"
 run status

@@ -288,8 +288,7 @@ state (skipped without the flag).
 ## Rooms and codes
 
 - Code: 4 letters from `ABCDEFGHJKLMNPQRSTUVWXYZ` (no I, O), unique among live
-  rooms, case-insensitive on input. Join link: `https://SITE/ABCD`
-  (`https://klaverjas.kroes.dev/ABCD`).
+  rooms, case-insensitive on input. Join link: `https://SITE/ABCD`.
 - The creator is host, at the seat "Seats and the lobby" below gives. If
   the host leaves, the next human
   becomes host (a connected one first); if the host stays disconnected for

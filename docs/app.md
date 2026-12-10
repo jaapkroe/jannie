@@ -334,9 +334,10 @@ adds the site's CSP as a `meta` tag, the app's files coming from the
 device, which sends no headers; besides the site's, it allows the engine's
 worker (`worker-src blob:`, and `'wasm-unsafe-eval'` for its WebAssembly)
 and the game's server in `connect-src`: an origin, `APP_SERVER` in the
-environment, else `local.mk`'s `APP_SERVER_<game>`
+environment (in CI the repository's secret `APP_SERVER_<GAME>`), else
+`local.mk`'s `APP_SERVER_<game>`
 ([docs/deployment.md](deployment.md#the-apps-server-and-contact)), else
-`https://` and the game's `SITE`. The script uses Go from the `PATH` when
+`https://` and its `SITE_<game>`; without one it stops. The script uses Go from the `PATH` when
 there is one (a store's build machine), `scripts/go` otherwise.
 
 ## Android

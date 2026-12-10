@@ -1,9 +1,9 @@
 # ---- site settings: one folder per game, games/<game>/ or extra/<game>/ ---------------
 # Every game has a pod, an address and images of its own. A game is a folder,
 # games/<game>/, or extra/<game>/ in the overlay of a private checkout, and its
-# settings are in the folder's <game>.mk: the public host name (SITE), where the pod
-# listens (ADDR), the ports of the server from source and the rest. Change them
-# there, then `make install GAME=<game> && make deploy GAME=<game>`. The games are
+# settings are in the folder's <game>.mk: where the pod listens (ADDR), the ports
+# of the server from source and the rest. Change them there, then
+# `make install GAME=<game> && make deploy GAME=<game>`. The games are
 # the names of those files; a new folder is a new game (docs/adding-a-game.md#the-folder).
 #
 # GAME, from make's command line only (one left in the shell's environment is
@@ -14,12 +14,14 @@
 # GAME=all goes through the games one after another, in the order of their names,
 # with one build time in their tags, and stops at the first one that fails.
 #
-# Two settings that make reads belong to the deployment rather than a game:
-# SUPPORT_URL, the payment link behind "Support deze app" on every game's home
-# page, and APP_CONTACT, the address for questions on a game's pages, the rules
-# of the table and its privacy and support pages (and in its app,
+# Three settings that make reads belong to the deployment rather than a game:
+# SITE_<game>, the public host name of each game's site, so that the repository
+# names none; SUPPORT_URL, the payment link behind "Support deze app" on every
+# game's home page; and APP_CONTACT, the address for questions on a game's pages,
+# the rules of the table and its privacy and support pages (and in its app,
 # docs/deployment.md#the-apps-server-and-contact).
 # They go in local.mk next to this Makefile, which git ignores, as
+#   SITE_klaverjas = klaverjas.example.org
 #   SUPPORT_URL = https://…
 #   APP_CONTACT = …@…
 # (or on make's command line; one in the shell's environment is ignored). Make
@@ -145,7 +147,18 @@ GIT_SHA := $(subst -dirty,,$(HEAD_REV))$(addprefix .,$(subst -dirty,,$(EXTRA_REV
 else
 GIT_SHA := $(HEAD_REV)
 endif
-$(foreach v,$(SETTINGS),$(if $($(v)),,$(error $(GAME_DIR)/$(ONE).mk: $(v) is not set)))
+$(foreach v,$(filter-out SITE,$(SETTINGS)),$(if $($(v)),,$(error $(GAME_DIR)/$(ONE).mk: $(v) is not set)))
+# Its host name is the deployment's, so that the repository names no site:
+# SITE_<game> in local.mk (one in the shell's environment is ignored), or SITE=
+# with GAME= on make's command line. What puts it into a unit, an image or a
+# check stops without one (SITE_REFUSE); a server from source needs none.
+ifneq ($(origin SITE),command line)
+override SITE := $(if $(filter environment%,$(origin SITE_$(ONE))),,$(strip $(SITE_$(ONE))))
+endif
+SITE_BAD = $(strip $(word 2,$(SITE))$(filter .% -%,$(SITE))$(call without,$(SITE),$(filter-out _,$(NAME_CHARS))))
+SITE_NONE_SAY = echo "make $@: no SITE_$(GAME) in local.mk, the host name of $(GAME)'s site (docs/deployment.md\#site)." >&2; exit 2
+SITE_BAD_SAY = echo "make $@: SITE_$(GAME) is not a host name, made of letters, digits, . and - (local.mk)." >&2; exit 2
+SITE_REFUSE = $(if $(SITE),$(if $(SITE_BAD),$(SITE_BAD_SAY),:),$(SITE_NONE_SAY))
 # Its three units, <game>.pod from deploy/game.pod.in and so on.
 UNIT_SUFFIXES := .pod -web.container -server.container
 UNITS = $(addprefix $(GAME),$(UNIT_SUFFIXES))
@@ -163,7 +176,9 @@ e2e:       ## play full games over the websocket against GAME's server from sour
 	  addr=127.0.0.1:$(E2E_PORT); tries=180; $(WAIT_HEALTH); \
 	  node $(E2E_SIM) "http://$$addr"
 ifneq ($(APP_ID),)
-	scripts/app-bundle $(GAME)
+	@# Without the deployment's site the bundle names the e2e server; the engine
+	@# plays on the device either way.
+	$(if $(SITE),,APP_SERVER=http://127.0.0.1:$(E2E_PORT) )scripts/app-bundle $(GAME)
 	@# A native engine's x86_64 program runs on a Linux x86_64 machine: the
 	@# suite plays against it there (docs/app.md#the-native-engine).
 	if [ "$(APP_ENGINE)" = native ] && [ "$$(uname -sm)" = "Linux x86_64" ]; then \
@@ -190,16 +205,19 @@ image-server:   ## build GAME's server image (fresh base image), tagged BUILD_TA
 	@mkdir -p extra
 	podman build --target server $(BUILD_ARGS) --build-arg GAME=$(GAME) -t localhost/$(GAME)-server:$(BUILD_TAG) .
 image-web:      ## build GAME's web image, tagged BUILD_TAG: nginx, its configuration for SITE, platform/web and the game's web/
+	@$(SITE_REFUSE)
 	$(if $(SUPPORT_URL),,@echo "No SUPPORT_URL (local.mk): $(GAME)'s web image has no support button.")
 	$(if $(CONTACT),,@echo "No APP_CONTACT (local.mk): $(GAME)'s pages (tafelregels, privacy and support where it has them) name no address.")
 	@mkdir -p extra
 	podman build --target web --build-arg BUILD_STAMP=$(STAMP) $(BUILD_ARGS) $(WEB_ARGS) -t localhost/$(GAME)-web:$(BUILD_TAG) .
 image: image-server image-web   ## build both images of GAME; the running pod keeps its :current ones
 quadlet:   ## show the three units of GAME (every game's without GAME) with its settings filled in
+	@$(SITE_REFUSE)
 	@for s in $(UNIT_SUFFIXES); do echo "# ---- $(GAME)$$s"; $(RENDER) deploy/game$$s.in; echo; done
 # A unit is written only when its text changes: make deploy restarts the pod for a
 # unit written after it started.
 install:   ## install GAME's pod and both its container units for your user
+	@$(SITE_REFUSE)
 	install -d $(QUADLET_DIR)
 	@for s in $(UNIT_SUFFIXES); do f=$(QUADLET_DIR)/$(GAME)$$s; \
 	  $(RENDER) deploy/game$$s.in > "$$f.new" || exit 1; \
@@ -280,6 +298,7 @@ POD_CHECK = scripts/pod-check $(ADDR) $(SITE) '$(TITLE)' "$$($(call CURRENT_REV,
 # server left as it was gets the build's tag as well, so that each tag still names
 # both images to go back to.
 deploy:    ## build GAME's web image, and its server if the server's code changed; restart them (the pod only while no game is in progress), then check the pod as `make check` does
+	@$(SITE_REFUSE)
 	@$(call REFUSE_DIRTY,$(GIT_SHA))
 	@$(if $(RESTART_POD),$(if $(NEW_SERVER),,$(SAY_POD); )$(GUARD_PLAYING),$(SAY_WEB))
 	@$(MAKE) --no-print-directory $(if $(NEW_SERVER),image-server) image-web GAME=$(GAME) GIT_SHA=$(GIT_SHA) BUILD_TAG=$(BUILD_TAG)
@@ -291,6 +310,7 @@ deploy:    ## build GAME's web image, and its server if the server's code change
 	  { echo "see: make status GAME=$(GAME); make logs GAME=$(GAME)" >&2; exit 1; }; \
 	  echo "$(GAME) $(GIT_SHA) is up on http://$(ADDR)/ (images :current and :$(BUILD_TAG)$(if $(NEW_SERVER),,; the server's revision $(RUNNING)))"
 check:     ## check GAME's running pod (every game's without GAME) on its ADDR without the reverse proxy: pages, websocket, security headers, its :current images
+	@$(SITE_REFUSE)
 	@$(POD_CHECK)
 playing:   ## the games in progress on GAME's pod (every game's without GAME), which a new server would end; fails when there is one
 	@$(PLAYING)

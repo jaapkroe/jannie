@@ -281,7 +281,7 @@ func TestFailedJoinsBlock(t *testing.T) {
 
 func TestOriginCheck(t *testing.T) {
 	t.Parallel()
-	_, ts := newTestServer(t, func(s *Server) { s.cfg.AllowedOrigins = []string{"*.kroes.dev"} })
+	_, ts := newTestServer(t, func(s *Server) { s.cfg.AllowedOrigins = []string{"*.example.org"} })
 	url := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 	try := func(origin string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -298,7 +298,7 @@ func TestOriginCheck(t *testing.T) {
 	if err := try(ts.URL); err != nil {
 		t.Errorf("same origin refused: %v", err)
 	}
-	if err := try("https://klaverjas.kroes.dev"); err != nil {
+	if err := try("https://klaverjas.example.org"); err != nil {
 		t.Errorf("allowed pattern refused: %v", err)
 	}
 }

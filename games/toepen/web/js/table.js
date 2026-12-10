@@ -1,5 +1,5 @@
 // The table of toepen (games/toepen/README.md#the-site) at
-// toepen.kroes.dev: the seats around the felt (two to six), the trick, the
+// Toepen: the seats around the felt (two to six), the trick, the
 // stake, your cards (four, eight in the koningsspel) and the questions of
 // the round (was, check, toep), the takeover question, the choice once only
 // AI players play on, and the overlays of the game: the round summary, game

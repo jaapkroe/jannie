@@ -1,6 +1,6 @@
 # Toepen
 
-The site **toepen.kroes.dev**: toepen and nothing else, for two to six
+The toepen site: toepen and nothing else, for two to six
 players, with friends and bots. It is played at the same table as klaverjas
 (rooms and codes, seats and the lobby, bots, chat, calls, reconnects, the
 takeover question, limits: [docs/server.md](../../docs/server.md) and the table's
@@ -647,7 +647,7 @@ with its data from `chartSpec` in `scorecalc.js`). *Score bijhouden* on the home
 screen opens the start: the sheets of this device (*Verder met*, from
 `kj.scores`: code, token if host, names; a week at most), a new sheet
 (names, *Eruit bij*, *Begin met bijhouden*) and *Meekijken* with a code.
-A link `https://toepen.kroes.dev/?score=CODE` opens the sheet at once; the
+A link `https://SITE/?score=CODE` opens the sheet at once; the
 URL carries `?score=` while it is open. The overlay of a sheet:
 
 - the code, *Live* or *Verbinden…* (the page pings every 20 s and

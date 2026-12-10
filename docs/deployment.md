@@ -28,15 +28,16 @@ follow from the game's own name:
 |---|---|---|---|
 | `TITLE` | `Klaverjas` | `Toepen` | The unit descriptions and the 404 page's title; `make check` expects it as the page's `<title>` and the manifest's name |
 | `VERB` | `klaverjassen` | `toepen` | The 404 page's way back, "Terug naar …" |
-| `SITE` | `klaverjas.kroes.dev` | `toepen.kroes.dev` | The CSP's one `wss://` source and the link preview's `og:image` (both built into the web image), and the unit descriptions |
+| `SITE` | `SITE_klaverjas` | `SITE_toepen` | The host name, from `local.mk` ([SITE](#site)): the CSP's one `wss://` source and the link preview's `og:image` (both built into the web image), and the unit descriptions |
 | `ADDR` | `127.0.0.1:8093` | `127.0.0.1:8095` | Where the pod publishes nginx; the reverse proxy forwards here |
 | `DEV_PORT`, `E2E_PORT` | `18093`, `18094` | `18095`, `18096` | `make dev` and `make e2e`, clear of the installed pods |
 | `E2E_SIM` | `test/e2e/sim.mjs` | `test/e2e/toepen.mjs` | What `make e2e` plays, a path from the repository's root |
 | Game log volume | `klaverjas-games` | `toepen-games` | "The game log" below |
 | Binary | `cmd/klaverjas` | `cmd/toepen` | The game server, `/<game>` in its image; a later game's main package is `<folder>/cmd/<game>` |
 
-These are the live sites. A deployment of your own changes `SITE` (and
-`ADDR` if the port is taken) in those files, and commits that on a branch
+These are the live sites, apart from their host names, which are each
+deployment's own ([SITE](#site)). A deployment of your own that needs another
+`ADDR`, because the port is taken, changes it in those files, and commits that on a branch
 of its own, because `make deploy` builds a committed tree only ("Day to
 day" below). `scripts/deploy-test`, in `make test`, pins klaverjas's
 settings to the values above, so that they cannot change by accident: such
@@ -84,16 +85,35 @@ loopback, and that no two games share a host name or a port.
 A game with an app also sets `APP_NAME`, `APP_ID`, `APP_VERSION` and
 `APP_BUILD` ([app.md](app.md)); a game without them has no app.
 
-The settings are plain `=`: a `SITE` in the shell's environment changes
+The settings are plain `=`: an `ADDR` in the shell's environment changes
 nothing; one on make's command line does, for the one game named (`make
 quadlet GAME=toepen ADDR=127.0.0.1:9001`). `make install GAME=<game>` writes
 them into the game's three units; `make quadlet GAME=<game>` shows the
 result. A change to `SITE`, `TITLE` or `VERB` needs `make deploy
 GAME=<game>` as well, because they are part of the web image.
 
+### SITE
+
+Each game's public host name is the deployment's rather than the game's: it
+is in `local.mk` as `SITE_<game>`, with the game's name as in `GAME=`, so that
+no file of the repository names a site, and a fork never names ours.
+
+```make
+SITE_klaverjas = klaverjas.example.org
+SITE_toepen = toepen.example.org
+```
+
+`SITE=` with `GAME=` on make's command line wins; one in the shell's
+environment is ignored. `make image-web`, `quadlet`, `install`, `check` and
+`deploy` stop without it, or with one that is not a host name; a server from
+source (`make dev`, `make e2e`) needs none. It is also the default server of
+the game's app ([below](#the-apps-server-and-contact)). `scripts/deploy-test`,
+in `make test`, fails when a file of the repository or of `extra/` names a
+host of `local.mk`'s `SITE_<game>` or `APP_SERVER_<game>`.
+
 ### SUPPORT_URL
 
-One setting is the deployment's rather than a game's: `SUPPORT_URL`, the
+Another setting is the deployment's rather than a game's: `SUPPORT_URL`, the
 payment link behind *Support deze app* on the home page of every game
 ([frontend.md, "Home"](frontend.md#home)). It goes in `local.mk` next to
 the `Makefile`; git ignores that file, so the tree stays the commit:
@@ -161,7 +181,7 @@ line without one `GAME` is refused.
 Three more settings in `local.mk` are the deployment's, for a game's app
 ([app.md](app.md)): `APP_SERVER_<game>`, with the game's name as in
 `GAME=`, the origin of the server that game's app plays tables with other
-people on (default `https://` and the game's `SITE`; a plain `APP_SERVER`
+people on (default `https://` and `SITE_<game>`; a plain `APP_SERVER`
 line is refused),
 `APP_CONTACT`, the address the app names for questions, and `APP_PRIVACY`,
 the https address of its privacy policy, which the sheet *Onbeperkt
@@ -175,7 +195,10 @@ from `local.mk` or its command line, as `SUPPORT_URL`, never from the
 environment.
 `scripts/app-bundle` reads them there, so they are in no file of the
 repository; one in the environment wins, `APP_SERVER` for the server (the
-checks against a server from source):
+checks against a server from source, and CI on the public mirror, which has
+no `local.mk` and takes it from the repository's secret `APP_SERVER_<GAME>`,
+`APP_SERVER_KLAVERJAS` and `APP_SERVER_TOEPEN`). Without a server the bundle
+stops: an app that cannot reach one plays only against bots.
 
 ```make
 APP_SERVER_klaverjas = https://…
@@ -494,7 +517,7 @@ comes back from a restart: `systemctl --user restart toepen-pod`, then
 
 ```sh
 make check                  # every game's pod; `make deploy GAME=<game>` runs it for its game
-make check GAME=toepen      # one game: scripts/pod-check 127.0.0.1:8095 toepen.kroes.dev Toepen WEB SERVER
+make check GAME=toepen      # one game: scripts/pod-check 127.0.0.1:8095 toepen.example.org Toepen WEB SERVER
 ```
 
 It checks a pod on its `ADDR` from the host, and prints only what fails:
@@ -530,10 +553,10 @@ server unchanged.
 ### Through the reverse proxy
 
 With `--resolve`, so the request carries the right SNI; `PROXY` is the
-proxy's address, and for toepen put `toepen.kroes.dev` for `SITE`:
+proxy's address and `SITE` the game's host name:
 
 ```sh
-SITE=klaverjas.kroes.dev PROXY=192.0.2.10
+SITE=klaverjas.example.org PROXY=192.0.2.10
 curl -s -o /dev/null -w '%{http_code}\n' --resolve $SITE:443:$PROXY https://$SITE/   # 200
 curl -sI --resolve $SITE:443:$PROXY https://$SITE/ | grep -ci '^strict-transport-security'   # 1
 curl -si --http1.1 --max-time 2 --resolve $SITE:443:$PROXY https://$SITE/ws \
@@ -566,8 +589,8 @@ Node 22 or later and the checkout, with the game's simulation (`E2E_SIM`;
 [test/e2e/README.md](../test/e2e/README.md) has the options):
 
 ```sh
-node test/e2e/sim.mjs --url wss://klaverjas.kroes.dev/ws --humans 2 --hands 16 --tempo snel
-node test/e2e/toepen.mjs --url wss://toepen.kroes.dev/ws
+node test/e2e/sim.mjs --url wss://klaverjas.example.org/ws --humans 2 --hands 16 --tempo snel
+node test/e2e/toepen.mjs --url wss://toepen.example.org/ws
 ```
 
 Through the proxy all simulated players come from one address, and share the
