@@ -1,8 +1,9 @@
 // One game's Android app (docs/app.md#android). Everything of the game comes
-// from its folder: APP_ID, APP_NAME, APP_VERSION and APP_BUILD from its
-// <game>.mk, the icon and colour from its web/, and the screens and engine
-// from its bundle, build/app/<game>/www (scripts/app-bundle, run first),
-// and its native engine, build/engine/<game>, when the game has one.
+// from its folder: APP_NAME, APP_VERSION and APP_BUILD from its <game>.mk,
+// the icon and colour from its web/; and from scripts/app-bundle, run first:
+// the screens and engine from its bundle, build/app/<game>/www, its native
+// engine, build/engine/<game>, when the game has one, and the app's ID,
+// the deployment's, from build/app/<game>/app-id.
 // Two flavors: fdroid, the full app without any store's code, and play,
 // which has Google Play's billing unless the game's app is free.
 import java.awt.image.BufferedImage
@@ -23,6 +24,8 @@ val mk: Map<String, String> = folder.resolve("$game.mk").readLines()
     .associate { (k, v) -> k to v }
 fun setting(name: String): String = mk[name] ?: throw GradleException("$game.mk has no $name (docs/app.md)")
 val bundle: File = repo.resolve("build/app/$game")
+val appId: String = bundle.resolve("app-id").takeIf { it.isFile }?.readText()?.trim()
+    ?: throw GradleException("no app ID for $game: APP_ID_$game in local.mk, or APP_ID, when scripts/app-bundle runs (docs/deployment.md#the-apps-ids)")
 // The game's native engine (docs/app.md#the-native-engine): its server
 // for each ABI as <abi>/libengine.so, when scripts/app-bundle made one;
 // the WebAssembly engine stays out of the package then.
@@ -41,7 +44,7 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.1.0"
     defaultConfig {
-        applicationId = setting("APP_ID")
+        applicationId = appId
         minSdk = 24
         targetSdk = 36
         versionCode = setting("APP_BUILD").toInt()

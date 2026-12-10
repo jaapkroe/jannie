@@ -47,7 +47,7 @@ below the App Store's texts. The addresses are those of the site in
 | Name | Toepjannie |
 | Subtitle | Toepen met AI en vrienden |
 | Primary language | Dutch |
-| Bundle ID | `dev.kroes.toepen` (`APP_ID`) |
+| Bundle ID | the app's ID, `APP_ID_toepen` in `local.mk` ([deployment.md](../../../docs/deployment.md#the-apps-ids)) |
 | Category | Games; subcategories Card and Board |
 | Content rights | No third-party content |
 | Privacy Policy URL | `https://SITE/privacy.html` |

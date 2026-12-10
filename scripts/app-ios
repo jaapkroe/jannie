@@ -4,7 +4,8 @@
 # <folder>/app/icon-1024.png, and its background_color for the launch screen)
 # in build/app/GAME/ios, and platform/app/ios/Shell.xcodeproj (next to its
 # spec, project.yml, so both resolve its paths alike; git ignores it) with
-# the game's settings from its <game>.mk.
+# the game's settings from its <game>.mk and its app ID from the bundle's
+# build/app/GAME/app-id (docs/deployment.md#the-apps-ids).
 #   scripts/app-ios GAME
 #   xcodebuild -project platform/app/ios/Shell.xcodeproj -scheme Shell ...
 set -eu
@@ -17,15 +18,17 @@ for d in games extra; do
 done
 [ -n "$folder" ] || { echo "app-ios: $game is not a game" >&2; exit 2; }
 setting() { sed -n "s/^$1 = //p" "$root/$folder/$game.mk"; }
-APP_ID=$(setting APP_ID) APP_NAME=$(setting APP_NAME) APP_VERSION=$(setting APP_VERSION) APP_BUILD=$(setting APP_BUILD)
-[ -n "$APP_ID" ] && [ -n "$APP_NAME" ] && [ -n "$APP_VERSION" ] && [ -n "$APP_BUILD" ] ||
-  { echo "app-ios: $folder/$game.mk lacks APP_ID, APP_NAME, APP_VERSION or APP_BUILD: $game has no app" >&2; exit 1; }
+APP_NAME=$(setting APP_NAME) APP_VERSION=$(setting APP_VERSION) APP_BUILD=$(setting APP_BUILD)
+[ -n "$APP_NAME" ] && [ -n "$APP_VERSION" ] && [ -n "$APP_BUILD" ] ||
+  { echo "app-ios: $folder/$game.mk lacks APP_NAME, APP_VERSION or APP_BUILD: $game has no app" >&2; exit 1; }
 APP_BG=$(sed -n 's/.*"background_color": *"\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' "$root/$folder/web/manifest.webmanifest")
 [ -n "$APP_BG" ] || { echo "app-ios: no background_color as #rrggbb in $folder/web/manifest.webmanifest" >&2; exit 1; }
 icon=$root/$folder/app/icon-1024.png
 [ -f "$icon" ] || { echo "app-ios: no $folder/app/icon-1024.png" >&2; exit 1; }
 
 "$root/scripts/app-bundle" "$game"
+APP_ID=$(cat "$root/build/app/$game/app-id" 2>/dev/null || true)
+[ -n "$APP_ID" ] || { echo "app-ios: no app ID for $game: APP_ID_$game in local.mk, or APP_ID (docs/deployment.md#the-apps-ids)" >&2; exit 1; }
 
 out=$root/build/app/$game/ios
 rm -rf "$out"

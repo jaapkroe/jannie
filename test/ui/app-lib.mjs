@@ -180,6 +180,14 @@ export const airplane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode
 // on, forwards its WebView's DevTools to port and connects: {browser, P},
 // P the app's page with its errors collected, a touch screen, once ready(P)
 // has resolved (by default: the home screen shows).
+// The ID of the game's app, the deployment's: scripts/app-bundle writes it, from
+// APP_ID_<game> in local.mk (docs/deployment.md#the-apps-ids).
+export function appId(game) {
+  const f = path.join(HERE, '../../build/app', game, 'app-id');
+  if (!fs.existsSync(f)) throw new Error(`no ${f}: APP_ID_${game} in local.mk, then scripts/app-bundle ${game}`);
+  return fs.readFileSync(f, 'utf8').trim();
+}
+
 export async function startAndroidApp(id, port, ready = P => waitFor(P, () => document.body.dataset.screen === 'home', { label: 'home screen', timeout: 30000 })) {
   adb('shell', 'svc', 'power', 'stayon', 'true');
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');

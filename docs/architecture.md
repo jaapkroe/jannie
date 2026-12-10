@@ -119,8 +119,8 @@ platform/                    what every game shares
   app/android/               the Android shell of every game's app: one Gradle project (docs/app.md#android)
   app/ios/                   the iOS shell of every game's app: SwiftUI, an XcodeGen spec (docs/app.md#ios)
 games/<game>/                one game, one folder (docs/adding-a-game.md#the-folder): README.md (its design
-                             and contracts), <game>.mk (its settings: TITLE, VERB, SITE, ADDR, DEV_PORT,
-                             E2E_PORT, E2E_SIM, and APP_NAME, APP_ID, APP_VERSION, APP_BUILD for a game
+                             and contracts), <game>.mk (its settings: TITLE, VERB, ADDR, DEV_PORT,
+                             E2E_PORT, E2E_SIM, and APP_NAME, APP_VERSION, APP_BUILD for a game
                              with an app), app/ (its app's store material), web/ (its site, served with platform/web, no path in both),
                              its Go packages, a later game's main package cmd/<game>/, and test/ (its JS
                              tests and simulation, and facts.mjs, what the shared tests need to know of it)

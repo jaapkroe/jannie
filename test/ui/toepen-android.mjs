@@ -24,15 +24,11 @@
 //
 // The emulator reaches the development machine at 10.0.2.2. Screenshots go
 // to test/ui/out/toepen-android-*.png. About a minute.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { args, press, waitFor, sleep, has, type, closeModal, finish, adb, androidShot, airplane, startAndroidApp } from './app-lib.mjs';
+import { args, press, waitFor, sleep, has, type, closeModal, finish, adb, androidShot, airplane, startAndroidApp, appId } from './app-lib.mjs';
 import { playRound } from './toepen-lib.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 args();
-const APP_ID = fs.readFileSync(path.join(HERE, '../../games/toepen/toepen.mk'), 'utf8').match(/^APP_ID = (.+)$/m)[1];
+const APP_ID = appId('toepen');
 const APK = '/src/platform/app/android/app/build/outputs/apk/play/debug/app-play-debug.apk';
 const DEVTOOLS_PORT = 9353;
 

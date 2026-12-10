@@ -17,13 +17,15 @@ server, shared with the website.
 The app needs Android's WebView 111 or later (the shell checks it) or
 iOS 16 or later (WebAssembly under the app's CSP, `'wasm-unsafe-eval'`).
 
-A game has an app when its `<game>.mk` sets `APP_ID`, the app's ID on both
-platforms (permanent after the first upload to a store), `APP_NAME`, its
+A game has an app when its `<game>.mk` sets `APP_NAME`, its
 name under the icon and in the stores, `APP_VERSION`, the version people
 see, and `APP_BUILD`, the build number each upload to a store raises by
 one; `APP_ENGINE = native` gives its Android app the native engine
 ([The native engine](#the-native-engine)), and `APP_FREE = yes` makes the
-app free on every store ([A free app](#a-free-app)). The shells take
+app free on every store ([A free app](#a-free-app)). The app's ID on both
+platforms, permanent after the first upload to a store, is the
+deployment's: `APP_ID_<game>` in `local.mk`
+([docs/deployment.md](deployment.md#the-apps-ids)). The shells take
 everything else of the game from its folder: the icon and colours from its
 `web/`, the screens and engine from its bundle.
 
@@ -337,7 +339,9 @@ and the game's server in `connect-src`: an origin, `APP_SERVER` in the
 environment (in CI the repository's secret `APP_SERVER_<GAME>`), else
 `local.mk`'s `APP_SERVER_<game>`
 ([docs/deployment.md](deployment.md#the-apps-server-and-contact)), else
-`https://` and its `SITE_<game>`; without one it stops. The script uses Go from the `PATH` when
+`https://` and its `SITE_<game>`; without one it stops. The app's ID goes
+to `build/app/GAME/app-id` ([docs/deployment.md](deployment.md#the-apps-ids)).
+The script uses Go from the `PATH` when
 there is one (a store's build machine), `scripts/go` otherwise.
 
 ## Android
@@ -483,7 +487,8 @@ The owner's iPhone and iPad test them.
   mirror's secrets hold the App Store Connect API key, a team key with the
   Admin role, which cloud signing needs: `APP_STORE_CONNECT_API` (the
   `.p8` file's text), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`.
-  The game's `APP_ID` is registered as an App ID and has its app in App
+  The game's app ID ([docs/deployment.md](deployment.md#the-apps-ids)) is
+  registered as an App ID and has its app in App
   Store Connect, and its `APP_BUILD` is raised for each upload: App Store
   Connect refuses a build number it has.
 - **The privacy manifest**, `Shell/PrivacyInfo.xcprivacy`, which App

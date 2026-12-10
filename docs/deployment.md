@@ -82,8 +82,9 @@ game takes its ports ([admin.md, "Deployment"](admin.md#deployment)).
 `scripts/deploy-test` (in `make test`) checks it, that every `ADDR` is on
 loopback, and that no two games share a host name or a port.
 
-A game with an app also sets `APP_NAME`, `APP_ID`, `APP_VERSION` and
-`APP_BUILD` ([app.md](app.md)); a game without them has no app.
+A game with an app also sets `APP_NAME`, `APP_VERSION` and `APP_BUILD`
+([app.md](app.md)); a game without them has no app. The app's ID is the
+deployment's ([below](#the-apps-ids)).
 
 The settings are plain `=`: an `ADDR` in the shell's environment changes
 nothing; one on make's command line does, for the one game named (`make
@@ -109,7 +110,8 @@ environment is ignored. `make image-web`, `quadlet`, `install`, `check` and
 source (`make dev`, `make e2e`) needs none. It is also the default server of
 the game's app ([below](#the-apps-server-and-contact)). `scripts/deploy-test`,
 in `make test`, fails when a file of the repository or of `extra/` names a
-host of `local.mk`'s `SITE_<game>` or `APP_SERVER_<game>`.
+host of `local.mk`'s `SITE_<game>` or `APP_SERVER_<game>`, or one of its
+`APP_ID_<game>` ([below](#the-apps-ids)).
 
 ### SUPPORT_URL
 
@@ -205,6 +207,28 @@ APP_SERVER_klaverjas = https://…
 APP_SERVER_toepen = https://…
 APP_CONTACT = …@…
 APP_PRIVACY = https://…
+```
+
+### The apps' IDs
+
+A game's app has an ID on Android and iOS (its package name and bundle
+ID), which can never change after its first upload to a store. It is the
+deployment's, as the site is: `APP_ID_<game>` in `local.mk`, so that no file
+of the repository names it and a fork's app never claims ours. Both stores
+take it as `a.b.c` in lower case, each part from a letter, with no hyphen
+(Android) and no underscore (iOS).
+
+`scripts/app-bundle` reads it there, or `APP_ID` from the environment: CI
+on the public mirror takes it from the repository's secret
+`APP_ID_<GAME>` (`APP_ID_KLAVERJAS`, `APP_ID_TOEPEN`), F-Droid from the
+prebuild line of the game's recipe, `<folder>/app/fdroid.yml`. The script
+refuses one of another form, and writes it to `build/app/<game>/app-id`, where
+the Android build, `scripts/app-ios` and the Android checks read it. Without
+one the bundle is still made, for `make e2e`, but no app is built from it.
+
+```make
+APP_ID_klaverjas = org.example.klaverjas
+APP_ID_toepen = org.example.toepen
 ```
 
 ## Images
