@@ -374,16 +374,25 @@ without = $(if $(2),$(call without,$(subst $(firstword $(2)),,$(1)),$(wordlist 2
 ADMIN_NTFY_BAD = $(strip $(foreach v,ADMIN_NTFY_URL ADMIN_NTFY_TOKEN,\
   $(if $(strip $(word 2,$($(v)))$(filter .% _% -%,$($(v)))$(call without,$($(v)),$(NAME_CHARS))),$(v))))
 ADMIN_NTFY_SAY = echo "make $@: $(firstword $(ADMIN_NTFY_BAD)) is not the name of a podman secret, made of letters, digits, ., _ and - (local.mk)." >&2; exit 2
-ADMIN_NTFY_REFUSE = $(if $(ADMIN_NTFY_BAD),$(ADMIN_NTFY_SAY),:)
+# ADMIN_NTFY_HOST, likewise, is the ntfy server's host name when that name is
+# this machine's address: a rootless container has the machine's address as its
+# own, so the unit maps the name to the host instead (AddHost=…:host-gateway).
+# A host name is letters, digits, . and -, and starts with a letter or digit.
+override ADMIN_NTFY_HOST := $(if $(filter environment%,$(origin ADMIN_NTFY_HOST)),,$(strip $(ADMIN_NTFY_HOST)))
+ADMIN_HOST_BAD = $(strip $(word 2,$(ADMIN_NTFY_HOST))$(filter .% -%,$(ADMIN_NTFY_HOST))$(call without,$(ADMIN_NTFY_HOST),$(filter-out _,$(NAME_CHARS))))
+ADMIN_HOST_SAY = echo "make $@: ADMIN_NTFY_HOST is not a host name, made of letters, digits, . and - (local.mk)." >&2; exit 2
+ADMIN_NTFY_REFUSE = $(if $(ADMIN_NTFY_BAD),$(ADMIN_NTFY_SAY),$(if $(ADMIN_HOST_BAD),$(ADMIN_HOST_SAY),:))
 ADMIN_TAG = $(HEAD_REV)-$(STAMP)
 # The SHA-256 of "dev", the password of `make admin-dev`, which serves admin/testdata only.
 ADMIN_DEV_AUTH = ef260e9aa3c673af240d17a2660480361a8e081d1ffeca2a5ed0e3219fc18567
 # The unit, with one volume per game of GAMES (the overlay's included), and the
-# ntfy secrets that are set.
+# ntfy settings that are set.
+NTFY_HOST_LINE = AddHost=$(ADMIN_NTFY_HOST):host-gateway
 NTFY_URL_LINE = Secret=$(ADMIN_NTFY_URL),type=mount,target=ntfy-url
 NTFY_TOKEN_LINE = Secret=$(ADMIN_NTFY_TOKEN),type=mount,target=ntfy-token
 ADMIN_RENDER = sed -e 's|@ADDR@|$(ADMIN_ADDR)|g' -e 's|@AUTH@|$(ADMIN_AUTH)|g' -e 's|@EXCLUDE@|$(ADMIN_EXCLUDE)|g' \
 	$(foreach g,$(GAMES),-e '/^@VOLUMES@$$/i Volume=$(g)-games:/games/$(g)') -e '/^@VOLUMES@$$/d' \
+	$(if $(ADMIN_NTFY_HOST),-e '/^@SECRETS@$$/i $(NTFY_HOST_LINE)') \
 	$(if $(ADMIN_NTFY_URL),-e '/^@SECRETS@$$/i $(NTFY_URL_LINE)') $(if $(ADMIN_NTFY_TOKEN),-e '/^@SECRETS@$$/i $(NTFY_TOKEN_LINE)') \
 	-e '/^@SECRETS@$$/d' admin/admin.container.in
 # admin-install refuses an ADMIN_AUTH that is not 64 hex digits, and an

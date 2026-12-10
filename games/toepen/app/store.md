@@ -18,7 +18,8 @@ below the App Store's texts. The addresses are those of the site in
 2. `https://SITE/privacy.html`, `https://SITE/support.html` and
    `https://SITE/tafelregels.html` answer.
 3. The admin runs with its notifications, `ADMIN_NTFY_URL` and
-   `ADMIN_NTFY_TOKEN` in `local.mk` and `make admin-install`
+   `ADMIN_NTFY_TOKEN` in `local.mk` (and `ADMIN_NTFY_HOST` for an ntfy
+   server on this machine) and `make admin-install`
    ([docs/admin.md, "Notifications"](../../../docs/admin.md#notifications)):
    it bans by the reports and tells the owner of each one
    ([docs/admin.md, "Bans"](../../../docs/admin.md#bans)).

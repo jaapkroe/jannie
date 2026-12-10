@@ -475,6 +475,13 @@ fails is said in the admin's log, without the address, and past 100
 waiting the next is dropped, said too. The image holds the CA roots, for
 https.
 
+An ntfy server on the same machine, behind the same reverse proxy, has a
+name that resolves to the machine's own address, and a rootless container
+has that address as its own: the admin's connection would reach the
+container itself and be refused. `ADMIN_NTFY_HOST`, the server's host name,
+maps that name to the host in the unit (`AddHost=<host>:host-gateway`), so
+the connection reaches the proxy, with the name and certificate unchanged.
+
 ## Deployment
 
 The admin's names are production names, as the games' are: the unit
@@ -495,7 +502,10 @@ of the `Makefile`, the overlay's included, and with `ADMIN_NTFY_URL` and
 make's command line, never from the environment; a name podman takes,
 else `admin-install` and `admin-quadlet` refuse, and no game's target
 minds), `Secret=<name>,type=mount,target=ntfy-url` and
-`…,target=ntfy-token` ([Notifications](#notifications)). Quadlet turns
+`…,target=ntfy-token`, and with `ADMIN_NTFY_HOST`, a host name (from
+the same places; letters, digits, `.` and `-`, starting with a letter or
+digit, else they refuse it too), `AddHost=<host>:host-gateway`
+([Notifications](#notifications)). Quadlet turns
 `Environment=` into `--env` arguments of `podman run`, which local users
 can see while it starts the container: hence the token's hash there,
 never the token, and the ntfy token in a secret. The admin runs as uid
@@ -534,6 +544,7 @@ The notifications, once (the secrets of the user who runs the admin):
 printf %s 'https://ntfy.example/<topic>' | podman secret create yannie-ntfy-url -
 printf %s '<access token>' | podman secret create yannie-ntfy-token -
 # in local.mk:  ADMIN_NTFY_URL = yannie-ntfy-url   and   ADMIN_NTFY_TOKEN = yannie-ntfy-token
+# and, for an ntfy server on this machine:  ADMIN_NTFY_HOST = <its host name>
 make admin-install && systemctl --user restart jannie-admin
 journalctl --user -u jannie-admin -n 5     # "ntfy: settings read"
 ```
