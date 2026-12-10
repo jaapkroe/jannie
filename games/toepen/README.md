@@ -344,8 +344,7 @@ its checked claims of a vuile was, bluff or not. A seat's bluff rate is
 by it (a likely bluffer's hand counts as random; sterk reads a toep twice
 as sharply as normaal), go along more readily against a known bluffer
 (the risk of going along scaled by 1 − 1.2 × (rate − 1/8), between 0.5 and
-1.15), and take the claimant's rate as the chance of a bluff when they
-check. Makkelijk remembers nothing. **Bluffing, balanced**: so that a
+1.15), and start from the claimant's rate when they check. Makkelijk remembers nothing. **Bluffing, balanced**: so that a
 bot's toep is not simply real, a hand with little chance (below 15%)
 toeps now and then at any stake (sterk 2.5–9.5%, normaal 4–14% by
 boldness; × 0.6 above stake 2, × 0.25 when being caught would put it
@@ -370,12 +369,33 @@ makkelijk now and then any. Overtoepen asks for a surer hand than a toep, and mo
 stake (never at 5 or more; makkelijk only with a near-certain last trick),
 so two bots do not raise each other without end. Under anti-lijntoep a bot
 goes along when it must. A real vuile was is always claimed (makkelijk
-70%); a hopeless hand is a bluff now and then, never on armoede. Checking weighs the chance of a real was among the cards unseen
-against a bluff rate. The persona's aggression lowers the bar for toepen
+70%); a hopeless hand is a bluff now and then, never on armoede. **Checking**
+is a chance, not a bar: a wrong check costs the checker a point, and a
+bluff caught costs the claimant one, a gain the checker shares with the
+rest of the table, who may check too. So the table checks a claim it has
+no reason to doubt in 35% of the cases with one other asked, 5% more for
+every other, at most 60%, and each bot asked checks its share of that
+(at four, 18% of the questions). Normaal and sterk scale the odds of
+that share by how much likelier a bluff is than in an average claim. The
+odds of a bluff are the claimant's (the share of its claims the table
+saw that were bluffs) times how much likelier the bot's own cards make
+one: the fewer of the hands of four the cards unseen make are a was, the
+likelier. So a bot holding many pictures and sevens checks more often,
+and so does a table that caught the claimant bluffing; at four, the
+table checks about 47% of the claims, 67% after one bluff caught, 34%
+after four real ones. Who would go out by a wrong check checks only
+above an 85% chance of a bluff (makkelijk never); makkelijk reads
+neither its cards nor the record. The numbers follow the game log up to
+December 2026: people asked to check did so 20% of the time at three to
+six players (8% near the limit), where the bots' old bar (a computed
+bluff chance above 50%, which counted the share of bluffs among claims
+as the share of hands without a was that claim) checked 38%, so that a
+table of four bots checked 86% of the claims, and 184 of the bots' 255
+checks with a known outcome hit a real was. The persona's aggression lowers the bar for toepen
 and raises the bluffs. The arena test (2 × 1,500 and 2 × 700 duplicate
 rounds at four) has sterk take fewer points than normaal, and normaal than
-makkelijk (sterk 2.20 against normaal 2.34, normaal 2.40 against
-makkelijk 2.90 penalty points per round for two seats; the arena keeps no
+makkelijk (sterk 2.17 against normaal 2.27, normaal 2.31 against
+makkelijk 2.96 penalty points per round for two seats; the arena keeps no
 record, so a bluff there buys nothing: it costs sterk about 0.03 a round,
 the price of being unreadable to people). A
 sterk decision takes about 4 ms.
@@ -567,8 +587,10 @@ options, worlds}`, `options` each `{label | cards, value, points, best}`:
   table saw of the toeper's bluffs;
 - **was**: whether the hand is a real vuile was, and the chance with it;
 - **controle**: the chance that the claim is a bluff, from the hands the
-  cards you do not see make and the claimant's record, against the bar
-  (50%; 85% when a wrong check puts you out);
+  cards you do not see make and the claimant's record, and how often the
+  AI checks then ([Bots](#bots)): *Controleer* when that is at least half
+  the time (above an 85% chance of a bluff when a wrong check puts you
+  out);
 - **wegleggen**: the five best choices of cards to lay away in the
   koningsspel, each with its share of 48 deals.
 

@@ -169,6 +169,10 @@ func TestWasChance(t *testing.T) {
 	}
 }
 
+// The chance to check follows the evidence: holding four pictures (a real
+// was unlikely) a bot checks more often than holding none, against a known
+// bluffer more often still, and with a wrong check putting it out only a
+// near-certain bluff. Instant.
 func TestCheck(t *testing.T) {
 	v := toepen.View{
 		Players: 3, Seat: 1, Phase: toepen.PhaseCheck, Turn: 1, Claimant: 0, Stake: 1,
@@ -176,15 +180,86 @@ func TestCheck(t *testing.T) {
 		Status: [toepen.MaxPlayers]toepen.Status{toepen.StatusIn, toepen.StatusIn, toepen.StatusIn},
 	}
 	p := New(0.5, Sterk, 1)
-	// Holding four pictures, a real was is unlikely: check.
-	v.Hand = parseCards("JH QS KD AC")
-	if !p.Check(v) {
-		t.Error("did not check with four pictures in hand")
+	chance := func(hand string) float64 {
+		v.Hand = parseCards(hand)
+		return p.claimOdds(&v).check
 	}
-	// Holding no picture and no 7, a real one is likely: let it go.
-	v.Hand = parseCards("8H 9S TD 8C")
-	if p.Check(v) {
-		t.Error("checked with no pictures in hand")
+	pics, none := chance("JH QS KD AC"), chance("8H 9S TD 8C")
+	v.Record[0] = toepen.Record{Claims: 6, ClaimBluffs: 4}
+	liar := chance("JH QS KD AC")
+	if !(0 < none && none < pics && pics < liar && liar < 1) {
+		t.Errorf("check chances: no pictures %.2f, four pictures %.2f, four against a liar %.2f", none, pics, liar)
+	}
+	v.Points[1] = 9
+	if c := chance("JH QS KD AC"); c != 0 {
+		t.Errorf("checks a liar with a wrong check putting it out: %.2f", c)
+	}
+	v.Record[0] = toepen.Record{Claims: 30, ClaimBluffs: 30}
+	v.Hand = parseCards("JH QS KD AC")
+	if o := p.claimOdds(&v); o.bluff <= outCheckBar || o.check != 1 {
+		t.Errorf("a near-certain bluff, on 9 points: %+v", o)
+	}
+}
+
+// tableChecks lets a table of n bots of level lvl answer a claim of seat 0
+// with record rec, every other seat asked in turn until one checks, in
+// deals deals; it returns the share of claims checked and of the questions
+// answered with a check.
+func tableChecks(t *testing.T, n int, lvl Level, deals int, rec toepen.Record) (table, ask float64) {
+	t.Helper()
+	rng := rand.New(rand.NewPCG(uint64(n), 7))
+	checked, asked := 0, 0
+	for range deals {
+		d := toepen.NewDeal(n, toepen.DefaultRules, cards.Seat(n-1), [toepen.MaxPlayers]int{}, toepen.Shuffle(rng))
+		for s := range cards.Seat(n) {
+			if err := d.Was(s, s == 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for d.Phase() == toepen.PhaseCheck {
+			s := d.Turn()
+			v := d.View(s)
+			v.Record[0] = rec
+			c := New(0.5, lvl, rng.Uint64()).Check(v)
+			asked++
+			if c {
+				checked++
+			}
+			if _, err := d.Check(s, c); err != nil {
+				t.Fatal(err)
+			}
+			if c {
+				break
+			}
+		}
+	}
+	return float64(checked) / float64(deals), float64(checked) / float64(asked)
+}
+
+// The table, 2 to 6 bots, checks a claim it has no reason to doubt in 30
+// to 60% of the cases, as people do (games/toepen/README.md#bots):
+// makkelijk, which reads nothing, as tableCheck says, each bot less often
+// the more others are asked; normaal checks a claimant who was caught
+// bluffing more often, one whose claims were real less often. 2,000
+// claims per table and record; about 0.1 s.
+func TestCheckShare(t *testing.T) {
+	prev := 1.0
+	for n := 2; n <= 6; n++ {
+		table, ask := tableChecks(t, n, Normaal, 2000, toepen.Record{})
+		easy, _ := tableChecks(t, n, Makkelijk, 2000, toepen.Record{})
+		caught, _ := tableChecks(t, n, Normaal, 2000, toepen.Record{Claims: 1, ClaimBluffs: 1})
+		honest, _ := tableChecks(t, n, Normaal, 2000, toepen.Record{Claims: 4})
+		t.Logf("%d players: table %.2f (a question %.2f), makkelijk %.2f; after a bluff caught %.2f, after four real %.2f", n, table, ask, easy, caught, honest)
+		if table < 0.3 || table > 0.6 || math.Abs(easy-tableCheck(n-1)) > 0.04 {
+			t.Errorf("%d players: the table checks %.2f, makkelijk %.2f (%.2f)", n, table, easy, tableCheck(n-1))
+		}
+		if ask >= prev {
+			t.Errorf("%d players: a bot checks %.2f of the questions, with fewer players %.2f", n, ask, prev)
+		}
+		if caught <= table+0.1 || honest >= table {
+			t.Errorf("%d players: after a bluff caught %.2f, after four real %.2f, else %.2f", n, caught, honest, table)
+		}
+		prev = ask
 	}
 }
 
@@ -346,14 +421,25 @@ func TestExplain(t *testing.T) {
 	if e = Explain(d.View(0), 1); e.Decision != "was" || !e.Options[0].Best || !strings.HasPrefix(e.Advice, "Lever in") {
 		t.Errorf("was: %+v", e)
 	}
-	// A check: holding four pictures, a real one is unlikely.
+	// A check: holding four pictures a real one is unlikely, but a wrong
+	// check costs a point and a right one is shared, so let it go, unless
+	// the claimant was caught bluffing often.
 	must(d.Was(0, true))
 	must(d.Was(1, false))
 	must(d.Was(2, false))
 	v := d.View(1)
 	v.Hand = parseCards("JD QH KS AC")
-	if e = Explain(v, 1); e.Decision != "controle" || e.Advice != "Controleer" || e.Chance != -1 {
+	if e = Explain(v, 1); e.Decision != "controle" || e.Advice != "Laat gaan" || e.Chance != -1 || !strings.Contains(e.Why, "De AI controleert hier in ") {
 		t.Errorf("check: %+v", e)
+	}
+	v.Record[0] = toepen.Record{Claims: 6, ClaimBluffs: 5}
+	if e = Explain(v, 1); e.Advice != "Controleer" || !e.Options[0].Best || e.Options[0].Value <= 0.5 {
+		t.Errorf("check of a liar: %+v", e)
+	}
+	// On 9 of 10 points a wrong check puts you out: let even the liar go.
+	v.Points[1] = 9
+	if e = Explain(v, 1); e.Advice != "Laat gaan" || !strings.Contains(e.Why, "zet je eruit") {
+		t.Errorf("check on 9 points: %+v", e)
 	}
 	// Laying away in the koningsspel: the five best choices.
 	d = toepen.NewDeal(2, rules, 1, [toepen.MaxPlayers]int{9, 9}, toepen.Shuffle(rand.New(rand.NewPCG(3, 4))))
@@ -386,7 +472,7 @@ func TestMemoryAndBluffs(t *testing.T) {
 	honest := toepen.Record{Toeps: 6, Claims: 6}
 	for _, lvl := range []Level{Normaal, Sterk} {
 		checks, stays := map[bool]int{}, map[bool]int{}
-		for range 120 {
+		for k := range 120 {
 			deck := toepen.Shuffle(rng)
 			for _, lies := range []bool{false, true} {
 				rec := map[bool]toepen.Record{false: honest, true: liar}[lies]
@@ -398,7 +484,7 @@ func TestMemoryAndBluffs(t *testing.T) {
 				if d.Phase() == toepen.PhaseCheck && d.Turn() == 1 {
 					v := d.View(1)
 					v.Record[0] = rec
-					if New(0.5, lvl, 1).Check(v) {
+					if New(0.5, lvl, uint64(k)).Check(v) {
 						checks[lies]++
 					}
 				}
