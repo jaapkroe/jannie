@@ -1,4 +1,4 @@
-// Klaverjas at klaverjas.kroes.dev: what the shell (main.js, home.js,
+// Klaverjas: what the shell (main.js, home.js,
 // panels.js) needs from the game of this site
 // (docs/frontend.md#the-game-module). No side effects when imported: node
 // tests read it.

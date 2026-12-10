@@ -13,7 +13,7 @@
 #   podman build --target server --build-arg GIT_SHA=$(git rev-parse HEAD) --build-arg GAME=klaverjas \
 #                -t localhost/klaverjas-server:test .
 #   podman build --target web --build-arg GIT_SHA=$(git rev-parse HEAD) --build-arg GAME=klaverjas \
-#                --build-arg GAME_DIR=games/klaverjas --build-arg SITE=klaverjas.kroes.dev \
+#                --build-arg GAME_DIR=games/klaverjas --build-arg SITE=klaverjas.example.org \
 #                --build-arg TITLE=Klaverjas --build-arg VERB=klaverjassen -t localhost/klaverjas-web:test .
 # The web target also takes SUPPORT_URL, the deployment's payment link behind
 # the home page's support button; without it there is no button.

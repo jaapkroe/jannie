@@ -42,7 +42,7 @@ var web = map[string]string{
 	"games/toepen/web/js/game.js":              "export {toepen};",
 }
 
-// klaverjas404 is the 404 page of klaverjas.kroes.dev as it was.
+// klaverjas404 is the 404 page of the klaverjas site as it was.
 const klaverjas404 = `<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Niet gevonden - Klaverjas</title><h1>Deze pagina bestaat niet</h1><p>Zoek je een spel? Een spelcode heeft vier letters, zoals /KQXB.</p><p><a href="/">Terug naar klaverjassen</a></p></html>` + "\n"
 
 func TestStaticHandler(t *testing.T) {
@@ -183,9 +183,9 @@ func TestStaticHandlerErrors(t *testing.T) {
 
 func TestParse(t *testing.T) {
 	f, err := Parse("toepen", []string{"-addr", "127.0.0.1:9", "-static", ".", "-fast", "-games", "/data",
-		"-origin", "a.kroes.dev", "-origin", "*.kroes.dev"})
+		"-origin", "a.example.org", "-origin", "*.example.org"})
 	if err != nil || f.Addr != "127.0.0.1:9" || f.Static != "." || !f.Fast || f.Games != "/data" || f.Healthcheck ||
-		!slices.Equal(f.Origins, []string{"a.kroes.dev", "*.kroes.dev"}) {
+		!slices.Equal(f.Origins, []string{"a.example.org", "*.example.org"}) {
 		t.Errorf("flags %+v, %v", f, err)
 	}
 	if f, err := Parse("klaverjas", []string{"-healthcheck"}); err != nil || f.Addr != "127.0.0.1:8081" || !f.Healthcheck {

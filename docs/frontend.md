@@ -112,8 +112,8 @@ firewall in front of the site that refuses these leaves the bare link
 
 ## One site per game
 
-Every game has a site of its own (`klaverjas.kroes.dev`, `toepen.kroes.dev`;
-[architecture.md, "One site per game"](architecture.md#one-site-per-game)),
+Every game has a site of its own
+([architecture.md, "One site per game"](architecture.md#one-site-per-game)),
 built from the same shell:
 
 - `platform/web/js`: `main.js` (routing, the websocket, the update queue),
@@ -548,7 +548,7 @@ winner ends at or past the limit, so the course says more than the end), and sma
 and muted the date and the seed of the match (from the table's line at
 game over in the chat, [server.md, "The seed"](server.md#the-seed));
 under it the game's invitation and the site's address (*Zelf
-klaverjassen? klaverjas.kroes.dev*). The card is the same for everyone at
+klaverjassen?* and the site's host name). The card is the same for everyone at
 the table: names, not *Wij*, *Zij* or *Jij*. The game gives the title,
 the line, the scores and the invitation (`shareCard` in its `rules.js`);
 the shell adds the game's name, the address and the seed

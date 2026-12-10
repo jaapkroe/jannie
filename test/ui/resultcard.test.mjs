@@ -12,7 +12,7 @@ const { COLORS } = await import('../../platform/web/js/chart.js');
 
 const measure = (text, size) => [...text].reduce((w, ch) => w + (/[MW🏆]/.test(ch) ? 0.9 : 0.56) * size, 0);
 const LONG = ['Wilhelmina v. Dongen', 'MMMMMMMMMMMMMMMMMMMM', 'Bartholomeus de Wit', 'Kees de Visser (AI)', 'WWWWWWWWWWWWWWWWWWWW', 'Juf Jannie (AI)'];
-const card = more => ({ game: 'Klaverjas', cta: 'Zelf klaverjassen?', site: 'klaverjas.kroes.dev', date: '30 november 2026', seed: '482913', win: true, ...more });
+const card = more => ({ game: 'Klaverjas', cta: 'Zelf klaverjassen?', site: 'klaverjas.example.org', date: '30 november 2026', seed: '482913', win: true, ...more });
 const boxes = n => card({
   emoji: '🏆', title: `${LONG[0]} en ${LONG[1]} winnen`, sub: '16 potjes · Gedraaid/Rotterdams',
   scores: Array.from({ length: n }, (_, k) => ({ names: n === 2 ? [LONG[2 * k], LONG[2 * k + 1]] : [LONG[k]], value: 1534, note: '340 roem · 2 pitten', color: 'var(--wij)', top: !k })),

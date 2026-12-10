@@ -7,15 +7,17 @@
 # libengine.so (docs/app.md#the-native-engine).
 #   scripts/app-bundle GAME [OUT]        OUT defaults to build/app/GAME/www
 # APP_SERVER is the origin of the server for tables with other people
-# (default https:// and the game's SITE); it goes into the page's CSP, its
-# link preview and app-config.js, which sets KJ_APP for the page. APP_CONTACT
+# (default https:// and SITE_<game>, the host name of the game's site); it
+# goes into the page's CSP, its link preview and app-config.js, which sets
+# KJ_APP for the page. Without one the script stops: an app that cannot
+# reach its server plays only against bots. APP_CONTACT
 # is the address the app names for questions, APP_PRIVACY the https address
 # of its privacy policy (default the site's privacy page, for a game that
 # has one). They are the
 # deployment's,
 # from local.mk next to the Makefile, which git ignores, the server as
-# APP_SERVER_<game> (docs/deployment.md#the-apps-server-and-contact); one
-# in the environment wins. APP_ENGINE in the environment overrides the
+# APP_SERVER_<game> or SITE_<game> (docs/deployment.md#the-apps-server-and-contact);
+# one in the environment wins (CI's, from the repository's secrets). APP_ENGINE in the environment overrides the
 # game's (a check of the native engine with another game). A game with
 # APP_FREE = yes has a free app: app-config.js says so (docs/app.md#a-free-app),
 # as it does the game's APP_BUILD.
@@ -37,15 +39,16 @@ done
 [ -n "$main" ] || { echo "app-bundle: there is no cmd/$game or $folder/cmd/$game" >&2; exit 1; }
 out=${2:-$root/build/app/$game/www}
 case $out in /*) ;; *) out=$PWD/$out ;; esac
-site=$(sed -n 's/^SITE *= *//p' "$root/$folder/$game.mk")
 local_mk() { [ ! -f "$root/local.mk" ] || sed -n "s/^$1 *= *//p" "$root/local.mk" | tail -n 1; }
+site=$(local_mk "SITE_$game")
 # One APP_SERVER would send every game's app to one server.
 [ -z "$(local_mk APP_SERVER)" ] || { echo "app-bundle: local.mk sets APP_SERVER: name each app's server as APP_SERVER_<game>, here APP_SERVER_$game" >&2; exit 2; }
 server=${APP_SERVER:-$(local_mk "APP_SERVER_$game")}
-server=${server:-https://$site}
+server=${server:-${site:+https://$site}}
+[ -n "$server" ] || { echo "app-bundle: no server for $game's app: SITE_$game or APP_SERVER_$game in local.mk, or APP_SERVER (docs/deployment.md#the-apps-server-and-contact)" >&2; exit 2; }
 contact=${APP_CONTACT:-$(local_mk APP_CONTACT)}
 privacy=${APP_PRIVACY:-$(local_mk APP_PRIVACY)}
-[ ! -f "$root/$folder/web/privacy.html" ] || privacy=${privacy:-https://$site/privacy.html}
+[ ! -f "$root/$folder/web/privacy.html" ] || privacy=${privacy:-https://${site:-${server#*://}}/privacy.html}
 case $privacy in
   '' | https://?*) ;;
   *) echo "app-bundle: APP_PRIVACY=$privacy is not an https address" >&2; exit 2 ;;

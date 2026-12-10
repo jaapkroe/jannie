@@ -40,6 +40,10 @@ jobs:
         with:
           gradle-version: '9.9.3'
       - name: Bundle
+        # The game's server is not in the repository: the secret
+        # APP_SERVER_<GAME>, an origin (docs/deployment.md#the-apps-server-and-contact).
+        env:
+          APP_SERVER: ${{ secrets[format('APP_SERVER_{0}', matrix.game)] }}
         run: scripts/app-bundle ${{ matrix.game }}
       - name: Build
         working-directory: platform/app/android

@@ -10,14 +10,14 @@
 # all; see deploy/nginx.conf), and what a browser may keep: the stylesheets and
 # scripts under the page's /v/<hash>/ for good, images and the manifest a day.
 #   scripts/pod-check ADDR SITE TITLE [WEB SERVER]   the settings of the game's <game>.mk, e.g.
-#   scripts/pod-check 127.0.0.1:8093 klaverjas.kroes.dev Klaverjas
+#   scripts/pod-check 127.0.0.1:8093 klaverjas.example.org Klaverjas
 # `make check [GAME=<game>]` runs it with them and the revisions of the game's
 # :current images; `make deploy GAME=<game>` too. The two differ after a deploy
 # that left the server as it was (docs/deployment.md#make-targets).
 # Prints the failures and a summary; exits 1 if anything failed.
 set -u
 [ $# -eq 3 ] || [ $# -eq 5 ] || {
-  echo "usage: pod-check ADDR SITE TITLE [WEB SERVER], e.g. 127.0.0.1:8093 klaverjas.kroes.dev Klaverjas" >&2; exit 2; }
+  echo "usage: pod-check ADDR SITE TITLE [WEB SERVER], e.g. 127.0.0.1:8093 klaverjas.example.org Klaverjas" >&2; exit 2; }
 addr=$1 site=$2 title=$3 web=${4:-} server=${5:-}
 base=http://$addr
 n=0 failed=0

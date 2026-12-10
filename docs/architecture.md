@@ -3,7 +3,7 @@
 jannie is a platform for Dutch card games played in the browser, with
 friends or against bots: one site per game, each with its own address, pod
 and interface, built from shared code. Klaverjas
-(`klaverjas.kroes.dev`) and toepen (`toepen.kroes.dev`) are live; others
+and toepen are live; others
 could follow ([adding-a-game.md, "Order"](adding-a-game.md#order)).
 
 The docs are the design, and the contract for behaviour between the parts
@@ -42,10 +42,11 @@ package is for and how its parts fit, and do not list its API or its tests.
 
 ## One site per game
 
-A player who opens klaverjas.kroes.dev wants to klaverjas, and one who opens
-toepen.kroes.dev wants to toep. So every game gets:
+A player who opens the klaverjas site wants to klaverjas, and one who opens
+the toepen site wants to toep. So every game gets:
 
-- **one address**: klaverjas.kroes.dev, toepen.kroes.dev, …;
+- **one address**: a host name of its own, `SITE`
+  ([deployment.md, "SITE"](deployment.md#site));
 - **one entry point**: its own page, name, icons, link preview and install
   name, with nothing on it about any other game, and no game to choose;
 - **one pod**: its own server binary and web image, units, game-log volume

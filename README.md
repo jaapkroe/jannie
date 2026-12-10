@@ -3,12 +3,13 @@
 Dutch card games in the browser. Play with friends, against bots, or both,
 with no account, no install and no ads. The interface is in Dutch.
 
-Each game has a site of its own:
+Each game has a site of its own, at the host name its deployment gives it
+([docs/deployment.md, "SITE"](docs/deployment.md#site)):
 
-| Game | Site | Players |
-|---|---|---|
-| Klaverjas | <https://klaverjas.kroes.dev> | 2–4 |
-| Toepen | <https://toepen.kroes.dev> | 2–6 |
+| Game | Players |
+|---|---|
+| Klaverjas | 2–4 |
+| Toepen | 2–6 |
 
 ## Klaverjas
 
