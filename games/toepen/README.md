@@ -211,7 +211,9 @@ toepen's bios; it does not import klaverjas's packages. Room phases:
 - Game log ([docs/server.md, "Game log"](../../docs/server.md#game-log), its own volume `toepen-games`): `match` (`game`:
   "toepen", and `opts` the eleven of [Options](#options); no `training`), then
   per round `{"t":"round", "hand", "dealer", "cards" (per seat as dealt,
-  before any vuile was; "" for a seat out), "acts", "result"}` with `acts`
+  before any vuile was; "" for a seat out; until December 2026 it
+  repeated the card of the last trick of every seat that played to it),
+  "acts", "result"}` with `acts`
   the seat and then `x` and the cards laid away (the koningsspel), `w`
   (claimed a vuile was), `c1`/`c0` (checked or not),
   `t` (toep), `o` (overtoep), `a1`/`a0` (went along or passed) or a card;
