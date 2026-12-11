@@ -382,9 +382,9 @@ export async function snap(P, label) {
 }
 
 // Deel uitslag at game over (docs/frontend.md#game-over): with the share
-// sheet stubbed, the button hands it one PNG of 1080 × 1080, the game's
-// line and the site's address, kept as out/<page>-<label>.png; where files
-// cannot be shared, the picture is saved by a download.
+// sheet stubbed, the button hands it one PNG of 1080 × 1080 and no text or
+// link, kept as out/<page>-<label>.png; where files cannot be shared, the
+// picture is saved by a download.
 export async function checkShare(P, label) {
   await P.page.evaluate(() => {
     window.kjShared = window.kjSaved = null;
@@ -400,7 +400,7 @@ export async function checkShare(P, label) {
   await waitFor(P, () => window.kjShared, { label: 'the share sheet' });
   const got = await P.page.evaluate(() => window.kjShared);
   const png = Buffer.from(got.png, 'base64');
-  if (got.type !== 'image/png' || png.readUInt32BE(16) !== 1080 || png.readUInt32BE(20) !== 1080 || !got.text || !/^https?:\/\//.test(got.url)) {
+  if (got.type !== 'image/png' || png.readUInt32BE(16) !== 1080 || png.readUInt32BE(20) !== 1080 || got.text || got.url) {
     throw new Error(`[${P.name}] shared ${got.type} of ${png.readUInt32BE(16)} × ${png.readUInt32BE(20)}, text "${got.text}", url "${got.url}"`);
   }
   fs.mkdirSync(OUT, { recursive: true });
@@ -419,7 +419,7 @@ export async function checkShare(P, label) {
   if (!/-uitslag\.png$/.test(saved.name) || !saved.href.startsWith('blob:')) throw new Error(`[${P.name}] saved ${JSON.stringify(saved)}`);
   // Its toast would cover the shots that follow.
   await P.page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
-  console.log(`  ${P.name}: Deel uitslag shared ${label}.png ("${got.text}" ${got.url}) and saved ${saved.name}`);
+  console.log(`  ${P.name}: Deel uitslag shared ${label}.png and saved ${saved.name}`);
 }
 
 // Whether the page has an element for the selector, and whether it is drawn.

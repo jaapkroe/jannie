@@ -413,7 +413,7 @@ sterk decision takes about 4 ms.
   ([docs/deployment.md, "SUPPORT_URL"](../../docs/deployment.md#support_url)).
 - New-game sheet and lobby: *Spelers* 2–6, *Eruit bij*, *Vuile was*,
   *Betrapte bluf* (*Open spelen* / *Potje uit*), *Armoede*,
-  *Koningsspel*, *Boer* (*Punt eraf* / *Gewoon*), *Anti-lijntoep*,
+  *Koningsspel*, *Boer: punt eraf*, *Anti-lijntoep*,
   *AI-sterkte*, *Tempo*, *Seed*; options remembered in `kj.opts` (its own
   origin). The lobby seats up to six on an ellipse as at the table; the
   others are *tegenspeler*.
@@ -423,7 +423,9 @@ sterk decision takes about 4 ms.
   eight overlapping in the koningsspel), and above them the question of
   the moment with its buttons (in the koningsspel first *Wegleggen*, once
   the cards to lay away are tapped; *Vuile was!* / *Geen* with the countdown,
-  only *Geen* on armoede without a real one; *Controleren* / *Laten
+  and on armoede without a real one no question but "Op armoede mag je
+  alleen een echte vuile was inleveren.", without a countdown or a
+  button, while the site answers *Geen* by itself; *Controleren* / *Laten
   gaan*; *Meegaan* / *Overtoepen* / *Passen* with what passing costs,
   *Passen* gone under anti-lijntoep; *Toep!* on your turn, and when you
   may not toep, why: on armoede, out at the stake already, the
@@ -469,6 +471,12 @@ sterk decision takes about 4 ms.
   ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)); the
   line under it stays. The top bar has, before its tools, the call
   buttons ([docs/frontend.md, "Calling"](../../docs/frontend.md#calling)).
+  The felt keeps one size while you play: the row of the question is one
+  line high, and the hand's row four cards high, also with eight smaller
+  cards or none; a taller question (its buttons, a longer explanation,
+  the takeover question) rises as a panel over the lower edge of the
+  felt, below the trick. On a phone, while the decision is yours, your
+  name and points (in the top bar too) make way for the question.
 - The manual (*Spelregels toepen*, from the table and the home screen; on
   a wide screen at a table in the side column, under the tab *Spelregels*,
   [docs/frontend.md, "The side column"](../../docs/frontend.md#the-side-column),

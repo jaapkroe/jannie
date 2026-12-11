@@ -60,7 +60,7 @@ export function init() {
   E.vote = h('div', { class: 'tp-vote', hidden: true });
   E.prompt = h('div', { class: 'tp-prompt' }, E.me, E.text, E.ringBox, E.actions, E.vote);
   E.hand = h('div', { class: 'tp-hand', role: 'group', 'aria-label': 'Jouw kaarten' });
-  root.append(E.top, E.table, E.prompt, E.hand);
+  root.append(E.top, E.table, h('div', { class: 'tp-prompt-row' }, E.prompt), E.hand);
   // A tap beside your cards puts a lifted card down again.
   root.addEventListener('click', e => {
     if (selected && e.target.isConnected && !e.target.closest('.tp-hand .card')) { selected = ''; renderHand(app.view); }
@@ -265,7 +265,7 @@ function renderPrompt(s) {
   E.vote.hidden = !vote;
   // The panel that is there already stays (aiOnlyPanel).
   if (!vote || vote[0] !== E.vote.firstChild) E.vote.replaceChildren(...(vote || []));
-  E.prompt.classList.toggle('mine', !!q?.actions?.length || s.turn === s.you && s.phase === 'play');
+  E.prompt.classList.toggle('mine', !!q?.actions?.length || !!q?.lay || s.turn === s.you && s.phase === 'play');
   E.textMain.textContent = q?.text || (s.phase === 'handEnd' ? 'Het potje is uit.' : s.phase === 'gameOver' ? 'Het spel is uit.' : '');
   E.textSub.textContent = q?.sub || '';
   E.textSub.hidden = !q?.sub;
@@ -276,6 +276,9 @@ function renderPrompt(s) {
     class: `btn tp-act tp-${a.kind}`, type: 'button', disabled: !!pending || !!a.off,
     onclick: () => decide(a),
   }, h('b', { text: a.label }), a.sub ? h('small', { text: a.sub }) : null)));
+  // Nothing to choose (on armoede without a real vuile was): the answer
+  // goes by itself.
+  if (q?.auto && !pending) send(q.auto);
 }
 
 function decide(a) {

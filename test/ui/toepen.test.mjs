@@ -79,6 +79,21 @@ test('the prompt asks what the round awaits', () => {
   assert.equal(prompt(table({ phase: 'was', turn: -1, nextAt: 99, canClaim: true })).actions[0].kind, 'bluff');
   assert.deepEqual(prompt(table({ phase: 'was', turn: -1, nextAt: 99 })).actions.map(a => a.label), ['Geen']);
   assert.equal(prompt(table({ phase: 'was', turn: -1, nextAt: 0 })).text, 'Er wordt gedeeld…');
+  // On armoede without a real one: a notice, no button and no countdown,
+  // and Geen goes by itself, once; with a real one, the choice.
+  const poor = { phase: 'was', turn: -1, nextAt: 99, armoede: [true, false, false, false], points: [9, 0, 0, 0] };
+  q = prompt(table(poor));
+  assert.equal(q.text, 'Op armoede mag je alleen een echte vuile was inleveren.');
+  assert.deepEqual([q.actions, q.countdown, q.auto], [[], undefined, { t: 'was', play: false }]);
+  q = prompt(table({ ...poor, answered: [true, false, false, false] }));
+  assert.deepEqual([q.text, q.auto], ['Op armoede mag je alleen een echte vuile was inleveren.', null]);
+  q = prompt(table({ ...poor, canClaim: true, hand: ['JH', 'QS', 'KD', '7C'] }));
+  assert.deepEqual([q.actions.map(a => a.label), q.countdown, q.auto], [['Vuile was!', 'Geen'], 99, undefined]);
+  // A later time for a was asks only who got new cards.
+  q = prompt(table({ ...poor, wasRound: 2, answered: [true, false, false, false] }));
+  assert.deepEqual([q.text, q.auto], ['Wie nieuwe kaarten kreeg, zegt of die weer een vuile was heeft…', undefined]);
+  q = prompt(table({ ...poor, wasRound: 2, washed: [true, false, false, false] }));
+  assert.deepEqual(q.auto, { t: 'was', play: false });
   // A toep: go along or pass, at the stake before it; or toep again.
   q = prompt(table({ phase: 'toep', turn: 0, toeper: 2, stake: 3 }));
   assert.equal(q.text, 'Sjaak (AI) toept: de inzet is nu 3. Ga je mee?');
@@ -314,6 +329,7 @@ test('the reasoning of the AI: your decision and the sheet', () => {
   assert.ok(!yours(table({ turn: 1 })));
   assert.ok(yours(table({ phase: 'was', turn: -1, nextAt: 9 })));
   assert.ok(!yours(table({ phase: 'was', turn: -1, nextAt: 9, answered: [true, false, false, false] })));
+  assert.ok(!yours(table({ phase: 'was', turn: -1, nextAt: 9, armoede: [true, false, false, false] })));
   assert.ok(!yours(table({ status: ['gepast', 'in', 'in', 'in'] })));
   assert.equal(cardLabel('TH'), '♥10');
   assert.equal(cardLabel('JS'), '♠B');

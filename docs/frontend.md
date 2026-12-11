@@ -555,8 +555,9 @@ the shell adds the game's name, the address and the seed
 (`panels.shareResult`), and `resultcard.js` the date. A name too long for its place shortens with its
 "(AI)" kept, and a long title takes two lines.
 
-The picture goes to `navigator.share` with the invitation and the address
-as text and link. Where the browser cannot share a file (desktop Firefox)
+The picture goes to `navigator.share` alone, without a text or a link:
+it shows the invitation and the address itself. Where the browser cannot
+share a file (desktop Firefox)
 the picture is saved (`klaverjas-uitslag.png`). The address is the
 site's, also in an app: its game's server (`KJ_APP.server`), whose site
 plays in the browser, as an invite does, while there are no store links

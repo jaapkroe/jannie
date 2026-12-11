@@ -495,16 +495,31 @@ body {
 
 /* ---------- you: the prompt and your cards ---------- */
 
-.tp-prompt {
+/* The prompt's row keeps one height, and so does the hand's, so the felt
+   never changes size while you play. A taller prompt (a question with its
+   buttons, a longer explanation, the takeover question) rises as a panel
+   over the lower edge of the felt, below the trick. */
+.tp-prompt-row {
   position: relative;
   z-index: 8;
+  height: 64px;
+  flex: none;
+}
+
+.tp-prompt {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  min-height: 64px;
+  min-height: 100%;
   padding: 8px calc(var(--sar) + 12px) 6px calc(var(--sal) + 12px);
-  flex: none;
+  border-radius: 18px 18px 0 0;
+  background: rgba(7, 20, 30, 0.94);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.3);
 }
 
 .tp-me {
@@ -632,22 +647,25 @@ body {
   padding: 0 10px;
 }
 
+/* As high as four cards (--hand-w), also when eight smaller ones overlap
+   or none are left (the last trick, between rounds). */
 .tp-hand {
   position: relative;
   z-index: 8;
   display: flex;
   justify-content: center;
   gap: clamp(6px, 2vw, 14px);
-  min-height: calc(var(--card-w) * 1.4 + 18px);
+  height: calc(var(--hand-w) * 1.4 + 16px + var(--sab));
   padding: 4px calc(var(--sar) + 10px) calc(var(--sab) + 12px) calc(var(--sal) + 10px);
-  --card-w: clamp(64px, 19vw, 104px);
+  --hand-w: clamp(64px, 19vw, 104px);
+  --card-w: var(--hand-w);
   flex: none;
 }
 
 /* Eight cards (the koningsspel): smaller, and overlapping. */
 .tp-hand.many {
   gap: 0;
-  --card-w: clamp(52px, 15vw, 96px);
+  --card-w: min(var(--hand-w), clamp(52px, 15vw, 96px));
 }
 
 .tp-hand.many .card + .card {
@@ -1052,19 +1070,31 @@ body {
   }
 }
 
+/* A decision of yours on a phone: the question takes the width beside
+   your avatar, upright with the buttons in the row under it, on its side
+   beside them; your points stay in the top bar. */
+@media (max-width: 480px), (orientation: landscape) and (max-height: 520px) {
+  .tp-prompt.mine .tp-me-txt {
+    display: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   .tp-table {
     --card-w: clamp(40px, 9vmin, 60px);
   }
 
   .tp-hand {
-    --card-w: clamp(48px, 13vh, 70px);
-    min-height: calc(var(--card-w) * 1.4 + 10px);
+    --hand-w: clamp(48px, 13vh, 70px);
+    height: calc(var(--hand-w) * 1.4 + 10px + var(--sab));
     padding-bottom: calc(var(--sab) + 6px);
   }
 
+  .tp-prompt-row {
+    height: 52px;
+  }
+
   .tp-prompt {
-    min-height: 52px;
     padding-top: 4px;
   }
 }
