@@ -413,7 +413,7 @@ sterk decision takes about 4 ms.
   ([docs/deployment.md, "SUPPORT_URL"](../../docs/deployment.md#support_url)).
 - New-game sheet and lobby: *Spelers* 2–6, *Eruit bij*, *Vuile was*,
   *Betrapte bluf* (*Open spelen* / *Potje uit*), *Armoede*,
-  *Koningsspel*, *Boer* (*Punt eraf* / *Gewoon*), *Anti-lijntoep*,
+  *Koningsspel*, *Boer: punt eraf*, *Anti-lijntoep*,
   *AI-sterkte*, *Tempo*, *Seed*; options remembered in `kj.opts` (its own
   origin). The lobby seats up to six on an ellipse as at the table; the
   others are *tegenspeler*.

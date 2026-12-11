@@ -67,8 +67,9 @@ const OPTS = [
       'Op armoede kun je zelf niet toepen. Wie op armoede staat, komt uit; staan er meer op armoede, dan de eerste na de gever.'] },
   { key: 'koning', label: 'Koningsspel', choices: [[true, 'Aan'], [false, 'Uit']],
     info: ['Staat iedereen die nog meedoet op armoede, dan volgt het koningsspel: iedereen krijgt elf kaarten en legt er drie dicht weg, er wordt niet getoept en wie de laatste slag haalt, wint het spel.'] },
-  { key: 'boer', label: 'Boer', choices: [[true, 'Punt eraf'], [false, 'Gewoon']],
-    info: ['Punt eraf: haal je de laatste slag met een boer, de laagste kaart, dan gaat er een strafpunt van je af.'] },
+  { key: 'boer', label: 'Boer: punt eraf', choices: [[true, 'Aan'], [false, 'Uit']],
+    info: ['Aan: haal je de laatste slag met een boer, de laagste kaart, dan gaat er een strafpunt van je af (als je er een hebt).',
+      'Uit: een boer in de laatste slag telt als elke andere kaart.'] },
   { key: 'lijntoep', label: 'Anti-lijntoep', choices: [[false, 'Uit'], [true, 'Aan']],
     info: ['Lijntoepen is steeds passen en alleen meegaan met topkaarten.',
       'Met anti-lijntoep mag je hoogstens twee keer achter elkaar passen op een toep: bij de derde ga je verplicht mee (of je overtoept).'] },
@@ -104,7 +105,7 @@ function quickSub() {
   if (!o.was) parts.push('zonder vuile was');
   if (!o.armoede) parts.push('zonder armoede');
   if (!o.koning) parts.push('zonder koningsspel');
-  if (!o.boer) parts.push('boer gewoon');
+  if (!o.boer) parts.push('boer: geen punt eraf');
   if (o.lijntoep) parts.push('anti-lijntoep');
   if (!o.bluf && o.was) parts.push('bluf: potje uit');
   if (o.ai !== DEFAULTS.ai) parts.push(`AI ${LABELS.ai[o.ai].toLowerCase()}`);
@@ -115,7 +116,7 @@ function quickSub() {
 
 function summary(o) {
   const out = [`eruit bij ${o.limit} punten`, o.was ? 'met vuile was' : 'zonder vuile was', o.armoede ? 'met armoede' : 'zonder armoede',
-    o.koning === false ? 'zonder koningsspel' : 'met koningsspel', o.boer === false ? 'boer gewoon' : 'boer: punt eraf',
+    o.koning === false ? 'zonder koningsspel' : 'met koningsspel', o.boer === false ? 'boer: geen punt eraf' : 'boer: punt eraf',
     o.lijntoep ? 'anti-lijntoep' : 'zonder anti-lijntoep', o.bluf === false ? 'betrapte bluf: potje uit' : 'betrapte bluf: open spelen',
     `AI ${LABELS.ai[o.ai]?.toLowerCase() || o.ai}`, `tempo ${LABELS.tempo[o.tempo]?.toLowerCase() || o.tempo}`];
   if (o.seed) out.push(`seed ${o.seed}`);
