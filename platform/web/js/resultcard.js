@@ -276,9 +276,9 @@ export async function render(card) {
 let busy = false; // a card on its way: another tap waits for it
 
 // Shares card (as layout() reads it, with link: the site's address): the
-// picture, the game's line and the address in the share sheet; in an app
-// whose shell takes no file (mobile.js), the line and the address; where
-// neither can be shared, the picture is saved.
+// picture alone in the share sheet, which shows the game's line and the
+// address itself; in an app whose shell takes no file (mobile.js), the line
+// and the address; where neither can be shared, the picture is saved.
 export async function share(card) {
   if (busy) return;
   busy = true;
@@ -286,7 +286,7 @@ export async function share(card) {
     const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
     const blob = await render({ date, ...card, site: new URL(card.link).host });
     const name = `${card.game.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-uitslag.png`;
-    const data = { files: [new File([blob], name, { type: 'image/png' })], text: card.cta, url: card.link };
+    const data = { files: [new File([blob], name, { type: 'image/png' })] };
     const shared = navigator.canShare?.(data) ? await shareSheet(data)
       : !!globalThis.KJ_APP && await shareSheet({ text: card.cta, url: card.link });
     if (!shared) save(blob, name);
