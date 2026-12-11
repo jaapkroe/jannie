@@ -469,6 +469,12 @@ sterk decision takes about 4 ms.
   ([docs/frontend.md, "Settings"](../../docs/frontend.md#settings)); the
   line under it stays. The top bar has, before its tools, the call
   buttons ([docs/frontend.md, "Calling"](../../docs/frontend.md#calling)).
+  The felt keeps one size while you play: the row of the question is one
+  line high, and the hand's row four cards high, also with eight smaller
+  cards or none; a taller question (its buttons, a longer explanation,
+  the takeover question) rises as a panel over the lower edge of the
+  felt, below the trick. On a phone, while the decision is yours, your
+  name and points (in the top bar too) make way for the question.
 - The manual (*Spelregels toepen*, from the table and the home screen; on
   a wide screen at a table in the side column, under the tab *Spelregels*,
   [docs/frontend.md, "The side column"](../../docs/frontend.md#the-side-column),
