@@ -90,7 +90,9 @@ export function aiOnlyText(s) {
 }
 
 // What the table asks of you now: a line of text, an optional line under
-// it, and the buttons ({t, play, label, sub, kind}). null outside a round.
+// it, and the buttons ({t, play, label, sub, kind}); auto, a message the
+// table sends for you, where there is nothing to choose. null outside a
+// round.
 export function prompt(s) {
   if (!IN_HAND.has(s.phase)) return null;
   const me = s.you;
@@ -118,6 +120,12 @@ export function prompt(s) {
     case 'was': {
       const again = (s.wasRound ?? 1) > 1;
       if (!s.nextAt) return { text: again ? 'Nieuwe kaarten…' : 'Er wordt gedeeld…', actions: [] };
+      // Nothing to choose: a notice for the time for a was, no countdown
+      // and no button, and the table says Geen for you (auto).
+      if (poorNoWas(s)) {
+        return { text: 'Op armoede mag je alleen een echte vuile was inleveren.', sub: 'Je hebt er geen: je speelt met deze kaarten.', actions: [],
+          auto: s.answered?.[me] ? null : { t: 'was', play: false } };
+      }
       if (s.answered?.[me]) {
         return { text: again ? 'Wie nieuwe kaarten kreeg, zegt of die weer een vuile was heeft…' : 'Wachten tot iedereen gezegd heeft of die een vuile was heeft…', actions: [] };
       }
@@ -129,9 +137,6 @@ export function prompt(s) {
           sub: poor ? 'open op tafel' : kind ? (kind === 'witte' ? 'vier plaatjes' : 'echt') : 'bluffen' });
       }
       actions.push({ t: 'was', play: false, label: 'Geen', kind: 'ghost', sub: 'gewoon spelen' });
-      if (poor && !kind) {
-        return { text: 'Op armoede mag je alleen een echte vuile was inleveren.', sub: 'Je hebt er geen: je speelt met deze kaarten.', actions, countdown: s.nextAt };
-      }
       return {
         text: kind ? `Je hebt ${again ? 'weer ' : ''}een ${wasName(kind)}: ruil je hem voor vier nieuwe kaarten?`
           : again ? 'Je nieuwe kaarten: weer een vuile was?' : 'Heb je een vuile was?',
@@ -190,13 +195,18 @@ export function prompt(s) {
 
 const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
+// On armoede without a real vuile was a time for a was that asks you
+// (the first asks everyone, a later one who got new cards) has nothing to
+// choose: you may not claim one (games/toepen/README.md#rules-as-implemented).
+const poorNoWas = s => !!s.armoede?.[s.you] && !s.canClaim && !wasKind(s.hand) && ((s.wasRound ?? 1) === 1 || !!s.washed?.[s.you]);
+
 // ---------- the reasoning of the AI ----------
 
 // Whether the round awaits a decision of yours now: your turn, or your
 // answer in the time for a vuile was.
 export function yours(s) {
   if (!IN_HAND.has(s.phase) || s.status?.[s.you] !== 'in') return false;
-  if (s.phase === 'was') return !!s.nextAt && !s.answered?.[s.you];
+  if (s.phase === 'was') return !!s.nextAt && !s.answered?.[s.you] && !poorNoWas(s);
   return s.turn === s.you;
 }
 

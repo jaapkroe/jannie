@@ -276,6 +276,9 @@ function renderPrompt(s) {
     class: `btn tp-act tp-${a.kind}`, type: 'button', disabled: !!pending || !!a.off,
     onclick: () => decide(a),
   }, h('b', { text: a.label }), a.sub ? h('small', { text: a.sub }) : null)));
+  // Nothing to choose (on armoede without a real vuile was): the answer
+  // goes by itself.
+  if (q?.auto && !pending) send(q.auto);
 }
 
 function decide(a) {

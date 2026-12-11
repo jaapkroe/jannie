@@ -423,7 +423,9 @@ sterk decision takes about 4 ms.
   eight overlapping in the koningsspel), and above them the question of
   the moment with its buttons (in the koningsspel first *Wegleggen*, once
   the cards to lay away are tapped; *Vuile was!* / *Geen* with the countdown,
-  only *Geen* on armoede without a real one; *Controleren* / *Laten
+  and on armoede without a real one no question but "Op armoede mag je
+  alleen een echte vuile was inleveren.", without a countdown or a
+  button, while the site answers *Geen* by itself; *Controleren* / *Laten
   gaan*; *Meegaan* / *Overtoepen* / *Passen* with what passing costs,
   *Passen* gone under anti-lijntoep; *Toep!* on your turn, and when you
   may not toep, why: on armoede, out at the stake already, the
